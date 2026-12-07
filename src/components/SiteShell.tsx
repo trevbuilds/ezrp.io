@@ -15,6 +15,7 @@ const nav = [
   { to: "/guides", label: "Guides" },
   { to: "/locales", label: "Locales" },
   { to: "/framework", label: "Framework" },
+  { to: "/import", label: "Map your notes" },
 ] as const;
 
 const navLinkClass =

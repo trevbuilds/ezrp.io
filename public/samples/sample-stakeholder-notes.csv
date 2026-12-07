@@ -1,0 +1,11 @@
+Interviewee,Area,What they said,Issue raised,System
+AP officer,Supplier invoices,"Invoices come into the shared AP mailbox as PDFs, a few still arrive by post and get scanned by reception.",Paper invoices sit at reception for days before anyone scans them,Outlook
+AP officer,Supplier invoices,"Each morning I download the PDFs and key them into the finance system by hand: supplier, invoice number, amount, GST.",Keying takes most of the day at month end; typos in invoice numbers cause duplicates,Finance system
+AP officer,Supplier invoices,"If there is a PO number I match it against the PO. If there isn't, I email the person who ordered it to find out the cost centre.","About a third of invoices have no PO, chasing them takes days",Finance system / Outlook
+AP officer,Supplier invoices,"Anything over $5,000 has to be approved by the budget holder. I print the invoice, put it in a folder and walk it to them.",Approvals get lost when budget holders are travelling,
+Budget holder (Operations manager),Approvals,"I sign the paper copy and send it back via internal mail. Sometimes I approve by replying to an email instead.",No record of who approved what when it is done by email,Outlook
+AP officer,Supplier invoices,"Once approved, I post the invoice in the finance system so it is ready for the payment run.",,Finance system
+Finance manager,Payments,"Payment runs are Tuesdays and Fridays. I export the approved invoices to a spreadsheet, check them, then upload an ABA file to the bank portal.",Spreadsheet check is manual and only I know how to do it,Excel / Bank portal
+Finance manager,Payments,"A second signatory releases the payment in the bank portal. Then I mark the invoices as paid in the finance system by hand.",Paid status is often a day behind so suppliers call to chase payments that have already gone,Bank portal / Finance system
+AP officer,Supplier queries,"Suppliers ring or email asking where their payment is. I have to look it up in two places to answer.",Supplier queries take up roughly an hour a day,
+Finance manager,Month end,"At month end I accrue for invoices that have been received but not yet approved, using a list the AP officer keeps in Excel.",Accrual list is often incomplete,Excel
