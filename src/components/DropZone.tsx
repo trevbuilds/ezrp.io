@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { FileSpreadsheet, Upload } from "lucide-react";
+import { FileSpreadsheet, Lock, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { resetOutline, startOutline } from "@/lib/import/run";
@@ -16,9 +16,12 @@ export const SAMPLE_URL = "/samples/sample-stakeholder-notes.csv";
 export function DropZone({
   compact = false,
   append = false,
+  hero = false,
 }: {
   compact?: boolean;
   append?: boolean;
+  /** The large version on the navy homepage hero. */
+  hero?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -62,6 +65,94 @@ export function DropZone({
     const res = await fetch(SAMPLE_URL);
     const blob = await res.blob();
     await load([new File([blob], "sample-stakeholder-notes.csv", { type: "text/csv" })]);
+  }
+
+  if (hero) {
+    return (
+      <div>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => input.current?.click()}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            void load([...e.dataTransfer.files]);
+          }}
+          className={`mx-auto mt-10 flex max-w-[860px] cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-8 pb-[34px] pt-10 transition ${
+            over
+              ? "border-[#ffb48f] bg-white/10"
+              : "border-[#f6f1ea]/55 bg-white/[0.055] hover:bg-white/[0.08]"
+          }`}
+        >
+          <span className="grid size-[68px] place-items-center rounded-full bg-primary text-white">
+            <Upload className="size-[34px]" strokeWidth={1.5} />
+          </span>
+          <h2 className="mb-1.5 mt-[18px] text-[26px] font-semibold tracking-[-0.01em]">
+            {busy ? "Reading your files…" : "Drop your files here"}
+          </h2>
+          <p className="text-[15.5px] text-[#c9cee0]">
+            Stakeholder notes, workshop notes, process inventories
+          </p>
+          <div className="mb-[22px] mt-4 flex gap-2">
+            {["XLSX", "CSV", "DOCX"].map((t) => (
+              <span
+                key={t}
+                className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#e7e2d9]"
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <span className="inline-flex items-center rounded-lg bg-primary px-[18px] py-[11px] text-[14.5px] font-semibold text-white">
+              Choose files
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void sample();
+              }}
+              className="text-[15px] text-[#f6f1ea] underline"
+            >
+              or try it with sample notes
+            </button>
+          </div>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept={ACCEPTED}
+            className="hidden"
+            onChange={(e) => {
+              void load([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {errors.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm text-[#ffb3a3]">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-[22px] flex items-center justify-center gap-[9px] text-sm text-[#c9cee0]">
+          <Lock className="size-[15px] shrink-0 text-[#7fd4a0]" />
+          <span>
+            Your files are read in your browser. Only the text is sent to our AI model to draw the
+            maps. Nothing is stored once you close the tab.
+          </span>
+        </p>
+      </div>
+    );
   }
 
   return (

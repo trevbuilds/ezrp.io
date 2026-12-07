@@ -577,3 +577,12 @@
     transition: none;
   }
 }
+
+/* Navy hero with a faint grid, as in the v2 mock-ups. */
+.ezrp-hero {
+  background-color: oklch(0.19 0.055 265);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
