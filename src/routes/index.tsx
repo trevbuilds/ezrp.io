@@ -1,188 +1,161 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, GitBranch, Search } from "lucide-react";
+import { ArrowRight, ClipboardList, Map as MapIcon, Route as RouteIcon } from "lucide-react";
 
-import { SemanticBrain } from "@/components/SemanticBrain";
+import { DropZone } from "@/components/DropZone";
 import { SiteShell } from "@/components/SiteShell";
-import { SolutionFinder } from "@/components/SolutionFinder";
-import { Button } from "@/components/ui/button";
-import { guides, pillars } from "@/content/guides";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      {
-        title: "EZRP — map the change before you absorb it",
-      },
+      { title: "EZRP — from workshop notes to an ERP plan you can run" },
       {
         name: "description",
         content:
-          "ERP programmes fail on change capacity, not features. EZRP maps modules, processes and Australian obligations so you can see what a change actually asks for.",
+          "Drop your workshop notes and get current-state process maps, a scope and an implementation plan you can track, for your ERP programme.",
       },
-      {
-        property: "og:title",
-        content: "EZRP — map the change before you absorb it",
-      },
+      { property: "og:title", content: "EZRP — from workshop notes to an ERP plan you can run" },
       {
         property: "og:description",
         content:
-          "See what a change drags in across modules and value streams, with Australian federal vs state obligations mapped alongside the work.",
+          "Current-state swimlanes with pain points and gaps, a scope built from them, and a plan you can track through go-live.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Index,
+  component: Home,
 });
 
-function Index() {
+const STEPS = [
+  {
+    icon: MapIcon,
+    n: "1",
+    title: "Map",
+    to: "/map",
+    body: "Drop your notes. Get swimlane maps of how the work happens today, with pain points, gaps and every step traced to the row it came from.",
+  },
+  {
+    icon: ClipboardList,
+    n: "2",
+    title: "Scope",
+    to: "/scope",
+    body: "Turn the maps into a scope: what's in, what's out, what each area drags in, and the gotchas for the vendor you've chosen.",
+  },
+  {
+    icon: RouteIcon,
+    n: "3",
+    title: "Plan",
+    to: "/build",
+    body: "A plan you can run through five gates, from mobilise to benefits owned, and track here as the programme moves.",
+  },
+] as const;
+
+const OUTPUTS = [
+  [
+    "Current-state swimlanes",
+    "One per process, lane per role, numbered steps, ready for a revalidation workshop.",
+  ],
+  [
+    "Pain points and gaps",
+    "What the notes complain about, and what they leave unsaid, marked rather than guessed.",
+  ],
+  ["Downloads", "PNG, SVG and PDF for the deck, a steps CSV for the spreadsheet people."],
+  ["Open questions", "What to ask next, so the second workshop is shorter than the first."],
+] as const;
+
+function Home() {
   return (
     <SiteShell>
-      <section className="dark cover-grid relative overflow-hidden bg-background px-5 py-12 text-foreground md:px-8 md:py-16 lg:px-12">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8">
+      <section className="px-5 pb-12 pt-12 md:pt-16">
+        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <p className="label-xs">Easy Resource Planning · Beta</p>
-            <h1 className="mt-3 max-w-4xl text-4xl font-bold leading-tight md:text-5xl">
-              Map how much change you are asking for.
+            <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
+              Your workshop notes, turned into process maps, a scope and an ERP plan you can run.
             </h1>
-            <p className="mt-5 max-w-3xl text-base leading-relaxed text-muted-foreground md:text-lg">
-              ERP programmes rarely fail on features. They fail because an organisation can only
-              absorb so much change at once — and nobody maps how much is being asked for. EZRP
-              makes the shape of the work visible: modules, processes, value streams, and the
-              Australian obligations that differ federal vs state.
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
+              For finance and operations leads getting ready for a new ERP. Bring the notes you
+              already have. Leave with maps you can put in front of your team today.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild>
-                <Link to="/start">
-                  Scope a change <ArrowRight />
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/framework">Understand the framework</Link>
-              </Button>
-            </div>
-            <p className="mt-5 max-w-2xl text-sm text-muted-foreground">
-              Working in Australia?{" "}
-              <Link to="/locales" className="text-primary hover:underline">
-                Locales
-              </Link>{" "}
-              maps federal vs state obligations — payroll tax, long service leave, workers
-              compensation and the rest — without embedding rates that go stale.
-            </p>
-            <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-              Demo walkthrough:{" "}
-              <Link
-                to="/guides/$slug"
-                params={{ slug: "procurement" }}
-                className="text-primary hover:underline"
-              >
-                Procure-to-Pay end to end
-              </Link>
-              , then Scope → Build → Locales.
-            </p>
+            <p className="mt-6 text-sm text-muted-foreground">Free to use. No sign-up to map.</p>
           </div>
-          <div className="w-full min-w-0">
-            <SemanticBrain />
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto mt-12 max-w-6xl px-5">
-        <p className="label-xs">Find your starting point</p>
-        <h2 className="mt-2 text-2xl font-bold md:text-3xl">
-          Tell us three things, we'll scope it.
-        </h2>
-        <p className="mb-5 mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick your industry and the area you are changing. We open the scoping tool with your
-          answers filled in and show what that area drags in.
-        </p>
-        <SolutionFinder />
-      </section>
-
-      <section className="mx-auto mt-14 max-w-6xl px-5">
-        <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3">
-          <article className="bg-surface p-6">
-            <p className="label-xs">01 · The system</p>
-            <h2 className="mt-3 text-xl font-semibold">What is ERP?</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Enterprise Resource Planning is the connected system a business uses to run finance,
-              people, customers, supply, operations, assets, projects and reporting. It creates one
-              operational backbone rather than a collection of disconnected tools.
-            </p>
-          </article>
-          <article className="bg-surface p-6">
-            <p className="label-xs">02 · The change</p>
-            <h2 className="mt-3 text-xl font-semibold">What is digital transformation?</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              It is not simply installing software. It is changing how work flows across people,
-              process, data and technology—with governance, security, adoption and delivery all
-              shaping whether the change succeeds.
-            </p>
-          </article>
-          <article className="bg-surface p-6">
-            <p className="label-xs">03 · The reality</p>
-            <h2 className="mt-3 text-xl font-semibold">What is involved?</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Strategy and scope, process design, data, integrations, controls, implementation,
-              testing, migration, training, cutover and ongoing improvement. The map at the top of
-              the page shows how those concerns connect rather than treating them as separate
-              projects.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section className="mx-auto mt-16 max-w-6xl px-5">
-        <div className="border-y border-border py-10 md:grid md:grid-cols-[0.8fr_1.2fr] md:gap-16">
           <div>
-            <p className="label-xs">How to use the library</p>
-            <h2 className="mt-2 text-3xl font-bold">Start wherever the problem is.</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              The field guide is a working reference, not a course you need to read front to back.
-              Use the path that matches the question in front of you.
+            <DropZone />
+            <p className="mt-3 text-xs text-muted-foreground">
+              Files are read in your browser. Only their text is sent to our AI model to draw the
+              maps, and nothing is stored once you close the tab.
             </p>
           </div>
-          <ol className="mt-8 space-y-6 md:mt-0">
-            <li className="flex gap-4">
-              <Search className="mt-0.5 size-5 shrink-0 text-primary" />
-              <div>
-                <h3 className="font-semibold">Find a topic</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Search for the system, process or delivery challenge you are working through.
-                </p>
-              </div>
-            </li>
-            <li className="flex gap-4">
-              <GitBranch className="mt-0.5 size-5 shrink-0 text-accent" />
-              <div>
-                <h3 className="font-semibold">Follow the value stream</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  See what happens before and after your topic, including where work crosses
-                  business domains.
-                </p>
-              </div>
-            </li>
-            <li className="flex gap-4">
-              <BookOpen className="mt-0.5 size-5 shrink-0 text-primary" />
-              <div>
-                <h3 className="font-semibold">Use the guide in the room</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Bring the definitions, workflows, questions and measures into planning, design and
-                  delivery conversations.
-                </p>
-              </div>
-            </li>
-          </ol>
         </div>
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-5">
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            The library currently connects {guides.length} guides across {pillars.length} top-level
-            areas. Feedback during Beta shapes what gets sharpened next.
-          </p>
-          <Button asChild>
-            <Link to="/guides">
-              Browse the field guide <ArrowRight />
+      </section>
+
+      <section className="border-y border-border bg-surface px-5 py-12">
+        <div className="mx-auto max-w-6xl">
+          <p className="label-xs">How it works</p>
+          <h2 className="mt-2 font-display text-3xl font-bold">Map, then scope, then plan.</h2>
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            {STEPS.map((s) => (
+              <Link
+                key={s.n}
+                to={s.to}
+                className="group rounded-xl border border-border bg-background p-6 transition hover:border-primary/60"
+              >
+                <s.icon className="size-6 text-primary" />
+                <h3 className="mt-4 text-xl font-semibold">
+                  <span className="mr-2 font-mono text-sm text-muted-foreground">{s.n}</span>
+                  {s.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm text-primary opacity-0 transition group-hover:opacity-100">
+                  Open <ArrowRight className="size-3.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="px-5 py-12">
+        <div className="mx-auto max-w-6xl md:grid md:grid-cols-[0.8fr_1.2fr] md:gap-16">
+          <div>
+            <p className="label-xs">What comes out</p>
+            <h2 className="mt-2 font-display text-3xl font-bold">
+              The maps a consultant would draw, in minutes.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Each map is a draft for revalidation, not a requirement. It says where it came from
+              and what it doesn&rsquo;t know, so your team can correct it rather than start from a
+              blank page.
+            </p>
+          </div>
+          <dl className="mt-8 grid gap-5 sm:grid-cols-2 md:mt-0">
+            {OUTPUTS.map(([t, d]) => (
+              <div key={t} className="border-l-2 border-primary pl-4">
+                <dt className="font-semibold">{t}</dt>
+                <dd className="mt-1 text-sm text-muted-foreground">{d}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="px-5">
+        <div className="mx-auto max-w-6xl rounded-xl border border-border p-6 md:flex md:items-center md:justify-between md:gap-8">
+          <div>
+            <h2 className="text-lg font-semibold">Just exploring?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              The library has the ERP map, field guides for every module and process, and the
+              Australian obligations that differ state by state.
+            </p>
+          </div>
+          <div className="mt-4 flex shrink-0 gap-3 md:mt-0">
+            <Link to="/explore" className="text-sm text-primary hover:underline">
+              The ERP map
             </Link>
-          </Button>
+            <Link to="/guides" className="text-sm text-primary hover:underline">
+              Field guides
+            </Link>
+          </div>
         </div>
       </section>
     </SiteShell>

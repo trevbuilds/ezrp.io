@@ -10,7 +10,9 @@
  */
 
 export type Sheet = { name: string; rows: string[][] };
-export type Workbook = { fileName: string; sheets: Sheet[] };
+export type Workbook = { fileName: string; kind: "xlsx" | "csv" | "docx"; sheets: Sheet[] };
+
+export const ACCEPTED = ".xlsx,.csv,.tsv,.txt,.docx";
 
 export async function readWorkbook(file: File): Promise<Workbook> {
   const lower = file.name.toLowerCase();
@@ -19,17 +21,38 @@ export async function readWorkbook(file: File): Promise<Workbook> {
     const delimiter = lower.endsWith(".tsv") ? "\t" : ",";
     return {
       fileName: file.name,
-      sheets: [{ name: "Sheet1", rows: parseDelimited(text, delimiter) }],
+      kind: "csv",
+      sheets: [{ name: baseName(file.name), rows: parseDelimited(text, delimiter) }],
     };
   }
   if (lower.endsWith(".xls")) {
     throw new Error(
-      "That looks like an old .xls file. Open it in Excel and save it as .xlsx, then try again.",
+      `${file.name} is an old .xls file. Open it in Excel, save it as .xlsx, then try again.`,
     );
   }
-  const sheets = await readXlsx(new Uint8Array(await file.arrayBuffer()));
-  return { fileName: file.name, sheets };
+  if (lower.endsWith(".doc")) {
+    throw new Error(`${file.name} is an old .doc file. Save it as .docx, then try again.`);
+  }
+  if (lower.endsWith(".pdf")) {
+    throw new Error(
+      `PDFs aren't supported yet. Save ${file.name} as .docx or copy its tables into Excel.`,
+    );
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (lower.endsWith(".docx")) {
+    return {
+      fileName: file.name,
+      kind: "docx",
+      sheets: [{ name: baseName(file.name), rows: await readDocx(bytes) }],
+    };
+  }
+  if (!lower.endsWith(".xlsx") && !lower.endsWith(".xlsm")) {
+    throw new Error(`${file.name} isn't a file we can read. Use .xlsx, .csv or .docx.`);
+  }
+  return { fileName: file.name, kind: "xlsx", sheets: await readXlsx(bytes) };
 }
+
+const baseName = (name: string) => name.replace(/\.[^.]+$/, "").slice(0, 40) || "Notes";
 
 // ---------------------------------------------------------------- zip
 
@@ -165,6 +188,47 @@ function parseSheet(xml: string, shared: string[]): string[][] {
   return Array.from(rows, (r) => r ?? []);
 }
 
+// ---------------------------------------------------------------- docx
+
+/**
+ * A Word document becomes rows the same way a sheet does: each table row is a
+ * row of cells, and each paragraph outside a table is a one-cell row. That
+ * keeps cell references ("Workshop notes!A12") meaningful for both.
+ */
+export async function readDocx(bytes: Uint8Array): Promise<string[][]> {
+  const entries = listZip(bytes);
+  const doc = entries.find((e) => e.name.replace(/^\//, "") === "word/document.xml");
+  if (!doc) throw new Error("This file isn't a readable .docx document.");
+  const xml = await readEntry(bytes, doc);
+  const body = xml.match(/<w:body>([\s\S]*)<\/w:body>/)?.[1] ?? xml;
+  const paraText = (p: string) =>
+    Array.from(p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>/g), (m) =>
+      m[1] !== undefined ? decodeXml(m[1]) : " ",
+    )
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+  const rows: string[][] = [];
+  for (const part of body.split(/(<w:tbl>[\s\S]*?<\/w:tbl>)/)) {
+    if (part.startsWith("<w:tbl>")) {
+      for (const tr of part.matchAll(/<w:tr\b[\s\S]*?<\/w:tr>/g)) {
+        const cells = Array.from(tr[0].matchAll(/<w:tc\b[\s\S]*?<\/w:tc>/g), (tc) =>
+          Array.from(tc[0].matchAll(/<w:p\b[\s\S]*?<\/w:p>/g), (p) => paraText(p[0]))
+            .filter(Boolean)
+            .join(" / "),
+        );
+        if (cells.some(Boolean)) rows.push(cells);
+      }
+    } else {
+      for (const p of part.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
+        const t = paraText(p[0]);
+        if (t) rows.push([t]);
+      }
+    }
+  }
+  return rows;
+}
+
 // ---------------------------------------------------------------- csv
 
 export function parseDelimited(text: string, delimiter = ","): string[][] {
@@ -212,19 +276,32 @@ export const columnLetter = (i: number) => {
   return s;
 };
 
+export type PickedSheet = { file: string; sheet: Sheet };
+
+/** The reference prefix for a sheet: its own name, unless two files share one. */
+export function sheetLabels(picked: PickedSheet[]): string[] {
+  const counts = new Map<string, number>();
+  for (const p of picked) counts.set(p.sheet.name, (counts.get(p.sheet.name) ?? 0) + 1);
+  return picked.map((p) =>
+    (counts.get(p.sheet.name) ?? 0) > 1 ? `${baseName(p.file)} ${p.sheet.name}` : p.sheet.name,
+  );
+}
+
 /**
  * Turns the chosen sheets into compact text with a cell reference on every
  * value, so each step in the map can point back to the row it came from.
  * Empty rows and cells are dropped.
  */
 export function sheetsToText(
-  sheets: Sheet[],
+  picked: PickedSheet[],
   maxChars = 120_000,
-): { text: string; truncated: boolean } {
+): { text: string; truncated: boolean; rows: number } {
+  const labels = sheetLabels(picked);
   const lines: string[] = [];
   let size = 0;
-  for (const sheet of sheets) {
-    const head = `### Sheet: ${sheet.name}`;
+  let rows = 0;
+  for (const [i, { file, sheet }] of picked.entries()) {
+    const head = `### Sheet: ${labels[i]} (from ${file})`;
     lines.push(head);
     size += head.length + 1;
     for (const [r, row] of sheet.rows.entries()) {
@@ -233,10 +310,27 @@ export function sheetsToText(
         .filter(Boolean);
       if (!cells.length) continue;
       const line = cells.join(" | ");
-      if (size + line.length + 1 > maxChars) return { text: lines.join("\n"), truncated: true };
+      if (size + line.length + 1 > maxChars)
+        return { text: lines.join("\n"), truncated: true, rows };
       lines.push(line);
       size += line.length + 1;
+      rows++;
     }
   }
-  return { text: lines.join("\n"), truncated: false };
+  return { text: lines.join("\n"), truncated: false, rows };
+}
+
+/** Looks up "Sheet!C14" in the files the user dropped, so a step can quote its source. */
+export function makeCellLookup(picked: PickedSheet[]): (ref: string) => string | null {
+  const labels = sheetLabels(picked);
+  const byLabel = new Map(labels.map((l, i) => [l.toLowerCase(), picked[i]!.sheet]));
+  return (ref) => {
+    const m = ref.match(/^(.*)!([A-Z]+)(\d+)$/);
+    if (!m) return null;
+    const sheet = byLabel.get(m[1]!.trim().toLowerCase());
+    if (!sheet) return null;
+    let col = 0;
+    for (const ch of m[2]!) col = col * 26 + (ch.charCodeAt(0) - 64);
+    return sheet.rows[Number(m[3]) - 1]?.[col - 1] || null;
+  };
 }

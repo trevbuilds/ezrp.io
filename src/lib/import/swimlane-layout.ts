@@ -1,30 +1,35 @@
-import type { Process, Step } from "./process-map";
+import { numberSteps, type Lane, type ProcessMap, type Step } from "./process-map";
 
 /**
- * Lays a process out as a left-to-right swimlane: one horizontal lane per
- * role, team or system, steps placed in columns by their order in the flow.
- * A step sits one column after the latest step that feeds it; two steps never
- * share a cell. Flows that point backwards (rework loops) are routed under
- * their lanes so they stay readable. Pure data, so it can be tested and
- * exported without a browser.
+ * Lays a process out the way Trev's client maps in Miro do: one vertical lane
+ * per actor, the flow running top to bottom, one step per row. Every step sits
+ * in its own row, so nothing overlaps, and connectors travel along the empty
+ * channels between rows and down the edges of lanes, so they never cut
+ * through a step.
+ *
+ * Pure data, so it can be tested and exported without a browser.
  */
 
-export const LAYOUT = {
-  laneHeader: 150,
-  laneHeight: 120,
-  trackHeight: 96,
-  colWidth: 200,
-  nodeWidth: 156,
-  nodeHeight: 64,
-  padTop: 16,
-  padRight: 40,
+export const L = {
+  laneW: 252,
+  laneGap: 10,
+  boxW: 188,
+  boxH: 64,
+  diaW: 184,
+  diaH: 92,
+  headH: 62,
+  rowH: 112,
+  pad: 36,
+  gutter: 14,
 } as const;
 
+export type Point = [number, number];
 export type PlacedStep = Step & {
+  num: string;
   col: number;
   row: number;
-  x: number;
-  y: number;
+  cx: number;
+  cy: number;
   w: number;
   h: number;
 };
@@ -32,170 +37,248 @@ export type PlacedFlow = {
   from: string;
   to: string;
   label: string;
-  path: string;
-  labelX: number;
-  labelY: number;
-  anchor: "start" | "end";
+  points: Point[];
+  labelAt: Point | null;
+  labelAlign: "middle" | "start";
   back: boolean;
+  toGap: boolean;
 };
-export type SwimlaneLayout = {
+export type Layout = {
   width: number;
   height: number;
-  lanes: { id: string; name: string; kind: string; y: number; h: number }[];
+  lanes: (Lane & { x: number })[];
   steps: PlacedStep[];
   flows: PlacedFlow[];
 };
 
-export function layoutProcess(process: Process): SwimlaneLayout {
-  const { laneHeader, laneHeight, trackHeight, colWidth, nodeWidth, nodeHeight, padTop, padRight } =
-    LAYOUT;
-  const laneRow = new Map(process.lanes.map((l, i) => [l.id, i]));
-  const order = new Map(process.steps.map((s, i) => [s.id, i]));
+const laneX = (c: number) => c * (L.laneW + L.laneGap);
+const colX = (c: number) => laneX(c) + L.laneW / 2;
+const rowY = (r: number) => L.headH + L.pad + L.boxH / 2 + r * L.rowH;
 
-  // Forward edges only: drop any edge that closes a cycle (found by DFS in the
-  // order the notes list the steps), so a rework loop doesn't push the layout.
+/** Flow order: steps sorted so every step comes after the steps that feed it (loops ignored). */
+export function flowOrder(
+  steps: Step[],
+  flows: ProcessMap["flows"],
+): { order: Step[]; back: Set<string> } {
+  const index = new Map(steps.map((s, i) => [s.id, i]));
   const out = new Map<string, string[]>();
-  for (const f of process.flows) out.set(f.from, [...(out.get(f.from) ?? []), f.to]);
+  for (const f of flows) out.set(f.from, [...(out.get(f.from) ?? []), f.to]);
+
+  // Edges that close a loop, found walking from the start in the notes' order.
   const back = new Set<string>();
   const state = new Map<string, 1 | 2>();
   const visit = (id: string) => {
     state.set(id, 1);
     for (const to of out.get(id) ?? []) {
-      if (state.get(to) === 1) back.add(`${id}->${to}`);
+      if (state.get(to) === 1) back.add(`${id}>${to}`);
       else if (!state.has(to)) visit(to);
     }
     state.set(id, 2);
   };
-  const starts = process.steps.filter((s) => s.kind === "start");
-  for (const s of [...starts, ...process.steps]) if (!state.has(s.id)) visit(s.id);
-
-  const preds = new Map<string, string[]>();
-  const indeg = new Map(process.steps.map((s) => [s.id, 0]));
-  for (const f of process.flows) {
-    if (back.has(`${f.from}->${f.to}`)) continue;
-    preds.set(f.to, [...(preds.get(f.to) ?? []), f.from]);
-    indeg.set(f.to, (indeg.get(f.to) ?? 0) + 1);
+  for (const s of [...steps.filter((s) => s.kind === "start"), ...steps]) {
+    if (!state.has(s.id)) visit(s.id);
   }
 
-  // Kahn's order, ties broken by the order in the notes.
-  const ready = process.steps.filter((s) => indeg.get(s.id) === 0).map((s) => s.id);
-  const topo: string[] = [];
+  const indeg = new Map(steps.map((s) => [s.id, 0]));
+  for (const f of flows) {
+    if (!back.has(`${f.from}>${f.to}`)) indeg.set(f.to, (indeg.get(f.to) ?? 0) + 1);
+  }
+  const ready = steps.filter((s) => indeg.get(s.id) === 0).map((s) => s.id);
+  const order: string[] = [];
   while (ready.length) {
-    ready.sort((a, b) => order.get(a)! - order.get(b)!);
+    ready.sort((a, b) => index.get(a)! - index.get(b)!);
     const id = ready.shift()!;
-    topo.push(id);
-    for (const f of process.flows) {
-      if (f.from !== id || back.has(`${f.from}->${f.to}`)) continue;
-      indeg.set(f.to, indeg.get(f.to)! - 1);
-      if (indeg.get(f.to) === 0) ready.push(f.to);
+    order.push(id);
+    for (const to of out.get(id) ?? []) {
+      if (back.has(`${id}>${to}`)) continue;
+      indeg.set(to, indeg.get(to)! - 1);
+      if (indeg.get(to) === 0) ready.push(to);
     }
   }
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  return { order: order.map((id) => byId.get(id)!), back };
+}
 
-  // Column = one after the latest step feeding it. Parallel branches that land
-  // in the same lane and column stack on extra tracks inside the lane, rather
-  // than being pushed right, which would read as a sequence that isn't there.
-  const byId = new Map(process.steps.map((s) => [s.id, s]));
-  const col = new Map<string, number>();
-  const track = new Map<string, number>();
-  const taken = new Set<string>();
-  const tracks = new Map<number, number>();
-  for (const id of topo) {
-    const step = byId.get(id)!;
-    const row = laneRow.get(step.lane) ?? 0;
-    const c = Math.max(-1, ...(preds.get(id) ?? []).map((p) => col.get(p) ?? -1)) + 1;
-    let t = 0;
-    while (taken.has(`${row}:${c}:${t}`)) t++;
-    taken.add(`${row}:${c}:${t}`);
-    col.set(id, c);
-    track.set(id, t);
-    tracks.set(row, Math.max(tracks.get(row) ?? 1, t + 1));
-  }
+export function layoutMap(lanes: Lane[], steps: Step[], flows: ProcessMap["flows"]): Layout {
+  const col = new Map(lanes.map((l, i) => [l.id, i]));
+  const { order } = flowOrder(steps, flows);
+  const nums = numberSteps(order);
 
-  const laneTop: number[] = [];
-  const laneH: number[] = [];
-  let y = padTop;
-  process.lanes.forEach((_, i) => {
-    laneTop[i] = y;
-    laneH[i] = laneHeight + ((tracks.get(i) ?? 1) - 1) * trackHeight;
-    y += laneH[i]!;
-  });
-
-  const steps: PlacedStep[] = topo.map((id) => {
-    const s = byId.get(id)!;
-    const row = laneRow.get(s.lane) ?? 0;
-    const c = col.get(id)!;
-    const w =
-      s.kind === "decision"
-        ? nodeWidth - 16
-        : s.kind === "start" || s.kind === "end"
-          ? nodeWidth - 40
-          : nodeWidth;
-    const h = s.kind === "decision" ? nodeHeight + 16 : nodeHeight;
-    const cx = laneHeader + c * colWidth + colWidth / 2;
-    const cy = laneTop[row]! + laneHeight / 2 + track.get(id)! * trackHeight;
-    return { ...s, col: c, row, x: cx - w / 2, y: cy - h / 2, w, h };
-  });
-  const placed = new Map(steps.map((s) => [s.id, s]));
-
-  const flows: PlacedFlow[] = process.flows.map((f) => {
-    const a = placed.get(f.from)!;
-    const b = placed.get(f.to)!;
-    const isBack = b.col <= a.col && !(b.col === a.col && (b.row !== a.row || b.y !== a.y));
-    if (isBack) {
-      // Down out of the source, along the bottom of its lane, up into the target.
-      const sx = a.x + a.w / 2;
-      const tx = b.x + b.w / 2;
-      const lower = Math.max(a.row, b.row);
-      const yBase = laneTop[lower]! + laneH[lower]! - 10;
-      const path = `M ${sx} ${a.y + a.h} V ${yBase} H ${tx} V ${b.y + b.h}`;
-      return { ...f, path, labelX: (sx + tx) / 2, labelY: yBase - 4, anchor: "start", back: true };
-    }
-    if (a.col === b.col) {
-      // Same column, different lanes: straight up or down.
-      const x = a.x + a.w / 2;
-      const down = b.y > a.y;
-      const y1 = down ? a.y + a.h : a.y;
-      const y2 = down ? b.y : b.y + b.h;
-      return {
-        ...f,
-        path: `M ${x} ${y1} V ${y2}`,
-        labelX: x + 6,
-        labelY: (y1 + y2) / 2,
-        anchor: "start",
-        back: false,
-      };
-    }
-    const sx = a.x + a.w;
-    const sy = a.y + a.h / 2;
-    const tx = b.x;
-    const ty = b.y + b.h / 2;
-    if (sy === ty)
-      return {
-        ...f,
-        path: `M ${sx} ${sy} H ${tx}`,
-        labelX: (sx + tx) / 2,
-        labelY: sy - 6,
-        anchor: "start",
-        back: false,
-      };
-    const mx = sx + (LAYOUT.colWidth - LAYOUT.nodeWidth) / 2;
+  const placed: PlacedStep[] = order.map((s, row) => {
+    const c = col.get(s.lane) ?? 0;
+    const dec = s.kind === "decision";
     return {
-      ...f,
-      path: `M ${sx} ${sy} H ${mx} V ${ty} H ${tx}`,
-      labelX: mx - 4,
-      labelY: ty - 4,
-      anchor: "end",
-      back: false,
+      ...s,
+      num: nums.get(s.id)!,
+      col: c,
+      row,
+      cx: colX(c),
+      cy: rowY(row),
+      w: dec ? L.diaW : L.boxW,
+      h: dec ? L.diaH : L.boxH,
+    };
+  });
+  const at = new Map(placed.map((p) => [p.id, p]));
+  const occupied = new Set(placed.map((p) => `${p.col}:${p.row}`));
+  const clearBetween = (c: number, r1: number, r2: number) => {
+    for (let r = Math.min(r1, r2) + 1; r < Math.max(r1, r2); r++) {
+      if (occupied.has(`${c}:${r}`)) return false;
+    }
+    return true;
+  };
+
+  // Lane-edge channels get a small offset per use so parallel wires don't merge.
+  const channelUse = new Map<string, number>();
+  const channel = (c: number, side: "left" | "right") => {
+    const key = `${c}${side}`;
+    const n = channelUse.get(key) ?? 0;
+    channelUse.set(key, n + 1);
+    const off = Math.min(n, 3) * 6;
+    return side === "left" ? laneX(c) + L.gutter + off : laneX(c) + L.laneW - L.gutter - off;
+  };
+  const sideX = (p: PlacedStep, dir: 1 | -1) => p.cx + (dir * p.w) / 2;
+  const top = (p: PlacedStep) => p.cy - p.h / 2;
+  const bottom = (p: PlacedStep) => p.cy + p.h / 2;
+  const gapAbove = (r: number) => rowY(r) - L.rowH / 2;
+  const gapBelow = (r: number) => rowY(r) + L.rowH / 2;
+
+  // A step with several exits: only the first that can go straight down takes the bottom.
+  const usedBottom = new Set<string>();
+  // Two exits out of the same side would draw on top of each other.
+  const usedSide = new Set<string>();
+
+  const placedFlows: PlacedFlow[] = flows.map((f) => {
+    const a = at.get(f.from)!;
+    const b = at.get(f.to)!;
+    const isBack = b.row < a.row;
+    let points: Point[];
+    let labelAt: Point;
+    let labelAlign: "middle" | "start" = "middle";
+
+    if (isBack) {
+      // Out of the left side, up the lane's left channel, into the target.
+      const gx = channel(a.col, "left");
+      if (a.col === b.col) {
+        points = [
+          [sideX(a, -1), a.cy],
+          [gx, a.cy],
+          [gx, b.cy],
+          [sideX(b, -1), b.cy],
+        ];
+        labelAt = [gx + 6, (a.cy + b.cy) / 2];
+      } else {
+        const y = gapBelow(b.row);
+        points = [
+          [sideX(a, -1), a.cy],
+          [gx, a.cy],
+          [gx, y],
+          [b.cx, y],
+          [b.cx, bottom(b)],
+        ];
+        labelAt = [gx + 6, (a.cy + y) / 2];
+      }
+      labelAlign = "start";
+    } else if (a.col === b.col && clearBetween(a.col, a.row, b.row) && !usedBottom.has(a.id)) {
+      usedBottom.add(a.id);
+      points = [
+        [a.cx, bottom(a)],
+        [b.cx, top(b)],
+      ];
+      labelAt = [a.cx + 8, (bottom(a) + top(b)) / 2];
+      labelAlign = "start";
+    } else if (a.col === b.col) {
+      const gx = channel(a.col, "right");
+      points = [
+        [sideX(a, 1), a.cy],
+        [gx, a.cy],
+        [gx, b.cy],
+        [sideX(b, 1), b.cy],
+      ];
+      labelAt = [gx - 30, (a.cy + b.cy) / 2];
+    } else {
+      const dir: 1 | -1 = b.col > a.col ? 1 : -1;
+      const sideKey = `${a.id}:${dir}`;
+      if (usedSide.has(sideKey) && !usedBottom.has(a.id) && clearBetween(b.col, a.row, b.row)) {
+        // The side is taken: leave from the bottom, across the gap below, then down.
+        usedBottom.add(a.id);
+        const y = gapBelow(a.row);
+        points = [
+          [a.cx, bottom(a)],
+          [a.cx, y],
+          [b.cx, y],
+          [b.cx, top(b)],
+        ];
+        // Near the source, so it can't sit on a wire crossing further along.
+        labelAt = [a.cx + 10 * dir, y - 7];
+        labelAlign = "start";
+      } else if (!usedSide.has(sideKey) && clearBetween(b.col, a.row, b.row)) {
+        usedSide.add(sideKey);
+        // Across on the source's row, then down into the target.
+        points = [
+          [sideX(a, dir), a.cy],
+          [b.cx, a.cy],
+          [b.cx, top(b)],
+        ];
+        labelAt = [(sideX(a, dir) + b.cx) / 2, a.cy - 7];
+      } else {
+        // Down the source lane's channel, across the gap above the target, then in.
+        const gx = channel(a.col, dir === 1 ? "right" : "left");
+        const y = gapAbove(b.row);
+        points = [
+          [sideX(a, dir), a.cy],
+          [gx, a.cy],
+          [gx, y],
+          [b.cx, y],
+          [b.cx, top(b)],
+        ];
+        labelAt = [(gx + b.cx) / 2, y - 7];
+      }
+    }
+    return {
+      from: f.from,
+      to: f.to,
+      label: f.label,
+      points,
+      labelAt: f.label ? labelAt : null,
+      labelAlign,
+      back: isBack,
+      toGap: b.kind === "gap",
     };
   });
 
-  const cols = Math.max(1, ...steps.map((s) => s.col + 1));
-  const lanes = process.lanes.map((l, i) => ({ ...l, y: laneTop[i]!, h: laneH[i]! }));
+  const width = Math.max(1, lanes.length) * (L.laneW + L.laneGap) - L.laneGap;
+  const height = rowY(Math.max(0, placed.length - 1)) + L.boxH / 2 + L.pad + 10;
   return {
-    width: laneHeader + cols * colWidth + padRight,
-    height: y + padTop,
-    lanes,
-    steps,
-    flows,
+    width,
+    height,
+    lanes: lanes.map((l, i) => ({ ...l, x: laneX(i) })),
+    steps: placed,
+    flows: placedFlows,
   };
+}
+
+/** Rounded-corner path through orthogonal points. */
+export function roundedPath(pts: Point[], r = 9): string {
+  const f = (n: number) => n.toFixed(1);
+  const out = [`M${f(pts[0]![0])} ${f(pts[0]![1])}`];
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1]!;
+    const q = pts[i]!;
+    const n = pts[i + 1];
+    if (!n) {
+      out.push(`L${f(q[0])} ${f(q[1])}`);
+      continue;
+    }
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    const len = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+    const ex = n[0] - q[0];
+    const ey = n[1] - q[1];
+    const len2 = Math.max(Math.abs(ex), Math.abs(ey)) || 1;
+    const rr = Math.min(r, len / 2, len2 / 2);
+    out.push(
+      `L${f(q[0] - (dx / len) * rr)} ${f(q[1] - (dy / len) * rr)} Q${f(q[0])} ${f(q[1])} ${f(q[0] + (ex / len2) * rr)} ${f(q[1] + (ey / len2) * rr)}`,
+    );
+  }
+  return out.join(" ");
 }

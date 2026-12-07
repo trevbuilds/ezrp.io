@@ -1,52 +1,132 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { normaliseMap, ProcessMapSchema, processMapJsonSchema } from "@/lib/import/process-map";
+import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
- * Turns the text of a client's spreadsheet into a current-state process map
- * with Claude. Nothing is stored: the request carries the cell text, the
- * response carries the map, and both are gone when the request ends.
+ * Reads the text of a client's notes and returns either
+ *
+ * - mode "outline": which processes the notes cover (fast, low effort), or
+ * - mode "map": one current-state map for one process.
+ *
+ * Nothing is stored: the request carries the cell text and the answers to the
+ * intake questions; the response carries the JSON as it is written.
  *
  * Calls the Messages API over HTTP rather than through the SDK so the
  * dependency set (and bun.lock, which Lovable manages) stays untouched.
- * Needs ANTHROPIC_API_KEY in the project's secrets.
+ * Needs ANTHROPIC_API_KEY in the project's secrets. User-facing messages never
+ * name the model provider.
  *
- * The response is newline-delimited JSON: progress lines while the model
- * works (so long runs don't look dead or hit an idle timeout), then one
- * result or error line.
+ * The response is newline-delimited JSON:
+ *   {type:"delta", text}      raw JSON text as it streams (the client parses it partially)
+ *   {type:"thinking"}         heartbeat while the model is reasoning
+ *   {type:"done", stopReason} the end
+ *   {type:"error", message}
  */
 
 const MODEL = "claude-sonnet-5-5";
 
+const Context = z
+  .object({
+    role: z.string().max(200).optional(),
+    organisation: z.string().max(200).optional(),
+    industry: z.string().max(200).optional(),
+    size: z.string().max(200).optional(),
+    vendor: z.string().max(200).optional(),
+    golive: z.string().max(200).optional(),
+    more: z.record(z.string(), z.string().max(2000)).optional(),
+  })
+  .partial();
+
 const Body = z.object({
-  fileName: z.string().max(300),
+  mode: z.enum(["outline", "map"]),
+  files: z.array(z.string().max(300)).max(20),
   text: z.string().min(1).max(160_000),
-  focus: z.string().max(2000).optional(),
+  context: Context.optional(),
+  process: z
+    .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
+    .optional(),
 });
 
-const SYSTEM = `You turn a client's own working notes into current-state process maps for an ERP programme.
+const SYSTEM = `You turn an organisation's own working notes into current-state process maps for an ERP programme.
 
-The input is the text of one or more spreadsheet sheets. Every value carries its cell reference (for example "B12: Invoices arrive by email"), under a "### Sheet: <name>" heading. The notes are usually stakeholder interviews, workshop notes or a process inventory, written by a finance or operations lead, and they are rarely tidy.
+The input is the text of one or more spreadsheets or documents. Every value carries its cell reference (for example "B12: Invoices arrive by email"), under a "### Sheet: <label> (from <file>)" heading. The notes are usually stakeholder interviews, workshop notes or a process inventory written by a finance or operations lead, and they are rarely tidy.
 
-Produce a map of how the work happens TODAY, not how it should happen.
+You describe how the work happens TODAY, not how it should happen.
 
-Rules:
-- Use only what the notes say. Never invent steps, roles, systems, volumes or timings. When the order of two steps or who does a step is unclear, make the most reasonable reading and add an open question that names the doubt.
-- Group the work into processes a practitioner would recognise (for example "Procure to pay: supplier invoice processing", "Record to report: month-end close"). One process per distinct flow; don't split a flow into tiny processes or merge unrelated ones.
-- Lanes are who or what does the work: a role ("AP officer"), a team ("Finance shared services"), a system acting on its own ("Bank portal"), or an external party ("Supplier"). Use the client's own names. Give lanes short ids unique within the process.
-- Steps: one verb-led action each, at most 8 words ("Match invoice to purchase order"). Use kind "start" for the trigger, "end" for the outcome, "decision" for a yes/no or branch (phrase it as a question), "wait" for a hand-off or delay the notes call out, otherwise "task". Put the system used in "system" (empty string if none is named), and any detail worth keeping in "note" (empty string if none). Give steps short ids unique within the process.
-- sources: the cell references the step or pain point came from, written as "<sheet name>!<cell>", for example "Interviews!C14". Every step that comes from the notes needs at least one.
-- Flows connect steps in order. Label decision branches ("Yes", "No", "Over $10k") and leave other labels as empty strings. Include rework loops the notes describe.
-- Pain points: problems, workarounds, manual effort, delays, errors, risks or complaints the notes record. Link each to the step it affects (stepId, or empty string if it is about the process as a whole) and rate severity from the notes' own language.
-- openQuestions: what a consultant would need to ask the client to finish the map.
-- title: a short name for the whole map. summary: two or three plain sentences on what the notes cover and the biggest issues.
-- Australian English (organise, minimise, cheque).`;
+Ground rules:
+- Use only what the notes say. Never invent steps, roles, systems, volumes or timings.
+- Where the notes leave a hole (who approves, what happens on a mismatch, where a record goes), do not guess: record it as a gap.
+- Cite sources as "<sheet label>!<cell>", for example "Interviews!C14", using the label exactly as it appears in the heading.
+- Use the organisation's own names for roles, teams and systems.
+- Australian English (organise, minimise, cheque). Plain words, no jargon the notes don't use.`;
+
+const OUTLINE_TASK = `List the distinct end-to-end processes these notes describe, the way a practitioner would name them (for example "Supplier invoice without a PO", "Month-end close").
+
+- id: short kebab-case id.
+- name: at most 7 words.
+- valueStream: the value stream it sits in (Procure to pay, Order to cash, Record to report, Hire to retire, Plan to perform, Asset lifecycle, or another the notes make obvious).
+- covers: one sentence on what the notes say about it.
+- evidence: where it comes from, for example "Interviews rows 4–31, AP notes rows 2–18".
+- enough: true when there is enough to draw a map with at least five steps, false when it is only mentioned in passing.
+- title: a short name for the whole set of notes.
+
+Order the processes by how much the notes say about them, most first. Usually between 1 and 8.`;
+
+const MAP_TASK = (p: {
+  id: string;
+  name: string;
+  covers: string;
+}) => `Draw the current-state map for one process: "${p.name}" (id "${p.id}"). What the notes say about it: ${p.covers}
+
+The map is read top to bottom in vertical swimlanes, one lane per actor.
+
+Lanes:
+- One per role, team, system acting on its own, or external party. name: the organisation's own name. sub: a few words on who that is ("3 FTE, shared services"), or an empty string. kind: role, team, system or external. Short ids unique within the map. Usually 3 to 6 lanes.
+
+Steps, in the order they happen:
+- title: verb-led, at most 6 words, no numbering ("Match invoice to purchase order").
+- detail: one line, at most 8 words, the most useful fact from the notes ("Manual, in a spreadsheet, about 40 a day"). Empty string if there is nothing more.
+- kind: "start" for the trigger, "end" for the outcome, "decision" for a branch (title phrased as a question), "wait" for a hand-off or delay the notes call out, "gap" for something the notes leave open (title says what is unknown, detail says "Gap: still open"), otherwise "task".
+- doneBy: "person" when someone does it by hand, "system" when a system does it, "" when unclear.
+- tag: the system or tool used ("Excel", "TechOne", "Email"), or "".
+- pain: when the notes record a problem, workaround, delay, error or complaint at this step, one sentence on it; otherwise "". severity from the notes' own language, or "" when there is no pain.
+- sources: the cells the step came from. Every step except gaps needs at least one; gaps cite the cells that raise the question.
+- Short ids unique within the map.
+
+Flows connect steps in order. Label decision branches ("Yes", "No", "Over $10k") and leave other labels as "". Include the rework loops the notes describe. Every step except start has at least one flow in; every step except end has at least one out.
+
+Around the diagram:
+- whatThisIs: two sentences on what the map shows.
+- howItDiffers: one or two sentences on what makes this organisation's version unusual, from the notes, or "" if nothing stands out.
+- howItWorksToday: a short walk-through, one entry per main step (stepId and one or two sentences).
+- whereItGoesWrong: the three to five biggest problems, each a short title and one or two sentences.
+- changeImpact: one or two sentences on what a new ERP would change for the people in this process.
+- whoIsInvolved: one entry per lane: role, where they sit, what they do here.
+- systems and records: the systems used and the records that move (invoice, PO, journal).
+- notCovered: what is out of scope or not in the notes.
+- openQuestions: what someone would need to ask to finish the map, one question each.`;
 
 type Line =
-  | { type: "progress"; chars: number }
-  | { type: "result"; map: unknown; usage: unknown; truncatedInput?: boolean }
+  | { type: "delta"; text: string }
+  | { type: "thinking" }
+  | { type: "done"; stopReason: string | null; usage: unknown }
   | { type: "error"; message: string };
+
+function describeContext(c: z.infer<typeof Context> | undefined, files: string[]): string {
+  const lines: string[] = [];
+  if (files.length) lines.push(`Files: ${files.join(", ")}`);
+  if (!c) return lines.join("\n");
+  const add = (label: string, v?: string) => v?.trim() && lines.push(`${label}: ${v.trim()}`);
+  add("Person uploading", c.role);
+  add("Organisation", c.organisation);
+  add("Industry", c.industry);
+  add("Size", c.size);
+  add("ERP vendor chosen", c.vendor);
+  add("Planned go-live", c.golive);
+  for (const [k, v] of Object.entries(c.more ?? {})) add(k, v);
+  return lines.join("\n");
+}
 
 export const Route = createFileRoute("/api/import-map")({
   server: {
@@ -57,7 +137,7 @@ export const Route = createFileRoute("/api/import-map")({
           return Response.json(
             {
               message:
-                "The importer isn't switched on yet: ANTHROPIC_API_KEY is missing from the project's secrets.",
+                "Mapping isn't switched on yet: the AI key is missing from the site's settings.",
             },
             { status: 503 },
           );
@@ -65,20 +145,26 @@ export const Route = createFileRoute("/api/import-map")({
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) {
           return Response.json(
-            { message: "That request didn't include any sheet text." },
+            { message: "That request didn't include any notes." },
             { status: 400 },
           );
         }
-        const { fileName, text, focus } = parsed.data;
+        const { mode, files, text, context, process: proc } = parsed.data;
+        if (mode === "map" && !proc) {
+          return Response.json({ message: "Pick a process to map." }, { status: 400 });
+        }
 
-        const prompt = [
-          `File: ${fileName}`,
-          focus?.trim() ? `What the user wants from it: ${focus.trim()}` : "",
-          "",
-          text,
-        ]
-          .filter((l) => l !== "")
-          .join("\n");
+        const about = describeContext(context, files);
+        // The notes block is identical across the outline call and every map
+        // call, so it is cached once and reused.
+        const content = [
+          {
+            type: "text",
+            text: `${about ? `${about}\n\n` : ""}<notes>\n${text}\n</notes>`,
+            cache_control: { type: "ephemeral" },
+          },
+          { type: "text", text: mode === "outline" ? OUTLINE_TASK : MAP_TASK(proc!) },
+        ];
 
         const upstream = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
@@ -89,13 +175,16 @@ export const Route = createFileRoute("/api/import-map")({
           },
           body: JSON.stringify({
             model: MODEL,
-            max_tokens: 32000,
+            max_tokens: mode === "outline" ? 4000 : 24000,
             stream: true,
             system: SYSTEM,
-            messages: [{ role: "user", content: prompt }],
+            messages: [{ role: "user", content }],
             output_config: {
-              effort: "medium",
-              format: { type: "json_schema", schema: processMapJsonSchema },
+              effort: mode === "outline" ? "low" : "medium",
+              format: {
+                type: "json_schema",
+                schema: mode === "outline" ? outlineJsonSchema : mapJsonSchema,
+              },
             },
           }),
         });
@@ -105,10 +194,10 @@ export const Route = createFileRoute("/api/import-map")({
           console.error("import-map upstream error", upstream.status, detail.slice(0, 500));
           const message =
             upstream.status === 401
-              ? "The Claude API key was rejected. Check ANTHROPIC_API_KEY."
+              ? "The AI key was rejected. Check the site's settings."
               : upstream.status === 429 || upstream.status === 529
-                ? "Claude is busy right now. Try again in a minute."
-                : `Claude couldn't read this one (error ${upstream.status}).`;
+                ? "Our AI is busy right now. Try again in a minute."
+                : `We couldn't read this one (error ${upstream.status}).`;
           return Response.json({ message }, { status: 502 });
         }
 
@@ -117,10 +206,18 @@ export const Route = createFileRoute("/api/import-map")({
           async start(controller) {
             const send = (line: Line) =>
               controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
-            let json = "";
+            let pending = "";
+            let lastFlush = 0;
+            let lastBeat = 0;
             let stopReason: string | null = null;
             let usage: unknown = null;
-            let lastProgress = 0;
+            const flush = (force = false) => {
+              if (pending && (force || Date.now() - lastFlush > 120)) {
+                send({ type: "delta", text: pending });
+                pending = "";
+                lastFlush = Date.now();
+              }
+            };
             try {
               const reader = upstream.body!.pipeThrough(new TextDecoderStream()).getReader();
               let buffer = "";
@@ -145,33 +242,30 @@ export const Route = createFileRoute("/api/import-map")({
                     error?: { message?: string };
                   };
                   if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
-                    json += e.delta.text ?? "";
+                    pending += e.delta.text ?? "";
                   } else if (e.type === "message_delta") {
                     stopReason = e.delta?.stop_reason ?? stopReason;
                     usage = e.usage ?? usage;
                   } else if (e.type === "error") {
-                    throw new Error(e.error?.message ?? "Claude stopped with an error.");
+                    throw new Error(e.error?.message ?? "The AI stopped with an error.");
+                  } else if (Date.now() - lastBeat > 1500) {
+                    lastBeat = Date.now();
+                    send({ type: "thinking" });
                   }
-                  // Thinking and text both count as signs of life.
-                  if (Date.now() - lastProgress > 2000) {
-                    lastProgress = Date.now();
-                    send({ type: "progress", chars: json.length });
-                  }
+                  flush();
                 }
               }
-
-              if (stopReason === "refusal") throw new Error("Claude declined to map this file.");
+              flush(true);
+              if (stopReason === "refusal") throw new Error("We couldn't map this file.");
               if (stopReason === "max_tokens") {
                 throw new Error(
-                  "The map came out too large in one go. Send fewer sheets or narrow the focus.",
+                  "This map came out too large. Try fewer files or a narrower process.",
                 );
               }
-              const result = ProcessMapSchema.safeParse(JSON.parse(json));
-              if (!result.success)
-                throw new Error("Claude's map didn't come back in the expected shape. Try again.");
-              send({ type: "result", map: normaliseMap(result.data), usage });
+              send({ type: "done", stopReason, usage });
             } catch (err) {
               console.error("import-map failed", err);
+              flush(true);
               send({
                 type: "error",
                 message: err instanceof Error ? err.message : "Something went wrong.",

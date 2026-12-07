@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as ImportRouteImport } from './routes/import'
+import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
@@ -41,6 +43,11 @@ const DisclaimerRoute = DisclaimerRouteImport.update({
   path: '/disclaimer',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FrameworkRoute = FrameworkRouteImport.update({
   id: '/framework',
   path: '/framework',
@@ -49,6 +56,11 @@ const FrameworkRoute = FrameworkRouteImport.update({
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -141,8 +153,10 @@ const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -164,8 +178,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -188,8 +204,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -213,8 +231,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/disclaimer'
+    | '/explore'
     | '/framework'
     | '/import'
+    | '/map'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -236,8 +256,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/disclaimer'
+    | '/explore'
     | '/framework'
     | '/import'
+    | '/map'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -259,8 +281,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/disclaimer'
+    | '/explore'
     | '/framework'
     | '/import'
+    | '/map'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -283,8 +307,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DisclaimerRoute: typeof DisclaimerRoute
+  ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
   ImportRoute: typeof ImportRoute
+  MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
   ScopeRoute: typeof ScopeRoute
   StartRoute: typeof StartRoute
@@ -320,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DisclaimerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/framework': {
       id: '/framework'
       path: '/framework'
@@ -332,6 +365,13 @@ declare module '@tanstack/react-router' {
       path: '/import'
       fullPath: '/import'
       preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -459,8 +499,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DisclaimerRoute: DisclaimerRoute,
+  ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
   ImportRoute: ImportRoute,
+  MapRoute: MapRoute,
   McpRoute: McpRoute,
   ScopeRoute: ScopeRoute,
   StartRoute: StartRoute,
