@@ -1,6 +1,6 @@
 import { forwardRef, useMemo } from "react";
 
-import type { Lane, ProcessMap, Step } from "@/lib/import/process-map";
+import type { Flow, Lane, Step } from "@/lib/import/process-map";
 import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlane-layout";
 
 /**
@@ -61,15 +61,17 @@ export function wrap(text: string, width: number, max: number): string[] {
 type Props = {
   lanes: Lane[];
   steps: Step[];
-  flows: ProcessMap["flows"];
+  flows: Flow[];
   /** Steps still being written: drawn as soft placeholders below the last real step. */
   pendingRows?: number;
   activeStep?: string | null;
+  /** While streaming: new boxes fade in and new arrows draw along their path. */
+  live?: boolean;
   onStep?: (step: PlacedStep, rect: { x: number; y: number; w: number; h: number }) => void;
 };
 
 export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
-  { lanes, steps, flows, pendingRows = 0, activeStep, onStep },
+  { lanes, steps, flows, pendingRows = 0, activeStep, onStep, live = false },
   ref,
 ) {
   const layout = useMemo(() => layoutMap(lanes, steps, flows), [lanes, steps, flows]);
@@ -152,30 +154,30 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
           strokeWidth={1.6}
           strokeDasharray={f.toGap ? "5 4" : undefined}
           markerEnd="url(#ezrp-arrow)"
+          {...(live && !f.toGap ? { pathLength: 1, className: "ezrp-draw" } : {})}
+          {...(live && f.toGap ? { className: "ezrp-fade" } : {})}
         />
       ))}
 
       {layout.steps.map((s) => (
-        <StepShape
-          key={s.id}
-          s={s}
-          active={activeStep === s.id}
-          onClick={
-            onStep
-              ? () => onStep(s, { x: s.cx - s.w / 2, y: s.cy - s.h / 2, w: s.w, h: s.h })
-              : undefined
-          }
-        />
+        <g key={s.id} className={live ? "ezrp-pop" : undefined}>
+          <StepShape
+            s={s}
+            active={activeStep === s.id}
+            onClick={
+              onStep
+                ? () => onStep(s, { x: s.cx - s.w / 2, y: s.cy - s.h / 2, w: s.w, h: s.h })
+                : undefined
+            }
+          />
+        </g>
       ))}
 
       {layout.flows.map((f) =>
         f.labelAt ? (
-          <FlowLabel
-            key={`l-${f.from}-${f.to}`}
-            text={f.label}
-            at={f.labelAt}
-            align={f.labelAlign}
-          />
+          <g key={`l-${f.from}-${f.to}`} className={live ? "ezrp-fade-late" : undefined}>
+            <FlowLabel text={f.label} at={f.labelAt} align={f.labelAlign} />
+          </g>
         ) : null,
       )}
 

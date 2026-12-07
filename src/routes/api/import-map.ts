@@ -71,7 +71,9 @@ const OUTLINE_TASK = `List the distinct end-to-end processes these notes describ
 - enough: true when there is enough to draw a map with at least five steps, false when it is only mentioned in passing.
 - title: a short name for the whole set of notes.
 
-Order the processes by how much the notes say about them, most first. Usually between 1 and 8.`;
+Order the processes by how much the notes say about them, most first. Usually between 1 and 8.
+
+- links: how the processes hand off to each other, as arrows between process ids, so a reader can see how they tie together end to end. label: what passes between them, in a few words ("Approved PO", "Invoice ready to pay"). Only hand-offs the notes support or that are plain from the process names; leave it empty if there are none.`;
 
 const MAP_TASK = (p: {
   id: string;
@@ -91,10 +93,9 @@ Steps, in the order they happen:
 - doneBy: "person" when someone does it by hand, "system" when a system does it, "" when unclear.
 - tag: the system or tool used ("Excel", "TechOne", "Email"), or "".
 - pain: when the notes record a problem, workaround, delay, error or complaint at this step, one sentence on it; otherwise "". severity from the notes' own language, or "" when there is no pain.
-- sources: the cells the step came from. Every step except gaps needs at least one; gaps cite the cells that raise the question.
+- sources (last): the cells the step came from. Every step except gaps needs at least one; gaps cite the cells that raise the question.
+- next: where the work goes after this step, as arrows to other step ids. Usually one; a decision has one per branch, labelled ("Yes", "No", "Over $10k"); other labels are "". Include the rework loops the notes describe (an arrow back to an earlier step). Arrows may point to steps you haven't written yet. Every step except end has at least one; every step except start is the target of at least one. End steps have an empty list.
 - Short ids unique within the map.
-
-Flows connect steps in order. Label decision branches ("Yes", "No", "Over $10k") and leave other labels as "". Include the rework loops the notes describe. Every step except start has at least one flow in; every step except end has at least one out.
 
 Around the diagram:
 - whatThisIs: two sentences on what the map shows.

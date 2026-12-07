@@ -109,6 +109,7 @@ export function CurrentStateMap({
             steps={steps}
             flows={flows}
             pendingRows={live ? 2 : 0}
+            live={!!live}
             activeStep={active?.step.id ?? null}
             onStep={(step, r) => setActive({ step, x: r.x + r.w + 12, y: r.y })}
           />
