@@ -1,137 +1,197 @@
 import { z } from "zod";
 
 /**
- * The shape Claude returns when it reads a client's spreadsheet: one or more
- * current-state processes, each as lanes (who or what does the work), steps,
- * and the flows between them. Every step and pain point carries the cell
- * references it came from, so a reviewer can check the map against the notes.
+ * What the model returns when it reads a client's notes. Two shapes:
+ *
+ * - The outline: which processes the notes cover, fast, so the person can pick
+ *   what to draw while the files are still being read.
+ * - One current-state map per process, modelled on the maps Trev draws by hand
+ *   for clients in Miro: vertical lanes per actor, numbered steps with a
+ *   one-line detail, who or what does each step, pain points, decisions and
+ *   gaps (what the notes don't say), plus the narrative around the diagram.
+ *
+ * Every step cites the cells it came from, so a reviewer can check it.
  */
 
-const LaneKind = z.enum(["role", "team", "system", "external"]);
-const StepKind = z.enum(["start", "task", "decision", "wait", "end"]);
-const Severity = z.enum(["high", "medium", "low"]);
+// ---------------------------------------------------------------- outline
 
-export const ProcessMapSchema = z.object({
+export const OutlineSchema = z.object({
   title: z.string(),
-  summary: z.string(),
   processes: z.array(
     z.object({
       id: z.string(),
       name: z.string(),
-      purpose: z.string(),
-      lanes: z.array(z.object({ id: z.string(), name: z.string(), kind: LaneKind })),
-      steps: z.array(
-        z.object({
-          id: z.string(),
-          lane: z.string(),
-          label: z.string(),
-          kind: StepKind,
-          system: z.string(),
-          note: z.string(),
-          sources: z.array(z.string()),
-        }),
-      ),
-      flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })),
+      valueStream: z.string(),
+      covers: z.string(),
+      evidence: z.string(),
+      enough: z.boolean(),
     }),
   ),
-  painPoints: z.array(
+});
+export type Outline = z.infer<typeof OutlineSchema>;
+export type OutlineProcess = Outline["processes"][number];
+
+// ---------------------------------------------------------------- one map
+
+const LaneKind = z.enum(["role", "team", "system", "external"]);
+const StepKind = z.enum(["start", "task", "decision", "wait", "end", "gap"]);
+const DoneBy = z.enum(["person", "system", ""]);
+const Severity = z.enum(["high", "medium", "low", ""]);
+
+export const MapSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  valueStream: z.string(),
+  whatThisIs: z.string(),
+  howItDiffers: z.string(),
+  lanes: z.array(z.object({ id: z.string(), name: z.string(), sub: z.string(), kind: LaneKind })),
+  steps: z.array(
     z.object({
-      text: z.string(),
-      processId: z.string(),
-      stepId: z.string(),
+      id: z.string(),
+      lane: z.string(),
+      kind: StepKind,
+      title: z.string(),
+      detail: z.string(),
+      doneBy: DoneBy,
+      tag: z.string(),
+      pain: z.string(),
       severity: Severity,
       sources: z.array(z.string()),
     }),
   ),
+  flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })),
+  howItWorksToday: z.array(z.object({ stepId: z.string(), text: z.string() })),
+  whereItGoesWrong: z.array(z.object({ title: z.string(), text: z.string() })),
+  changeImpact: z.string(),
+  whoIsInvolved: z.array(z.object({ role: z.string(), where: z.string(), does: z.string() })),
+  systems: z.array(z.string()),
+  records: z.array(z.string()),
+  notCovered: z.string(),
   openQuestions: z.array(z.string()),
 });
+export type ProcessMap = z.infer<typeof MapSchema>;
+export type Step = ProcessMap["steps"][number];
+export type Lane = ProcessMap["lanes"][number];
 
-export type ProcessMap = z.infer<typeof ProcessMapSchema>;
-export type Process = ProcessMap["processes"][number];
-export type Step = Process["steps"][number];
-export type Lane = Process["lanes"][number];
-export type PainPoint = ProcessMap["painPoints"][number];
+/** A map as it streams in: any field may be missing yet. */
+export type PartialMap = Partial<ProcessMap>;
+
+// ---------------------------------------------------------------- JSON Schema for the API
 
 const str = { type: "string" } as const;
 const strs = { type: "array", items: str } as const;
+const en = (values: readonly string[]) => ({ type: "string", enum: [...values] });
 const obj = (properties: Record<string, unknown>) => ({
   type: "object",
   properties,
   required: Object.keys(properties),
   additionalProperties: false,
 });
+const arr = (items: unknown) => ({ type: "array", items });
 
-/** The same shape as JSON Schema, for the API's structured output. */
-export const processMapJsonSchema = obj({
+export const outlineJsonSchema = obj({
   title: str,
-  summary: str,
-  processes: {
-    type: "array",
-    items: obj({
+  processes: arr(
+    obj({
       id: str,
       name: str,
-      purpose: str,
-      lanes: {
-        type: "array",
-        items: obj({ id: str, name: str, kind: { type: "string", enum: LaneKind.options } }),
-      },
-      steps: {
-        type: "array",
-        items: obj({
-          id: str,
-          lane: str,
-          label: str,
-          kind: { type: "string", enum: StepKind.options },
-          system: str,
-          note: str,
-          sources: strs,
-        }),
-      },
-      flows: { type: "array", items: obj({ from: str, to: str, label: str }) },
+      valueStream: str,
+      covers: str,
+      evidence: str,
+      enough: { type: "boolean" },
     }),
-  },
-  painPoints: {
-    type: "array",
-    items: obj({
-      text: str,
-      processId: str,
-      stepId: str,
-      severity: { type: "string", enum: Severity.options },
+  ),
+});
+
+// Field order matters: the map streams in this order, so the diagram (lanes,
+// steps, flows) arrives first and the narrative after it.
+export const mapJsonSchema = obj({
+  id: str,
+  name: str,
+  valueStream: str,
+  whatThisIs: str,
+  howItDiffers: str,
+  lanes: arr(obj({ id: str, name: str, sub: str, kind: en(LaneKind.options) })),
+  steps: arr(
+    obj({
+      id: str,
+      lane: str,
+      kind: en(StepKind.options),
+      title: str,
+      detail: str,
+      doneBy: en(DoneBy.options),
+      tag: str,
+      pain: str,
+      severity: en(Severity.options),
       sources: strs,
     }),
-  },
+  ),
+  flows: arr(obj({ from: str, to: str, label: str })),
+  howItWorksToday: arr(obj({ stepId: str, text: str })),
+  whereItGoesWrong: arr(obj({ title: str, text: str })),
+  changeImpact: str,
+  whoIsInvolved: arr(obj({ role: str, where: str, does: str })),
+  systems: strs,
+  records: strs,
+  notCovered: str,
   openQuestions: strs,
 });
 
+// ---------------------------------------------------------------- tidy-up
+
 /**
- * Repairs the small inconsistencies a generated map can carry, so the diagram
- * never breaks on them: steps in a lane that wasn't declared get that lane,
- * flows to missing steps are dropped, and empty lanes are removed.
+ * Makes a (possibly half-streamed) map safe to draw: keeps only complete
+ * steps, gives stray steps a lane, drops flows to steps that don't exist yet,
+ * and removes empty lanes.
  */
-export function normaliseMap(map: ProcessMap): ProcessMap {
-  const processes = map.processes
-    .map((p) => {
-      const lanes = [...p.lanes];
-      const laneIds = new Set(lanes.map((l) => l.id));
-      for (const s of p.steps) {
-        if (!laneIds.has(s.lane)) {
-          lanes.push({ id: s.lane || "unassigned", name: s.lane || "Unassigned", kind: "role" });
-          laneIds.add(s.lane || "unassigned");
-          if (!s.lane) s.lane = "unassigned";
-        }
-      }
-      const stepIds = new Set(p.steps.map((s) => s.id));
-      const seen = new Set<string>();
-      const flows = p.flows.filter((f) => {
-        const key = `${f.from}->${f.to}`;
-        if (!stepIds.has(f.from) || !stepIds.has(f.to) || f.from === f.to || seen.has(key))
-          return false;
-        seen.add(key);
-        return true;
-      });
-      const used = new Set(p.steps.map((s) => s.lane));
-      return { ...p, lanes: lanes.filter((l) => used.has(l.id)), flows };
-    })
-    .filter((p) => p.steps.length > 0);
-  return { ...map, processes };
+export function drawable(map: PartialMap): {
+  lanes: Lane[];
+  steps: Step[];
+  flows: ProcessMap["flows"];
+} {
+  const steps = (map.steps ?? []).filter(
+    (s): s is Step =>
+      // sources is the last field, so its presence means the step has streamed in whole.
+      !!s && typeof s.id === "string" && typeof s.lane === "string" && Array.isArray(s.sources),
+  );
+  const lanes = [...(map.lanes ?? [])].filter(
+    (l): l is Lane => !!l && typeof l.id === "string" && !!l.name,
+  );
+  const laneIds = new Set(lanes.map((l) => l.id));
+  for (const s of steps) {
+    if (!laneIds.has(s.lane)) {
+      lanes.push({ id: s.lane, name: s.lane || "Unassigned", sub: "", kind: "role" });
+      laneIds.add(s.lane);
+    }
+  }
+  const ids = new Set(steps.map((s) => s.id));
+  const seen = new Set<string>();
+  const flows = (map.flows ?? []).filter((f) => {
+    if (!f || !ids.has(f.from) || !ids.has(f.to) || f.from === f.to) return false;
+    const key = `${f.from}>${f.to}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const used = new Set(steps.map((s) => s.lane));
+  return { lanes: lanes.filter((l) => used.has(l.id)), steps, flows };
 }
+
+/** Step numbers as the reader sees them: 1, 2, 3 for steps and G1, G2 for gaps, in flow order. */
+export function numberSteps(order: Step[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let n = 0;
+  let g = 0;
+  for (const s of order) out.set(s.id, s.kind === "gap" ? `G${++g}` : String(++n));
+  return out;
+}
+
+export const counts = (map: PartialMap) => {
+  const steps = (map.steps ?? []).filter(Boolean);
+  return {
+    steps: steps.filter((s) => s.kind !== "gap").length,
+    pains: steps.filter((s) => s.pain).length,
+    gaps: steps.filter((s) => s.kind === "gap").length,
+    roles: (map.lanes ?? []).length,
+  };
+};

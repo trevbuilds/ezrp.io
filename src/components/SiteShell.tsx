@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, MessageSquarePlus, Moon, Sun } from "lucide-react";
+import { ChevronDown, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { deliverables } from "@/content/deliverables";
@@ -9,13 +9,12 @@ import { signOut, useAuth } from "@/lib/auth";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
 
-const nav = [
-  { to: "/", label: "Map" },
-  { to: "/start", label: "Start here" },
-  { to: "/guides", label: "Guides" },
-  { to: "/locales", label: "Locales" },
-  { to: "/framework", label: "Framework" },
-  { to: "/import", label: "Map your notes" },
+const library = [
+  { to: "/guides", label: "Field guides", note: "Every module and process" },
+  { to: "/explore", label: "The ERP map", note: "How it all connects" },
+  { to: "/locales", label: "Locales", note: "Australian obligations by state" },
+  { to: "/framework", label: "Framework", note: "The model behind the map" },
+  { to: "/start", label: "Start here", note: "Scope from your industry" },
 ] as const;
 
 const navLinkClass =
@@ -57,38 +56,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </span>
           </div>
           <nav className="flex flex-wrap items-center justify-end gap-1">
-            {nav.slice(0, 3).map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: item.to === "/" }}
-                className={navLinkClass}
-              >
-                {item.label}
-              </Link>
-            ))}
+            <Link to="/map" className={navLinkClass}>
+              Map
+            </Link>
             <ScopeLink />
             <BuildMenu />
-            {nav.slice(3).map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: item.to === "/" }}
-                className={navLinkClass}
-              >
-                {item.label}
-              </Link>
-            ))}
+            <LibraryMenu />
             <ThemeToggle />
-            <a
-              href={FEEDBACK_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-1 inline-flex items-center gap-1.5 rounded border border-border px-3 py-1.5 text-sm text-muted-foreground transition hover:border-primary hover:text-foreground"
-            >
-              <MessageSquarePlus className="size-3.5" />
-              <span className="hidden sm:inline">Feedback</span>
-            </a>
             <AccountMenu />
           </nav>
         </div>
@@ -311,8 +285,47 @@ function AccountMenu() {
   );
 }
 
+/** Reference material, out of the way of the Map → Scope → Plan path. */
+function LibraryMenu() {
+  const { open, setOpen, ref, pathname } = useDismissableMenu();
+  const here = library.some((item) => pathname.startsWith(item.to));
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`flex items-center gap-1 rounded px-3 py-1.5 text-sm transition hover:text-foreground ${
+          here ? "bg-muted text-foreground" : "text-muted-foreground"
+        }`}
+      >
+        Library
+        <ChevronDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-1 w-[min(17rem,calc(100vw-2.5rem))] rounded-lg border border-border bg-background p-1.5 shadow-lg"
+        >
+          {library.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              role="menuitem"
+              className="block rounded px-2.5 py-1.5 transition hover:bg-muted"
+            >
+              <span className="block text-sm text-foreground">{item.label}</span>
+              <span className="block text-xs text-muted-foreground">{item.note}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Build is a section rather than a page, so it gets a menu.
+ * The plan is a section rather than a page, so it gets a menu.
  */
 function BuildMenu() {
   const { open, setOpen, ref, pathname } = useDismissableMenu();
@@ -331,7 +344,7 @@ function BuildMenu() {
           onBuild ? "bg-muted text-foreground" : "text-muted-foreground"
         }`}
       >
-        Build
+        Plan
         <ChevronDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (

@@ -1,0 +1,207 @@
+import { parsePartialJson } from "./partial-json";
+import type { Outline, PartialMap } from "./process-map";
+import {
+  getSession,
+  pickedSheets,
+  setSession,
+  updateRun,
+  type Intake,
+  type MapRun,
+} from "./session";
+import { sheetsToText } from "./workbook";
+
+/**
+ * Drives the mapping calls from the browser: one quick outline, then one map
+ * per chosen process, three at a time, each streaming so the swimlane draws
+ * in step by step.
+ */
+
+type Req = {
+  mode: "outline" | "map";
+  files: string[];
+  text: string;
+  context: Intake;
+  process?: { id: string; name: string; covers: string };
+};
+
+/** Posts to the mapping endpoint and calls onText with the JSON so far, as it grows. */
+export async function streamJson(
+  req: Req,
+  onText: (text: string) => void,
+  onThinking?: () => void,
+): Promise<string> {
+  const res = await fetch("/api/import-map", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(body?.message ?? `Mapping failed (error ${res.status}).`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let cut: number;
+    while ((cut = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, cut).trim();
+      buffer = buffer.slice(cut + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line) as { type: string; text?: string; message?: string };
+      if (msg.type === "delta") {
+        text += msg.text ?? "";
+        onText(text);
+      } else if (msg.type === "thinking") onThinking?.();
+      else if (msg.type === "error") throw new Error(msg.message ?? "Something went wrong.");
+    }
+  }
+  return text;
+}
+
+function notes() {
+  const s = getSession();
+  const picked = pickedSheets(s);
+  const { text, truncated } = sheetsToText(picked);
+  return { s, text, truncated, files: s.workbooks.map((w) => w.fileName) };
+}
+
+let outlinePromise: Promise<void> | null = null;
+
+/** Reads which processes the notes cover. Safe to call more than once. */
+export function startOutline(): Promise<void> {
+  if (outlinePromise) return outlinePromise;
+  const { s, text, files } = notes();
+  if (!text.trim()) return Promise.resolve();
+  setSession({ outlineStatus: "reading", outline: null, outlineError: undefined });
+  outlinePromise = streamJson({ mode: "outline", files, text, context: s.intake }, (t) => {
+    const partial = parsePartialJson<Outline>(t);
+    if (partial?.processes) setSession({ outline: partial });
+  })
+    .then((t) => {
+      const outline = JSON.parse(t) as Outline;
+      const firstGood = outline.processes.filter((p) => p.enough).slice(0, 3);
+      setSession((cur) => ({
+        outline,
+        outlineStatus: "done",
+        chosen: cur.chosen.length ? cur.chosen : firstGood.map((p) => p.id),
+      }));
+    })
+    .catch((err: unknown) => {
+      outlinePromise = null;
+      setSession({
+        outlineStatus: "error",
+        outlineError: err instanceof Error ? err.message : "Couldn't read the notes.",
+      });
+    });
+  return outlinePromise;
+}
+
+export function resetOutline() {
+  outlinePromise = null;
+}
+
+/** Things that happen while a map draws, for the "what we're finding" feed. */
+export type Finding = {
+  at: number;
+  run: string;
+  text: string;
+  kind: "lane" | "step" | "pain" | "gap" | "done" | "error";
+};
+
+type Listener = (f: Finding) => void;
+const findingListeners = new Set<Listener>();
+export const onFinding = (l: Listener) => {
+  findingListeners.add(l);
+  return () => findingListeners.delete(l);
+};
+const emit = (f: Omit<Finding, "at">) => {
+  for (const l of findingListeners) l({ ...f, at: Date.now() });
+};
+
+async function drawOne(run: MapRun, text: string, files: string[]) {
+  const s = getSession();
+  updateRun(run.id, { status: "drawing", map: {} });
+  const seenLanes = new Set<string>();
+  const seenSteps = new Set<string>();
+  try {
+    const final = await streamJson(
+      {
+        mode: "map",
+        files,
+        text,
+        context: s.intake,
+        process: { id: run.id, name: run.name, covers: run.covers },
+      },
+      (t) => {
+        const map = parsePartialJson<PartialMap>(t);
+        if (!map) return;
+        for (const lane of map.lanes ?? []) {
+          if (lane?.name && lane.kind && !seenLanes.has(lane.id)) {
+            seenLanes.add(lane.id);
+            emit({
+              run: run.name,
+              kind: "lane",
+              text: `Found a lane: ${lane.name}${lane.sub ? ` (${lane.sub})` : ""}`,
+            });
+          }
+        }
+        for (const step of map.steps ?? []) {
+          if (!step || !Array.isArray(step.sources) || seenSteps.has(step.id)) continue;
+          seenSteps.add(step.id);
+          const src = step.sources[0] ? ` · ${step.sources[0]}` : "";
+          if (step.kind === "gap")
+            emit({
+              run: run.name,
+              kind: "gap",
+              text: `“${step.title}” isn't in the notes, so it's marked as a gap, not guessed`,
+            });
+          else if (step.pain)
+            emit({
+              run: run.name,
+              kind: "pain",
+              text: `Pain point at “${step.title}”: ${step.pain}${src}`,
+            });
+          else emit({ run: run.name, kind: "step", text: `${step.title}${src}` });
+        }
+        updateRun(run.id, { map });
+      },
+    );
+    const map = JSON.parse(final) as PartialMap;
+    updateRun(run.id, { status: "done", map });
+    emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Something went wrong.";
+    updateRun(run.id, { status: "error", error: message });
+    emit({ run: run.name, kind: "error", text: `Couldn't finish “${run.name}”: ${message}` });
+  }
+}
+
+/** Maps every chosen process, three at a time. */
+export async function startMaps() {
+  const { s, text, files } = notes();
+  const procs = (s.outline?.processes ?? []).filter((p) => s.chosen.includes(p.id));
+  const runs: MapRun[] = procs.map((p) => ({
+    id: p.id,
+    name: p.name,
+    covers: p.covers,
+    status: "queued",
+    map: {},
+  }));
+  setSession({ runs, startedAt: new Date().toISOString() });
+  const queue = [...runs];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+/** Retries one map that failed. */
+export function retryMap(id: string) {
+  const { s, text, files } = notes();
+  const run = s.runs.find((r) => r.id === id);
+  if (run) void drawOne(run, text, files);
+}
