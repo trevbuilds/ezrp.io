@@ -94,7 +94,7 @@ export function DropZone({
           <span className="grid size-[68px] place-items-center rounded-full bg-primary text-white">
             <Upload className="size-[34px]" strokeWidth={1.5} />
           </span>
-          <h2 className="mb-1.5 mt-[18px] text-[26px] font-semibold tracking-[-0.01em]">
+          <h2 className="mb-1.5 mt-[18px] font-sans text-[26px] font-semibold tracking-[-0.01em]">
             {busy ? "Reading your files…" : "Drop your files here"}
           </h2>
           <p className="text-[15.5px] text-[#c9cee0]">
