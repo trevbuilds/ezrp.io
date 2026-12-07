@@ -27,6 +27,8 @@ export const OutlineSchema = z.object({
       enough: z.boolean(),
     }),
   ),
+  /** How the processes hand off to each other, for the overview map. */
+  links: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })).optional(),
 });
 export type Outline = z.infer<typeof OutlineSchema>;
 export type OutlineProcess = Outline["processes"][number];
@@ -56,10 +58,13 @@ export const MapSchema = z.object({
       tag: z.string(),
       pain: z.string(),
       severity: Severity,
+      /** Where the work goes next. On the step, so arrows draw as each step arrives. */
+      next: z.array(z.object({ to: z.string(), label: z.string() })).optional(),
       sources: z.array(z.string()),
     }),
   ),
-  flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })),
+  /** Maps saved before arrows moved onto the steps. */
+  flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })).optional(),
   howItWorksToday: z.array(z.object({ stepId: z.string(), text: z.string() })),
   whereItGoesWrong: z.array(z.object({ title: z.string(), text: z.string() })),
   changeImpact: z.string(),
@@ -70,6 +75,7 @@ export const MapSchema = z.object({
   openQuestions: z.array(z.string()),
 });
 export type ProcessMap = z.infer<typeof MapSchema>;
+export type Flow = { from: string; to: string; label: string };
 export type Step = ProcessMap["steps"][number];
 export type Lane = ProcessMap["lanes"][number];
 
@@ -101,10 +107,12 @@ export const outlineJsonSchema = obj({
       enough: { type: "boolean" },
     }),
   ),
+  links: arr(obj({ from: str, to: str, label: str })),
 });
 
 // Field order matters: the map streams in this order, so the diagram (lanes,
-// steps, flows) arrives first and the narrative after it.
+// then steps, each carrying its outgoing arrows) arrives first and the
+// narrative after it.
 export const mapJsonSchema = obj({
   id: str,
   name: str,
@@ -123,10 +131,10 @@ export const mapJsonSchema = obj({
       tag: str,
       pain: str,
       severity: en(Severity.options),
+      next: arr(obj({ to: str, label: str })),
       sources: strs,
     }),
   ),
-  flows: arr(obj({ from: str, to: str, label: str })),
   howItWorksToday: arr(obj({ stepId: str, text: str })),
   whereItGoesWrong: arr(obj({ title: str, text: str })),
   changeImpact: str,
@@ -147,7 +155,7 @@ export const mapJsonSchema = obj({
 export function drawable(map: PartialMap): {
   lanes: Lane[];
   steps: Step[];
-  flows: ProcessMap["flows"];
+  flows: Flow[];
 } {
   const steps = (map.steps ?? []).filter(
     (s): s is Step =>
@@ -166,7 +174,13 @@ export function drawable(map: PartialMap): {
   }
   const ids = new Set(steps.map((s) => s.id));
   const seen = new Set<string>();
-  const flows = (map.flows ?? []).filter((f) => {
+  const all: Flow[] = [
+    ...(map.flows ?? []),
+    ...steps.flatMap((s) =>
+      (s.next ?? []).map((n) => ({ from: s.id, to: n?.to, label: n?.label ?? "" })),
+    ),
+  ];
+  const flows = all.filter((f) => {
     if (!f || !ids.has(f.from) || !ids.has(f.to) || f.from === f.to) return false;
     const key = `${f.from}>${f.to}`;
     if (seen.has(key)) return false;

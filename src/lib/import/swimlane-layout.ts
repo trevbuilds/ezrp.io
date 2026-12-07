@@ -1,4 +1,4 @@
-import { numberSteps, type Lane, type ProcessMap, type Step } from "./process-map";
+import { numberSteps, type Lane, type Flow, type Step } from "./process-map";
 
 /**
  * Lays a process out the way Trev's client maps in Miro do: one vertical lane
@@ -56,10 +56,7 @@ const colX = (c: number) => laneX(c) + L.laneW / 2;
 const rowY = (r: number) => L.headH + L.pad + L.boxH / 2 + r * L.rowH;
 
 /** Flow order: steps sorted so every step comes after the steps that feed it (loops ignored). */
-export function flowOrder(
-  steps: Step[],
-  flows: ProcessMap["flows"],
-): { order: Step[]; back: Set<string> } {
+export function flowOrder(steps: Step[], flows: Flow[]): { order: Step[]; back: Set<string> } {
   const index = new Map(steps.map((s, i) => [s.id, i]));
   const out = new Map<string, string[]>();
   for (const f of flows) out.set(f.from, [...(out.get(f.from) ?? []), f.to]);
@@ -99,7 +96,7 @@ export function flowOrder(
   return { order: order.map((id) => byId.get(id)!), back };
 }
 
-export function layoutMap(lanes: Lane[], steps: Step[], flows: ProcessMap["flows"]): Layout {
+export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[]): Layout {
   const col = new Map(lanes.map((l, i) => [l.id, i]));
   const { order } = flowOrder(steps, flows);
   const nums = numberSteps(order);

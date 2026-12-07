@@ -1,10 +1,10 @@
-import type { ProcessMap } from "@/lib/import/process-map";
+import type { Flow, ProcessMap } from "@/lib/import/process-map";
 
 /**
  * The map shown on the homepage under "What comes out". Authored for EZRP:
  * Northbank Water is fictional, and so are the notes it cites.
  */
-type Diagram = Pick<ProcessMap, "lanes" | "steps" | "flows">;
+type Diagram = Pick<ProcessMap, "lanes" | "steps"> & { flows: Flow[] };
 
 const step = (
   id: string,

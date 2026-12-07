@@ -4,15 +4,7 @@ import { ChevronRight } from "lucide-react";
 
 import type { Flow, FlowStep } from "@/content/flows";
 
-function Step({
-  step,
-  index,
-  isLast,
-}: {
-  step: FlowStep;
-  index: number;
-  isLast: boolean;
-}) {
+function Step({ step, index, isLast }: { step: FlowStep; index: number; isLast: boolean }) {
   const body = (
     <>
       <span className="font-mono text-[0.625rem] text-primary">

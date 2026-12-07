@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { CurrentStateMap } from "@/components/CurrentStateMap";
 import { DropZone } from "@/components/DropZone";
+import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +58,9 @@ function MapPage() {
   const s = useSession();
   return (
     <SiteShell>
-      <div className="mx-auto max-w-6xl px-5 py-10">
+      <div
+        className={`mx-auto px-5 py-10 ${s.runs.length ? "max-w-[2200px] md:px-8" : "max-w-6xl"}`}
+      >
         <Steps at={s.runs.length ? 2 : s.workbooks.length ? 1 : 0} />
         {!s.workbooks.length ? <Empty /> : s.runs.length ? <Results s={s} /> : <Questions s={s} />}
       </div>
@@ -599,7 +602,7 @@ function Results({ s }: { s: Session }) {
   const { rows } = useMemo(() => sheetsToText(picked), [picked]);
 
   useEffect(() => {
-    const off = onFinding((f) => setFeed((cur) => [f, ...cur].slice(0, 60)));
+    const off = onFinding((f) => setFeed((cur) => [f, ...cur].slice(0, 80)));
     return () => void off();
   }, []);
   useEffect(() => {
@@ -612,6 +615,36 @@ function Results({ s }: { s: Session }) {
   const live = s.runs.find((r) => r.status === "drawing");
   const shown = s.runs.find((r) => r.id === view) ?? (running ? (live ?? s.runs[0]) : null);
   const done = s.runs.filter((r) => r.status === "done").length;
+  const shared = sharedRoles(s.runs.filter((r) => r.status === "done"));
+  const files = s.workbooks.map((w) => w.fileName);
+
+  const overview = s.outline && (
+    <section className="rounded-xl border border-border bg-white p-4 print:hidden">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl font-bold text-[#1a1a1a]">
+          How your processes tie together
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Grouped by value stream. Arrows show what passes between them. Click a process to open it.
+        </p>
+      </div>
+      <ProcessOverview
+        outline={s.outline}
+        runs={s.runs}
+        active={shown?.id ?? null}
+        onOpen={setView}
+      />
+      {shared.length > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">Shared across processes: </span>
+          {shared
+            .slice(0, 6)
+            .map((r) => `${r.name} (${r.maps.length})`)
+            .join(" · ")}
+        </p>
+      )}
+    </section>
+  );
 
   return (
     <div>
@@ -623,7 +656,7 @@ function Results({ s }: { s: Session }) {
           <p className="mt-1 text-muted-foreground">
             {running
               ? `${done} of ${s.runs.length} done. They draw in as we read, so you can start looking now.`
-              : `${done} map${done === 1 ? "" : "s"} from ${s.workbooks.length} file${s.workbooks.length === 1 ? "" : "s"}. Click a step to see the note it came from.`}
+              : `${done} map${done === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}. Open one for the full map, or click any step to see the note it came from.`}
           </p>
         </div>
         {!running && (
@@ -640,86 +673,176 @@ function Results({ s }: { s: Session }) {
         )}
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
-        {s.runs.map((r) => (
-          <RunCard key={r.id} run={r} active={shown?.id === r.id} onClick={() => setView(r.id)} />
-        ))}
-      </div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+        {/* ------------------------------------------------ left rail */}
+        <aside className="space-y-4 print:hidden xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto">
+          <div className="space-y-2">
+            {s.runs.map((r) => (
+              <RunCard
+                key={r.id}
+                run={r}
+                active={shown?.id === r.id}
+                onClick={() => setView(r.id)}
+              />
+            ))}
+          </div>
+          {(running || feed.length > 0) && (
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                {running ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin text-primary" /> {QUIRKS[quirk]}
+                  </>
+                ) : (
+                  "What we found"
+                )}
+              </p>
+              <ul className="mt-3 max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                {feed.slice(0, 40).map((f) => (
+                  <li key={`${f.at}-${f.text}`} className="flex gap-2">
+                    <span
+                      className={`mt-1.5 inline-block size-1.5 shrink-0 rounded-full ${
+                        f.kind === "pain"
+                          ? "bg-[#ff6464]"
+                          : f.kind === "gap"
+                            ? "bg-[#fe9f4d]"
+                            : f.kind === "lane"
+                              ? "bg-[#659df2]"
+                              : f.kind === "error"
+                                ? "bg-destructive"
+                                : f.kind === "done"
+                                  ? "bg-[#2dc75c]"
+                                  : "bg-muted-foreground"
+                      }`}
+                    />
+                    <span className="text-muted-foreground">
+                      <span className="text-foreground">{f.run}:</span> {f.text}
+                    </span>
+                  </li>
+                ))}
+                {!feed.length && <li className="text-muted-foreground">Starting…</li>}
+              </ul>
+            </div>
+          )}
+        </aside>
 
-      {running && (
-        <div className="mt-4 rounded-xl border border-border bg-surface p-4 print:hidden">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <Loader2 className="size-4 animate-spin text-primary" /> {QUIRKS[quirk]}
+        {/* ------------------------------------------------ main */}
+        <div className="min-w-0 space-y-6">
+          {overview}
+
+          {shown ? (
+            <div>
+              {!running && (
+                <button
+                  type="button"
+                  onClick={() => setView(null)}
+                  className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground print:hidden"
+                >
+                  <X className="size-3.5" /> Back to all maps
+                </button>
+              )}
+              {shown.status === "error" ? (
+                <div className="rounded-xl border border-destructive/40 p-5 text-sm">
+                  <p className="text-destructive">{shown.error}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => retryMap(shown.id)}
+                  >
+                    Try this one again
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  {shown.status === "done" && <MapSummary run={shown} />}
+                  <CurrentStateMap
+                    map={shown.map}
+                    organisation={s.intake.organisation}
+                    files={files}
+                    rows={rows}
+                    preparedAt={s.startedAt ?? new Date().toISOString()}
+                    lookup={lookup}
+                    live={shown.status !== "done"}
+                  />
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+              {s.runs
+                .filter((r) => r.status === "done")
+                .map((r) => (
+                  <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
+                ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The high-level read of one finished map: what it is, the numbers, the main problems. */
+function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
+  const m = run.map;
+  const c = counts(m);
+  const problems = (m.whereItGoesWrong ?? []).filter((w) => w?.title).slice(0, 3);
+  const gaps = (m.steps ?? []).filter((st) => st?.kind === "gap").length;
+  return (
+    <div
+      className={`rounded-xl border border-border bg-white p-5 text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            {m.valueStream || "Process"}
           </p>
-          <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-xs">
-            {feed.slice(0, 14).map((f) => (
-              <li key={`${f.at}-${f.text}`} className="flex gap-2">
-                <span
-                  className={`mt-1.5 inline-block size-1.5 shrink-0 rounded-full ${
-                    f.kind === "pain"
-                      ? "bg-[#ff6464]"
-                      : f.kind === "gap"
-                        ? "bg-[#fe9f4d]"
-                        : f.kind === "lane"
-                          ? "bg-[#659df2]"
-                          : f.kind === "error"
-                            ? "bg-destructive"
-                            : f.kind === "done"
-                              ? "bg-[#2dc75c]"
-                              : "bg-muted-foreground"
-                  }`}
-                />
-                <span className="text-muted-foreground">
-                  <span className="text-foreground">{f.run}:</span> {f.text}
+          <h3 className="mt-1 font-display text-xl font-bold">{m.name ?? run.name}</h3>
+        </div>
+        {onOpen && (
+          <Button size="sm" onClick={onOpen}>
+            Open the map <ArrowRight />
+          </Button>
+        )}
+      </div>
+      {m.whatThisIs && (
+        <p className="mt-2 text-sm leading-relaxed text-[#4a4a4a]">{m.whatThisIs}</p>
+      )}
+      <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
+        {[
+          ["Steps", c.steps],
+          ["Pain points", c.pains],
+          ["Gaps", gaps],
+          ["Roles", c.roles],
+        ].map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-[#f3f3f3] px-2 py-2">
+            <dd className="font-display text-2xl font-bold">{v}</dd>
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+          </div>
+        ))}
+      </dl>
+      {problems.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Where it goes wrong
+          </p>
+          <ul className="mt-1.5 space-y-1.5 text-sm">
+            {problems.map((w, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="mt-1.5 inline-block size-2 shrink-0 rounded-sm border border-[#ff6464] bg-[#ffc6c6]" />
+                <span>
+                  <b>{w.title}.</b> <span className="text-[#4a4a4a]">{w.text}</span>
                 </span>
               </li>
             ))}
-            {!feed.length && <li className="text-muted-foreground">Starting…</li>}
           </ul>
         </div>
       )}
-
-      {shown ? (
-        <div className="mt-6">
-          {!running && (
-            <button
-              type="button"
-              onClick={() => setView(null)}
-              className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground print:hidden"
-            >
-              <X className="size-3.5" /> Close map
-            </button>
-          )}
-          {shown.status === "error" ? (
-            <div className="rounded-xl border border-destructive/40 p-5 text-sm">
-              <p className="text-destructive">{shown.error}</p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-3"
-                onClick={() => retryMap(shown.id)}
-              >
-                Try this one again
-              </Button>
-            </div>
-          ) : (
-            <CurrentStateMap
-              map={shown.map}
-              organisation={s.intake.organisation}
-              files={s.workbooks.map((w) => w.fileName)}
-              rows={rows}
-              preparedAt={s.startedAt ?? new Date().toISOString()}
-              lookup={lookup}
-              live={shown.status !== "done"}
-            />
-          )}
-        </div>
-      ) : (
-        !running && (
-          <p className="mt-6 text-sm text-muted-foreground print:hidden">
-            Pick a map above to open it.
-          </p>
-        )
+      {m.changeImpact && (
+        <p className="mt-4 border-l-4 border-[#659df2] bg-[#f0f5fd] px-3 py-2 text-sm">
+          {m.changeImpact}
+        </p>
       )}
     </div>
   );
@@ -731,7 +854,11 @@ function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onCli
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border p-4 text-left transition ${active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+      className={`w-full rounded-xl border p-3.5 text-left transition ${
+        active
+          ? "border-primary bg-primary/5"
+          : "border-border bg-background hover:border-primary/50"
+      }`}
     >
       <span className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold">{run.name}</span>
@@ -740,7 +867,7 @@ function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onCli
         )}
         {run.status === "done" && <Check className="size-4 shrink-0 text-[#2dc75c]" />}
       </span>
-      <span className="mt-2 block text-xs text-muted-foreground">
+      <span className="mt-1 block text-xs text-muted-foreground">
         {run.status === "queued"
           ? "Waiting its turn"
           : run.status === "error"
