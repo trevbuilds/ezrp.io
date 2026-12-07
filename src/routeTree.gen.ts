@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as FrameworkRouteImport } from './routes/framework'
+import { Route as ImportRouteImport } from './routes/import'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
@@ -42,6 +44,11 @@ const DisclaimerRoute = DisclaimerRouteImport.update({
 const FrameworkRoute = FrameworkRouteImport.update({
   id: '/framework',
   path: '/framework',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImportRoute = ImportRouteImport.update({
+  id: '/import',
+  path: '/import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -73,6 +80,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiImportMapRoute = ApiImportMapRouteImport.update({
+  id: '/api/import-map',
+  path: '/api/import-map',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildIndexRoute = BuildIndexRouteImport.update({
@@ -130,12 +142,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
   '/framework': typeof FrameworkRoute
+  '/import': typeof ImportRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/import-map': typeof ApiImportMapRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -151,12 +165,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
   '/framework': typeof FrameworkRoute
+  '/import': typeof ImportRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/import-map': typeof ApiImportMapRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -173,12 +189,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/disclaimer': typeof DisclaimerRoute
   '/framework': typeof FrameworkRoute
+  '/import': typeof ImportRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/import-map': typeof ApiImportMapRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -196,12 +214,14 @@ export interface FileRouteTypes {
     | '/'
     | '/disclaimer'
     | '/framework'
+    | '/import'
     | '/mcp'
     | '/scope'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
+    | '/api/import-map'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -217,12 +237,14 @@ export interface FileRouteTypes {
     | '/'
     | '/disclaimer'
     | '/framework'
+    | '/import'
     | '/mcp'
     | '/scope'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
+    | '/api/import-map'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -238,12 +260,14 @@ export interface FileRouteTypes {
     | '/'
     | '/disclaimer'
     | '/framework'
+    | '/import'
     | '/mcp'
     | '/scope'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
+    | '/api/import-map'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -260,12 +284,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DisclaimerRoute: typeof DisclaimerRoute
   FrameworkRoute: typeof FrameworkRoute
+  ImportRoute: typeof ImportRoute
   McpRoute: typeof McpRoute
   ScopeRoute: typeof ScopeRoute
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiImportMapRoute: typeof ApiImportMapRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   LocalesCodeRoute: typeof LocalesCodeRoute
@@ -299,6 +325,13 @@ declare module '@tanstack/react-router' {
       path: '/framework'
       fullPath: '/framework'
       preLoaderRoute: typeof FrameworkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/import': {
+      id: '/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof ImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -341,6 +374,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/import-map': {
+      id: '/api/import-map'
+      path: '/api/import-map'
+      fullPath: '/api/import-map'
+      preLoaderRoute: typeof ApiImportMapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/build/': {
@@ -420,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DisclaimerRoute: DisclaimerRoute,
   FrameworkRoute: FrameworkRoute,
+  ImportRoute: ImportRoute,
   McpRoute: McpRoute,
   ScopeRoute: ScopeRoute,
   StartRoute: StartRoute,
@@ -427,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiImportMapRoute: ApiImportMapRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   LocalesCodeRoute: LocalesCodeRoute,
