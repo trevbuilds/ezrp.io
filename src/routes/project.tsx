@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, FileText, Plug } from "lucide-react";
-import type { ReactNode } from "react";
+import { Archive, ArchiveRestore, FileText, Plug, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { SiteShell } from "@/components/SiteShell";
@@ -9,6 +9,7 @@ import { CONSTRAINT_FIELDS, valueStreams } from "@/lib/import/phase2";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { setSession, useSession, type ProjectMeta } from "@/lib/import/session";
 import { useAuth } from "@/lib/auth";
+import { putMapBack, removeSource } from "@/lib/import/run";
 import { projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
 
 export const Route = createFileRoute("/project")({
@@ -45,7 +46,51 @@ const CONNECTORS = [
   { name: "Notion and Confluence", what: "Read existing process pages and decisions" },
 ];
 
+/** Take a source out, after a second click to confirm. */
+function RemoveSource({
+  name,
+  onDone,
+  small = false,
+}: {
+  name: string;
+  onDone: (r: { name: string; maps: number }) => void;
+  small?: boolean;
+}) {
+  const [sure, setSure] = useState(false);
+  if (sure)
+    return (
+      <span className="flex shrink-0 items-center gap-1 text-xs">
+        <button
+          type="button"
+          className="rounded bg-destructive px-1.5 py-0.5 font-semibold text-destructive-foreground"
+          onClick={() => onDone({ name, maps: removeSource(name) })}
+        >
+          Remove
+        </button>
+        <button
+          type="button"
+          className="text-muted-foreground underline"
+          onClick={() => setSure(false)}
+        >
+          Keep
+        </button>
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => setSure(true)}
+      title={`Remove ${name} from this project`}
+      aria-label={`Remove ${name}`}
+      className={`shrink-0 rounded text-muted-foreground hover:bg-muted hover:text-destructive ${small ? "p-0.5" : "p-1"}`}
+    >
+      <X className={small ? "size-3" : "size-4"} />
+    </button>
+  );
+}
+
 function ProjectPage() {
+  const [removed, setRemoved] = useState<{ name: string; maps: number } | null>(null);
   const s = useSession();
   const user = useAuth().status === "signed-in";
   const status = useProjectSaveStatus();
@@ -270,13 +315,14 @@ function ProjectPage() {
                   {s.workbooks.map((w) => (
                     <li key={w.fileName} className="flex items-start gap-2">
                       <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="font-medium">{w.fileName}</span>
                         <span className="block text-xs text-muted-foreground">
                           {w.kind.toUpperCase()} · {w.sheets.length} part
                           {w.sheets.length === 1 ? "" : "s"} read
                         </span>
                       </span>
+                      <RemoveSource name={w.fileName} onDone={setRemoved} />
                     </li>
                   ))}
                 </ul>
@@ -297,13 +343,55 @@ function ProjectPage() {
                       .map(([where, n]) => (
                         <li
                           key={where}
-                          className="rounded border border-border bg-white px-2 py-0.5"
+                          className="flex items-center gap-1 rounded border border-border bg-white py-0.5 pl-2 pr-1"
                         >
                           {where} <span className="text-muted-foreground">· {n}</span>
+                          <RemoveSource name={where} onDone={setRemoved} small />
                         </li>
                       ))}
                   </ul>
                 </>
+              )}
+              {removed && (
+                <p role="status" className="mt-4 rounded-md bg-[#fff7e6] px-3 py-2 text-sm">
+                  Removed <b>{removed.name}</b>.{" "}
+                  {removed.maps
+                    ? `${removed.maps} map${removed.maps === 1 ? "" : "s"} changed: what came only from it was taken out, and the drawing before is in each map's Versions. `
+                    : "No map step came only from it. "}
+                  Scope, plan and the rest now show what changed, with Regenerate.{" "}
+                  {s.workbooks.length > 0 && (
+                    <Link to="/map" className="underline">
+                      Redraw the maps from the files left
+                    </Link>
+                  )}
+                </p>
+              )}
+              {(s.removedSources?.length ?? 0) > 0 && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Removed earlier: {s.removedSources!.map((r) => r.name).join(", ")}
+                </p>
+              )}
+              {(s.removedMaps?.length ?? 0) > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-medium">Maps taken out</p>
+                  <ul className="mt-1 space-y-1 text-xs">
+                    {s.removedMaps!.map((m) => (
+                      <li key={m.run.id} className="flex flex-wrap items-center gap-x-2">
+                        <span className="min-w-0">{m.run.name}</span>
+                        <span className="text-muted-foreground">
+                          {m.movedTo ? `moved to "${m.movedTo}"` : "set aside"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => putMapBack(m.run.id)}
+                          className="underline underline-offset-2 hover:text-primary"
+                        >
+                          Put back
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <Button asChild size="sm" variant="outline" className="mt-4">
                 <Link to="/map">Add files or map more</Link>

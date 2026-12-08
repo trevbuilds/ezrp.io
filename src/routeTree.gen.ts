@@ -33,6 +33,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
+import { Route as ApiSteerRouteImport } from './routes/api/steer'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
@@ -167,6 +168,11 @@ const ApiReadFileRoute = ApiReadFileRouteImport.update({
   path: '/api/read-file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSteerRoute = ApiSteerRouteImport.update({
+  id: '/api/steer',
+  path: '/api/steer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUsageRoute = ApiUsageRouteImport.update({
   id: '/api/usage',
   path: '/api/usage',
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/api/import-map': typeof ApiImportMapRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/api/import-map': typeof ApiImportMapRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -330,6 +338,7 @@ export interface FileRoutesById {
   '/api/import-map': typeof ApiImportMapRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -370,6 +379,7 @@ export interface FileRouteTypes {
     | '/api/import-map'
     | '/api/purge'
     | '/api/read-file'
+    | '/api/steer'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/api/import-map'
     | '/api/purge'
     | '/api/read-file'
+    | '/api/steer'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/api/import-map'
     | '/api/purge'
     | '/api/read-file'
+    | '/api/steer'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -485,6 +497,7 @@ export interface RootRouteChildren {
   ApiImportMapRoute: typeof ApiImportMapRoute
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
+  ApiSteerRoute: typeof ApiSteerRoute
   ApiUsageRoute: typeof ApiUsageRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
@@ -669,6 +682,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReadFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/steer': {
+      id: '/api/steer'
+      path: '/api/steer'
+      fullPath: '/api/steer'
+      preLoaderRoute: typeof ApiSteerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/usage': {
       id: '/api/usage'
       path: '/api/usage'
@@ -782,6 +802,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiImportMapRoute: ApiImportMapRoute,
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
+  ApiSteerRoute: ApiSteerRoute,
   ApiUsageRoute: ApiUsageRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
