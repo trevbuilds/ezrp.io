@@ -14,17 +14,23 @@ import { z } from "zod";
  */
 
 const MODEL = "claude-sonnet-5-5";
+/** The AI service caps a request at 32 MB; this matches the browser-side cap in ai-read.ts. */
+const MAX_TOTAL_CHARS = 30_000_000;
 
 const Part = z.object({
   note: z.string().max(300).optional(),
   mediaType: z.enum(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]),
-  data: z.string().max(34_000_000),
+  data: z.string().max(MAX_TOTAL_CHARS),
 });
 
 const Body = z.object({
   purpose: z.enum(["document", "figures"]),
   fileName: z.string().max(300),
-  parts: z.array(Part).min(1).max(24),
+  parts: z
+    .array(Part)
+    .min(1)
+    .max(24)
+    .refine((ps) => ps.reduce((a, p) => a + p.data.length, 0) <= MAX_TOTAL_CHARS),
 });
 
 const readJsonSchema = {
@@ -94,6 +100,14 @@ export const Route = createFileRoute("/api/read-file")({
           return Response.json(
             { message: "Reading files isn't switched on yet: the AI key is missing from the site's settings." },
             { status: 503 },
+          );
+        }
+        // Refuse oversized bodies before reading them into memory.
+        const length = Number(request.headers.get("content-length") ?? 0);
+        if (length > MAX_TOTAL_CHARS + 100_000) {
+          return Response.json(
+            { message: "That file is too big to read in one go. Split it, or save just the pages about the process." },
+            { status: 413 },
           );
         }
         const parsed = Body.safeParse(await request.json().catch(() => null));
