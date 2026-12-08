@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { initAnalytics, trackPageView } from "../lib/analytics";
 import { ProjectAutosave } from "../components/ProjectAutosave";
 import { ScopeAutosave } from "../components/ScopeAutosave";
+import { initialiseAuth } from "@/lib/auth";
 
 function NotFoundComponent() {
   return (
@@ -141,6 +142,11 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => initialiseAuth((signedOut) => {
+    void router.invalidate();
+    if (!signedOut) void queryClient.invalidateQueries();
+  }), [router, queryClient]);
 
   useEffect(() => {
     initAnalytics();

@@ -7,3 +7,7 @@
 - [x] GSC: create new ezrp.io property (not existing)
 - [ ] GA: user wants new GA4 property — user creates it in analytics.google.com, then reconnect the Google Analytics connection with the new measurement ID
 - [x] Publish done, verify tag, add site, submit sitemap — new https://ezrp.io/ property verified, sitemap submitted (119 URLs)
+
+- [ ] Add email/password sign-up, sign-in, recovery and Google/Lovable options.
+- [ ] Add private display-name profiles and account editing.
+- [ ] Verify account flows and keep the library public.

@@ -10,16 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
-import { Route as ImportRouteImport } from './routes/import'
-import { Route as MapRouteImport } from './routes/map'
 import { Route as GotchasRouteImport } from './routes/gotchas'
 import { Route as DesignRouteImport } from './routes/design'
-import { Route as DeliverRouteImport } from './routes/deliver'
-import { Route as PlanRouteImport } from './routes/plan'
+import { Route as ImportRouteImport } from './routes/import'
+import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PlanRouteImport } from './routes/plan'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
@@ -43,6 +44,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeliverRoute = DeliverRouteImport.update({
+  id: '/deliver',
+  path: '/deliver',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DisclaimerRoute = DisclaimerRouteImport.update({
   id: '/disclaimer',
   path: '/disclaimer',
@@ -58,16 +64,6 @@ const FrameworkRoute = FrameworkRouteImport.update({
   path: '/framework',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ImportRoute = ImportRouteImport.update({
-  id: '/import',
-  path: '/import',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DesignRoute = DesignRouteImport.update({
   id: '/design',
   path: '/design',
@@ -78,9 +74,19 @@ const GotchasRoute = GotchasRouteImport.update({
   path: '/gotchas',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DeliverRoute = DeliverRouteImport.update({
-  id: '/deliver',
-  path: '/deliver',
+const ImportRoute = ImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanRoute = PlanRouteImport.update({
@@ -88,9 +94,9 @@ const PlanRoute = PlanRouteImport.update({
   path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScopeRoute = ScopeRouteImport.update({
@@ -182,16 +188,17 @@ const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/deliver': typeof DeliverRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
-  '/import': typeof ImportRoute
-  '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
   '/design': typeof DesignRoute
-  '/deliver': typeof DeliverRoute
-  '/plan': typeof PlanRoute
+  '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
+  '/plan': typeof PlanRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
@@ -212,16 +219,17 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/deliver': typeof DeliverRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
-  '/import': typeof ImportRoute
-  '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
   '/design': typeof DesignRoute
-  '/deliver': typeof DeliverRoute
-  '/plan': typeof PlanRoute
+  '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
+  '/plan': typeof PlanRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
@@ -243,16 +251,17 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/deliver': typeof DeliverRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
-  '/import': typeof ImportRoute
-  '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
   '/design': typeof DesignRoute
-  '/deliver': typeof DeliverRoute
-  '/plan': typeof PlanRoute
+  '/import': typeof ImportRoute
+  '/map': typeof MapRoute
   '/mcp': typeof McpRoute
+  '/plan': typeof PlanRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
@@ -275,16 +284,17 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/deliver'
     | '/disclaimer'
     | '/explore'
     | '/framework'
-    | '/import'
-    | '/map'
     | '/gotchas'
     | '/design'
-    | '/deliver'
-    | '/plan'
+    | '/import'
+    | '/map'
     | '/mcp'
+    | '/plan'
+    | '/reset-password'
     | '/scope'
     | '/start'
     | '/work'
@@ -305,16 +315,17 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/deliver'
     | '/disclaimer'
     | '/explore'
     | '/framework'
-    | '/import'
-    | '/map'
     | '/gotchas'
     | '/design'
-    | '/deliver'
-    | '/plan'
+    | '/import'
+    | '/map'
     | '/mcp'
+    | '/plan'
+    | '/reset-password'
     | '/scope'
     | '/start'
     | '/work'
@@ -335,16 +346,17 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/deliver'
     | '/disclaimer'
     | '/explore'
     | '/framework'
-    | '/import'
-    | '/map'
     | '/gotchas'
     | '/design'
-    | '/deliver'
-    | '/plan'
+    | '/import'
+    | '/map'
     | '/mcp'
+    | '/plan'
+    | '/reset-password'
     | '/scope'
     | '/start'
     | '/work'
@@ -366,16 +378,17 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DeliverRoute: typeof DeliverRoute
   DisclaimerRoute: typeof DisclaimerRoute
   ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
-  ImportRoute: typeof ImportRoute
-  MapRoute: typeof MapRoute
   GotchasRoute: typeof GotchasRoute
   DesignRoute: typeof DesignRoute
-  DeliverRoute: typeof DeliverRoute
-  PlanRoute: typeof PlanRoute
+  ImportRoute: typeof ImportRoute
+  MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
+  PlanRoute: typeof PlanRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ScopeRoute: typeof ScopeRoute
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
@@ -404,6 +417,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/deliver': {
+      id: '/deliver'
+      path: '/deliver'
+      fullPath: '/deliver'
+      preLoaderRoute: typeof DeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/disclaimer': {
       id: '/disclaimer'
       path: '/disclaimer'
@@ -425,20 +445,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrameworkRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/import': {
-      id: '/import'
-      path: '/import'
-      fullPath: '/import'
-      preLoaderRoute: typeof ImportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/gotchas': {
       id: '/gotchas'
       path: '/gotchas'
@@ -453,11 +459,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/deliver': {
-      id: '/deliver'
-      path: '/deliver'
-      fullPath: '/deliver'
-      preLoaderRoute: typeof DeliverRouteImport
+    '/import': {
+      id: '/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plan': {
@@ -467,11 +487,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scope': {
@@ -598,16 +618,17 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DeliverRoute: DeliverRoute,
   DisclaimerRoute: DisclaimerRoute,
   ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
-  ImportRoute: ImportRoute,
-  MapRoute: MapRoute,
   GotchasRoute: GotchasRoute,
   DesignRoute: DesignRoute,
-  DeliverRoute: DeliverRoute,
-  PlanRoute: PlanRoute,
+  ImportRoute: ImportRoute,
+  MapRoute: MapRoute,
   McpRoute: McpRoute,
+  PlanRoute: PlanRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ScopeRoute: ScopeRoute,
   StartRoute: StartRoute,
   WorkRoute: WorkRoute,
