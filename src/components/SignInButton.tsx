@@ -69,6 +69,7 @@ function SignInDialog({ open, onOpenChange, source }: { open: boolean; onOpenCha
         </div>
         <Button variant="outline" disabled={pending} onClick={() => void social("google")}><span aria-hidden className="font-semibold">G</span>Continue with Google</Button>
         <Button variant="outline" disabled={pending} onClick={() => void social("lovable")}><Fingerprint />Continue with Lovable</Button>
+        <Button variant="outline" disabled aria-describedby={`${source}-ms-soon`} className="cursor-not-allowed"><span aria-hidden className="font-semibold">M</span>Continue with Microsoft<span id={`${source}-ms-soon`} className="ml-1 rounded-full border border-border px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide">Coming soon</span></Button>
         <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
       </>}
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -80,6 +81,7 @@ function SignInDialog({ open, onOpenChange, source }: { open: boolean; onOpenCha
         <Button type="submit" className="w-full" disabled={pending}><Mail />{pending ? "Please wait…" : mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in with email"}</Button>
       </form>
       <Button variant="link" size="sm" disabled={pending} onClick={() => changeMode(mode === "forgot" ? "signin" : "forgot")}>{mode === "forgot" ? "Back to sign in" : "Forgot password?"}</Button>
+      <p className="border-t border-border pt-3 text-xs text-muted-foreground">More on the way: Microsoft sign-in, and sending your maps and plans straight into the tools your team already uses, such as Miro and Jira.</p>
     </DialogContent>
   </Dialog>;
 }

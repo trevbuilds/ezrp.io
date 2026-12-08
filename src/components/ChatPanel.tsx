@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { MessageSquare, X, CornerDownLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { aiFetch } from "@/lib/allowance";
 
 type Turn = { role: "you" | "ezrp"; text: string };
 
@@ -21,13 +22,20 @@ export function ChatPanel() {
     setTurns((t) => [...t, { role: "you", text: question }, { role: "ezrp", text: "" }]);
     setBusy(true);
     try {
-      const res = await fetch("/api/chat", {
+      const res = await aiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
       });
       if (!res.ok || !res.body) {
-        throw new Error(await res.text().catch(() => "Request failed"));
+        const raw = await res.text().catch(() => "Request failed");
+        let message = raw;
+        try {
+          message = (JSON.parse(raw) as { message?: string }).message ?? raw;
+        } catch {
+          /* plain text */
+        }
+        throw new Error(message);
       }
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let acc = "";
