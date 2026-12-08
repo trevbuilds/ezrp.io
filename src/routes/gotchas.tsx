@@ -56,10 +56,16 @@ const KIND_CLS: Record<GotchaKind, string> = {
   know: "bg-[#f1f1f1] text-[#5b6478]",
 };
 const PLAN_AS: Record<Gotcha["planAs"], string> = {
-  decision: "design decision",
-  test: "test",
-  task: "change task",
-  risk: "risk",
+  decision: "Design decision",
+  test: "Test",
+  task: "Task",
+  risk: "Risk",
+};
+const PLAN_HINT: Record<Gotcha["planAs"], string> = {
+  decision: "Settle it before design is signed off",
+  test: "Prove it with your own data in testing",
+  task: "A piece of work someone owns",
+  risk: "Watch it on the risk register",
 };
 
 function GotchasPage() {
@@ -84,6 +90,11 @@ function GotchasPage() {
       leftOut: cur.leftOut.includes(id)
         ? cur.leftOut.filter((x) => x !== id)
         : [...cur.leftOut, id],
+    }));
+  const carryAs = (id: string, k: Gotcha["planAs"]) =>
+    setSession((cur) => ({
+      leftOut: cur.leftOut.filter((x) => x !== id),
+      gotchaAs: { ...cur.gotchaAs, [id]: k },
     }));
   const changeVendor = (v: string) => {
     setSession((cur) => ({ intake: { ...cur.intake, vendor: v }, leftOut: [] }));
@@ -203,16 +214,50 @@ function GotchasPage() {
                           </a>
                         )}
                         {!working && (
-                          <Button
-                            size="sm"
-                            variant={out ? "outline" : "secondary"}
-                            className="mt-auto"
-                            onClick={() => toggle(g.id)}
-                          >
-                            {out
-                              ? "Left out · add it back"
-                              : `In the plan as ${PLAN_AS[g.planAs] ?? "task"} · leave out`}
-                          </Button>
+                          <fieldset className="mt-auto pt-2">
+                            <legend className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
+                              Carry into the plan as
+                            </legend>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {(["decision", "test", "task", "risk"] as const).map((k) => {
+                                const on = !out && (s.gotchaAs?.[g.id] ?? g.planAs) === k;
+                                return (
+                                  <button
+                                    key={k}
+                                    type="button"
+                                    aria-pressed={on}
+                                    title={PLAN_HINT[k]}
+                                    onClick={() => carryAs(g.id, k)}
+                                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                                      on
+                                        ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
+                                        : "border-border bg-white text-[#1a1a1a] hover:border-[oklch(0.19_0.055_265)]/60"
+                                    }`}
+                                  >
+                                    {PLAN_AS[k]}
+                                    {k === g.planAs && !on ? " (suggested)" : ""}
+                                  </button>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                aria-pressed={out}
+                                onClick={() => toggle(g.id)}
+                                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                                  out
+                                    ? "border-destructive/60 bg-destructive/10 text-destructive"
+                                    : "border-dashed border-border bg-white text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                {out ? "Left out · add back" : "Leave out"}
+                              </button>
+                            </div>
+                            {!out && (
+                              <p className="mt-1.5 text-xs text-muted-foreground">
+                                {PLAN_HINT[s.gotchaAs?.[g.id] ?? g.planAs]}
+                              </p>
+                            )}
+                          </fieldset>
                         )}
                       </div>
                     </article>

@@ -146,6 +146,15 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
     size: take(intake.size, c.size),
     vendor: take(intake.vendor, c.vendor),
     golive: take(intake.golive, c.golive),
+    more: {
+      ...intake.more,
+      ...(!intake.more["Integrations in play"] && c.systems?.length
+        ? { "Integrations in play": c.systems.join(", ") }
+        : {}),
+      ...(!intake.more["Systems being replaced"] && c.replacing?.length
+        ? { "Systems being replaced": c.replacing.join(", ") }
+        : {}),
+    },
   };
 }
 

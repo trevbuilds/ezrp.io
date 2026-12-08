@@ -15,12 +15,15 @@ import { Button } from "@/components/ui/button";
 import {
   addBenefit,
   addReading,
+  BENEFIT_STATUSES,
+  derivedStatus,
   baselineOf,
   benefitSheets,
   editBenefit,
   expected,
   goLive,
   monthsSince,
+  setBenefitStatus,
   setBenefitTrack,
   startBenefits,
   statusOfBenefit,
@@ -237,34 +240,91 @@ function BenefitPage() {
                               {b.id}
                             </td>
                             <td className="py-3 pr-3">
-                              <b>{b.title}</b>
-                              <span className="block text-[12.5px] text-muted-foreground">
-                                {b.measure}
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap py-3 pr-3 font-mono text-[12.5px]">
-                              {base != null ? fmt(base, b.unit) : b.baseline || "Not known"}
-                            </td>
-                            <td className="whitespace-nowrap py-3 pr-3 font-mono text-[12.5px]">
-                              {b.target || (target != null ? fmt(target, b.unit) : "")}
+                              <Editable
+                                className="font-semibold"
+                                value={b.title}
+                                label="Benefit"
+                                onSave={(v) => editBenefit(b.id, { title: v })}
+                              />
+                              <Editable
+                                className="text-[12.5px] text-muted-foreground"
+                                value={b.measure}
+                                label="Measure"
+                                onSave={(v) => editBenefit(b.id, { measure: v })}
+                              />
                             </td>
                             <td className="py-3 pr-3">
-                              {b.owner}
-                              {t?.who && (
-                                <span className="block text-[12px] text-muted-foreground">
-                                  {t.who}
-                                </span>
-                              )}
+                              <NumberCell
+                                value={base}
+                                unit={b.unit}
+                                placeholder={b.baseline || "Not known"}
+                                label={`Baseline for ${b.id}`}
+                                onSave={(n) => setBenefitTrack(b.id, { baselineValue: n })}
+                              />
+                            </td>
+                            <td className="py-3 pr-3">
+                              <NumberCell
+                                value={target}
+                                unit={b.unit}
+                                placeholder="Set"
+                                label={`Target for ${b.id}`}
+                                onSave={(n) => setBenefitTrack(b.id, { targetValue: n })}
+                              />
+                              <label className="mt-1 flex items-center gap-1 text-[11.5px] text-muted-foreground">
+                                by month
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={36}
+                                  defaultValue={b.targetMonth || ""}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onBlur={(e) => {
+                                    const n = Number(e.target.value);
+                                    if (n > 0 && n !== b.targetMonth)
+                                      editBenefit(b.id, { targetMonth: n });
+                                  }}
+                                  aria-label={`Month after go-live for ${b.id}`}
+                                  className="w-12 rounded border border-border bg-white px-1 py-0.5 font-mono text-[11.5px] text-foreground"
+                                />
+                              </label>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <Editable
+                                value={b.owner}
+                                label="Owner role"
+                                onSave={(v) => editBenefit(b.id, { owner: v })}
+                              />
+                              <input
+                                defaultValue={t?.who ?? ""}
+                                placeholder="Name a person"
+                                onClick={(e) => e.stopPropagation()}
+                                onBlur={(e) => setBenefitTrack(b.id, { who: e.target.value })}
+                                aria-label={`Person who owns ${b.id}`}
+                                className="mt-1 w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-[12px] text-muted-foreground hover:border-border focus:border-border focus:bg-white"
+                              />
                             </td>
                             <td className="py-3 pr-3">
                               <Spark b={b} t={t} />
                             </td>
                             <td className="py-3 pr-3">
-                              <span
-                                className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
+                              <select
+                                value={t?.status ?? ""}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => {
+                                  const v = e.target.value as BenefitStatus | "";
+                                  setBenefitStatus(b.id, v || null);
+                                }}
+                                aria-label={`Status of ${b.id}`}
+                                title={t?.status ? "Set by hand" : "Worked out from the readings"}
+                                className={`rounded-full border-0 px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
                               >
-                                {st}
-                              </span>
+                                <option value="">{derivedStatus(b, t)} (auto)</option>
+                                {BENEFIT_STATUSES.map((x) => (
+                                  <option key={x} value={x}>
+                                    {x}
+                                  </option>
+                                ))}
+                              </select>
                             </td>
                             <td className="py-3">
                               <StepChips steps={b.steps ?? []} info={info.get(b.map)} />
@@ -794,5 +854,75 @@ function ReviewRhythm({ nowMonth }: { nowMonth: number }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** Text you can click and change in place. Saves when you leave it. */
+function Editable({
+  value,
+  label,
+  className = "",
+  onSave,
+}: {
+  value: string;
+  label: string;
+  className?: string;
+  onSave: (v: string) => void;
+}) {
+  return (
+    <span
+      role="textbox"
+      aria-label={label}
+      contentEditable
+      suppressContentEditableWarning
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) => {
+        const v = (e.currentTarget.textContent ?? "").trim();
+        if (v && v !== value) onSave(v);
+      }}
+      className={`block rounded px-1 -mx-1 outline-none hover:bg-[#f4f1ec] focus:bg-white focus:ring-1 focus:ring-border ${className}`}
+    >
+      {value}
+    </span>
+  );
+}
+
+/** A number cell: shows the worked-out value and lets you type your own. */
+function NumberCell({
+  value,
+  unit,
+  placeholder,
+  label,
+  onSave,
+}: {
+  value: number | null;
+  unit: string;
+  placeholder: string;
+  label: string;
+  onSave: (n: number | null) => void;
+}) {
+  return (
+    <span className="flex items-center gap-1 font-mono text-[12.5px]">
+      <input
+        type="number"
+        key={value ?? "none"}
+        defaultValue={value ?? ""}
+        placeholder={placeholder}
+        onClick={(e) => e.stopPropagation()}
+        onBlur={(e) => {
+          const n = e.target.value === "" ? null : Number(e.target.value);
+          if (n !== value) onSave(n);
+        }}
+        aria-label={label}
+        className="w-24 min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border focus:bg-white placeholder:text-muted-foreground"
+      />
+      {unit && value != null && <span className="text-muted-foreground">{unit}</span>}
+    </span>
   );
 }

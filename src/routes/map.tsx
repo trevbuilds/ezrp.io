@@ -611,43 +611,79 @@ function Processes({ s }: { s: Session }) {
           work is done.
         </p>
       )}
-      <div className="grid gap-2 md:grid-cols-2">
-        {procs.map((p) =>
-          p?.name ? (
-            <button
-              type="button"
-              key={p.id}
-              onClick={() => toggle(p.id)}
-              className={`rounded-lg border p-3 text-left text-sm transition ${
-                s.chosen.includes(p.id)
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-primary/50"
-              }`}
-            >
-              <span className="flex items-start justify-between gap-2">
-                <span className="font-medium">{p.name}</span>
-                {mapped(s.runs, p) ? (
-                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
-                    Already mapped
+      <div className="space-y-5">
+        {streamsOf(procs).map((g) => {
+          const ids = g.procs.filter((p) => !mapped(s.runs, p)).map((p) => p.id);
+          const all = ids.length > 0 && ids.every((id) => s.chosen.includes(id));
+          return (
+            <section key={g.stream}>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-display text-lg font-bold">
+                  {g.stream}{" "}
+                  <span className="font-sans text-sm font-normal text-muted-foreground">
+                    {g.procs.filter((p) => s.chosen.includes(p.id)).length} of {g.procs.length}{" "}
+                    picked
                   </span>
-                ) : (
-                  s.chosen.includes(p.id) && <Check className="size-4 shrink-0 text-primary" />
+                </h3>
+                {ids.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSession((cur) => ({
+                        chosen: all
+                          ? cur.chosen.filter((c) => !ids.includes(c))
+                          : [...cur.chosen, ...ids.filter((id) => !cur.chosen.includes(id))],
+                      }))
+                    }
+                    className="text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    {all ? "Clear this stream" : "Pick all in this stream"}
+                  </button>
                 )}
-              </span>
-              {p.valueStream && (
-                <span className="block text-xs text-muted-foreground">{p.valueStream}</span>
-              )}
-              {p.covers && (
-                <span className="mt-1 block text-xs text-muted-foreground">{p.covers}</span>
-              )}
-              {p.enough === false && (
-                <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
-                  Thin: only mentioned in passing
-                </span>
-              )}
-            </button>
-          ) : null,
-        )}
+              </div>
+              <div className="grid gap-2 md:grid-cols-2">
+                {g.procs.map((p) =>
+                  p?.name ? (
+                    <button
+                      type="button"
+                      key={p.id}
+                      onClick={() => toggle(p.id)}
+                      className={`rounded-lg border p-3 text-left text-sm transition ${
+                        s.chosen.includes(p.id)
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="font-medium">{p.name}</span>
+                        {mapped(s.runs, p) ? (
+                          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+                            Already mapped
+                          </span>
+                        ) : (
+                          s.chosen.includes(p.id) && (
+                            <Check className="size-4 shrink-0 text-primary" />
+                          )
+                        )}
+                      </span>
+                      {p.valueStream && (
+                        <span className="block text-xs text-muted-foreground">{p.valueStream}</span>
+                      )}
+                      {p.covers && (
+                        <span className="mt-1 block text-xs text-muted-foreground">{p.covers}</span>
+                      )}
+                      {p.enough === false && (
+                        <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+                          Thin: only mentioned in passing
+                        </span>
+                      )}
+                    </button>
+                  ) : null,
+                )}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );
@@ -671,6 +707,28 @@ function MoreQuestions({
     : [];
   const states = (m["States and territories"] ?? "").split(", ").filter(Boolean);
   const chosenIntegrations = (m["Integrations in play"] ?? "").split(", ").filter(Boolean);
+  // Systems your own files name come first: from the outline, the maps and
+  // the integrations step, then the ones common in the industry.
+  const s = useSession();
+  const strip = (x: string) => x.replace(/\s*\(.*\)\s*$/, "").trim();
+  const found: string[] = [];
+  const addFound = (x: string | undefined) => {
+    const v = (x ?? "").trim();
+    if (
+      v &&
+      v.toLowerCase() !== "erp" &&
+      !found.some((f) => strip(f).toLowerCase() === strip(v).toLowerCase())
+    )
+      found.push(v);
+  };
+  for (const x of s.outline?.company?.systems ?? []) addFound(x);
+  for (const r of s.runs) for (const x of r.map.systems ?? []) addFound(x);
+  for (const x of s.connects.data?.systems ?? []) if (x?.id !== "erp") addFound(x?.name);
+  for (const x of chosenIntegrations) addFound(x);
+  const integrationOptions = [
+    ...found,
+    ...integrations.filter((i) => !found.some((f) => strip(f).toLowerCase() === i.toLowerCase())),
+  ];
   const toggleList = (key: string, list: string[], v: string) =>
     setMore(key, (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]).join(", "));
 
@@ -726,13 +784,14 @@ function MoreQuestions({
             </div>
           )}
         </Field>
-        {integrations.length > 0 && (
+        {integrationOptions.length > 0 && (
           <Field
-            label="Integrations in play"
-            hint={`Common in ${intake.industry}. Feeds the integration list in your scope.`}
+            label="Systems and integrations in play"
+            hint={`${found.length ? "Named in your files first" : ""}${found.length && integrations.length ? ", then ones " : ""}${integrations.length ? `common in ${intake.industry}` : ""}. Feeds the integration list in your scope.`}
+            why={found.length ? "from your files" : undefined}
           >
             <div className="flex flex-wrap gap-1.5">
-              {integrations.map((i) => (
+              {integrationOptions.map((i) => (
                 <button
                   type="button"
                   key={i}
@@ -1468,6 +1527,21 @@ function groupRuns(s: Session): { stream: string; runs: MapRun[] }[] {
     const g = out.find((x) => x.stream.toLowerCase() === stream.toLowerCase());
     if (g) g.runs.push(r);
     else out.push({ stream, runs: [r] });
+  }
+  return out;
+}
+
+/** Processes grouped by value stream, in the order the streams first appear. */
+function streamsOf<P extends { valueStream?: string }>(
+  procs: P[],
+): { stream: string; procs: P[] }[] {
+  const out: { stream: string; procs: P[] }[] = [];
+  for (const p of procs) {
+    if (!p) continue;
+    const stream = (p.valueStream || "Other processes").trim();
+    const g = out.find((x) => x.stream.toLowerCase() === stream.toLowerCase());
+    if (g) g.procs.push(p);
+    else out.push({ stream, procs: [p] });
   }
   return out;
 }

@@ -28,6 +28,10 @@ export const CompanySchema = z.object({
   size: z.string(),
   vendor: z.string(),
   golive: z.string(),
+  /** Systems and tools the sources name as in use today. */
+  systems: z.array(z.string()).optional(),
+  /** Of those, the ones the sources say the new ERP replaces. */
+  replacing: z.array(z.string()).optional(),
   evidence: z.string(),
 });
 export type Company = z.infer<typeof CompanySchema>;
@@ -122,6 +126,8 @@ export const outlineJsonSchema = obj({
     size: en([...allSizes, ""]),
     vendor: en([...VENDORS, "Another system", ""]),
     golive: en([...GOLIVE.filter((g) => g !== "Not set yet"), ""]),
+    systems: arr(str),
+    replacing: arr(str),
     evidence: str,
   }),
   processes: arr(

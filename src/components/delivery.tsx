@@ -154,8 +154,10 @@ export function StepChips({
   steps: string[];
   info?: Map<string, StepInfo> | undefined;
 }) {
-  const gaps = steps.filter((s) => s.startsWith("G"));
-  const plain = steps.filter((s) => !s.startsWith("G"));
+  // The AI sometimes writes "Step 5" where the map numbers it "5".
+  const clean = steps.map((s) => s.replace(/^steps?\s*/i, "").trim()).filter(Boolean);
+  const gaps = clean.filter((s) => s.startsWith("G"));
+  const plain = clean.filter((s) => !s.startsWith("G"));
   const pain = plain.some((s) => info?.get(s)?.pain);
   return (
     <span className="inline-flex flex-wrap gap-1">
