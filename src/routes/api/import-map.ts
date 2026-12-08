@@ -341,7 +341,10 @@ async function handle(request: Request): Promise<Response> {
       text: `${about ? `${about}\n\n` : ""}<notes>\n${text}\n</notes>`,
       cache_control: { type: "ephemeral" },
     },
-    { type: "text", text: mode === "outline" ? OUTLINE_TASK : MAP_TASK(proc!) },
+    // Only outline and map calls use this block. Building MAP_TASK for any
+    // other mode read proc.name with no process and crashed every scope,
+    // blueprint and integrations call.
+    { type: "text", text: mode === "outline" ? OUTLINE_TASK : proc ? MAP_TASK(proc) : "" },
   ];
   const phase =
     mode === "scope" ||
