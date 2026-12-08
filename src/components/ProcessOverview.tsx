@@ -41,7 +41,10 @@ type Props = {
 
 export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
   const layout = useMemo(() => {
-    const procs = (outline.processes ?? []).filter((p) => p?.id && p.name);
+    const all = (outline.processes ?? []).filter((p) => p?.id && p.name);
+    // Within a stream, put a process after the ones that hand work to it, so
+    // most arrows inside a column run downwards to the next box.
+    const procs = withinStreamOrder(all, outline.links ?? []);
     const firstSeen: string[] = [];
     for (const p of procs) {
       const v = p.valueStream || "Other";
@@ -160,15 +163,14 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
   const runById = new Map(runs.map((r) => [r.id, r]));
 
   return (
-    <div className="overflow-x-auto">
+    <div>
       <svg
-        width={layout.width}
-        height={layout.height}
+        width="100%"
+        style={{ display: "block", maxWidth: layout.width, height: "auto" }}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         fontFamily="'DM Sans', ui-sans-serif, system-ui, sans-serif"
         role="img"
         aria-label="How the processes tie together"
-        style={{ display: "block" }}
       >
         <defs>
           <marker
@@ -340,6 +342,38 @@ function twoLines(text: string, max = 29): string[] {
   let rest = words.join(" ");
   if (rest.length > max) rest = `${rest.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
   return rest ? [first, rest] : [first];
+}
+
+/** Orders processes so that, inside each value stream, senders come before receivers. */
+function withinStreamOrder<P extends { id: string; valueStream?: string | undefined }>(
+  procs: P[],
+  links: { from: string; to: string }[],
+): P[] {
+  const stream = (p: P) => p.valueStream || "Other";
+  const byId = new Map(procs.map((p) => [p.id, p]));
+  const out: P[] = [];
+  for (const s of [...new Set(procs.map(stream))]) {
+    const members = procs.filter((p) => stream(p) === s);
+    const inner = links.filter(
+      (l) =>
+        byId.has(l.from) &&
+        byId.has(l.to) &&
+        l.from !== l.to &&
+        stream(byId.get(l.from)!) === s &&
+        stream(byId.get(l.to)!) === s,
+    );
+    let rest = [...members];
+    while (rest.length) {
+      // Next: the first process none of the remaining ones hands work to
+      // (or, in a loop, simply the first remaining).
+      const next =
+        rest.find((p) => !inner.some((l) => l.to === p.id && rest.some((r) => r.id === l.from))) ??
+        rest[0]!;
+      out.push(next);
+      rest = rest.filter((p) => p.id !== next.id);
+    }
+  }
+  return out;
 }
 
 /**

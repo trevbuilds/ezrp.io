@@ -146,122 +146,124 @@ export function CurrentStateMap({
       </div>
 
       {/* ---------------------------------------------------------- narrative */}
-      {gaps.length > 0 && (
-        <Section title="Gaps to validate" count={gaps.length} open>
-          <ul className="grid gap-2 md:grid-cols-2">
-            {gaps.map((g) => (
-              <li
-                key={g.id}
-                className="rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-sm"
-              >
-                <b className="text-[#b25a12]">{nums.get(g.id)}.</b> {g.title}
-                {g.detail && g.detail !== "Gap: still open" && (
-                  <span className="text-[#4a4a4a]"> {g.detail}</span>
-                )}
-                <span className="block text-xs text-[#b25a12]">Gap: still open</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      <div className="mt-3 gap-x-10 xl:columns-2">
+        {gaps.length > 0 && (
+          <Section title="Gaps to validate" count={gaps.length} open>
+            <ul className="grid gap-2 md:grid-cols-2">
+              {gaps.map((g) => (
+                <li
+                  key={g.id}
+                  className="rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-sm"
+                >
+                  <b className="text-[#b25a12]">{nums.get(g.id)}.</b> {g.title}
+                  {g.detail && g.detail !== "Gap: still open" && (
+                    <span className="text-[#4a4a4a]"> {g.detail}</span>
+                  )}
+                  <span className="block text-xs text-[#b25a12]">Gap: still open</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
-      {!!map.howItWorksToday?.length && (
-        <Section title="How it works today" count={map.howItWorksToday.length}>
-          <ol className="space-y-2 text-sm leading-relaxed">
-            {map.howItWorksToday.map((h, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="w-6 shrink-0 text-right font-mono text-xs leading-6 text-[#6b6b6b]">
-                  {nums.get(h?.stepId ?? "") ?? ""}
-                </span>
-                <span>{h?.text}</span>
-              </li>
-            ))}
-          </ol>
-        </Section>
-      )}
+        {!!map.howItWorksToday?.length && (
+          <Section title="How it works today" count={map.howItWorksToday.length}>
+            <ol className="space-y-2 text-sm leading-relaxed">
+              {map.howItWorksToday.map((h, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="w-6 shrink-0 text-right font-mono text-xs leading-6 text-[#6b6b6b]">
+                    {nums.get(h?.stepId ?? "") ?? ""}
+                  </span>
+                  <span>{h?.text}</span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+        )}
 
-      {!!map.whereItGoesWrong?.length && (
-        <Section title="Where it goes wrong" count={map.whereItGoesWrong.length} open>
-          <div className="grid gap-3 md:grid-cols-2">
-            {map.whereItGoesWrong.map((w, i) => (
-              <div
-                key={i}
-                className="rounded-lg border border-[#ff6464] bg-[#ffc6c6]/40 p-3 text-sm"
-              >
-                <p className="font-semibold">{w?.title}</p>
-                <p className="mt-1 text-[#4a4a4a]">{w?.text}</p>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
+        {!!map.whereItGoesWrong?.length && (
+          <Section title="Where it goes wrong" count={map.whereItGoesWrong.length} open>
+            <div className="grid gap-3 md:grid-cols-2">
+              {map.whereItGoesWrong.map((w, i) => (
+                <div
+                  key={i}
+                  className="rounded-lg border border-[#ff6464] bg-[#ffc6c6]/40 p-3 text-sm"
+                >
+                  <p className="font-semibold">{w?.title}</p>
+                  <p className="mt-1 text-[#4a4a4a]">{w?.text}</p>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )}
 
-      {map.changeImpact && (
-        <Section title="What a new ERP changes here">
-          <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.changeImpact}</p>
-        </Section>
-      )}
+        {map.changeImpact && (
+          <Section title="What a new ERP changes here">
+            <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.changeImpact}</p>
+          </Section>
+        )}
 
-      {!!map.whoIsInvolved?.length && (
-        <Section title="Who is involved" count={map.whoIsInvolved.length}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-[#6b6b6b]">
-                <tr>
-                  <th className="py-2 pr-4">Role</th>
-                  <th className="py-2 pr-4">Where</th>
-                  <th className="py-2">What they do here</th>
-                </tr>
-              </thead>
-              <tbody>
-                {map.whoIsInvolved.map((w, i) => (
-                  <tr key={i} className="border-t border-[#e3e8f0] align-top">
-                    <td className="py-2 pr-4 font-medium">{w?.role}</td>
-                    <td className="py-2 pr-4 text-[#4a4a4a]">{w?.where}</td>
-                    <td className="py-2 text-[#4a4a4a]">{w?.does}</td>
+        {!!map.whoIsInvolved?.length && (
+          <Section title="Who is involved" count={map.whoIsInvolved.length}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-[#6b6b6b]">
+                  <tr>
+                    <th className="py-2 pr-4">Role</th>
+                    <th className="py-2 pr-4">Where</th>
+                    <th className="py-2">What they do here</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-      )}
+                </thead>
+                <tbody>
+                  {map.whoIsInvolved.map((w, i) => (
+                    <tr key={i} className="border-t border-[#e3e8f0] align-top">
+                      <td className="py-2 pr-4 font-medium">{w?.role}</td>
+                      <td className="py-2 pr-4 text-[#4a4a4a]">{w?.where}</td>
+                      <td className="py-2 text-[#4a4a4a]">{w?.does}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        )}
 
-      {(!!map.systems?.length || !!map.records?.length) && (
-        <Section
-          title="Systems and records"
-          count={(map.systems?.length ?? 0) + (map.records?.length ?? 0)}
-        >
-          <div className="grid gap-6 md:grid-cols-2">
-            <Pills
-              title="Systems"
-              items={map.systems ?? []}
-              cls="border-[#2dc75c] bg-[#adf0c7] text-[#0c4a22]"
-            />
-            <Pills
-              title="Records that move"
-              items={map.records ?? []}
-              cls="border-[#8f7fee] bg-[#dedaff] text-[#2e2573]"
-            />
-          </div>
-        </Section>
-      )}
+        {(!!map.systems?.length || !!map.records?.length) && (
+          <Section
+            title="Systems and records"
+            count={(map.systems?.length ?? 0) + (map.records?.length ?? 0)}
+          >
+            <div className="grid gap-6 md:grid-cols-2">
+              <Pills
+                title="Systems"
+                items={map.systems ?? []}
+                cls="border-[#2dc75c] bg-[#adf0c7] text-[#0c4a22]"
+              />
+              <Pills
+                title="Records that move"
+                items={map.records ?? []}
+                cls="border-[#8f7fee] bg-[#dedaff] text-[#2e2573]"
+              />
+            </div>
+          </Section>
+        )}
 
-      {map.notCovered && (
-        <Section title="Not covered here">
-          <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.notCovered}</p>
-        </Section>
-      )}
+        {map.notCovered && (
+          <Section title="Not covered here">
+            <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.notCovered}</p>
+          </Section>
+        )}
 
-      {!!map.openQuestions?.length && (
-        <Section title="Open questions" count={map.openQuestions.length}>
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
-            {map.openQuestions.map((q, i) => (
-              <li key={i}>{q}</li>
-            ))}
-          </ul>
-        </Section>
-      )}
+        {!!map.openQuestions?.length && (
+          <Section title="Open questions" count={map.openQuestions.length}>
+            <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+              {map.openQuestions.map((q, i) => (
+                <li key={i}>{q}</li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
 
       {!live && (
         <p className="mt-6 rounded-lg border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
@@ -295,8 +297,9 @@ function Section({
   open?: boolean | undefined;
   children: React.ReactNode;
 }) {
+  open ??= true;
   return (
-    <details open={open} className="group mt-3 border-t border-[#e3e8f0] pt-3">
+    <details open={open} className="group mb-3 break-inside-avoid border-t border-[#e3e8f0] pt-3">
       <summary className="flex cursor-pointer list-none items-center gap-2">
         <ChevronDown className="size-4 shrink-0 text-[#6b6b6b] transition group-open:rotate-180" />
         <h3 className="font-display text-lg font-bold">{title}</h3>

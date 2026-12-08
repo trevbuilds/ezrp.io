@@ -934,8 +934,8 @@ function Results({ s }: { s: Session }) {
 
       <div className="mt-4 grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
-        <aside className="space-y-4 print:hidden xl:sticky xl:top-[76px] xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto">
-          <div className="space-y-2">
+        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-92px)] xl:self-start">
+          <div className="shrink-0 space-y-1.5">
             {s.runs.map((r) => (
               <RunCard
                 key={r.id}
@@ -946,7 +946,7 @@ function Results({ s }: { s: Session }) {
             ))}
           </div>
           {(running || feed.length > 0) && (
-            <div className="rounded-xl border border-border bg-surface p-4">
+            <div className="shrink-0 rounded-xl border border-border bg-surface p-3">
               <p className="flex items-center gap-2 text-sm font-medium">
                 {running ? (
                   <>
@@ -957,7 +957,7 @@ function Results({ s }: { s: Session }) {
                 )}
               </p>
               <ul
-                className={`mt-3 space-y-1.5 overflow-y-auto text-xs ${running ? "max-h-72" : "max-h-40"}`}
+                className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "max-h-72" : "max-h-24"}`}
               >
                 {feed.slice(0, 40).map((f) => (
                   <li key={`${f.at}-${f.text}`} className="flex gap-2">
@@ -1064,7 +1064,8 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
           aria-label={`Open the map: ${m.name ?? run.name}`}
           className="relative block h-64 w-full overflow-hidden border-b border-border bg-white"
         >
-          <div className="pointer-events-none p-3 [&_svg]:h-auto [&_svg]:w-full">
+          {/* One scale for every thumbnail, so the cards read as a set. */}
+          <div className="pointer-events-none flex justify-center pt-3" style={{ zoom: 0.33 }}>
             <Swimlane lanes={lanes} steps={steps} flows={flows} />
           </div>
           <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />
@@ -1084,9 +1085,7 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
             </Button>
           )}
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {c.steps} steps · {c.pains} pain points · {c.gaps} gaps · {c.roles} roles
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{tally(c)}</p>
         {problems.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm">
             {problems.map((w, i) => (
@@ -1160,55 +1159,57 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-sm font-medium">Did we miss anything?</p>
-      <ul className="mt-3 space-y-2 text-sm">
-        {lines.map((l, i) => (
-          <li
-            key={i}
-            className={`rounded-lg px-3 py-2 ${
-              l.from === "you"
-                ? "ml-6 bg-primary text-primary-foreground"
-                : "mr-6 bg-background text-foreground"
-            }`}
-          >
-            {l.text}
-          </li>
-        ))}
-      </ul>
-      {questions.length > 0 && !replyTo && (
-        <div className="mt-3 space-y-1.5">
-          <p className="text-xs text-muted-foreground">Open questions from your maps</p>
-          {questions.map((x) => (
+    <div className="flex min-h-[22rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3">
+      <p className="shrink-0 text-sm font-medium">Did we miss anything?</p>
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
+        <ul className="space-y-2 text-sm">
+          {lines.map((l, i) => (
+            <li
+              key={i}
+              className={`rounded-lg px-3 py-2 ${
+                l.from === "you"
+                  ? "ml-6 bg-primary text-primary-foreground"
+                  : "mr-6 bg-background text-foreground"
+              }`}
+            >
+              {l.text}
+            </li>
+          ))}
+        </ul>
+        {questions.length > 0 && !replyTo && (
+          <div className="mt-3 space-y-1.5">
+            <p className="text-xs text-muted-foreground">Open questions from your maps</p>
+            {questions.map((x) => (
+              <button
+                type="button"
+                key={x.q}
+                onClick={() => setReplyTo(x)}
+                className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
+              >
+                {x.q}
+                <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
+                  {x.run.name}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {replyTo && (
+          <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Answering: </span>
+            {replyTo.q}{" "}
             <button
               type="button"
-              key={x.q}
-              onClick={() => setReplyTo(x)}
-              className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
+              onClick={() => setReplyTo(null)}
+              className="text-muted-foreground underline hover:text-foreground"
             >
-              {x.q}
-              <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
-                {x.run.name}
-              </span>
+              cancel
             </button>
-          ))}
-        </div>
-      )}
-      {replyTo && (
-        <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
-          <span className="text-muted-foreground">Answering: </span>
-          {replyTo.q}{" "}
-          <button
-            type="button"
-            onClick={() => setReplyTo(null)}
-            className="text-muted-foreground underline hover:text-foreground"
-          >
-            cancel
-          </button>
-        </p>
-      )}
+          </p>
+        )}
+      </div>
       <form
-        className="mt-3"
+        className="mt-2 shrink-0"
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -1223,7 +1224,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
               send();
             }
           }}
-          rows={3}
+          rows={2}
           placeholder={
             replyTo ? "Your answer" : "For example: approvals over $50k also go to the CFO"
           }
@@ -1243,26 +1244,34 @@ function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onCli
     <button
       type="button"
       onClick={onClick}
-      className={`w-full rounded-xl border p-3.5 text-left transition ${
+      className={`w-full rounded-lg border px-3 py-2 text-left transition ${
         active
           ? "border-primary bg-primary/5"
           : "border-border bg-background hover:border-primary/50"
       }`}
     >
-      <span className="flex items-start justify-between gap-2">
-        <span className="text-sm font-semibold">{run.name}</span>
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-semibold" title={run.name}>
+          {run.name}
+        </span>
         {run.status === "drawing" && (
-          <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
         )}
-        {run.status === "done" && <Check className="size-4 shrink-0 text-[#2dc75c]" />}
+        {run.status === "done" && <Check className="size-3.5 shrink-0 text-[#2dc75c]" />}
       </span>
-      <span className="mt-1 block text-xs text-muted-foreground">
+      <span className="block text-xs text-muted-foreground">
         {run.status === "queued"
           ? "Waiting its turn"
           : run.status === "error"
             ? "Didn't finish"
-            : `${c.steps} steps · ${c.pains} pain points · ${c.gaps} gaps · ${c.roles} lanes`}
+            : tally(c)}
       </span>
     </button>
   );
+}
+
+/** "14 steps · 5 pain points · 1 gap · 5 roles", with the plurals right. */
+function tally(c: { steps: number; pains: number; gaps: number; roles: number }) {
+  const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  return `${n(c.steps, "step")} · ${n(c.pains, "pain point")} · ${n(c.gaps, "gap")} · ${n(c.roles, "role")}`;
 }
