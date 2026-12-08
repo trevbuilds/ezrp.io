@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { LessonBody, Tag } from "@/components/FieldLessons";
 import { Versions } from "@/components/Versions";
+import { AiWorking } from "@/components/AiWorking";
+import { stopGenerating } from "@/lib/import/versions";
 import { Button } from "@/components/ui/button";
 import { restorePhase, stampPhase } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
@@ -41,7 +43,7 @@ export function ShareLessons() {
 
   // Made once, when there is enough to learn from and sharing is on.
   useEffect(() => {
-    if (on && ready && s.benefits.status === "done" && (!p || p.status === "idle"))
+    if (on && ready && s.benefits.status === "done" && (!p || (p.status === "idle" && !p.stopped)))
       void startLessons();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, ready, s.benefits.status]);
@@ -149,10 +151,13 @@ export function ShareLessons() {
           </div>
 
           {working && (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Looking for lessons other teams could use, and leaving out anything that only fits
-              this organisation…
-            </p>
+            <div className="mt-4">
+              <AiWorking
+                text="Looking for lessons other teams could use, and leaving out anything that only fits this organisation…"
+                phase={p}
+                onStop={() => stopGenerating("lessons")}
+              />
+            </div>
           )}
           {p?.status === "error" && (
             <p className="mt-4 text-sm text-destructive">

@@ -9,7 +9,7 @@
 import { drawable, numberSteps, type PartialMap } from "./process-map";
 import { flowOrder } from "./swimlane-layout";
 import { getSession, setSession, type MapRun, type Session } from "./session";
-import { fingerprint, generate, restoreVersion, type Kept } from "./versions";
+import { fingerprint, generate, restoreVersion, stopEpoch, type Kept } from "./versions";
 
 // ---------------------------------------------------------------- shapes
 
@@ -672,28 +672,42 @@ export function setRisk(id: string, patch: RiskTrack) {
   }));
 }
 
-/** Builds the plan, working out the scope and the integrations first if they haven't been. */
+/**
+ * Builds the plan, working out the scope and the integrations first if they
+ * haven't been. The page shows each step as it runs; Stop (stopAll) ends the
+ * step under way and the chain does not go on to the next one.
+ */
 export async function buildPlan() {
-  // Show the plan as under way at once, so an old error doesn't sit above the
-  // "working out the scope first" line while the scope runs.
-  const first = !getSession().plan.data;
-  if (first) setSession((cur) => ({ plan: { ...cur.plan, data: null, status: "working" } }));
+  const run = stopEpoch();
+  const stopped = () => stopEpoch() !== run;
+  // Clear an old failure so it doesn't sit above the steps while they run.
+  if (getSession().plan.status === "error" || getSession().plan.stopped)
+    setSession((cur) => {
+      const { error: _e, stopped: _s, ...rest } = cur.plan;
+      return { plan: { ...rest, status: cur.plan.data ? "done" : "idle" } };
+    });
   if (!getSession().scope.data) await startScope();
+  if (stopped()) return markPlanStopped();
   const scope = getSession().scope;
   if (!scope.data) {
     const error = scope.error ?? "Couldn't work out the scope.";
     setSession((cur) => ({
-      plan: first ? { ...cur.plan, data: null, status: "error", error } : { ...cur.plan, error },
+      plan: cur.plan.data ? { ...cur.plan, error } : { ...cur.plan, status: "error", error },
     }));
     return;
   }
-  // The plan is marked working above only so the page shows progress; put it
-  // back so the run below sees it as not started and keeps its history.
-  if (first) setSession((cur) => ({ plan: { ...cur.plan, status: "idle" } }));
   // Integrations and system decisions become plan tasks, so work them out first.
   // The plan still runs without them if they fail.
   if (!getSession().connects.data) await startConnects();
+  if (stopped()) return markPlanStopped();
   await startPlan();
+}
+
+/** Stopped before the plan itself started: don't start it again by itself. */
+function markPlanStopped() {
+  setSession((cur) =>
+    cur.plan.data ? {} : { plan: { ...cur.plan, status: "idle", stopped: true } },
+  );
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);

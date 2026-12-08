@@ -53,6 +53,7 @@ export function Versions({
   basis,
   now,
   error,
+  cut,
   working,
   onRegenerate,
   onRestore,
@@ -70,6 +71,8 @@ export function Versions({
   /** The fingerprint it would have if made now, or null when that can't be known. */
   now: string | null;
   error?: string | undefined;
+  /** Set when the answer ran out of room and was kept as far as it got. */
+  cut?: string | undefined;
   working?: boolean;
   onRegenerate: () => void;
   onRestore: (index: number) => void;
@@ -95,6 +98,11 @@ export function Versions({
       {stale && (
         <span className="rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 font-medium text-[oklch(0.42_0.1_70)]">
           Your maps or answers have changed since this version
+        </span>
+      )}
+      {cut && !error && (
+        <span className="text-[oklch(0.42_0.1_70)]">
+          {cut.replace(/[.\s]+$/, "")}. Regenerate to try for the whole thing.
         </span>
       )}
       {error && (
@@ -165,7 +173,7 @@ export function Versions({
       )}
       <Button
         size="sm"
-        variant={stale ? "default" : "ghost"}
+        variant={stale ? "default" : "outline"}
         onClick={onRegenerate}
         disabled={!!cannot}
         title={cannot ?? "Makes a new version with AI. The current one is kept in Versions."}

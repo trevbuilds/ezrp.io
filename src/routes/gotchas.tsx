@@ -9,7 +9,6 @@ import {
   PageHead,
   stepIndex,
   StepChips,
-  Working,
 } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
@@ -18,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { VENDORS } from "@/lib/import/guesses";
 import { setSession, useSession } from "@/lib/import/session";
 import { Versions } from "@/components/Versions";
+import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { stopGenerating } from "@/lib/import/versions";
 import {
   gotchaLabel,
   inputsNow,
@@ -78,7 +79,7 @@ function GotchasPage() {
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
 
   useEffect(() => {
-    if (s.gotchas.status === "idle" && done.length) void startGotchas();
+    if (s.gotchas.status === "idle" && !s.gotchas.stopped && done.length) void startGotchas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,6 +145,7 @@ function GotchasPage() {
                     inputs={s.gotchas.inputs}
                     now={working ? null : inputsNow("gotchas")}
                     error={s.gotchas.status === "done" ? s.gotchas.error : undefined}
+                    cut={s.gotchas.cut}
                     working={working}
                     onRegenerate={() => void startGotchas()}
                     onRestore={(i) => restorePhase("gotchas", i)}
@@ -167,7 +169,17 @@ function GotchasPage() {
                 onRetry={() => void startGotchas()}
               />
             )}
-            {working && <Working text="Checking your steps against common trouble spots…" />}
+            {working && (
+              <AiWorking
+                text="Checking your steps against common trouble spots…"
+                phase={s.gotchas}
+                onStop={() => stopGenerating("gotchas")}
+                reads={`${done.length} maps and the scope`}
+              />
+            )}
+            {s.gotchas.status === "idle" && s.gotchas.stopped && (
+              <GenerateCard what="the gotchas" onGenerate={() => void startGotchas()} />
+            )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="space-y-4">

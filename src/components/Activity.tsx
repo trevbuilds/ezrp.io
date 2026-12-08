@@ -108,7 +108,7 @@ export function Activity({
 }) {
   const [order] = useState(() => shuffle(words));
   const [start] = useState(() => (since ? new Date(since).getTime() : Date.now()));
-  const [now, setNow] = useState(start);
+  const [now, setNow] = useState(() => Date.now());
   const [i, setI] = useState(0);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);

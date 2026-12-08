@@ -38,47 +38,113 @@ type Req = {
   stream?: string;
 };
 
-/** Posts to the mapping endpoint and calls onText with the JSON so far, as it grows. */
+/** The answer hit its length limit: what came through is in `text`. */
+export class TooLongError extends Error {
+  constructor(
+    message: string,
+    readonly text: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Stopped by the person, not failed. */
+export class StoppedError extends Error {
+  constructor() {
+    super("Stopped.");
+  }
+}
+
+/** Nothing at all (not even a heartbeat) for this long means the stream has died. */
+const STALL_MS = 120_000;
+
+/**
+ * Posts to the mapping endpoint and calls onText with the JSON so far, as it
+ * grows. Pass a signal to stop it. If the line goes quiet for two minutes
+ * (the server sends a heartbeat while the AI thinks, so silence means it has
+ * died) it fails rather than spinning for ever.
+ */
 export async function streamJson(
   req: Req,
   onText: (text: string) => void,
   onThinking?: () => void,
+  signal?: AbortSignal,
 ): Promise<string> {
-  const res = await aiFetch("/api/import-map", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  if (!res.ok || !res.body) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(
-      body?.message ??
-        (res.status >= 500
-          ? `The site couldn't finish that request (error ${res.status}). Try again in a moment.`
-          : `That request failed (error ${res.status}).`),
-    );
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  let text = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    let cut: number;
-    while ((cut = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, cut).trim();
-      buffer = buffer.slice(cut + 1);
-      if (!line) continue;
-      const msg = JSON.parse(line) as { type: string; text?: string; message?: string };
-      if (msg.type === "delta") {
-        text += msg.text ?? "";
-        onText(text);
-      } else if (msg.type === "thinking") onThinking?.();
-      else if (msg.type === "error") throw new Error(msg.message ?? "Something went wrong.");
+  const own = new AbortController();
+  let stalled = false;
+  let reader: ReadableStreamDefaultReader<string> | null = null;
+  const stop = () => {
+    own.abort();
+    void reader?.cancel().catch(() => {});
+  };
+  if (signal?.aborted) throw new StoppedError();
+  signal?.addEventListener("abort", stop);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const alive = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      stalled = true;
+      stop();
+    }, STALL_MS);
+  };
+  alive();
+  try {
+    const res = await aiFetch("/api/import-map", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(req),
+      signal: own.signal,
+    });
+    if (!res.ok || !res.body) {
+      const body = (await res.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(
+        body?.message ??
+          (res.status >= 500
+            ? `The site couldn't finish that request (error ${res.status}). Try again in a moment.`
+            : `That request failed (error ${res.status}).`),
+      );
     }
+    reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    let text = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (own.signal.aborted) throw new StoppedError();
+      if (done) break;
+      alive();
+      buffer += value;
+      let cut: number;
+      while ((cut = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, cut).trim();
+        buffer = buffer.slice(cut + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line) as {
+          type: string;
+          text?: string;
+          message?: string;
+          code?: string;
+        };
+        if (msg.type === "delta") {
+          text += msg.text ?? "";
+          onText(text);
+        } else if (msg.type === "thinking") onThinking?.();
+        else if (msg.type === "error") {
+          if (msg.code === "too_long")
+            throw new TooLongError(msg.message ?? "This ran long and was cut off.", text);
+          throw new Error(msg.message ?? "Something went wrong.");
+        }
+      }
+    }
+    return text;
+  } catch (err) {
+    if (signal?.aborted) throw new StoppedError();
+    if (stalled)
+      throw new Error("The AI stopped responding, so we stopped waiting. Try again in a moment.");
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
-  return text;
 }
 
 function notes() {
@@ -374,6 +440,7 @@ export function restoreMap(id: string, index: number) {
 }
 
 async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
+  const signal = mapStop.signal;
   const s = getSession();
   // The run as it is now, not as it was queued, so its last drawing is kept.
   const before = s.runs.find((r) => r.id === run.id) ?? run;
@@ -424,6 +491,8 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
         }
         updateRun(run.id, { map });
       },
+      undefined,
+      signal,
     );
     const map = JSON.parse(final) as PartialMap;
     if (!map.steps?.length) throw new EmptyMap();
@@ -438,11 +507,16 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
     emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
   } catch (err) {
     // An empty map is never a result: draw it once more before giving up.
-    if (err instanceof EmptyMap && attempt === 0) {
+    if (err instanceof EmptyMap && attempt === 0 && !signal.aborted) {
       updateRun(run.id, { map: {} as PartialMap });
       return drawOne(run, text, files, 1);
     }
-    const message = err instanceof Error ? err.message : "Something went wrong.";
+    const message =
+      err instanceof StoppedError
+        ? "Stopped. Draw it again when you're ready."
+        : err instanceof Error
+          ? err.message
+          : "Something went wrong.";
     // A failed redraw puts the last good drawing back rather than losing it.
     const last = history[0];
     if (!attempt && last && (before.status === "done" || before.status === "queued")) {
@@ -502,6 +576,7 @@ export async function startMaps() {
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
+  mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   await Promise.all([worker(), worker(), worker()]);
 }
 
@@ -512,10 +587,36 @@ export async function redrawMaps(ids: string[]) {
   const queue = s.runs.filter((r) => ids.includes(r.id));
   // Set each current drawing aside first, so it's kept as a version.
   for (const r of queue) updateRun(r.id, { status: "queued", history: mapHistory(r) });
+  mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
   await Promise.all([worker(), worker(), worker()]);
+}
+
+let mapStop = new AbortController();
+
+/** Stops every map being drawn, and the ones waiting their turn. */
+export function stopMaps() {
+  mapStop.abort();
+  mapStop = new AbortController();
+}
+
+/** Maps still waiting when Stop was pressed: put the last drawing back, or mark them stopped. */
+function stopQueued(runs: MapRun[]) {
+  for (const r of runs) {
+    const cur = getSession().runs.find((x) => x.id === r.id);
+    const last = cur?.history?.[0];
+    if (cur && last)
+      updateRun(r.id, {
+        status: "done",
+        map: last.data,
+        madeAt: last.at,
+        history: cur.history!.slice(1),
+        ...(last.inputs ? { inputs: last.inputs } : {}),
+      });
+    else updateRun(r.id, { status: "error", error: "Stopped. Draw it again when you're ready." });
+  }
 }
 
 /** Retries one map that failed. */

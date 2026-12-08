@@ -1,5 +1,5 @@
 import { parsePartialJson } from "./partial-json";
-import { streamJson } from "./run";
+import { StoppedError, streamJson, TooLongError } from "./run";
 import { getSession, type Intake, type Session } from "./session";
 
 /**
@@ -104,7 +104,36 @@ export type Kept<T> = {
   history?: Version<T>[];
   /** What the current data was made from, as plain facts. */
   basis?: string[];
+  /** While working: when it started (ISO) and what it is doing. */
+  startedAt?: string;
+  stage?: Stage;
+  /** Stopped by the person before anything was made: don't start again by itself. */
+  stopped?: boolean;
+  /** The answer ran out of room and was cut off; what came through is kept. */
+  cut?: string;
 };
+
+/** Where a generation is: request sent, AI thinking, or writing the answer. */
+export type Stage = "sending" | "thinking" | "writing";
+
+// ---------------------------------------------------------------- stop
+
+const running = new Map<string, AbortController>();
+let epoch = 0;
+
+/** Changes whenever everything is stopped, so a chain of steps can tell it should give up. */
+export const stopEpoch = () => epoch;
+
+/** Stop one step that is generating (by mode, and stream for blueprints). */
+export function stopGenerating(mode: string, stream = "") {
+  running.get(`${mode}:${stream}`)?.abort();
+}
+
+/** Stop every step that is generating, and any chain waiting to start the next one. */
+export function stopAll() {
+  epoch++;
+  for (const c of running.values()) c.abort();
+}
 
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
   return {
@@ -134,7 +163,7 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
   const rest = (p.history ?? []).filter((_, i) => i !== index);
   const history =
     p.data && p.status === "done" ? [toVersion(p, p.data), ...rest].slice(0, KEEP) : rest;
-  const { error: _e, inputs: _i, basis: _b, ...rest2 } = p;
+  const { error: _e, inputs: _i, basis: _b, cut: _c, ...rest2 } = p;
   return {
     ...rest2,
     data: pick.data,
@@ -148,7 +177,9 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
 
 /**
  * Runs one AI step and keeps what came before. If it fails, the previous
- * version stays on screen with the error beside it.
+ * version stays on screen with the error beside it. Stopping puts the
+ * previous version back, or leaves it not started (and not restarted) if
+ * there wasn't one.
  */
 export async function generate<T, R = T>(opts: {
   mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
@@ -163,7 +194,17 @@ export async function generate<T, R = T>(opts: {
   const history = withCurrent(prev);
   const inputs = fingerprint(opts.mode, opts.text, s.intake, opts.stream ?? "");
   const parse = opts.parse ?? ((r: R) => r as unknown as T);
-  opts.set({ data: null, status: "working", history });
+  const key = `${opts.mode}:${opts.stream ?? ""}`;
+  running.get(key)?.abort();
+  const ctl = new AbortController();
+  running.set(key, ctl);
+  const startedAt = new Date().toISOString();
+  let stage: Stage = "sending";
+  let data: T | null = null;
+  const show = () => opts.set({ data, status: "working", history, startedAt, stage });
+  show();
+  const finished = (p: Kept<T>) =>
+    opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
   try {
     const final = await streamJson(
       {
@@ -174,24 +215,48 @@ export async function generate<T, R = T>(opts: {
         ...(opts.stream ? { stream: opts.stream } : {}),
       },
       (t) => {
+        stage = "writing";
         const partial = parsePartialJson<R>(t);
-        if (partial) opts.set({ data: parse(partial), status: "working", history });
+        if (partial) data = parse(partial);
+        show();
       },
+      () => {
+        if (stage !== "sending") return;
+        stage = "thinking";
+        show();
+      },
+      ctl.signal,
     );
-    opts.set({
-      data: parse(JSON.parse(final) as R),
-      status: "done",
-      inputs,
-      basis: basisOf(s),
-      madeAt: new Date().toISOString(),
-      history,
-    });
+    finished({ data: parse(JSON.parse(final) as R), status: "done" });
   } catch (err) {
+    if (err instanceof StoppedError) {
+      // Replaced by a newer run of the same step: that one owns the state now.
+      if (running.get(key) !== ctl) return;
+      opts.set(
+        prev?.data && prev.status === "done"
+          ? (() => {
+              const { error: _e, ...rest } = prev;
+              return rest;
+            })()
+          : { data: null, status: "idle", stopped: true, history },
+      );
+      return;
+    }
+    // Ran out of room: keep what came through rather than throw it away.
+    if (err instanceof TooLongError) {
+      const partial = parsePartialJson<R>(err.text);
+      if (partial) {
+        finished({ data: parse(partial), status: "done", cut: err.message });
+        return;
+      }
+    }
     const error = err instanceof Error ? err.message : "Something went wrong.";
     opts.set(
       prev?.data && prev.status === "done"
         ? { ...prev, error }
         : { data: null, status: "error", error, history },
     );
+  } finally {
+    if (running.get(key) === ctl) running.delete(key);
   }
 }
