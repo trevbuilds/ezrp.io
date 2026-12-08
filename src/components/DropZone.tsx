@@ -172,24 +172,24 @@ export function DropZone({
             setOver(false);
             void load([...e.dataTransfer.files]);
           }}
-          className={`mx-auto mt-10 flex max-w-[860px] cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-8 pb-[34px] pt-10 transition ${
+          className={`flex w-full cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-6 pb-7 pt-8 text-center transition ${
             over
               ? "border-[#ffb48f] bg-white/10"
               : "border-[#f6f1ea]/55 bg-white/[0.055] hover:bg-white/[0.08]"
           }`}
         >
-          <span className="grid size-[68px] place-items-center rounded-full bg-primary text-white">
-            <Upload className="size-[34px]" strokeWidth={1.5} />
+          <span className="grid size-14 place-items-center rounded-full bg-primary text-white">
+            <Upload className="size-7" strokeWidth={1.5} />
           </span>
-          <h2 className="mb-1.5 mt-[18px] font-sans text-[26px] font-semibold tracking-[-0.01em]">
+          <h2 className="mb-1.5 mt-4 font-sans text-[22px] font-semibold tracking-[-0.01em]">
             {busy ? "Reading your files…" : "Drop your files here"}
           </h2>
-          <p className="text-[15.5px] text-[#c9cee0]">
+          <p className="text-[15px] text-[#c9cee0]">
             {busy && status
               ? status
               : "Notes, meeting transcripts, procedures, slide decks, existing process maps"}
           </p>
-          <div className="mb-[22px] mt-4 flex flex-wrap justify-center gap-2">
+          <div className="mb-5 mt-3.5 flex flex-wrap justify-center gap-1.5">
             {ACCEPTED_LABELS.map((t) => (
               <span
                 key={t}
@@ -233,8 +233,8 @@ export function DropZone({
             ))}
           </ul>
         )}
-        <p className="mt-[22px] flex items-center justify-center gap-[9px] text-sm text-[#c9cee0]">
-          <Lock className="size-[15px] shrink-0 text-[#7fd4a0]" />
+        <p className="mt-3.5 flex items-start gap-[9px] text-[12.5px] leading-snug text-[#c9cee0]">
+          <Lock className="mt-0.5 size-[14px] shrink-0 text-[#7fd4a0]" />
           <span>
             Your files are read in your browser and only their text is sent to our AI model. PDFs
             and pictures are sent to be read. Nothing is stored once you close the tab, unless you
