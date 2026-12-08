@@ -1,4 +1,12 @@
-import { Download, FileJson, FileText, Image as ImageIcon, Printer, X } from "lucide-react";
+import {
+  ChevronDown,
+  Download,
+  FileJson,
+  FileText,
+  Image as ImageIcon,
+  Printer,
+  X,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { MapLegend, Swimlane } from "@/components/Swimlane";
@@ -72,25 +80,36 @@ export function CurrentStateMap({
             Draft for revalidation
           </span>
         </div>
-        <p className="mt-3 max-w-4xl text-sm leading-relaxed text-[#4a4a4a]">
-          Current state, as at {fmtDate(preparedAt)}. Not a requirement. Prepared by EZRP from{" "}
-          {filesLine}. Source: the notes only; anything they don't say is shown as a gap. Revalidate
-          with the people in each lane before it is used for design.
+        <p className="mt-2 text-sm text-[#4a4a4a]">
+          As at {fmtDate(preparedAt)} · from {filesLine} · {plural(c.steps, "step")},{" "}
+          {plural(c.pains, "pain point")}, {plural(c.gaps, "gap")}
+          {live ? " so far" : ""}
         </p>
       </header>
 
-      {/* ---------------------------------------------------------- framing cards */}
-      <div className="mt-6 grid gap-3 md:grid-cols-3">
-        <Card title="What this is">{map.whatThisIs || (live ? "Writing…" : "")}</Card>
-        <Card title="How it was made">
-          Read from {rows.toLocaleString("en-AU")} rows across {files.length || 1} file
-          {files.length === 1 ? "" : "s"}. {c.steps} steps, {c.pains} pain points and {c.gaps} gaps
-          {live ? " so far" : ""}. Every step cites the cell it came from: click a step to see it.
-        </Card>
-        <Card title="How it differs">
-          {map.howItDiffers || (live ? "Writing…" : "Nothing in the notes sets this apart yet.")}
-        </Card>
-      </div>
+      {/* ---------------------------------------------------------- framing, folded */}
+      <details className="group mt-4 rounded-lg bg-[#f3f3f3] text-sm leading-relaxed">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5">
+          <ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" />
+          <span className="font-semibold">About this map</span>
+          {map.howItDiffers && (
+            <span className="line-clamp-1 text-[#4a4a4a] group-open:hidden">
+              · {map.howItDiffers}
+            </span>
+          )}
+        </summary>
+        <div className="grid gap-4 px-4 pb-4 md:grid-cols-3">
+          <Blurb title="What this is">{map.whatThisIs || (live ? "Writing…" : "")}</Blurb>
+          <Blurb title="How it differs">
+            {map.howItDiffers || (live ? "Writing…" : "Nothing in the notes sets this apart yet.")}
+          </Blurb>
+          <Blurb title="How it was made">
+            Read from {rows.toLocaleString("en-AU")} rows. Only what the notes say; anything they
+            don&rsquo;t is a gap. Click a step to see the cell it came from. A draft, not a
+            requirement: check it with the people in each lane before design.
+          </Blurb>
+        </div>
+      </details>
 
       {/* ---------------------------------------------------------- the map */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -128,7 +147,7 @@ export function CurrentStateMap({
 
       {/* ---------------------------------------------------------- narrative */}
       {gaps.length > 0 && (
-        <Section title="Gaps to validate">
+        <Section title="Gaps to validate" count={gaps.length} open>
           <ul className="grid gap-2 md:grid-cols-2">
             {gaps.map((g) => (
               <li
@@ -147,7 +166,7 @@ export function CurrentStateMap({
       )}
 
       {!!map.howItWorksToday?.length && (
-        <Section title="How it works today">
+        <Section title="How it works today" count={map.howItWorksToday.length}>
           <ol className="space-y-2 text-sm leading-relaxed">
             {map.howItWorksToday.map((h, i) => (
               <li key={i} className="flex gap-3">
@@ -162,7 +181,7 @@ export function CurrentStateMap({
       )}
 
       {!!map.whereItGoesWrong?.length && (
-        <Section title="Where it commonly goes wrong">
+        <Section title="Where it goes wrong" count={map.whereItGoesWrong.length} open>
           <div className="grid gap-3 md:grid-cols-2">
             {map.whereItGoesWrong.map((w, i) => (
               <div
@@ -178,14 +197,13 @@ export function CurrentStateMap({
       )}
 
       {map.changeImpact && (
-        <div className="mt-6 rounded-lg border-l-4 border-[#659df2] bg-[#f0f5fd] p-4 text-sm leading-relaxed">
-          <p className="font-semibold">What a new ERP changes here</p>
-          <p className="mt-1">{map.changeImpact}</p>
-        </div>
+        <Section title="What a new ERP changes here">
+          <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.changeImpact}</p>
+        </Section>
       )}
 
       {!!map.whoIsInvolved?.length && (
-        <Section title="Who is involved">
+        <Section title="Who is involved" count={map.whoIsInvolved.length}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-[#6b6b6b]">
@@ -210,18 +228,23 @@ export function CurrentStateMap({
       )}
 
       {(!!map.systems?.length || !!map.records?.length) && (
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <Pills
-            title="Systems"
-            items={map.systems ?? []}
-            cls="border-[#2dc75c] bg-[#adf0c7] text-[#0c4a22]"
-          />
-          <Pills
-            title="Records that move"
-            items={map.records ?? []}
-            cls="border-[#8f7fee] bg-[#dedaff] text-[#2e2573]"
-          />
-        </div>
+        <Section
+          title="Systems and records"
+          count={(map.systems?.length ?? 0) + (map.records?.length ?? 0)}
+        >
+          <div className="grid gap-6 md:grid-cols-2">
+            <Pills
+              title="Systems"
+              items={map.systems ?? []}
+              cls="border-[#2dc75c] bg-[#adf0c7] text-[#0c4a22]"
+            />
+            <Pills
+              title="Records that move"
+              items={map.records ?? []}
+              cls="border-[#8f7fee] bg-[#dedaff] text-[#2e2573]"
+            />
+          </div>
+        </Section>
       )}
 
       {map.notCovered && (
@@ -231,7 +254,7 @@ export function CurrentStateMap({
       )}
 
       {!!map.openQuestions?.length && (
-        <Section title="Open questions">
+        <Section title="Open questions" count={map.openQuestions.length}>
           <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
             {map.openQuestions.map((q, i) => (
               <li key={i}>{q}</li>
@@ -241,34 +264,46 @@ export function CurrentStateMap({
       )}
 
       {!live && (
-        <div className="mt-8 rounded-lg border border-[#ffdc4a] bg-[#fff6b6]/60 p-4 text-sm leading-relaxed">
-          <p className="font-semibold">Before you use this</p>
-          <p className="mt-1">
-            Walk it through with the people in each lane. Fix what is wrong, close the gaps, and
-            note who confirmed it and when. Until then it is a draft drawn from notes, not an agreed
-            picture of how the work happens.
-          </p>
-        </div>
+        <p className="mt-6 rounded-lg border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
+          <b>Before you use this:</b> walk it through with each lane, close the gaps, and note who
+          confirmed it.
+        </p>
       )}
     </article>
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Blurb({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-[#f3f3f3] p-4 text-sm leading-relaxed">
+    <div>
       <p className="font-semibold">{title}</p>
       <p className="mt-1 text-[#4a4a4a]">{children}</p>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function Section({
+  title,
+  count,
+  open,
+  children,
+}: {
+  title: string;
+  count?: number | undefined;
+  open?: boolean | undefined;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="mt-8">
-      <h3 className="mb-3 font-display text-xl font-bold">{title}</h3>
-      {children}
-    </section>
+    <details open={open} className="group mt-3 border-t border-[#e3e8f0] pt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2">
+        <ChevronDown className="size-4 shrink-0 text-[#6b6b6b] transition group-open:rotate-180" />
+        <h3 className="font-display text-lg font-bold">{title}</h3>
+        {count !== undefined && <span className="text-sm text-[#6b6b6b]">{count}</span>}
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
   );
 }
 
@@ -454,7 +489,16 @@ function Exports({
       <button type="button" className={btn} onClick={svg}>
         <Download className="size-3.5" /> SVG
       </button>
-      <button type="button" className={btn} onClick={() => window.print()}>
+      <button
+        type="button"
+        className={btn}
+        onClick={() => {
+          document.querySelectorAll<HTMLDetailsElement>(".csm details").forEach((d) => {
+            d.open = true;
+          });
+          window.print();
+        }}
+      >
         <Printer className="size-3.5" /> PDF
       </button>
       <button type="button" className={btn} onClick={csv}>
