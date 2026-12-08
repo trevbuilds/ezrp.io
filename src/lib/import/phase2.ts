@@ -792,9 +792,10 @@ type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {
-  setSession(
-    (cur) => ({ [key]: restoreVersion(cur[key] as Kept<unknown>, index) }) as Partial<Session>,
-  );
+  setSession((cur) => {
+    const p = cur[key] as Kept<unknown> | undefined;
+    return p ? ({ [key]: restoreVersion(p, index) } as Partial<Session>) : {};
+  });
 }
 
 export function restoreBlueprint(stream: string, index: number) {
@@ -807,8 +808,9 @@ export function restoreBlueprint(stream: string, index: number) {
 /** Records what work made before fingerprints existed stands on now. */
 export function stampPhase(key: KeptKey, now: string) {
   setSession((cur) => {
-    const p = cur[key] as Kept<unknown>;
-    return p.data && p.status === "done" && !p.inputs
+    // Optional phases (lessons) may not exist yet.
+    const p = cur[key] as Kept<unknown> | undefined;
+    return p?.data && p.status === "done" && !p.inputs
       ? ({ [key]: { ...p, inputs: now } } as Partial<Session>)
       : {};
   });
