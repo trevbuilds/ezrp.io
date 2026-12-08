@@ -30,6 +30,7 @@ import {
 } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
+import { GOLIVE } from "@/lib/import/intake-options";
 
 export const Route = createFileRoute("/plan")({
   head: () => ({
@@ -49,7 +50,6 @@ export const Route = createFileRoute("/plan")({
   component: PlanPage,
 });
 
-const GOLIVE = ["Within 6 months", "6 to 12 months", "12 to 24 months", "Not set yet"];
 const KIND: Record<PlanTask["kind"], string> = {
   decision: "bg-[#fff1c2] text-[#7a5a00]",
   test: "bg-[#e6eefc] text-[#3f5d8c]",

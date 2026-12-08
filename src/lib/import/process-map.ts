@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import { allIndustries, allSizes } from "@/content/context";
+
+import { VENDORS } from "./guesses";
+import { GOLIVE, ROLES } from "./intake-options";
+
 /**
  * What the model returns when it reads a client's notes. Two shapes:
  *
@@ -15,8 +20,21 @@ import { z } from "zod";
 
 // ---------------------------------------------------------------- outline
 
+/** What the files say about the organisation itself, to pre-fill the intake. */
+export const CompanySchema = z.object({
+  organisation: z.string(),
+  role: z.string(),
+  industry: z.string(),
+  size: z.string(),
+  vendor: z.string(),
+  golive: z.string(),
+  evidence: z.string(),
+});
+export type Company = z.infer<typeof CompanySchema>;
+
 export const OutlineSchema = z.object({
   title: z.string(),
+  company: CompanySchema.optional(),
   processes: z.array(
     z.object({
       id: z.string(),
@@ -97,6 +115,15 @@ const arr = (items: unknown) => ({ type: "array", items });
 
 export const outlineJsonSchema = obj({
   title: str,
+  company: obj({
+    organisation: str,
+    role: en([...ROLES.filter((r) => r !== "Something else"), ""]),
+    industry: en([...allIndustries, ""]),
+    size: en([...allSizes, ""]),
+    vendor: en([...VENDORS, "Another system", ""]),
+    golive: en([...GOLIVE.filter((g) => g !== "Not set yet"), ""]),
+    evidence: str,
+  }),
   processes: arr(
     obj({
       id: str,
