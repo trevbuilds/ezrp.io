@@ -1,8 +1,9 @@
 /**
  * The generation allowance, checked on the server before any AI call.
  *
- * - Signed out: mapping is free with no sign-up (reading files, finding the
- *   processes, drawing the maps), up to a daily allowance per visitor.
+ * - Signed out: mapping is free with no sign-up, enough to see two processes
+ *   end to end each day: the outline, two maps and the file reads behind
+ *   them. Each kind of call has its own small daily cap (SIGNED_OUT_DAILY).
  *   Everything after the maps (scope, gotchas, plan, blueprints, benefits)
  *   needs an account.
  * - Signed in: everything is unlocked, with a generous daily fair-use cap.
@@ -32,7 +33,8 @@ export type GenerationKind =
   | "plan"
   | "connects"
   | "blueprint"
-  | "benefits";
+  | "benefits"
+  | "lessons";
 
 /** What each call costs, in credits. One map is one credit. */
 export const COSTS: Record<GenerationKind, number> = {
@@ -47,6 +49,7 @@ export const COSTS: Record<GenerationKind, number> = {
   connects: 2,
   blueprint: 2,
   benefits: 2,
+  lessons: 2,
 };
 
 /** Steps that need an account. Mapping never does. */
@@ -57,10 +60,19 @@ const NEEDS_ACCOUNT = new Set<GenerationKind>([
   "connects",
   "blueprint",
   "benefits",
+  "lessons",
 ]);
 
-/** Credits a visitor who isn't signed in can spend per day (UTC): enough to map one organisation. */
-export const SIGNED_OUT_DAILY = 40;
+/**
+ * What a visitor who isn't signed in can run per day (UTC), by kind: two
+ * processes mapped end to end. Kinds not listed need an account.
+ */
+export const SIGNED_OUT_DAILY: Partial<Record<GenerationKind, number>> = {
+  outline: 2, // finding the processes, plus one retry
+  map: 2, // two processes drawn
+  "read-file": 6, // PDFs and pictures read for those maps
+  chat: 5,
+};
 /** Fair-use cap for a signed-in account per day, so a runaway loop can't run up the bill. */
 export const SIGNED_IN_DAILY = 1000;
 
@@ -129,7 +141,9 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
   const cost = COSTS[kind];
   if (cost === 0) return { ok: true, userId };
 
-  const subject = userId ? `u:${userId}` : await visitorFrom(request);
+  const visitorLimit = SIGNED_OUT_DAILY[kind] ?? 0;
+  // A visitor's caps are per kind, so drawing maps can't use up the file reads.
+  const subject = userId ? `u:${userId}` : `${await visitorFrom(request)}:${kind}`;
   try {
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation" as never,
@@ -138,7 +152,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
         p_user: userId,
         p_cost: cost,
         p_kind: kind,
-        p_daily_limit: userId ? SIGNED_IN_DAILY : SIGNED_OUT_DAILY,
+        p_daily_limit: userId ? SIGNED_IN_DAILY : visitorLimit * cost,
         p_enforce_balance: process.env["PAYWALL_ENFORCED"] === "true",
       } as never,
     );
@@ -153,7 +167,9 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
       : deny(
           429,
           "signed_out_limit",
-          "You've used today's free mapping. Sign in (free) to keep going: everything you've made so far is kept.",
+          kind === "map"
+            ? "Without an account you can map two processes a day. Sign in (free) to map the rest: everything you've made so far is kept."
+            : "You've used today's free mapping. Sign in (free) to keep going: everything you've made so far is kept.",
         );
   } catch (error) {
     // Never block a visitor because the allowance itself is unavailable.
