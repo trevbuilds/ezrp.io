@@ -275,7 +275,11 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     if (await isOwner(userId)) return ok(null);
     if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
     const spent = await dailySpend();
-    if (spent.all >= DAILY_CEILING) return deny(503, "busy", BUSY);
+    // The hard stop guards the free budget. Someone with bought or granted
+    // credits is paying their own way, so it doesn't turn them away.
+    if (spent.all >= DAILY_CEILING && !(await hasGrantedCredits(userId))) {
+      return deny(503, "busy", BUSY);
+    }
     const mine = spent.people.get(meter);
     const people = spent.people.size + (mine ? 0 : 1);
     const share = DAILY_BUDGET / Math.max(1, people);
@@ -340,7 +344,8 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
         "use_bonus_credits" as never,
         { p_user: userId, p_cost: cost, p_kind: kind } as never,
       );
-      if (typeof left === "number" && left >= 0) return ok(meter);
+      // Metered as "$p:" so paid work doesn't eat into the free daily budget.
+      if (typeof left === "number" && left >= 0) return ok(`$p:${subject}`);
     }
     return userId
       ? deny(

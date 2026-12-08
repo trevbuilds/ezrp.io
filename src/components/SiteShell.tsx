@@ -404,6 +404,14 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           >
             Your profile and account
           </Link>
+          <Link
+            to="/credits"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
+          >
+            Credits
+          </Link>
           <Button
             variant="ghost"
             type="button"
