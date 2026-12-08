@@ -101,6 +101,7 @@ Ground rules:
 
 const OUTLINE_TASK = `List the distinct end-to-end processes these sources describe, the way a practitioner would name them (for example "Supplier invoice without a PO", "Month-end close"). The same process often turns up in several sources under different names (a workshop calls it "paying suppliers", the procedure "Accounts payable", the Visio map "P2P"): list it once, and say in evidence where each source covers it.
 
+- fit (first): whether these sources are about work an ERP runs: finance, procurement and payables, billing and receivables, assets, projects, payroll and HR, inventory and supply, budgeting and reporting, or the programme to choose or replace an ERP. erp: "yes" when that is what they are mainly about, "partly" when ERP processes are only part of it, "no" when they are about something else (for example safety incident handling, clinical care, marketing, software engineering). about: what the sources are mainly about, in at most 8 words. why: one short sentence a reader would agree with. Still list every process below whatever the answer.
 - id: short kebab-case id.
 - name: at most 7 words.
 - valueStream: the value stream it sits in (Procure to pay, Order to cash, Record to report, Hire to retire, Plan to perform, Asset lifecycle, or another the notes make obvious).

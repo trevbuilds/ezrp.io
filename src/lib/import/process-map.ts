@@ -37,7 +37,16 @@ export const CompanySchema = z.object({
 });
 export type Company = z.infer<typeof CompanySchema>;
 
+/** Whether the sources are about work an ERP runs, so off-topic files get a fair warning. */
+const FitSchema = z.object({
+  erp: z.enum(["yes", "partly", "no"]),
+  about: z.string(),
+  why: z.string(),
+});
+export type ErpFit = z.infer<typeof FitSchema>;
+
 export const OutlineSchema = z.object({
+  fit: FitSchema.optional(),
   title: z.string(),
   company: CompanySchema.optional(),
   processes: z.array(
@@ -119,6 +128,7 @@ const obj = (properties: Record<string, unknown>) => ({
 const arr = (items: unknown) => ({ type: "array", items });
 
 export const outlineJsonSchema = obj({
+  fit: obj({ erp: en(["yes", "partly", "no"]), about: str, why: str }),
   title: str,
   company: obj({
     organisation: str,

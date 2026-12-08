@@ -22,7 +22,7 @@ import {
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
 import { GOLIVE, ROLES } from "@/lib/import/intake-options";
-import { counts, drawable, type Company } from "@/lib/import/process-map";
+import { counts, drawable, type Company, type ErpFit } from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -222,13 +222,17 @@ function Questions({ s }: { s: Session }) {
   const ready = s.outlineStatus === "done" && s.chosen.length > 0;
   const signedIn = useAuth().status === "signed-in";
   const capped = !signedIn && s.chosen.length > SIGNED_OUT_MAPS;
+  const fit = s.outline?.fit;
+  const offTopic = fit?.erp === "no" && !s.fitOk;
   const go = () => {
+    if (offTopic) return;
     void startMaps();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <div>
+      {fit && fit.erp !== "yes" && <FitWarning fit={fit} ok={!!s.fitOk} />}
       <h1 className="font-display text-3xl font-bold md:text-4xl">
         A few questions while we read your files
       </h1>
@@ -317,7 +321,7 @@ function Questions({ s }: { s: Session }) {
           </Card>
 
           <div className="flex flex-wrap items-center gap-4">
-            <Button size="lg" onClick={go} disabled={!ready}>
+            <Button size="lg" onClick={go} disabled={!ready || offTopic}>
               {s.outlineStatus === "reading" ? (
                 <>
                   <Loader2 className="animate-spin" /> Still reading your notes…
@@ -358,6 +362,50 @@ function Questions({ s }: { s: Session }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A fair warning when the files don't look like ERP work: say what the tool is
+ * for, and let the person carry on anyway.
+ */
+function FitWarning({ fit, ok }: { fit: ErpFit; ok: boolean }) {
+  const hard = fit.erp === "no";
+  return (
+    <div
+      role={hard && !ok ? "alert" : undefined}
+      className={`mb-6 rounded-xl border px-5 py-4 ${
+        hard && !ok ? "border-[#e0a23a] bg-[#fff7e6]" : "border-border bg-white"
+      }`}
+    >
+      <p className="font-semibold">
+        {hard
+          ? `These files don't look like ERP work${fit.about ? `: they seem to be about ${fit.about.replace(/\.$/, "")}` : ""}.`
+          : `Only part of these files looks like ERP work${fit.about ? ` (mainly ${fit.about.replace(/\.$/, "")})` : ""}.`}
+      </p>
+      <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+        {fit.why ? `${fit.why} ` : ""}This tool is built for ERP programmes: finance, procurement,
+        assets, projects, payroll and the systems around them. It maps those processes and scopes,
+        plans and tracks the move to a new ERP. Other kinds of work can still be mapped, but the
+        scope, gotchas and plan assume an ERP, so expect them to fit less well.
+      </p>
+      {hard && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {ok ? (
+            <span className="text-sm text-muted-foreground">You chose to carry on.</span>
+          ) : (
+            <>
+              <Button size="sm" onClick={() => setSession({ fitOk: true })}>
+                Proceed anyway
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/">Use different files</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

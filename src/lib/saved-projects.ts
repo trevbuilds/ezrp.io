@@ -132,7 +132,8 @@ export function projectTitle(data: Partial<Session>): string {
 
 // ---------------------------------------------------------------- what gets saved
 
-const hasWork = (s: Session) => s.outline !== null || s.runs.some((r) => r.status === "done");
+export const hasWork = (s: Session) =>
+  s.outline !== null || s.runs.some((r) => r.status === "done");
 
 /** Something is still streaming in: wait for it to land rather than save half of it. */
 const busy = (s: Session) =>

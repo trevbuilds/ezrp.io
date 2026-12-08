@@ -76,6 +76,8 @@ export type Session = {
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
+  /** The person chose to carry on with files that don't look ERP related. */
+  fitOk?: boolean;
   /** Value streams in view across the Scope pages; empty means every stream. */
   lens?: string[];
   /** Big picture (every stream in view, compact) or close up (one stream in full). */

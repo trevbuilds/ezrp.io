@@ -1,4 +1,4 @@
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ProfileDialog } from "./ProfileDialog";
@@ -8,7 +8,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { signOut, useAuth } from "@/lib/auth";
 import { useIsReviewer } from "@/lib/library/accepted";
-import { forgetProjectOnSignOut, projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
+import {
+  forgetProjectOnSignOut,
+  projectTitle,
+  startNewProject,
+  useProjectSaveStatus,
+} from "@/lib/saved-projects";
 import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
@@ -415,6 +420,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
   const user = useAuth().status === "signed-in";
   const status = useProjectSaveStatus();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
   const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
   if (!hasWork) return null;
   const title = projectTitle(s);
@@ -422,18 +428,23 @@ function ProjectBar({ wide }: { wide: boolean }) {
     ? "Not saved: sign in to keep it"
     : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
   return (
-    <div className="border-t border-border/70 bg-[#f6f1ea]/70">
+    <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
-        className={`mx-auto flex items-center gap-2 px-5 py-1 text-[12.5px] ${
+        className={`mx-auto flex items-center gap-2.5 px-5 py-1.5 text-[13px] ${
           wide ? "max-w-[2200px] md:px-8" : "max-w-[1344px] md:px-12"
         }`}
       >
-        <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-          Project
+        <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+        <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+          Active project
         </span>
-        <span className="min-w-0 truncate font-semibold" title={title}>
+        <Link
+          to="/project"
+          className="min-w-0 truncate font-semibold hover:underline"
+          title={`${title}: settings and sources`}
+        >
           {title}
-        </span>
+        </Link>
         {s.project?.phase && (
           <span className="hidden shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground sm:inline">
             {s.project.phase}
@@ -446,9 +457,21 @@ function ProjectBar({ wide }: { wide: boolean }) {
         )}
         <span className="ml-auto hidden shrink-0 text-muted-foreground sm:inline">{saved}</span>
         {!pathname.startsWith("/project") && (
-          <Link to="/project" className="shrink-0 underline underline-offset-2">
+          <Link to="/project" className="hidden shrink-0 underline underline-offset-2 md:inline">
             Settings and sources
           </Link>
+        )}
+        {user && (
+          <button
+            type="button"
+            onClick={() => {
+              startNewProject();
+              void navigate({ to: "/" });
+            }}
+            className="shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[12px] font-medium hover:border-primary/60"
+          >
+            New project
+          </button>
         )}
       </div>
     </div>
