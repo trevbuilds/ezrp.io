@@ -15,7 +15,7 @@ import { stopAll, type Kept } from "@/lib/import/versions";
  * the bottom of every page whenever anything is generating.
  */
 
-/** The one Stop button: big, dark and obvious. */
+/** The one Stop button: big, orange and obvious. It lives only in the pinned bar. */
 export function StopButton({
   onClick,
   className = "",
@@ -26,7 +26,7 @@ export function StopButton({
   return (
     <Button
       onClick={onClick}
-      className={`h-10 shrink-0 gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/85 ${className}`}
+      className={`h-10 shrink-0 gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 ${className}`}
       aria-label="Stop generating"
     >
       <Square className="size-3.5 fill-current" aria-hidden /> Stop
@@ -141,7 +141,6 @@ function thoughtTail(t: string | undefined): string {
 export function AiWorking({
   text,
   phase,
-  onStop,
   reads,
   before = [],
 }: {
@@ -149,7 +148,8 @@ export function AiWorking({
   text: string;
   /** The step under way, for its timer, stage and what it has written. */
   phase?: Kept<unknown> | undefined;
-  onStop: () => void;
+  /** Kept for callers; Stop itself now lives only in the pinned GeneratingBar. */
+  onStop?: () => void;
   /** What was sent to the AI ("4 maps, 23 scope lines, 7 gotchas"). */
   reads?: string | undefined;
   /** Steps that ran before this one in the same chain, already finished. */
@@ -188,8 +188,6 @@ export function AiWorking({
     { label: "Saved as a new version (earlier ones stay under Versions)", state: "next" },
   ];
 
-  const stop = <StopButton onClick={onStop} />;
-
   return (
     <>
       <div className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden">
@@ -212,7 +210,6 @@ export function AiWorking({
                 aria-hidden
               />
             </button>
-            {stop}
           </div>
         </div>
         {open && (
