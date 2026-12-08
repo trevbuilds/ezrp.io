@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
-import { valueStreams } from "@/lib/import/phase2";
+import { clearLens, setZoom, toggleLens, useLens } from "@/lib/import/lens";
 import { useSession } from "@/lib/import/session";
 
 /**
@@ -9,12 +10,30 @@ import { useSession } from "@/lib/import/session";
  */
 export type ScopeTab = "fit" | "gotchas" | "bp" | "ctx" | "ig";
 
-export function ScopeTabs({ on }: { on: ScopeTab }) {
+/** One line on what the open tab is for, so the page above the bar can stay short. */
+const ABOUT: Record<ScopeTab, string> = {
+  fit: "What your maps pull into scope, module by module, and how well a standard ERP fits each line.",
+  gotchas:
+    "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
+  bp: "Future state per value stream: what people do and feel, what happens behind the scenes, and the system behind each stage.",
+  ctx: "The new ERP in the middle and every system it touches, with what happens to each one.",
+  ig: "One row per hand-off between systems: what moves, how it works today, the pattern and the decision it needs.",
+};
+
+/**
+ * The Scope step's tabs plus the area filter, stuck under the site header so
+ * they stay in reach while you scroll. `zoom` adds the big picture / close up switch.
+ */
+export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }) {
   const s = useSession();
-  const lines = (s.scope.data?.lines ?? []).filter((l) => l?.id).length;
-  const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id).length;
-  const streams = valueStreams(s.runs).length;
-  const ints = (s.connects.data?.integrations ?? []).filter((i) => i?.id).length;
+  const lens = useLens();
+  const lines = (s.scope.data?.lines ?? []).filter((l) => l?.id && lens.inLens(l.map)).length;
+  const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id && lens.inLens(g.map)).length;
+  const streams = lens.shown.length;
+  const ints = (s.connects.data?.integrations ?? []).filter(
+    (i) => i?.id && lens.inLens(i.map),
+  ).length;
+  const top = useHeaderHeight();
 
   const tab = (id: ScopeTab, label: string, n: number, isNew = false) => {
     const cls = `-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[14.5px] font-medium no-underline transition ${
@@ -52,16 +71,101 @@ export function ScopeTabs({ on }: { on: ScopeTab }) {
     );
   };
 
+  const chip = (active: boolean) =>
+    `whitespace-nowrap rounded-full border px-3 py-1 text-[12.5px] font-medium transition ${
+      active
+        ? "border-foreground bg-foreground text-background"
+        : "border-border bg-white text-muted-foreground hover:text-foreground"
+    }`;
+
   return (
-    <nav
-      className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      aria-label="Scope"
+    <div
+      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:static"
+      style={{ top }}
     >
-      {tab("fit", "Fit and gap", lines)}
-      {tab("gotchas", "Gotchas", gotchas)}
-      {tab("bp", "Service blueprints", streams, true)}
-      {tab("ctx", "How it connects", 0, true)}
-      {tab("ig", "Integrations", ints, true)}
-    </nav>
+      <nav
+        className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Scope"
+      >
+        {tab("fit", "Fit and gap", lines)}
+        {tab("gotchas", "Gotchas", gotchas)}
+        {tab("bp", "Service blueprints", streams, true)}
+        {tab("ctx", "How it connects", 0, true)}
+        {tab("ig", "Integrations", ints, true)}
+      </nav>
+      {lens.streams.length > 1 && (
+        <div className="flex items-center gap-2 border-b border-border py-2">
+          <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
+            Areas
+          </span>
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" className={chip(lens.all)} onClick={clearLens}>
+              All {lens.streams.length}
+            </button>
+            {lens.streams.map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={chip(!lens.all && lens.picked.includes(v))}
+                aria-pressed={!lens.all && lens.picked.includes(v)}
+                onClick={(e) => toggleLens(v, !(e.metaKey || e.ctrlKey || e.shiftKey))}
+                onDoubleClick={() => toggleLens(v)}
+                title="Click to look at this area alone. Shift-click to add it to the ones in view."
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          {zoom && (
+            <div
+              className="flex shrink-0 rounded-full border border-border bg-white p-0.5 text-[12.5px]"
+              role="group"
+              aria-label="Zoom"
+            >
+              {(["big", "close"] as const).map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  aria-pressed={lens.zoom === z}
+                  onClick={() => setZoom(z)}
+                  className={`whitespace-nowrap rounded-full px-3 py-0.5 font-medium ${
+                    lens.zoom === z ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {z === "big" ? "Big picture" : "Close up"}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <p className="py-2 text-[13px] text-muted-foreground">
+        {ABOUT[on]}
+        {!lens.all && (
+          <>
+            {" "}
+            Showing {lens.picked.join(", ")} only.{" "}
+            <button type="button" className="underline" onClick={clearLens}>
+              Show all areas
+            </button>
+          </>
+        )}
+      </p>
+    </div>
   );
+}
+
+/** Height of the sticky site header, so the bar sits just below it. */
+function useHeaderHeight() {
+  const [h, setH] = useState(68);
+  useEffect(() => {
+    const el = document.querySelector("header");
+    if (!el) return;
+    const set = () => setH(el.getBoundingClientRect().height);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return h;
 }

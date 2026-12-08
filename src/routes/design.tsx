@@ -34,6 +34,7 @@ import {
   type Integration,
   type SystemNode,
 } from "@/lib/import/phase2";
+import { useLens, toggleLens } from "@/lib/import/lens";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
@@ -74,7 +75,8 @@ const BORDER: Record<Disposition, string> = {
 function DesignPage() {
   const s = useSession();
   const done = s.runs.filter((r) => r.status === "done");
-  const streams = useMemo(() => valueStreams(s.runs), [s.runs]);
+  const lens = useLens();
+  const streams = lens.shown;
   const [stream, setStream] = useState<string>(streams[0] ?? "");
   const hash = useLocation({ select: (l: { hash: string }) => l.hash });
   const on: ScopeTab = hash === "ctx" || hash === "ig" ? hash : "bp";
@@ -86,26 +88,27 @@ function DesignPage() {
   }, []);
 
   useEffect(() => {
-    if (!stream && streams[0]) setStream(streams[0]);
+    if ((!stream || !streams.includes(stream)) && streams[0]) setStream(streams[0]);
   }, [stream, streams]);
+  const big = lens.zoom === "big" && streams.length > 1;
 
   useEffect(() => {
-    if (!stream) return;
+    if (!stream || big) return;
     const bp = s.blueprints[stream];
     if (!bp || bp.status === "idle") void startBlueprint(stream);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream]);
-
-  useEffect(() => {
-    if (!hash) return;
-    document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [hash]);
+  }, [stream, big]);
 
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const bp = stream ? s.blueprints[stream] : undefined;
   const connects = s.connects.data;
-  const systems = (connects?.systems ?? []).filter((x) => x?.id && x.name);
-  const ints = (connects?.integrations ?? []).filter((i) => i?.id && i.what && i.from && i.to);
+  const ints = (connects?.integrations ?? []).filter(
+    (i) => i?.id && i.what && i.from && i.to && lens.inLens(i.map),
+  );
+  const touched = new Set(ints.flatMap((i) => [i.from, i.to]));
+  const systems = (connects?.systems ?? []).filter(
+    (x) => x?.id && x.name && (lens.all || touched.has(x.id)),
+  );
   const open = ints.filter((i) => i.disposition === "decide" || i.decision).length;
 
   const exportAll = () => {
@@ -195,139 +198,149 @@ function DesignPage() {
                 </>
               }
             />
-            <div className="mt-6 mb-6">
-              <ScopeTabs on={on} />
-            </div>
-            <div className="why">
-              <div>
-                <b>Service blueprint</b>Future state for each value stream: what people do and feel,
-                what happens behind the scenes, and the system behind each stage.
-              </div>
-              <div>
-                <b>How it connects</b>The new ERP in the middle, every system it touches around it,
-                and what happens to each one: adopt, integrate, retain, retire or decide.
-              </div>
-              <div>
-                <b>Integrations</b>One row per hand-off between systems: what moves, how it works
-                today, the pattern and the decision it needs.
-              </div>
-            </div>
+            <div className="h-5" />
+            <ScopeTabs on={on} zoom={on === "bp"} />
 
             {/* ---------------------------------------------------------- blueprint */}
-            <div className="sech" id="bp">
-              <h2>Service blueprint: {stream}</h2>
-              <span className="flex flex-wrap items-center gap-2">
-                {bp?.data?.stages?.length ?? 0} stages · draft for review ·
-                <select
-                  value={stream}
-                  onChange={(e) => setStream(e.target.value)}
-                  className="rounded-md border border-border bg-white px-2 py-1 text-sm text-foreground"
-                  aria-label="Value stream"
-                >
-                  {streams.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-                {bp?.status === "done" && (
-                  <Versions
-                    what="this blueprint"
-                    madeAt={bp.madeAt}
-                    history={bp.history}
-                    inputs={bp.inputs}
-                    now={inputsNow("blueprint", stream)}
-                    error={bp.error}
-                    onRegenerate={() => void startBlueprint(stream)}
-                    onRestore={(i) => restoreBlueprint(stream, i)}
-                    onStamp={(n) => stampBlueprint(stream, n)}
+            {on === "bp" && big && (
+              <BigPicture
+                streams={streams}
+                onOpen={(v) => {
+                  setStream(v);
+                  setSession({ zoom: "close" });
+                }}
+              />
+            )}
+            {on === "bp" && !big && (
+              <>
+                <div className="sech" id="bp">
+                  <h2>Service blueprint: {stream}</h2>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {bp?.data?.stages?.length ?? 0} stages · draft for review ·
+                    <select
+                      value={stream}
+                      onChange={(e) => setStream(e.target.value)}
+                      className="rounded-md border border-border bg-white px-2 py-1 text-sm text-foreground"
+                      aria-label="Value stream"
+                    >
+                      {streams.map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                    {bp?.status === "done" && (
+                      <Versions
+                        what="this blueprint"
+                        madeAt={bp.madeAt}
+                        history={bp.history}
+                        inputs={bp.inputs}
+                        now={inputsNow("blueprint", stream)}
+                        error={bp.error}
+                        onRegenerate={() => void startBlueprint(stream)}
+                        onRestore={(i) => restoreBlueprint(stream, i)}
+                        onStamp={(n) => stampBlueprint(stream, n)}
+                      />
+                    )}
+                  </span>
+                </div>
+                {bp?.status === "error" && (
+                  <ErrorNote
+                    text={bp.error ?? "Couldn't draft the blueprint."}
+                    onRetry={() => void startBlueprint(stream)}
                   />
                 )}
-              </span>
-            </div>
-            {bp?.status === "error" && (
-              <ErrorNote
-                text={bp.error ?? "Couldn't draft the blueprint."}
-                onRetry={() => void startBlueprint(stream)}
-              />
-            )}
-            {bp?.status === "working" && (
-              <Working text={`Drafting the future-state blueprint for ${stream}…`} />
-            )}
-            {bp?.data && <BasisBanner stream={stream} basis={bp.data.basis} />}
-            {bp?.data && (
-              <BlueprintGrid
-                stream={stream}
-                bp={bp.data}
-                info={info}
-                working={bp.status === "working"}
-              />
-            )}
-            <p className="mt-3 text-[13px] text-muted-foreground">
-              Every row except "Today" is generic good practice for {stream}, not drawn from how you
-              work now. The orange row is today, from your maps, so you can see the gap. Your
-              organisation sets its own future state using the steps below.
-            </p>
-            {bp?.data && (bp.data.decide?.length ?? 0) > 0 && (
-              <DecideSteps steps={bp.data.decide!} />
-            )}
-            {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
-              <DecisionTable decisions={bp.data.decisions!} info={info} />
+                {bp?.status === "working" && (
+                  <Working text={`Drafting the future-state blueprint for ${stream}…`} />
+                )}
+                {bp?.data && <BasisBanner stream={stream} basis={bp.data.basis} />}
+                {bp?.data && (
+                  <BlueprintGrid
+                    stream={stream}
+                    bp={bp.data}
+                    info={info}
+                    working={bp.status === "working"}
+                  />
+                )}
+                <p className="mt-3 text-[13px] text-muted-foreground">
+                  Every row except "Today" is generic good practice for {stream}, not drawn from how
+                  you work now. The orange row is today, from your maps, so you can see the gap.
+                  Your organisation sets its own future state using the steps below.
+                </p>
+                {bp?.data && (bp.data.decide?.length ?? 0) > 0 && (
+                  <DecideSteps steps={bp.data.decide!} />
+                )}
+                {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
+                  <DecisionTable decisions={bp.data.decisions!} info={info} />
+                )}
+              </>
             )}
 
             {/* ---------------------------------------------------------- context diagram */}
-            <div className="sech" id="ctx">
-              <h2>How it connects</h2>
-              <span>
-                {systems.length} systems from your maps · solid = agreed hand-off · dashed = still
-                to decide
-              </span>
-              {s.connects.status === "done" && (
-                <Versions
-                  what="this"
-                  madeAt={s.connects.madeAt}
-                  history={s.connects.history}
-                  inputs={s.connects.inputs}
-                  now={inputsNow("connects")}
-                  error={s.connects.error}
-                  onRegenerate={() => void startConnects()}
-                  onRestore={(i) => restorePhase("connects", i)}
-                  onStamp={(n) => stampPhase("connects", n)}
-                />
-              )}
-            </div>
-            {s.connects.status === "error" && (
-              <ErrorNote
-                text={s.connects.error ?? "Couldn't work out the systems."}
-                onRetry={() => void startConnects()}
-              />
+            {on === "ctx" && (
+              <>
+                <div className="sech" id="ctx">
+                  <h2>How it connects</h2>
+                  <span>
+                    {systems.length} systems from your maps · solid = agreed hand-off · dashed =
+                    still to decide
+                  </span>
+                  {s.connects.status === "done" && (
+                    <Versions
+                      what="this"
+                      madeAt={s.connects.madeAt}
+                      history={s.connects.history}
+                      inputs={s.connects.inputs}
+                      now={inputsNow("connects")}
+                      error={s.connects.error}
+                      onRegenerate={() => void startConnects()}
+                      onRestore={(i) => restorePhase("connects", i)}
+                      onStamp={(n) => stampPhase("connects", n)}
+                    />
+                  )}
+                </div>
+                {s.connects.status === "error" && (
+                  <ErrorNote
+                    text={s.connects.error ?? "Couldn't work out the systems."}
+                    onRetry={() => void startConnects()}
+                  />
+                )}
+                {s.connects.status === "working" && (
+                  <Working text="Finding every system on your maps and how each one connects…" />
+                )}
+                {(systems.length > 0 || s.connects.status === "working") && (
+                  <ContextDiagram
+                    systems={systems}
+                    ints={ints}
+                    standards={connects?.standards ?? ""}
+                  />
+                )}
+                <div className="legend">
+                  {(["adopt", "integrate", "retain", "decide", "retire"] as const).map((d) => (
+                    <span key={d}>
+                      <i style={{ borderColor: BORDER[d] }} />
+                      {d === "adopt" ? "Adopt (standard)" : dispositionLabel[d]}
+                    </span>
+                  ))}
+                </div>
+              </>
             )}
-            {s.connects.status === "working" && (
-              <Working text="Finding every system on your maps and how each one connects…" />
-            )}
-            {(systems.length > 0 || s.connects.status === "working") && (
-              <ContextDiagram systems={systems} ints={ints} standards={connects?.standards ?? ""} />
-            )}
-            <div className="legend">
-              {(["adopt", "integrate", "retain", "decide", "retire"] as const).map((d) => (
-                <span key={d}>
-                  <i style={{ borderColor: BORDER[d] }} />
-                  {d === "adopt" ? "Adopt (standard)" : dispositionLabel[d]}
-                </span>
-              ))}
-            </div>
 
             {/* ---------------------------------------------------------- integrations */}
-            <div className="sech" id="ig">
-              <h2>Integrations</h2>
-              <span>
-                {ints.length} hand-offs · {open} decision{open === 1 ? "" : "s"} open · each one
-                becomes a design and test task in your plan
-              </span>
-            </div>
-            {ints.length > 0 && <IntegrationTable ints={ints} systems={systems} info={info} />}
-            {connects?.blocking && s.connects.status === "done" && (
-              <div className="callout">
-                <b>Decisions that block design:</b> {connects.blocking}
-              </div>
+            {on === "ig" && (
+              <>
+                <div className="sech" id="ig">
+                  <h2>Integrations</h2>
+                  <span>
+                    {ints.length} hand-offs · {open} decision{open === 1 ? "" : "s"} open · each one
+                    becomes a design and test task in your plan
+                  </span>
+                </div>
+                {ints.length > 0 && <IntegrationTable ints={ints} systems={systems} info={info} />}
+                {connects?.blocking && s.connects.status === "done" && (
+                  <div className="callout">
+                    <b>Decisions that block design:</b> {connects.blocking}
+                  </div>
+                )}
+              </>
             )}
 
             {s.connects.status === "done" && (
@@ -850,6 +863,76 @@ function IntegrationTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Every value stream in view, a row each: stages, what good looks like, open decisions. */
+function BigPicture({ streams, onOpen }: { streams: string[]; onOpen: (v: string) => void }) {
+  const s = useSession();
+  return (
+    <div className="mt-4 space-y-4">
+      {streams.map((v) => {
+        const p = s.blueprints[v];
+        const b = p?.data;
+        const stages = (b?.stages ?? []).filter((x) => x?.name);
+        const open = (b?.decisions ?? []).length;
+        return (
+          <section key={v} className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-display text-xl font-bold">{v}</h3>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {b ? (
+                  <>
+                    {stages.length} stages · {open} decision{open === 1 ? "" : "s"} to make
+                  </>
+                ) : p?.status === "working" ? (
+                  "Drafting…"
+                ) : (
+                  "Not drafted yet"
+                )}
+                <Button size="sm" variant="outline" onClick={() => onOpen(v)}>
+                  {b ? "Close up" : "Draft it"}
+                </Button>
+                <button
+                  type="button"
+                  className="text-xs underline"
+                  onClick={() => toggleLens(v, true)}
+                  title="Show only this area on every Scope tab"
+                >
+                  Only this area
+                </button>
+              </div>
+            </div>
+            {stages.length > 0 && (
+              <div
+                className="grid gap-2"
+                style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 150px), 1fr))` }}
+              >
+                {stages.map((st, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => onOpen(v)}
+                    className="min-w-0 rounded-lg border border-[#e6e1d8] text-left text-[12.5px] transition hover:border-primary"
+                  >
+                    <div className="rounded-t-lg bg-[#0b1026] px-3 py-2 text-white">
+                      <span className="block font-mono text-[10px] uppercase tracking-[0.12em] opacity-70">
+                        Stage {i + 1}
+                      </span>
+                      <span className="font-semibold">{st.name}</span>
+                    </div>
+                    {st.system && <div className="px-3 pt-2 text-[#2b3a67]">{st.system}</div>}
+                    {st.good && (
+                      <div className="px-3 py-2 font-medium text-[#1f7a46]">✓ {st.good}</div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
