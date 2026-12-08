@@ -19,6 +19,8 @@ const TITLES = {
   hour_limit: "Take a breather",
   no_credits: "You're out of credits",
   busy: "Busy right now",
+  daily_share: "Today's free share is used",
+  guest_daily_share: "Today's free share is used",
 } as const;
 
 /**
