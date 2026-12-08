@@ -215,7 +215,7 @@ const PLAN_TASK = (
 }
 
 - name: the programme name.
-- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Include revalidating the current-state maps in gate 1 or 2, design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5.
+- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Include revalidating the current-state maps in gate 1 or 2, design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5.
 - risks: 4 to 8, from the pain points, gaps and gotchas. level, owner (a role), from, mitigation (one line).
 - thread: follow the most important pain point forward to go-live, so a reader sees how one sentence in an interview turns into a cutover check. source: the map and step it starts from. steps: exactly five, labelled "Pain point", "Requirement", "Design", "Test", "Cutover", each with a short ref (the step, a scope line id, a task id) and one line of text.`;
 
@@ -228,15 +228,18 @@ const CONNECTS_TASK = `Show how the new ERP connects to everything around it, th
 
 const BLUEPRINT_TASK = (
   stream: string,
-) => `Draft the future-state service blueprint for "${stream}", from the maps for that value stream.
+) => `Draft a best-practice future-state service blueprint for "${stream}", then lay out how this organisation should decide its own.
 
-A service blueprint shows, stage by stage, what the person being served does and feels, what the people serving them do in front of them and behind the scenes, and which system and record sits behind each stage. It is the future state: how it should work once the ERP is in, designed against today's pain.
+A service blueprint shows, stage by stage, what the person being served does and feels, what the people serving them do in front of them and behind the scenes, and which system and record sits behind each stage.
+
+The future-state rows are GENERIC GOOD PRACTICE for "${stream}" in a modern cloud ERP, as it typically runs in well-run organisations of this kind. Do not derive them from the current-state maps, and do not fix today's pain one-for-one: a future state is a design choice the organisation makes, not a tidy version of today. Use the organisation's own role and system names only where they help a reader recognise the stage. The maps are used for two things only: the "today" row, and the recommendations.
 
 - stream: "${stream}".
+- basis: one sentence saying what the future-state rows are based on ("Typical good practice for procure to pay in a cloud ERP, before your own design decisions").
 - actor: the person this stream serves or who starts it, as a role ("Requester", "Employee", "Customer").
 - frontActor: who serves them in front of the line of visibility ("AP and procurement").
 - backActor: who supports behind the scenes ("Finance and support").
-- stages: 5 to 7, in order, covering the whole stream end to end. For each:
+- stages: 5 to 7, in order, covering the whole stream end to end as good practice defines it. For each:
   - name: at most 4 words ("Capture invoice"). goal: at most 6 words, the outcome of the stage ("Read once, never re-keyed").
   - touch: the touchpoints the actor uses, at most 10 words.
   - does: what the actor does, at most 14 words.
@@ -244,12 +247,12 @@ A service blueprint shows, stage by stage, what the person being served does and
   - front: what the frontstage team does, at most 14 words.
   - back: what happens behind the scenes, at most 14 words.
   - system: the target system and record for the stage, at most 8 words ("Bank: files out, returns in").
-  - disposition: what that means for the system, as adopt, configure, integrate, retain, retire or decide.
-  - today: how it works today from the maps, the main pain or gap at this stage, at most 12 words. map and steps: the map id and the step numbers or gap ids it comes from.
-  - moment: the moment that matters at this stage, the case the design must handle ("The first payment to a new supplier"), at most 9 words.
+  - disposition: what that typically means for the system, as adopt, configure, integrate, retain, retire or decide.
+  - today: how it works today from the maps, the main pain or gap at this stage, at most 12 words. map and steps: the map id and the step numbers or gap ids it comes from. When the maps say nothing about the stage, today is "Not in your maps yet" and steps is empty.
+  - moment: the moment that matters at this stage, the case any design must handle ("The first payment to a new supplier"), at most 9 words.
   - good: what good looks like, a measurable outcome, at most 9 words, no tick mark.
-
-Base every stage on the maps. Where the maps say nothing about a stage, still fill it from standard practice, but set today to "Not in your maps yet" and leave steps empty.`;
+- decide: the real-world steps the organisation must take to settle its own future state for this stream, in order, 4 to 6. These happen with people, not in this tool: for example confirm the current state with the people who do the work, agree design principles, run a future-state workshop per stage, make the design decisions, check them against the vendor's standard in a demonstration or sandbox, sign off. step: verb-led, at most 10 words. who: the roles to involve, from the maps where they fit. output: what it produces, at most 8 words.
+- decisions: 4 to 8 design decisions this stream needs, most important first. stage: the stage name it belongs to. question: the decision as a question, at most 14 words ("Should invoices be read by the ERP's own capture, or by Kofax?"). recommendation: what we would recommend from what the maps show, at most 18 words, phrased as a recommendation to test ("Start from the ERP's standard capture; keep Kofax only if volumes justify it"). why: at most 20 words, citing what the maps show. map and steps: where on the maps the evidence is, or empty when it rests on good practice alone. confidence: "high" when the maps clearly support it, "medium" when partly, "low" when it is mostly good practice.`;
 
 const BENEFITS_TASK = `Write the benefits register: what this programme is for, in numbers someone can measure, each traced back to the maps.
 

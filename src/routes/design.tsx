@@ -23,7 +23,9 @@ import {
   type Blueprint,
   type BlueprintStage,
   type Connects,
+  type DesignDecision,
   type Disposition,
+  type FutureStep,
   type Integration,
   type SystemNode,
 } from "@/lib/import/phase2";
@@ -42,7 +44,11 @@ export const Route = createFileRoute("/design")({
           "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
       },
       { property: "og:title", content: "Service blueprints and integrations — EZRP" },
-      { property: "og:description", content: "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps." },
+      {
+        property: "og:description",
+        content:
+          "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -232,6 +238,7 @@ function DesignPage() {
             {bp?.status === "working" && (
               <Working text={`Drafting the future-state blueprint for ${stream}…`} />
             )}
+            {bp?.data && <BasisBanner stream={stream} basis={bp.data.basis} />}
             {bp?.data && (
               <BlueprintGrid
                 stream={stream}
@@ -241,9 +248,16 @@ function DesignPage() {
               />
             )}
             <p className="mt-3 text-[13px] text-muted-foreground">
-              The orange row is today, from your maps, so the design is tested against real pain.
-              Moments that matter and outcomes are drafts for your team to agree.
+              Every row except "Today" is generic good practice for {stream}, not drawn from how you
+              work now. The orange row is today, from your maps, so you can see the gap. Your
+              organisation sets its own future state using the steps below.
             </p>
+            {bp?.data && (bp.data.decide?.length ?? 0) > 0 && (
+              <DecideSteps steps={bp.data.decide!} />
+            )}
+            {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
+              <DecisionTable decisions={bp.data.decisions!} info={info} />
+            )}
 
             {/* ---------------------------------------------------------- context diagram */}
             <div className="sech" id="ctx">
@@ -405,13 +419,7 @@ function BlueprintGrid({
   const line = (t: string) => <div className="line">{t}</div>;
   return (
     <div className="bpwrap">
-      <div
-        className="bp"
-        style={{
-          gridTemplateColumns: `170px repeat(${n}, minmax(190px, 1fr))`,
-          minWidth: 170 + n * 205,
-        }}
-      >
+      <div className="bp" style={{ "--n": n } as CSSProperties}>
         <div />
         {stages.map((st, i) => (
           <div key={i} className="st">
@@ -428,7 +436,7 @@ function BlueprintGrid({
         {line("Line of visibility")}
         {row("Backstage", bp.backActor || "Support", "back", "back")}
         {line("Line of internal interaction")}
-        {row("Systems and records", "Target", "system", "sys", (st) =>
+        {row("Systems and records", "Typical target", "system", "sys", (st) =>
           st.disposition ? (
             <span className={`d ${st.disposition}`}>
               {dispositionLabel[st.disposition] ?? st.disposition}
@@ -460,10 +468,93 @@ function BlueprintGrid({
             <div key={i} className="c pending" />
           ),
         )}
-        {row("Moment that matters", "What we design for", "moment", "mom")}
-        {row("What good looks like", "The outcome", "good", "good", () => "✓ ")}
+        {row("Moment that matters", "Typical", "moment", "mom")}
+        {row("What good looks like", "Typical outcome", "good", "good", () => "✓ ")}
       </div>
     </div>
+  );
+}
+
+const CONF: Record<DesignDecision["confidence"], string> = {
+  high: "Strong evidence",
+  medium: "Some evidence",
+  low: "Little evidence",
+};
+
+/** Says plainly what the future-state rows rest on, so nobody mistakes them for their design. */
+function BasisBanner({ stream, basis }: { stream: string; basis?: string }) {
+  return (
+    <div className="basis">
+      <b>Best-practice starting point, not your design.</b>{" "}
+      {basis ||
+        `The future-state rows show generic good practice for ${stream} in a modern ERP. They are not drawn from your current state, and your team decides the real future state.`}
+    </div>
+  );
+}
+
+/** The real-world steps an organisation takes to settle its own future state. */
+function DecideSteps({ steps }: { steps: FutureStep[] }) {
+  return (
+    <>
+      <div className="sech">
+        <h2>Decide your future state</h2>
+        <span>Steps your team takes in the real world</span>
+      </div>
+      <ol className="decide">
+        {steps.map((s, i) => (
+          <li key={i}>
+            <small>STEP {i + 1}</small>
+            <b>{s.step}</b>
+            {s.who && (
+              <span>
+                <em>Who</em> {s.who}
+              </span>
+            )}
+            {s.output && (
+              <span>
+                <em>You end with</em> {s.output}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/** Each open design choice, with what we'd recommend from the evidence we have. */
+function DecisionTable({
+  decisions,
+  info,
+}: {
+  decisions: DesignDecision[];
+  info: ReturnType<typeof stepIndex>;
+}) {
+  return (
+    <>
+      <div className="sech">
+        <h2>Decisions and our recommendation</h2>
+        <span>From what your files tell us. Yours to confirm.</span>
+      </div>
+      <div className="decs">
+        {decisions.map((d, i) => (
+          <div key={i} className="dec">
+            <div className="dq">
+              {d.stage && <small>{d.stage}</small>}
+              <b>{d.question}</b>
+            </div>
+            <div className="dr">
+              <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
+              <p>
+                <em>We'd suggest</em> {d.recommendation}
+              </p>
+              {d.why && <p className="why2">{d.why}</p>}
+              {(d.steps ?? []).length > 0 && <StepChips steps={d.steps} info={info.get(d.map)} />}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -484,6 +575,21 @@ function blueprintSheet(stream: string, b: Blueprint) {
       r("Today, from the maps", (st) => `${st.today} (${(st.steps ?? []).join(", ")})`),
       r("Moment that matters", (st) => st.moment),
       r("What good looks like", (st) => st.good),
+      [],
+      ["Basis", b.basis ?? "Generic good practice, not drawn from the current state."],
+      [],
+      ["Decide your future state", "Who", "You end with"],
+      ...(b.decide ?? []).map((d, i) => [`${i + 1}. ${d.step}`, d.who, d.output]),
+      [],
+      ["Decision", "Stage", "Our recommendation", "Why", "Confidence", "Evidence"],
+      ...(b.decisions ?? []).map((d) => [
+        d.question,
+        d.stage,
+        d.recommendation,
+        d.why,
+        d.confidence,
+        (d.steps ?? []).join(", "),
+      ]),
     ],
   };
 }

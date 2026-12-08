@@ -42,7 +42,11 @@ export const Route = createFileRoute("/plan")({
           "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned.",
       },
       { property: "og:title", content: "Your plan — EZRP" },
-      { property: "og:description", content: "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned." },
+      {
+        property: "og:description",
+        content:
+          "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -164,7 +168,7 @@ function PlanPage() {
           <>
             <GateStepper plan={plan} tracker={s.tracker} dates={gates} />
 
-            <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="space-y-6">
                 <Panel title="Workstreams by gate" aside="tasks done of total">
                   <WorkstreamMatrix plan={plan} tracker={s.tracker} />

@@ -424,7 +424,7 @@ function ScopeWeb({
                   if (el) right.current.set(m.id, el);
                 }}
                 onClick={() => onModule(m.id)}
-                className={`grid w-full grid-cols-[1fr_minmax(8rem,14rem)] items-center gap-4 rounded-lg border px-4 py-3 text-left transition ${
+                className={`grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_minmax(8rem,14rem)] sm:gap-4 rounded-lg border px-4 py-3 text-left transition ${
                   lit
                     ? "border-primary bg-primary/5"
                     : "border-border bg-white hover:border-primary/50"

@@ -220,12 +220,27 @@ export type BlueprintStage = {
   moment: string;
   good: string;
 };
+export type FutureStep = { step: string; who: string; output: string };
+export type DesignDecision = {
+  stage: string;
+  question: string;
+  recommendation: string;
+  why: string;
+  map: string;
+  steps: string[];
+  confidence: "high" | "medium" | "low";
+};
 export type Blueprint = {
   stream: string;
+  /** What the future-state rows rest on: generic good practice, not this organisation's design. */
+  basis: string;
   actor: string;
   frontActor: string;
   backActor: string;
   stages: BlueprintStage[];
+  /** The real-world steps to settle their own future state. */
+  decide: FutureStep[];
+  decisions: DesignDecision[];
 };
 
 export type SystemNode = {
@@ -260,6 +275,7 @@ export type Connects = {
 
 export const blueprintJsonSchema = obj({
   stream: str,
+  basis: str,
   actor: str,
   frontActor: str,
   backActor: str,
@@ -279,6 +295,18 @@ export const blueprintJsonSchema = obj({
       steps: strs,
       moment: str,
       good: str,
+    }),
+  ),
+  decide: arr(obj({ step: str, who: str, output: str })),
+  decisions: arr(
+    obj({
+      stage: str,
+      question: str,
+      recommendation: str,
+      why: str,
+      map: str,
+      steps: strs,
+      confidence: en(["high", "medium", "low"]),
     }),
   ),
 });
@@ -422,8 +450,18 @@ export function startPlan() {
     "plan",
     `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut) || "(none)"
-    }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}`,
+    }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
+      digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
+    }`,
   );
+}
+
+function digestDesign(s: Session): string {
+  return Object.values(s.blueprints)
+    .flatMap((p) => (p.status === "done" && p.data ? (p.data.decisions ?? []) : []))
+    .filter((d) => d?.question)
+    .map((d) => `- ${d.question} (recommended: ${d.recommendation})`)
+    .join("\n");
 }
 
 function digestConnects(c: Connects | null): string {

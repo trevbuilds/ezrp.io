@@ -43,7 +43,11 @@ export const Route = createFileRoute("/deliver")({
           "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps.",
       },
       { property: "og:title", content: "Deliver — EZRP" },
-      { property: "og:description", content: "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps." },
+      {
+        property: "og:description",
+        content:
+          "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -178,7 +182,7 @@ function DeliverPage() {
           <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
         </Panel>
 
-        <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <Panel
             title={`This gate: ${GATES[here - 1]}`}
             aside={`${gateTasks.length} tasks · sorted by due date`}
