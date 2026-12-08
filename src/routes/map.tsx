@@ -5,6 +5,7 @@ import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, X } from "lucide-re
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CurrentStateMap } from "@/components/CurrentStateMap";
+import { Activity, StepsMark } from "@/components/Activity";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SignInButton } from "@/components/SignInButton";
@@ -575,7 +576,7 @@ function ReadingPanel({ s }: { s: Session }) {
       <div className="mt-2 border-t border-border pt-4">
         <div className="flex items-center justify-between text-sm">
           <span className="flex items-center gap-1.5 font-medium">
-            {reading && <Loader2 className="size-3.5 animate-spin text-primary" />}
+            {reading && <StepsMark className="size-3.5" />}
             {s.outlineStatus === "done"
               ? `Read · ${found.length === 1 ? "1 process" : `${found.length} processes`} found`
               : s.outlineStatus === "error"
@@ -672,10 +673,7 @@ function Processes({ s }: { s: Session }) {
   return (
     <div>
       {s.outlineStatus === "reading" && (
-        <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Reading your notes for the processes they
-          cover…
-        </p>
+        <Activity className="mb-3" text="Reading your notes for the processes they cover" />
       )}
       {s.outlineStatus === "done" && !procs.length && (
         <p className="text-sm text-muted-foreground">
@@ -1227,7 +1225,7 @@ function Results({ s }: { s: Session }) {
 
       <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
-        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-96px)] xl:self-start">
+        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:h-[calc(100vh-120px)] xl:self-start">
           <div className="min-h-[7rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {groups.map((g) => (
               <div key={g.stream} className="space-y-1.5">
@@ -1251,13 +1249,7 @@ function Results({ s }: { s: Session }) {
               className={`flex flex-col rounded-xl border border-border bg-surface p-3 ${running ? "min-h-48 flex-1" : "shrink-0"}`}
             >
               <p className="flex shrink-0 items-center gap-2 text-sm font-medium">
-                {running ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin text-primary" /> {QUIRKS[quirk]}
-                  </>
-                ) : (
-                  "What we found"
-                )}
+                {running ? <Activity text={QUIRKS[quirk]} since={s.startedAt} /> : "What we found"}
               </p>
               <ul
                 className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "min-h-0 flex-1" : "max-h-24"}`}
@@ -1612,8 +1604,16 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
             </li>
           ))}
           {thinking && (
-            <li className="mr-6 flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" /> Reading that…
+            <li className="mr-6 rounded-lg bg-background px-3 py-2">
+              <Activity
+                compact
+                words={[
+                  "Reading that",
+                  "Mulling it over",
+                  "Checking your maps",
+                  "Joining the dots",
+                ]}
+              />
             </li>
           )}
         </ul>
@@ -1650,7 +1650,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
         )}
       </div>
       <form
-        className="mt-2 shrink-0"
+        className="sticky bottom-0 z-10 -mx-3 -mb-3 mt-2 shrink-0 rounded-b-xl border-t border-border bg-surface px-3 pb-3 pt-2 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.15)]"
         onSubmit={(e) => {
           e.preventDefault();
           void send();

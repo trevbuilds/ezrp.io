@@ -639,3 +639,79 @@
     animation: none;
   }
 }
+
+/* Activity: the logo's steps climb in turn, and the working word shimmers in. */
+@keyframes ezrp-step {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.5;
+  }
+  20% {
+    transform: translateY(-14%);
+    opacity: 1;
+  }
+}
+.ezrp-step {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ezrp-step 1.2s ease-in-out infinite;
+}
+.ezrp-step-2 {
+  animation-delay: 0.18s;
+}
+.ezrp-step-3 {
+  animation-delay: 0.36s;
+}
+@keyframes ezrp-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes ezrp-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+.ezrp-word {
+  display: inline-block;
+  animation: ezrp-word-in 0.35s ease-out both;
+}
+.ezrp-shimmer {
+  color: transparent;
+  background: linear-gradient(
+      100deg,
+      var(--color-foreground) 0%,
+      var(--color-foreground) 40%,
+      var(--logo-accent) 50%,
+      var(--color-foreground) 60%,
+      var(--color-foreground) 100%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation:
+    ezrp-word-in 0.35s ease-out both,
+    ezrp-shimmer 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-step,
+  .ezrp-word,
+  .ezrp-shimmer {
+    animation: none;
+  }
+  .ezrp-step {
+    opacity: 1;
+  }
+}
