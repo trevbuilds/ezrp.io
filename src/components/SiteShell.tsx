@@ -29,6 +29,7 @@ import {
 } from "@/lib/saved-projects";
 import { setSession, useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
+import { GeneratingBar } from "./AiWorking";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
@@ -109,6 +110,7 @@ export function SiteShell({
         </div>
       </footer>
       <ChatPanel />
+      <GeneratingBar />
     </div>
   );
 }
