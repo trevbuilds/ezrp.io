@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ExternalLink, RotateCcw } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -15,8 +15,17 @@ import { ScopeTabs } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { VENDORS } from "@/lib/import/guesses";
-import { gotchaLabel, startGotchas, type Gotcha, type GotchaKind } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
+import { Versions } from "@/components/Versions";
+import {
+  gotchaLabel,
+  inputsNow,
+  restorePhase,
+  stampPhase,
+  startGotchas,
+  type Gotcha,
+  type GotchaKind,
+} from "@/lib/import/phase2";
 
 export const Route = createFileRoute("/gotchas")({
   head: () => ({
@@ -113,11 +122,18 @@ function GotchasPage() {
                       <option key={v}>{v}</option>
                     ))}
                   </select>
-                  {!working && (
-                    <Button size="sm" variant="outline" onClick={() => void startGotchas()}>
-                      <RotateCcw /> Redo
-                    </Button>
-                  )}
+                  <Versions
+                    what="the gotchas"
+                    madeAt={s.gotchas.madeAt}
+                    history={s.gotchas.history}
+                    inputs={s.gotchas.inputs}
+                    now={working ? null : inputsNow("gotchas")}
+                    error={s.gotchas.status === "done" ? s.gotchas.error : undefined}
+                    working={working}
+                    onRegenerate={() => void startGotchas()}
+                    onRestore={(i) => restorePhase("gotchas", i)}
+                    onStamp={(n) => stampPhase("gotchas", n)}
+                  />
                 </>
               }
             />

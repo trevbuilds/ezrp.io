@@ -8,6 +8,7 @@ import {
   type Intake,
   type MapRun,
 } from "./session";
+import { fingerprint, type Version } from "./versions";
 import { sheetsToText } from "./workbook";
 
 /**
@@ -75,6 +76,12 @@ function notes() {
   return { s, text, truncated, files: s.workbooks.map((w) => w.fileName) };
 }
 
+const norm = (x: string) =>
+  x
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 let outlinePromise: Promise<void> | null = null;
 
 /** Reads which processes the notes cover. Safe to call more than once. */
@@ -103,7 +110,17 @@ export function startOutline(): Promise<void> {
       setSession((cur) => ({
         outline,
         outlineStatus: "done",
-        chosen: cur.chosen.length ? cur.chosen : all.map((p) => p.id),
+        // New processes are picked by default; ones already mapped stay as they are.
+        chosen: [
+          ...cur.chosen,
+          ...all
+            .filter(
+              (p) =>
+                !cur.chosen.includes(p.id) &&
+                !cur.runs.some((r) => r.id === p.id || norm(r.name) === norm(p.name)),
+            )
+            .map((p) => p.id),
+        ],
         intake: fillFromFiles(cur.intake, outline.company),
       }));
     })
@@ -160,9 +177,57 @@ class EmptyMap extends Error {
   }
 }
 
+/** The fingerprint a map would have if it were drawn now, or null when the files aren't loaded. */
+export function mapInputsNow(run: Pick<MapRun, "name">): string | null {
+  const { s, text } = notes();
+  if (!text.trim()) return null;
+  return fingerprint("map", text, s.intake, run.name);
+}
+
+/** Earlier drawings plus the current one, newest first. */
+function mapHistory(run: MapRun): Version<PartialMap>[] {
+  const old = run.history ?? [];
+  if (run.status !== "done" || !run.map.steps?.length) return old;
+  return [
+    {
+      at: run.madeAt ?? new Date().toISOString(),
+      data: run.map,
+      ...(run.inputs ? { inputs: run.inputs } : {}),
+    },
+    ...old,
+  ].slice(0, 3);
+}
+
+/** Puts an earlier drawing back, and keeps the current one in the history. */
+export function restoreMap(id: string, index: number) {
+  const run = getSession().runs.find((r) => r.id === id);
+  const pick = run?.history?.[index];
+  if (!run || !pick) return;
+  const rest = (run.history ?? []).filter((_, i) => i !== index);
+  const cur = mapHistory({ ...run, history: rest });
+  setSession((s) => ({
+    runs: s.runs.map((r) => {
+      if (r.id !== id) return r;
+      const { error: _e, inputs: _i, ...keep } = r;
+      return {
+        ...keep,
+        status: "done",
+        map: pick.data,
+        madeAt: pick.at,
+        ...(pick.inputs ? { inputs: pick.inputs } : {}),
+        history: cur,
+      };
+    }),
+  }));
+}
+
 async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
   const s = getSession();
-  updateRun(run.id, { status: "drawing", map: {} });
+  // The run as it is now, not as it was queued, so its last drawing is kept.
+  const before = s.runs.find((r) => r.id === run.id) ?? run;
+  const history = attempt ? (before.history ?? []) : mapHistory(before);
+  const inputs = fingerprint("map", text, s.intake, run.name);
+  updateRun(run.id, { status: "drawing", map: {}, history });
   const seenLanes = new Set<string>();
   const seenSteps = new Set<string>();
   try {
@@ -210,7 +275,14 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
     );
     const map = JSON.parse(final) as PartialMap;
     if (!map.steps?.length) throw new EmptyMap();
-    updateRun(run.id, { status: "done", map });
+    const madeAt = new Date().toISOString();
+    setSession((cur) => ({
+      runs: cur.runs.map((r) => {
+        if (r.id !== run.id) return r;
+        const { error: _old, ...rest } = r;
+        return { ...rest, status: "done", map, inputs, madeAt, history };
+      }),
+    }));
     emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
   } catch (err) {
     // An empty map is never a result: draw it once more before giving up.
@@ -219,24 +291,62 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       return drawOne(run, text, files, 1);
     }
     const message = err instanceof Error ? err.message : "Something went wrong.";
-    updateRun(run.id, { status: "error", error: message });
+    // A failed redraw puts the last good drawing back rather than losing it.
+    const last = history[0];
+    if (!attempt && last && (before.status === "done" || before.status === "queued")) {
+      updateRun(run.id, {
+        status: "done",
+        map: last.data,
+        madeAt: last.at,
+        history: history.slice(1),
+        error: `Couldn't redraw: ${message}`,
+        ...(last.inputs ? { inputs: last.inputs } : {}),
+      });
+    } else updateRun(run.id, { status: "error", error: message });
     emit({ run: run.name, kind: "error", text: `Couldn't finish “${run.name}”: ${message}` });
   }
 }
 
-/** Maps every chosen process, three at a time. */
+/**
+ * Maps the chosen processes, three at a time. A process that already has a
+ * finished map keeps it: only new processes are drawn, so adding a file or
+ * coming back to the page never redraws (and pays for) what's already there.
+ * Maps the new files touch show as out of date, to regenerate when you choose.
+ */
 export async function startMaps() {
   const { s, text, files } = notes();
   const procs = (s.outline?.processes ?? []).filter((p) => s.chosen.includes(p.id));
-  const runs: MapRun[] = procs.map((p) => ({
-    id: p.id,
-    name: p.name,
-    covers: p.covers,
-    status: "queued",
-    map: {},
-  }));
-  setSession({ runs, startedAt: new Date().toISOString() });
-  const queue = [...runs];
+  const existing = s.runs;
+  const find = (p: { id: string; name: string }) =>
+    existing.find((r) => r.id === p.id) ?? existing.find((r) => norm(r.name) === norm(p.name));
+  const fresh: MapRun[] = [];
+  for (const p of procs) {
+    const had = find(p);
+    if (had && had.status === "done") continue;
+    if (fresh.some((r) => r.id === p.id)) continue;
+    fresh.push({ id: had?.id ?? p.id, name: p.name, covers: p.covers, status: "queued", map: {} });
+  }
+  setSession({
+    runs: [
+      ...existing.map((r) => fresh.find((f) => f.id === r.id) ?? r),
+      ...fresh.filter((f) => !existing.some((r) => r.id === f.id)),
+    ],
+    startedAt: s.startedAt ?? new Date().toISOString(),
+  });
+  const queue = [...fresh];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+/** Redraws the given maps (those out of date, or ones the person picked), three at a time. */
+export async function redrawMaps(ids: string[]) {
+  const { s, text, files } = notes();
+  if (!text.trim()) return;
+  const queue = s.runs.filter((r) => ids.includes(r.id));
+  // Set each current drawing aside first, so it's kept as a version.
+  for (const r of queue) updateRun(r.id, { status: "queued", history: mapHistory(r) });
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };

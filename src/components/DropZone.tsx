@@ -59,7 +59,8 @@ export function DropZone({
       ...(append ? {} : { excluded: [], intake: emptyIntake, chosen: [] }),
       outline: null,
       outlineStatus: "idle",
-      runs: [],
+      // Adding files keeps the maps already drawn; only new processes get drawn.
+      ...(append ? {} : { runs: [] }),
     });
     resetOutline();
     void startOutline();

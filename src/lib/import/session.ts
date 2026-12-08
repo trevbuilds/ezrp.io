@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { BenefitTrack, Benefits } from "./benefits";
 import type { Blueprint, Connects, Gotchas, Phase, Plan, Scope, Tracker } from "./phase2";
 import type { Outline, PartialMap } from "./process-map";
+import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
 
 /**
@@ -30,6 +31,12 @@ export type MapRun = {
   status: "queued" | "drawing" | "done" | "error";
   map: PartialMap;
   error?: string;
+  /** Fingerprint of the notes and answers the map was drawn from. */
+  inputs?: string;
+  /** When the current map was drawn (ISO). */
+  madeAt?: string;
+  /** Earlier drawings, newest first. */
+  history?: Version<PartialMap>[];
 };
 
 export type Session = {
@@ -96,16 +103,41 @@ const KEY = "ezrp-session-v1";
  * site would otherwise sit on screen after the fix ships.
  */
 export function settle(saved: Session): Session {
-  const phase = <T>(p: Phase<T>): Phase<T> =>
-    p.status === "working" || p.status === "error" ? { data: null, status: "idle" } : p;
+  const phase = <T>(p: Phase<T>): Phase<T> => {
+    if (p.status !== "working" && p.status !== "error") return p;
+    // Something was being regenerated: put the last version back rather than
+    // run it again (and pay for it again) without being asked.
+    const last = p.history?.[0];
+    if (last) {
+      const { error: _e, ...rest } = p;
+      return {
+        ...rest,
+        data: last.data,
+        status: "done",
+        madeAt: last.at,
+        ...(last.inputs ? { inputs: last.inputs } : {}),
+        history: p.history!.slice(1),
+      };
+    }
+    return { data: null, status: "idle", ...(p.history ? { history: p.history } : {}) };
+  };
   return {
     ...saved,
     outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
-    runs: saved.runs.map((r) =>
-      r.status === "queued" || r.status === "drawing"
-        ? { ...r, status: "error", error: "Stopped when the page reloaded." }
-        : r,
-    ),
+    runs: saved.runs.map((r) => {
+      if (r.status !== "queued" && r.status !== "drawing") return r;
+      const last = r.history?.[0];
+      return last
+        ? {
+            ...r,
+            status: "done",
+            map: last.data,
+            madeAt: last.at,
+            ...(last.inputs ? { inputs: last.inputs } : {}),
+            history: r.history!.slice(1),
+          }
+        : { ...r, status: "error", error: "Stopped when the page reloaded." };
+    }),
     scope: phase(saved.scope),
     gotchas: phase(saved.gotchas),
     plan: phase(saved.plan),

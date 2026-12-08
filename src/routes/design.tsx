@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { Download, Printer, RotateCcw } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
@@ -17,6 +17,11 @@ import { Button } from "@/components/ui/button";
 import {
   dispositionLabel,
   DISPOSITIONS,
+  inputsNow,
+  restoreBlueprint,
+  restorePhase,
+  stampBlueprint,
+  stampPhase,
   startBlueprint,
   startConnects,
   valueStreams,
@@ -31,6 +36,7 @@ import {
 } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
+import { Versions } from "@/components/Versions";
 
 import "@/components/service-design.css";
 
@@ -223,9 +229,17 @@ function DesignPage() {
                   ))}
                 </select>
                 {bp?.status === "done" && (
-                  <Button size="sm" variant="ghost" onClick={() => void startBlueprint(stream)}>
-                    <RotateCcw /> Redo
-                  </Button>
+                  <Versions
+                    what="this blueprint"
+                    madeAt={bp.madeAt}
+                    history={bp.history}
+                    inputs={bp.inputs}
+                    now={inputsNow("blueprint", stream)}
+                    error={bp.error}
+                    onRegenerate={() => void startBlueprint(stream)}
+                    onRestore={(i) => restoreBlueprint(stream, i)}
+                    onStamp={(n) => stampBlueprint(stream, n)}
+                  />
                 )}
               </span>
             </div>
@@ -267,9 +281,17 @@ function DesignPage() {
                 to decide
               </span>
               {s.connects.status === "done" && (
-                <Button size="sm" variant="ghost" onClick={() => void startConnects()}>
-                  <RotateCcw /> Redo
-                </Button>
+                <Versions
+                  what="this"
+                  madeAt={s.connects.madeAt}
+                  history={s.connects.history}
+                  inputs={s.connects.inputs}
+                  now={inputsNow("connects")}
+                  error={s.connects.error}
+                  onRegenerate={() => void startConnects()}
+                  onRestore={(i) => restorePhase("connects", i)}
+                  onStamp={(n) => stampPhase("connects", n)}
+                />
               )}
             </div>
             {s.connects.status === "error" && (

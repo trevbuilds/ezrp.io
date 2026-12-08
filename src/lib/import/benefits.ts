@@ -5,10 +5,9 @@
  * recorded month by month from go-live.
  */
 
-import { parsePartialJson } from "./partial-json";
 import { digestMaps, fitLabel, gateDates, type Phase } from "./phase2";
-import { streamJson } from "./run";
-import { getSession, setSession } from "./session";
+import { getSession, setSession, type Session } from "./session";
+import { fingerprint, generate } from "./versions";
 
 export type Benefit = {
   id: string;
@@ -97,10 +96,8 @@ export const benefitsJsonSchema = obj({
 });
 
 /** Works out the benefits register from the maps, the scope and the integrations. */
-export async function startBenefits() {
-  const s = getSession();
-  const set = (p: Phase<Benefits>) => setSession({ benefits: p });
-  set({ data: null, status: "working" });
+/** What the benefits register is made from, as sent to the AI. */
+export function benefitsText(s: Session): string {
   const scope = s.scope.data;
   const lines = scope
     ? scope.lines
@@ -114,27 +111,22 @@ export async function startBenefits() {
     .filter((i) => i?.id)
     .map((i) => `- [${i.id}] ${i.what}`)
     .join("\n");
-  try {
-    const final = await streamJson(
-      {
-        mode: "benefits",
-        files: s.workbooks.map((w) => w.fileName),
-        text: `${digestMaps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`,
-        context: s.intake,
-      },
-      (t) => {
-        const partial = parsePartialJson<RawBenefits>(t);
-        if (partial) set({ data: normalise(partial), status: "working" });
-      },
-    );
-    set({ data: normalise(JSON.parse(final) as RawBenefits), status: "done" });
-  } catch (err) {
-    set({
-      data: null,
-      status: "error",
-      error: err instanceof Error ? err.message : "Something went wrong.",
-    });
-  }
+  return `${digestMaps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
+}
+
+export const benefitsInputsNow = () => {
+  const s = getSession();
+  return fingerprint("benefits", benefitsText(s), s.intake);
+};
+
+export function startBenefits() {
+  return generate<Benefits, RawBenefits>({
+    mode: "benefits",
+    text: benefitsText(getSession()),
+    get: () => getSession().benefits,
+    set: (p) => setSession({ benefits: p }),
+    parse: normalise,
+  });
 }
 
 export function setBenefitTrack(id: string, patch: BenefitTrack) {

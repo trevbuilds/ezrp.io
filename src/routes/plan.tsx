@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, Download, RotateCcw } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -21,16 +21,20 @@ import {
   dueDates,
   fmtMonth,
   fmtShort,
-  GATES,
   gateDates,
+  GATES,
+  inputsNow,
   planSheets,
+  restorePhase,
   setTask,
+  stampPhase,
   toIso,
   type PlanTask,
 } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
+import { Versions } from "@/components/Versions";
 
 export const Route = createFileRoute("/plan")({
   head: () => ({
@@ -130,11 +134,18 @@ function PlanPage() {
           }
           actions={
             <>
-              {!working && (
-                <Button size="sm" variant="outline" onClick={() => void buildPlan()}>
-                  <RotateCcw /> Rebuild
-                </Button>
-              )}
+              <Versions
+                what="the plan"
+                madeAt={s.plan.madeAt}
+                history={s.plan.history}
+                inputs={s.plan.inputs}
+                now={working ? null : inputsNow("plan")}
+                error={s.plan.status === "done" ? s.plan.error : undefined}
+                working={working}
+                onRegenerate={() => void buildPlan()}
+                onRestore={(i) => restorePhase("plan", i)}
+                onStamp={(n) => stampPhase("plan", n)}
+              />
               <Button
                 size="sm"
                 variant="outline"

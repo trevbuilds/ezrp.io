@@ -6,6 +6,7 @@ import { CurrentStateMap } from "@/components/CurrentStateMap";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SiteShell } from "@/components/SiteShell";
+import { Versions } from "@/components/Versions";
 import { Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,9 @@ import {
   lookupOrg,
   onFinding,
   resetOutline,
+  mapInputsNow,
+  redrawMaps,
+  restoreMap,
   retryMap,
   startMaps,
   startOutline,
@@ -622,7 +626,13 @@ function Processes({ s }: { s: Session }) {
             >
               <span className="flex items-start justify-between gap-2">
                 <span className="font-medium">{p.name}</span>
-                {s.chosen.includes(p.id) && <Check className="size-4 shrink-0 text-primary" />}
+                {mapped(s.runs, p) ? (
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+                    Already mapped
+                  </span>
+                ) : (
+                  s.chosen.includes(p.id) && <Check className="size-4 shrink-0 text-primary" />
+                )}
               </span>
               {p.valueStream && (
                 <span className="block text-xs text-muted-foreground">{p.valueStream}</span>
@@ -868,6 +878,7 @@ const QUIRKS = [
 
 function Results({ s }: { s: Session }) {
   const [view, setView] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   // The overview folds away when a map is opened, to give the map the room.
   const [ovOpen, setOvOpen] = useState(true);
   useEffect(() => setOvOpen(!view), [view]);
@@ -895,6 +906,18 @@ function Results({ s }: { s: Session }) {
   const done = s.runs.filter((r) => r.status === "done").length;
   const shared = sharedRoles(s.runs.filter((r) => r.status === "done"));
   const files = s.workbooks.map((w) => w.fileName);
+  // Maps drawn from notes or answers that have since changed. Only knowable
+  // while the files are loaded: they're never saved.
+  const stale = files.length
+    ? s.runs.filter((r) => {
+        if (r.status !== "done" || !r.inputs) return false;
+        return r.inputs !== mapInputsNow(r);
+      })
+    : [];
+  const groups = groupRuns(s);
+  const toDraw = (s.outline?.processes ?? []).filter(
+    (p) => p?.id && s.chosen.includes(p.id) && !mapped(s.runs, p),
+  ).length;
 
   const overview = s.outline && (
     <section className="rounded-xl border border-border bg-white px-4 py-3 print:hidden">
@@ -956,13 +979,22 @@ function Results({ s }: { s: Session }) {
           <p className="text-sm text-muted-foreground">
             {running
               ? `${done} of ${s.runs.length} done. They draw in as we read, so you can start looking now.`
-              : `${done} map${done === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}. Open one for the full map, or click any step to see the note it came from.`}
+              : `${done} map${done === 1 ? "" : "s"} in ${groups.length} value stream${groups.length === 1 ? "" : "s"}${files.length ? `, from ${files.length} file${files.length === 1 ? "" : "s"}` : ", saved"}. Open one for the full map, or click any step to see the note it came from.`}
           </p>
         </div>
         {!running && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setSession({ runs: [] })}>
-              Map more processes
+            {stale.length > 0 && (
+              <Button
+                size="sm"
+                onClick={() => void redrawMaps(stale.map((r) => r.id))}
+                title="Draws a new version of each. The current ones are kept in Versions."
+              >
+                Regenerate {stale.length} out-of-date map{stale.length === 1 ? "" : "s"}
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => setAdding((a) => !a)}>
+              {adding ? "Done adding" : "Add files or map more"}
             </Button>
             <Button size="sm" asChild>
               <Link to="/scope">
@@ -973,17 +1005,63 @@ function Results({ s }: { s: Session }) {
         )}
       </div>
 
+      {adding && !running && (
+        <section className="mt-4 rounded-xl border border-border bg-surface p-4 print:hidden">
+          <p className="text-sm">
+            Add files or pick more processes. Maps you already have are kept as they are, so only
+            the new ones are drawn. If new files change an existing map, it shows as out of date for
+            you to regenerate when you choose.
+          </p>
+          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+            <DropZone compact append />
+            <div className="min-w-0">
+              {s.outline ? (
+                <Processes s={s} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Add a file to see the processes it covers.
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            size="sm"
+            className="mt-3"
+            disabled={!toDraw || !files.length}
+            onClick={() => {
+              setAdding(false);
+              void startMaps();
+            }}
+          >
+            Draw {toDraw} new map{toDraw === 1 ? "" : "s"}
+          </Button>
+          {!files.length && (
+            <span className="ml-3 text-xs text-muted-foreground">
+              Your files aren&rsquo;t kept, so add them again to draw more.
+            </span>
+          )}
+        </section>
+      )}
+
       <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
         <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-96px)] xl:self-start">
           <div className="min-h-[7rem] shrink space-y-1.5 overflow-y-auto pr-1">
-            {s.runs.map((r) => (
-              <RunCard
-                key={r.id}
-                run={r}
-                active={shown?.id === r.id}
-                onClick={() => setView(r.id)}
-              />
+            {groups.map((g) => (
+              <div key={g.stream} className="space-y-1.5">
+                <p className="sticky top-0 z-[1] bg-background px-1 pb-0.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {g.stream} · {g.runs.length}
+                </p>
+                {g.runs.map((r) => (
+                  <RunCard
+                    key={r.id}
+                    run={r}
+                    stale={stale.includes(r)}
+                    active={shown?.id === r.id}
+                    onClick={() => setView(r.id)}
+                  />
+                ))}
+              </div>
             ))}
           </div>
           {(running || feed.length > 0) && (
@@ -1062,6 +1140,21 @@ function Results({ s }: { s: Session }) {
                 </div>
               ) : (
                 <>
+                  {shown.status === "done" && (
+                    <div className="mb-3 flex justify-end">
+                      <Versions
+                        what="this map"
+                        madeAt={shown.madeAt}
+                        history={shown.history}
+                        inputs={shown.inputs}
+                        now={files.length ? mapInputsNow(shown) : null}
+                        error={shown.error}
+                        onRegenerate={() => retryMap(shown.id)}
+                        onRestore={(i) => restoreMap(shown.id, i)}
+                        cannot={files.length ? undefined : "Add your files again to regenerate it."}
+                      />
+                    </div>
+                  )}
                   <CurrentStateMap
                     map={shown.map}
                     organisation={s.intake.organisation}
@@ -1075,12 +1168,26 @@ function Results({ s }: { s: Session }) {
               )}
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-              {s.runs
-                .filter((r) => r.status === "done")
-                .map((r) => (
-                  <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
-                ))}
+            <div className="space-y-8">
+              {groups.map((g) => {
+                const ready = g.runs.filter((r) => r.status === "done");
+                if (!ready.length) return null;
+                return (
+                  <section key={g.stream}>
+                    <h2 className="mb-3 flex items-baseline gap-3 font-display text-xl font-bold">
+                      {g.stream}
+                      <span className="font-sans text-sm font-normal text-muted-foreground">
+                        {ready.length} map{ready.length === 1 ? "" : "s"}
+                      </span>
+                    </h2>
+                    <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+                      {ready.map((r) => (
+                        <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1181,7 +1288,9 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
         },
       };
     });
-    const targets = replyTo ? [replyTo.run] : focus ? done.filter((r) => r.id === focus) : done;
+    // Redraw only the map the answer is about. A general note is kept as
+    // context; every map then shows as out of date, to regenerate by choice.
+    const targets = replyTo ? [replyTo.run] : focus ? done.filter((r) => r.id === focus) : [];
     for (const r of targets) retryMap(r.id);
     setLines((cur) => [
       ...cur,
@@ -1191,8 +1300,8 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
         from: "us",
         text:
           targets.length === 1
-            ? `Thanks. Redrawing "${targets[0]!.name}" with that.`
-            : `Thanks. Redrawing all ${targets.length} maps with that.`,
+            ? `Thanks. Redrawing "${targets[0]!.name}" with that. The last version is kept.`
+            : "Thanks, added to your context. Open a map to redraw it with this, or use Regenerate at the top for the maps it affects.",
       },
     ]);
     if (replyTo) setAsked((cur) => [...cur, replyTo.q]);
@@ -1273,14 +1382,24 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
           className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
         />
         <Button type="submit" size="sm" className="mt-2 w-full" disabled={!text.trim()}>
-          Add and redraw
+          {replyTo || focus ? "Add and redraw this map" : "Add to context"}
         </Button>
       </form>
     </div>
   );
 }
 
-function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onClick: () => void }) {
+function RunCard({
+  run,
+  active,
+  stale,
+  onClick,
+}: {
+  run: MapRun;
+  active: boolean;
+  stale?: boolean;
+  onClick: () => void;
+}) {
   const c = counts(run.map);
   return (
     <button
@@ -1299,7 +1418,17 @@ function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onCli
         {run.status === "drawing" && (
           <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
         )}
-        {run.status === "done" && <Check className="size-3.5 shrink-0 text-[#2dc75c]" />}
+        {run.status === "done" &&
+          (stale ? (
+            <span
+              className="shrink-0 rounded-full bg-[oklch(0.94_0.07_85)] px-1.5 text-[10px] font-medium text-[oklch(0.42_0.1_70)]"
+              title="Your files or answers changed since this was drawn"
+            >
+              Out of date
+            </span>
+          ) : (
+            <Check className="size-3.5 shrink-0 text-[#2dc75c]" />
+          ))}
       </span>
       <span className="block text-xs text-muted-foreground">
         {run.status === "queued"
@@ -1316,4 +1445,29 @@ function RunCard({ run, active, onClick }: { run: MapRun; active: boolean; onCli
 function tally(c: { steps: number; pains: number; gaps: number; roles: number }) {
   const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
   return `${n(c.steps, "step")} · ${n(c.pains, "pain point")} · ${n(c.gaps, "gap")} · ${n(c.roles, "role")}`;
+}
+
+/** True when a process already has a finished map (by id, or by the same name). */
+function mapped(runs: MapRun[], p: { id: string; name: string }) {
+  const n = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  return runs.some((r) => r.status === "done" && (r.id === p.id || n(r.name) === n(p.name)));
+}
+
+/** Maps grouped by value stream, in the order the streams first appear. */
+function groupRuns(s: Session): { stream: string; runs: MapRun[] }[] {
+  const fromOutline = new Map(
+    (s.outline?.processes ?? []).filter((p) => p?.id).map((p) => [p.id, p.valueStream ?? ""]),
+  );
+  const out: { stream: string; runs: MapRun[] }[] = [];
+  for (const r of s.runs) {
+    const stream = (r.map.valueStream || fromOutline.get(r.id) || "Other processes").trim();
+    const g = out.find((x) => x.stream.toLowerCase() === stream.toLowerCase());
+    if (g) g.runs.push(r);
+    else out.push({ stream, runs: [r] });
+  }
+  return out;
 }
