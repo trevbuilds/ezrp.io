@@ -35,6 +35,7 @@ import {
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
+import { ShareLessons } from "@/components/ShareLessons";
 import { Versions } from "@/components/Versions";
 import { benefitsInputsNow } from "@/lib/import/benefits";
 import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
@@ -393,6 +394,8 @@ function BenefitPage() {
             )}
 
             {benefits.length > 0 && <ReviewRhythm nowMonth={nowMonth} />}
+
+            {benefits.length > 0 && <ShareLessons />}
 
             {benefits.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">

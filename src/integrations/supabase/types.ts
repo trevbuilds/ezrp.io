@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      library_lessons: {
+        Row: {
+          au_only: boolean
+          body: string
+          checks: Json
+          created_at: string
+          id: string
+          kind: string
+          nearest: string
+          reject_reason: string | null
+          reviewed_at: string | null
+          sightings: number
+          sources: Json
+          status: string
+          stream: string
+          target_slug: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          au_only?: boolean
+          body: string
+          checks?: Json
+          created_at?: string
+          id?: string
+          kind: string
+          nearest?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          sightings?: number
+          sources?: Json
+          status?: string
+          stream?: string
+          target_slug?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          au_only?: boolean
+          body?: string
+          checks?: Json
+          created_at?: string
+          id?: string
+          kind?: string
+          nearest?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          sightings?: number
+          sources?: Json
+          status?: string
+          stream?: string
+          target_slug?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

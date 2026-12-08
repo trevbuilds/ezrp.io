@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
 import { ArticleBody } from "@/components/ArticleBody";
+import { FieldTested } from "@/components/FieldLessons";
 import { EndToEndFlow } from "@/components/EndToEndFlow";
 import { SiteShell } from "@/components/SiteShell";
 import { loadArticle } from "@/content/article-loader";
@@ -115,7 +116,7 @@ function GuidePage() {
               {pillar.topic}
             </Link>
           )}
-            {guide.categories.map((c) => (
+          {guide.categories.map((c) => (
             <Link
               key={c}
               to="/guides"
@@ -128,9 +129,7 @@ function GuidePage() {
         </div>
 
         {(article?.intro ?? guide.definition) ? (
-          <p className="mt-5 text-lg text-muted-foreground">
-            {article?.intro ?? guide.definition}
-          </p>
+          <p className="mt-5 text-lg text-muted-foreground">{article?.intro ?? guide.definition}</p>
         ) : (
           <p className="mt-5 text-sm text-muted-foreground">
             No written definition recorded for this topic yet — the map position and links below are
@@ -263,6 +262,8 @@ function GuidePage() {
         {flow && <EndToEndFlow flow={flow} />}
 
         {article && <ArticleBody article={article} />}
+
+        <FieldTested slug={guide.slug} />
 
         {kids.length > 0 && (
           <section className="mt-8">

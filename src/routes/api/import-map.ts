@@ -11,6 +11,7 @@ import {
   scopeJsonSchema,
 } from "@/lib/import/phase2";
 import { benefitsJsonSchema } from "@/lib/import/benefits";
+import { lessonsJsonSchema } from "@/lib/library/lessons";
 import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
@@ -61,6 +62,7 @@ const Body = z.object({
     "connects",
     "blueprint",
     "benefits",
+    "lessons",
   ]),
   files: z.array(z.string().max(300)).max(20),
   text: z.string().max(160_000),
@@ -255,6 +257,38 @@ The future-state rows are GENERIC GOOD PRACTICE for "${stream}" in a modern clou
 - decide: the real-world steps the organisation must take to settle its own future state for this stream, in order, 4 to 6. These happen with people, not in this tool: for example confirm the current state with the people who do the work, agree design principles, run a future-state workshop per stage, make the design decisions, check them against the vendor's standard in a demonstration or sandbox, sign off. step: verb-led, at most 10 words. who: the roles to involve, from the maps where they fit. output: what it produces, at most 8 words.
 - decisions: 4 to 8 design decisions this stream needs, most important first. stage: the stage name it belongs to. question: the decision as a question, at most 14 words ("Should invoices be read by the ERP's own capture, or by Kofax?"). recommendation: what we would recommend from what the maps show, at most 18 words, phrased as a recommendation to test ("Start from the ERP's standard capture; keep Kofax only if volumes justify it"). why: at most 20 words, citing what the maps show. map and steps: where on the maps the evidence is, or empty when it rests on good practice alone. confidence: "high" when the maps clearly support it, "medium" when partly, "low" when it is mostly good practice.`;
 
+/**
+ * Lessons for the shared Library. Unlike every other mode, nothing here may
+ * describe the organisation: the output is read by other organisations.
+ */
+const LESSONS_SYSTEM = `You curate a public library of ERP and finance-transformation practice. Practitioners from many organisations read it, so it holds only established, general, well-sourced practice.
+
+You are given what one organisation's programme worked out (its current-state maps, scope, vendor gotchas, design decisions, integrations, risks and benefits) and the list of guides the library already has. Find the lessons this programme teaches that would help OTHER organisations, and that established industry practice already supports.
+
+A lesson passes only if all of these hold:
+- General: it is true for many organisations of this kind, not just this one. Written as a pattern or a practice, never as this organisation's story.
+- Established: a recognised published body or framework supports it (for example APQC's Process Classification Framework, COSO internal control, the IIA, the ATO, AASB or IFRS standards, ISO standards, Australian Payments Plus for BECS and ABA files, Fair Work, PMI or Prosci for change, or a major ERP vendor's own documentation). Name that source in basis. If you cannot name one with confidence, drop the lesson.
+- Useful: it changes what a practitioner does. No platitudes ("engage stakeholders early", "data quality matters", "test thoroughly"). Each lesson says what to do, and when or how.
+- Anonymous: never name the organisation, its people, its sites, its systems as installed, its suppliers, its banks, its amounts, volumes or dates. Say "an AP team", "the bank", "the existing finance system". The target ERP vendor may be named where the lesson is about that product.
+
+Australian English (organise, minimise, programme, cheque). Plain words. Short sentences.`;
+
+const LESSONS_TASK = `List the lessons.
+
+- lessons: usually 3 to 8, never more than 10. Fewer good lessons beat many weak ones; return none if nothing passes.
+  - id: short kebab-case.
+  - title: the practice itself, as an instruction, at most 14 words ("Set three-way match tolerances by spend category, not one global rule").
+  - body: Markdown. One or two short paragraphs, at most 90 words, optionally followed by up to four "- " bullets. Say what to do, why, and the usual failure it prevents. No headings.
+  - kind: "addition" when it adds a point to an existing guide; "gotcha" when it is a trap with a specific ERP product or a common cutover or integration trap; "new_topic" when the library has no guide it belongs in.
+  - target: the slug of the guide it belongs in, exactly as listed, or "" when none fits.
+  - stream: the value stream it sits in (Procure to pay, Order to cash, Record to report, Hire to retire, Plan to perform, Asset lifecycle, Treasury, or "Programme" for delivery practice).
+  - au: true only when it holds in Australia alone (Single Touch Payroll, superannuation, ABA files, awards, GST, ATO rules).
+  - basis: the published source that supports it, specific enough to look up ("APQC PCF 9.6.2 Process accounts payable", "COSO Internal Control 2013, control activities", "ATO: Single Touch Payroll Phase 2 employer reporting guidelines").
+  - from: where in the programme it showed up, in generic words ("Payables map", "Vendor gotchas", "Integration register").
+- dropped: what you considered and left out, each with a short why ("Only true for this organisation", "No published source", "Already in the guide on three-way matching", "Platitude"). Up to 8.
+
+Before keeping a lesson, check the guide list: if the guide it would join is titled for exactly this point, it is probably already covered; keep it only if it adds something specific.`;
+
 const BENEFITS_TASK = `Write the benefits register: what this programme is for, in numbers someone can measure, each traced back to the maps.
 
 - objectives: the 3 to 5 organisational objectives the benefits serve, in a few words each ("Lower cost to process", "Suppliers paid right, on time", "Fewer payment errors").
@@ -356,7 +390,8 @@ async function handle(request: Request): Promise<Response> {
     mode === "plan" ||
     mode === "connects" ||
     mode === "blueprint" ||
-    mode === "benefits";
+    mode === "benefits" ||
+    mode === "lessons";
   const phaseContent = [
     {
       type: "text",
@@ -375,7 +410,9 @@ async function handle(request: Request): Promise<Response> {
                 ? BLUEPRINT_TASK(stream ?? "the main value stream")
                 : mode === "benefits"
                   ? BENEFITS_TASK
-                  : PLAN_TASK(context?.golive ?? ""),
+                  : mode === "lessons"
+                    ? LESSONS_TASK
+                    : PLAN_TASK(context?.golive ?? ""),
     },
   ];
   const schema =
@@ -393,7 +430,9 @@ async function handle(request: Request): Promise<Response> {
                 ? blueprintJsonSchema
                 : mode === "benefits"
                   ? benefitsJsonSchema
-                  : mapJsonSchema;
+                  : mode === "lessons"
+                    ? lessonsJsonSchema
+                    : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -406,7 +445,7 @@ async function handle(request: Request): Promise<Response> {
       model: MODEL,
       max_tokens: mode === "outline" ? 10000 : 24000,
       stream: true,
-      system: phase ? PHASE_SYSTEM : SYSTEM,
+      system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
       output_config: {
         effort: mode === "outline" ? "low" : "medium",

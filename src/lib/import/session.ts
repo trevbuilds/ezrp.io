@@ -11,6 +11,7 @@ import type {
   Scope,
   Tracker,
 } from "./phase2";
+import type { Lessons, SharedRecord } from "@/lib/library/lessons";
 import type { Outline, PartialMap } from "./process-map";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
@@ -92,6 +93,14 @@ export type Session = {
   /** The benefits register, and what has been measured against it. */
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
+  /** Lessons this project could teach the Library, made once and kept. */
+  lessons?: Phase<Lessons>;
+  /** Off only when the person turns sharing off; on by default. */
+  shareLessons?: boolean;
+  /** Lesson ids the person unticked. */
+  lessonsLeftOut?: string[];
+  /** What was sent to the Library, and what became of each lesson. */
+  lessonsShared?: SharedRecord;
 };
 
 export const emptyIntake: Intake = {
@@ -172,6 +181,7 @@ export function settle(saved: Session): Session {
     plan: phase(saved.plan),
     connects: phase(saved.connects),
     benefits: phase(saved.benefits),
+    ...(saved.lessons ? { lessons: phase(saved.lessons) } : {}),
     blueprints: Object.fromEntries(
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),

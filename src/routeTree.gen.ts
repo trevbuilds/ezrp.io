@@ -34,6 +34,7 @@ import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
 import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
+import { Route as LibraryReviewRouteImport } from './routes/library/review'
 import { Route as LocalesIndexRouteImport } from './routes/locales/index'
 import { Route as LocalesCodeRouteImport } from './routes/locales/$code'
 import { Route as PillarsSlugRouteImport } from './routes/pillars/$slug'
@@ -167,6 +168,11 @@ const GuidesSlugRoute = GuidesSlugRouteImport.update({
   path: '/guides/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LibraryReviewRoute = LibraryReviewRouteImport.update({
+  id: '/library/review',
+  path: '/library/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LocalesIndexRoute = LocalesIndexRouteImport.update({
   id: '/locales/',
   path: '/locales/',
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/library/review': typeof LibraryReviewRoute
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/library/review': typeof LibraryReviewRoute
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/library/review': typeof LibraryReviewRoute
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
+    | '/library/review'
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
+    | '/library/review'
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
@@ -390,6 +401,7 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
+    | '/library/review'
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
@@ -424,6 +436,7 @@ export interface RootRouteChildren {
   ApiReadFileRoute: typeof ApiReadFileRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
+  LibraryReviewRoute: typeof LibraryReviewRoute
   LocalesCodeRoute: typeof LocalesCodeRoute
   PillarsSlugRoute: typeof PillarsSlugRoute
   ProgrammesSlugRoute: typeof ProgrammesSlugRoute
@@ -611,6 +624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library/review': {
+      id: '/library/review'
+      path: '/library/review'
+      fullPath: '/library/review'
+      preLoaderRoute: typeof LibraryReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/locales/': {
       id: '/locales/'
       path: '/locales'
@@ -681,6 +701,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReadFileRoute: ApiReadFileRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
+  LibraryReviewRoute: LibraryReviewRoute,
   LocalesCodeRoute: LocalesCodeRoute,
   PillarsSlugRoute: PillarsSlugRoute,
   ProgrammesSlugRoute: ProgrammesSlugRoute,
