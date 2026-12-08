@@ -33,6 +33,9 @@ import {
   type FutureStep,
   type Integration,
   type SystemNode,
+  type Extension,
+  type Layer,
+  extKindLabel,
 } from "@/lib/import/phase2";
 import { useLens, toggleLens } from "@/lib/import/lens";
 import { setSession, useSession } from "@/lib/import/session";
@@ -315,6 +318,9 @@ function DesignPage() {
                     systems={systems}
                     ints={ints}
                     standards={connects?.standards ?? ""}
+                    extensions={connects ? (connects.extensions ?? undefined) : []}
+                    layers={connects?.layers}
+                    allSystems={connects?.systems ?? []}
                   />
                 )}
                 <div className="legend">
@@ -715,10 +721,16 @@ function ContextDiagram({
   systems,
   ints,
   standards,
+  extensions,
+  layers,
+  allSystems,
 }: {
   systems: SystemNode[];
   ints: Integration[];
   standards: string;
+  extensions?: Extension[] | undefined;
+  layers?: Layer[] | undefined;
+  allSystems: SystemNode[];
 }) {
   const s = useSession();
   const modules = (s.scope.data?.modules ?? []).filter((m) => m?.name);
@@ -742,7 +754,8 @@ function ContextDiagram({
         </div>,
       ])}
       <div className="cell core" style={at(3, `1 / span ${rows}`)}>
-        <h4>New ERP · standard modules</h4>
+        <h4>New ERP</h4>
+        <h5>Standard modules</h5>
         <div className="mods">
           {modules.length
             ? modules.map((m) => (
@@ -753,10 +766,31 @@ function ContextDiagram({
               ))
             : [1, 2, 3, 4, 5, 6].map((k) => <div key={k} className="h-14 opacity-50" />)}
         </div>
+        {(extensions?.length ?? 0) > 0 && (
+          <>
+            <h5>Beyond standard</h5>
+            <div className="mods ext">
+              {extensions!
+                .filter((x) => x?.name)
+                .map((x) => (
+                  <div key={x.id} title={x.why}>
+                    <small>{extKindLabel[x.kind] ?? x.kind}</small>
+                    <b>{x.name}</b>
+                    <span className="line-clamp-3 text-muted-foreground">{x.why}</span>
+                  </div>
+                ))}
+            </div>
+          </>
+        )}
         {standards && (
           <div className="mt-3 rounded-[9px] bg-[#eef0ea] px-3 py-2.5 text-[12.5px]">
             <b>Configuration standards</b> · {standards}
           </div>
+        )}
+        {!extensions && (
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            Made before non-standard modules and layers were added. Regenerate to see them.
+          </p>
         )}
       </div>
       {right.flatMap((x, i) => [
@@ -767,6 +801,33 @@ function ContextDiagram({
           <SysBox x={x} />
         </div>,
       ])}
+      {(layers ?? [])
+        .filter((l) => l?.name)
+        .map((l, i) => (
+          <div key={l.id} className="cell layer" style={at(1, rows + i)}>
+            <div className="lname">
+              <b>{l.name}</b>
+              <span>{l.what}</span>
+            </div>
+            <div className="lparts">
+              {(l.parts ?? []).map((p) => {
+                const sys = allSystems.find((x) => x.id === p);
+                const decide = !sys && /\(decide\)/i.test(p);
+                return (
+                  <span
+                    key={p}
+                    className={decide ? "decide" : ""}
+                    style={sys ? { borderColor: BORDER[sys.disposition] } : undefined}
+                  >
+                    {sys ? sys.name : p.replace(/\s*\(decide\)/i, "")}
+                    {decide && <small>decide</small>}
+                  </span>
+                );
+              })}
+              {l.note && <em>{l.note}</em>}
+            </div>
+          </div>
+        ))}
     </div>
   );
 }
