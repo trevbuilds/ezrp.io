@@ -53,7 +53,10 @@ export function ScopeTabs({ on }: { on: ScopeTab }) {
   };
 
   return (
-    <nav className="flex gap-1.5 overflow-x-auto border-b border-border" aria-label="Scope">
+    <nav
+      className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      aria-label="Scope"
+    >
       {tab("fit", "Fit and gap", lines)}
       {tab("gotchas", "Gotchas", gotchas)}
       {tab("bp", "Service blueprints", streams, true)}

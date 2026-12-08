@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { roundedPath, type Point } from "@/lib/import/swimlane-layout";
 import { counts, type Outline } from "@/lib/import/process-map";
@@ -193,6 +193,20 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
   }, [outline]);
 
   const runById = new Map(runs.map((r) => [r.id, r]));
+  const [hover, setHover] = useState<string | null>(null);
+  const focus = hover ?? active ?? null;
+  const touches = (l: { from: string; to: string }) =>
+    !!focus && (l.from === focus || l.to === focus);
+  const near = new Set<string>();
+  if (focus) {
+    near.add(focus);
+    for (const l of layout.links) if (touches(l)) near.add(l.from === focus ? l.to : l.from);
+  }
+  const nameOf = new Map(layout.boxes.map((b) => [b.p.id, b.p.name]));
+  const inbound = focus ? layout.links.filter((l) => l.to === focus) : [];
+  const outbound = focus ? layout.links.filter((l) => l.from === focus) : [];
+  // Focused links are drawn last so they sit above the faded ones.
+  const ordered = [...layout.links].sort((a, b) => Number(touches(a)) - Number(touches(b)));
 
   return (
     <div>
@@ -205,6 +219,17 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
         aria-label="How the processes tie together"
       >
         <defs>
+          <marker
+            id="ezrp-ov-arrow-on"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path d="M0 0.8 L10 5 L0 9.2 Z" fill={C.live} />
+          </marker>
           <marker
             id="ezrp-ov-arrow"
             viewBox="0 0 10 10"
@@ -244,16 +269,20 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             </g>
           );
         })}
-        {layout.links.map((l) => (
-          <path
-            key={`${l.from}>${l.to}`}
-            d={roundedPath(l.pts)}
-            fill="none"
-            stroke={C.wire}
-            strokeWidth={1.5}
-            markerEnd="url(#ezrp-ov-arrow)"
-          />
-        ))}
+        {ordered.map((l) => {
+          const on = touches(l);
+          return (
+            <path
+              key={`${l.from}>${l.to}`}
+              d={roundedPath(l.pts)}
+              fill="none"
+              stroke={on ? C.live : C.wire}
+              strokeOpacity={on ? 1 : focus ? 0.08 : 0.22}
+              strokeWidth={on ? 2.4 : 1.3}
+              markerEnd={on ? "url(#ezrp-ov-arrow-on)" : "url(#ezrp-ov-arrow)"}
+            />
+          );
+        })}
         {layout.boxes.map(({ p, x, y, h }) => {
           const run = runById.get(p.id);
           const status = run?.status ?? "none";
@@ -282,7 +311,10 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             <g
               key={p.id}
               onClick={clickable ? () => onOpen!(p.id) : undefined}
-              style={clickable ? { cursor: "pointer" } : undefined}
+              onMouseEnter={() => setHover(p.id)}
+              onMouseLeave={() => setHover((h) => (h === p.id ? null : h))}
+              opacity={focus && !near.has(p.id) ? 0.35 : 1}
+              style={{ cursor: clickable ? "pointer" : "default", transition: "opacity .15s" }}
             >
               <rect
                 x={x}
@@ -292,7 +324,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                 rx={10}
                 fill={fill}
                 stroke={stroke}
-                strokeWidth={active === p.id ? 2.6 : 1.5}
+                strokeWidth={focus === p.id ? 2.8 : 1.5}
                 strokeDasharray={run ? undefined : "5 4"}
               >
                 {status === "drawing" && (
@@ -329,7 +361,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
           );
         })}
         {layout.links.map((l) => {
-          if (!l.label) return null;
+          if (!l.label || !touches(l)) return null;
           const w = l.label.length * 6.1 + 10;
           const x0 =
             l.anchor === "end"
@@ -347,7 +379,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                 height={17}
                 rx={4}
                 fill="#fff"
-                stroke="#e3e8f0"
+                stroke={C.live}
               />
               <text
                 x={x0 + w / 2}
@@ -355,7 +387,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={600}
-                fill={C.wire}
+                fill={C.ink}
               >
                 {l.label}
               </text>
@@ -363,6 +395,48 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
           );
         })}
       </svg>
+      <div
+        className="mt-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
+        aria-live="polite"
+      >
+        {!focus ? (
+          <p className="text-muted-foreground">
+            Point at (or tap) a process to see what it receives and what it sends on. Grey lines are
+            every hand-off; the highlighted ones belong to the process you picked.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <p className="font-semibold sm:col-span-2">{nameOf.get(focus)}</p>
+            <HandOffs
+              title="Receives"
+              items={inbound.map((l) => [l.full, nameOf.get(l.from) ?? l.from, "from"])}
+            />
+            <HandOffs
+              title="Sends"
+              items={outbound.map((l) => [l.full, nameOf.get(l.to) ?? l.to, "to"])}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function HandOffs({ title, items }: { title: string; items: [string, string, string][] }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-muted-foreground">Nothing from the other processes.</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {items.map(([what, who, dir], i) => (
+            <li key={i}>
+              {what || "A hand-off"} <span className="text-muted-foreground">{dir}</span> {who}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

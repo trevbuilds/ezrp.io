@@ -55,6 +55,8 @@ export type BenefitTrack = {
   baselineValue?: number | null;
   targetValue?: number | null;
   readings?: Reading[];
+  /** A status set by hand, in place of the one worked out from the readings. */
+  status?: BenefitStatus;
 };
 
 const str = { type: "string" } as const;
@@ -133,6 +135,16 @@ export function setBenefitTrack(id: string, patch: BenefitTrack) {
   setSession((cur) => ({
     benefitTrack: { ...cur.benefitTrack, [id]: { ...cur.benefitTrack[id], ...patch } },
   }));
+}
+
+/** Sets a status by hand, or clears it (null) so it's worked out from the readings again. */
+export function setBenefitStatus(id: string, status: BenefitStatus | null) {
+  setSession((cur) => {
+    const { status: _old, ...rest } = cur.benefitTrack[id] ?? {};
+    return {
+      benefitTrack: { ...cur.benefitTrack, [id]: status ? { ...rest, status } : rest },
+    };
+  });
 }
 
 export function addReading(id: string, r: Reading) {
@@ -235,6 +247,11 @@ export const BENEFIT_STATUSES = [
 export type BenefitStatus = (typeof BENEFIT_STATUSES)[number];
 
 export function statusOfBenefit(b: Benefit, t?: BenefitTrack): BenefitStatus {
+  return t?.status ?? derivedStatus(b, t);
+}
+
+/** The status the readings point to, before any hand override. */
+export function derivedStatus(b: Benefit, t?: BenefitTrack): BenefitStatus {
   const base = baselineOf(b, t);
   const target = targetOf(b, t);
   if (base == null) return "Baseline needed";

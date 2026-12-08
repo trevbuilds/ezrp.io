@@ -386,11 +386,14 @@ function digestScope(scope: Scope): string {
     .join("\n");
 }
 
-function digestGotchas(g: Gotchas | null, left: string[]): string {
+function digestGotchas(g: Gotchas | null, left: string[], as: Session["gotchaAs"] = {}): string {
   if (!g) return "";
   return g.gotchas
     .filter((x) => !left.includes(x.id))
-    .map((x) => `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${x.planAs}): ${x.ask}`)
+    .map(
+      (x) =>
+        `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${as[x.id] ?? x.planAs}): ${x.ask}`,
+    )
     .join("\n");
 }
 
@@ -416,7 +419,7 @@ export const inputText = {
     `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
   plan: (s: Session) =>
     `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(none)"}\n\n# Gotchas to carry into the plan\n${
-      digestGotchas(s.gotchas.data, s.leftOut) || "(none)"
+      digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
     }`,

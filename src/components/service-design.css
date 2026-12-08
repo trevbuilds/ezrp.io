@@ -488,3 +488,17 @@
     gap: 6px;
   }
 }
+
+/* Use the screen's width before scrolling sideways: the blueprint can grow
+   past the page column, centred, up to the viewport. */
+.ezd .bpwrap {
+  position: relative;
+  left: 50%;
+  translate: -50% 0;
+  width: min(calc(100vw - 48px), max(100%, var(--need, 100%)));
+}
+@media (min-width: 641px) {
+  .ezd .bp {
+    --cw: 170px;
+  }
+}

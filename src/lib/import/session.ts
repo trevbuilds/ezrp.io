@@ -54,6 +54,8 @@ export type Session = {
   gotchas: Phase<Gotchas>;
   /** Gotcha ids the person left out of the plan. */
   leftOut: string[];
+  /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
+  gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
   plan: Phase<Plan>;
   tracker: Tracker;
   /** Systems, their disposition and the integrations between them. */

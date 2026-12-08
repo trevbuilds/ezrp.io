@@ -440,7 +440,9 @@ function BlueprintGrid({
   );
   const line = (t: string) => <div className="line">{t}</div>;
   return (
-    <div className="bpwrap">
+    // Ask for as much width as the stages want; the CSS gives it up to the
+    // screen's width and only scrolls sideways beyond that.
+    <div className="bpwrap" style={{ "--need": `${170 + n * 250 + 40}px` } as CSSProperties}>
       <div className="bp" style={{ "--n": n } as CSSProperties}>
         <div />
         {stages.map((st, i) => (
