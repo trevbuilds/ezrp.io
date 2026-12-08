@@ -21,6 +21,7 @@ import {
   dueDates,
   fmtMonth,
   fmtShort,
+  CONSTRAINT_FIELDS,
   gateDates,
   GATES,
   inputsNow,
@@ -77,8 +78,8 @@ function PlanPage() {
   }, []);
 
   const gates = useMemo(
-    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now())),
-    [s.intake.golive, s.startedAt],
+    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
+    [s.intake.golive, s.startedAt, s.constraints?.date],
   );
   const due = useMemo(
     () =>
@@ -170,6 +171,8 @@ function PlanPage() {
             onRetry={() => void buildPlan()}
           />
         )}
+        <ConstraintsPanel shaped={plan?.shaped ?? []} />
+
         {s.scope.status === "working" && <Working text="Working out the scope first…" />}
         {s.plan.status === "working" && (
           <Working text={`Building your plan… ${plan?.tasks.length ?? 0} tasks so far`} />
@@ -317,5 +320,70 @@ function PlanPage() {
         )}
       </div>
     </SiteShell>
+  );
+}
+
+/** The limits the plan has to respect. Editing them marks the plan as changed, ready to regenerate. */
+function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: string }[] }) {
+  const s = useSession();
+  const c = s.constraints ?? {};
+  const set = (k: keyof NonNullable<typeof s.constraints>, v: string) =>
+    setSession((cur) => ({ constraints: { ...cur.constraints, [k]: v } }));
+  const filled = Object.values(c).filter((v) => v?.trim()).length;
+  return (
+    <details
+      className="group rounded-xl border border-border bg-white text-[#1a1a1a]"
+      open={filled === 0 || undefined}
+    >
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-4">
+        <ChevronDown className="size-4 self-center transition group-open:rotate-180" />
+        <span className="font-display text-xl font-bold">Constraints</span>
+        <span className="text-sm text-muted-foreground">
+          {filled
+            ? `${filled} set · the plan's dates, sequence and risks respect them`
+            : "Fixed dates, blackout periods, people, budget. Add what applies, then regenerate."}
+        </span>
+      </summary>
+      <div className="grid gap-4 border-t border-[#eef0f4] px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <label className="block text-sm">
+          <span className="font-medium">Fixed go-live date</span>
+          <span className="block text-xs text-muted-foreground">
+            Overrides the go-live answer above when set
+          </span>
+          <input
+            type="date"
+            value={c.date ?? ""}
+            onChange={(e) => set("date", e.target.value)}
+            className="mt-1 w-full rounded-md border border-border px-2 py-1.5"
+          />
+        </label>
+        {CONSTRAINT_FIELDS.map((f) => (
+          <label key={f.key} className="block text-sm">
+            <span className="font-medium">{f.label}</span>
+            <textarea
+              value={c[f.key] ?? ""}
+              onChange={(e) => set(f.key, e.target.value)}
+              placeholder={f.hint}
+              rows={2}
+              className="mt-1 w-full rounded-md border border-border px-2 py-1.5"
+            />
+          </label>
+        ))}
+      </div>
+      {shaped.length > 0 && (
+        <div className="border-t border-[#eef0f4] px-5 py-4 text-sm">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
+            How they shaped this plan
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {shaped.map((x, i) => (
+              <li key={i}>
+                <b>{x.constraint}:</b> {x.effect}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </details>
   );
 }

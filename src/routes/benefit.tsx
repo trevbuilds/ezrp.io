@@ -83,7 +83,7 @@ function BenefitPage() {
   const benefits = (data?.benefits ?? []).filter((b) => b?.id && b.title);
   const track = s.benefitTrack;
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
-  const live = goLive(s.intake.golive);
+  const live = goLive(s.intake.golive, s.constraints?.date);
   const nowMonth = monthsSince(live);
   const [picked, setPicked] = useState<string | null>(null);
   const sel = benefits.find((b) => b.id === picked) ?? benefits[0];

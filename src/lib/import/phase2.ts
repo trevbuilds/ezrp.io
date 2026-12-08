@@ -79,6 +79,52 @@ export const WORKSTREAMS = [
 ] as const;
 export type Workstream = (typeof WORKSTREAMS)[number];
 
+/** The people on a delivery team, for slicing the plan by who does the work. */
+export const ROLES = [
+  "Programme manager",
+  "Project manager",
+  "Business owner",
+  "Business analyst",
+  "Solution architect",
+  "Functional consultant",
+  "Developer",
+  "Integration developer",
+  "Data migration lead",
+  "Tester",
+  "Change lead",
+  "Trainer",
+] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Limits the plan has to respect. All free text, filled from the files where they say so. */
+export type Constraints = {
+  /** A fixed go-live or end date (ISO yyyy-mm-dd), if there is one. */
+  date?: string;
+  /** Periods nothing can go live or be tested in (end of financial year, audit, peak season). */
+  blackout?: string;
+  /** Who is available and how much (backfill, part-time SMEs, partner team size). */
+  team?: string;
+  budget?: string;
+  /** When the legacy system's licence or support ends. */
+  legacy?: string;
+  other?: string;
+};
+export const CONSTRAINT_FIELDS: {
+  key: Exclude<keyof Constraints, "date">;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    key: "blackout",
+    label: "Blackout periods",
+    hint: "End of financial year in June and July, audit in August",
+  },
+  { key: "team", label: "People available", hint: "AP team can give two days a week; no backfill" },
+  { key: "budget", label: "Budget", hint: "Fixed at $1.2m including partner fees" },
+  { key: "legacy", label: "Legacy system end", hint: "Apollo support ends 30 June 2027" },
+  { key: "other", label: "Anything else", hint: "Another programme needs the same people in Q3" },
+];
+
 export type PlanTask = {
   id: string;
   title: string;
@@ -87,6 +133,10 @@ export type PlanTask = {
   owner: string;
   kind: "task" | "decision" | "test";
   from: string;
+  /** The delivery role that does the work. Older plans don't have it; see roleOf. */
+  role?: Role;
+  /** The value stream (project) it belongs to, or "Programme" for work across all of them. */
+  project?: string;
 };
 export type PlanRisk = {
   id: string;
@@ -101,6 +151,8 @@ export type Plan = {
   name: string;
   tasks: PlanTask[];
   risks: PlanRisk[];
+  /** How each constraint shaped the plan. */
+  shaped?: { constraint: string; effect: string }[];
   thread: { source: string; steps: ThreadStep[] };
 };
 
@@ -164,6 +216,8 @@ export const planJsonSchema = obj({
       owner: str,
       kind: en(["task", "decision", "test"]),
       from: str,
+      role: en(ROLES),
+      project: str,
     }),
   ),
   risks: arr(
@@ -176,6 +230,7 @@ export const planJsonSchema = obj({
       mitigation: str,
     }),
   ),
+  shaped: arr(obj({ constraint: str, effect: str })),
   thread: obj({ source: str, steps: arr(obj({ label: str, ref: str, text: str })) }),
 });
 
@@ -422,7 +477,7 @@ export const inputText = {
       digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
-    }`,
+    }${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
   blueprint: (s: Session, stream: string) => {
     const scope = s.scope.data;
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
@@ -529,10 +584,11 @@ const MONTHS: Record<string, number> = {
 };
 
 /** Target dates for the five gates, from today and the go-live answer. */
-export function gateDates(golive: string, from = new Date()): Date[] {
+export function gateDates(golive: string, from = new Date(), fixed?: string): Date[] {
   const months = MONTHS[golive] ?? 12;
   const day = 24 * 3600 * 1000;
-  const span = months * 30.4 * day;
+  const at4 = fixed ? new Date(`${fixed}T00:00:00`).getTime() : NaN;
+  const span = at4 > from.getTime() + 30 * day ? at4 - from.getTime() : months * 30.4 * day;
   const at = (f: number) => new Date(from.getTime() + span * f);
   return [at(0.08), at(0.4), at(0.78), at(1), new Date(from.getTime() + span + 90 * day)];
 }
@@ -679,6 +735,7 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
   return {
     name: p.name ?? "",
     tasks: (p.tasks ?? []).filter((t) => t?.id && t.title && t.gate >= 1 && t.gate <= 5),
+    shaped: (p.shaped ?? []).filter((x) => x?.constraint && x.effect),
     risks: (p.risks ?? []).filter((r) => r?.id && r.title),
     thread: {
       source: p.thread?.source ?? "",
@@ -722,4 +779,44 @@ export function stampBlueprint(stream: string, now: string) {
       ? { blueprints: { ...cur.blueprints, [stream]: { ...p, inputs: now } } }
       : {};
   });
+}
+
+/** The role behind a task: the plan's own answer, else a best guess from its workstream and owner. */
+export function roleOf(t: PlanTask): Role {
+  if (t.role && (ROLES as readonly string[]).includes(t.role)) return t.role;
+  const o = `${t.owner} ${t.title}`.toLowerCase();
+  if (/architect/.test(o)) return "Solution architect";
+  if (/test|uat|sit\b/.test(o) || t.kind === "test") return "Tester";
+  if (/train/.test(o)) return "Trainer";
+  if (/change|comms|communicat|stakeholder|readiness/.test(o)) return "Change lead";
+  if (/migrat|data|cleanse|reconcil/.test(o)) return "Data migration lead";
+  if (/interface|integration|api|file/.test(o)) return "Integration developer";
+  if (/develop|build|report/.test(o)) return "Developer";
+  if (/programme|steering|sponsor/.test(o)) return "Programme manager";
+  if (/cutover|go\/no-go|plan/.test(o)) return "Project manager";
+  if (/partner|consultant|configur/.test(o)) return "Functional consultant";
+  if (t.kind === "decision") return "Business owner";
+  return "Business analyst";
+}
+
+/** The project (value stream) behind a task, else "Programme". */
+export function projectOf(t: PlanTask, runs: MapRun[]): string {
+  if (t.project && t.project.trim()) return t.project.trim();
+  const from = t.from.toLowerCase();
+  for (const r of runs) {
+    const n = (r.map.name ?? r.name).toLowerCase();
+    if (n && from.includes(n)) return r.map.valueStream || "Programme";
+  }
+  for (const v of valueStreams(runs)) if (from.includes(v.toLowerCase())) return v;
+  return "Programme";
+}
+
+/** Constraints as text for the plan prompt. */
+export function digestConstraints(c: Constraints | undefined): string {
+  if (!c) return "";
+  const out: string[] = [];
+  if (c.date) out.push(`- Fixed go-live date: ${c.date}`);
+  for (const f of CONSTRAINT_FIELDS)
+    if (c[f.key]?.trim()) out.push(`- ${f.label}: ${c[f.key]!.trim()}`);
+  return out.join("\n");
 }

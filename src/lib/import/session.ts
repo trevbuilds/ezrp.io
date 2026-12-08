@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
-import type { Blueprint, Connects, Gotchas, Phase, Plan, Scope, Tracker } from "./phase2";
+import type {
+  Blueprint,
+  Connects,
+  Constraints,
+  Gotchas,
+  Phase,
+  Plan,
+  Scope,
+  Tracker,
+} from "./phase2";
 import type { Outline, PartialMap } from "./process-map";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
@@ -60,6 +69,8 @@ export type Session = {
   lens?: string[];
   /** Big picture (every stream in view, compact) or close up (one stream in full). */
   zoom?: "big" | "close";
+  /** Limits the plan has to respect. */
+  constraints?: Constraints;
   plan: Phase<Plan>;
   tracker: Tracker;
   /** Systems, their disposition and the integrations between them. */
