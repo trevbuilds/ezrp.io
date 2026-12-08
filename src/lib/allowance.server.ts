@@ -1,21 +1,25 @@
 /**
  * The generation allowance, checked on the server before any AI call.
  *
- * - Signed out: mapping is free with no sign-up, enough to see two processes
- *   end to end each day: the outline, two maps and the file reads behind
- *   them. Each kind of call has its own small daily cap (SIGNED_OUT_DAILY).
- *   Everything after the maps (scope, gotchas, plan, blueprints, benefits)
- *   needs an account.
- * - Signed in: everything is unlocked, with a generous daily fair-use cap.
- * - Paywall: every signed-in generation is written to a credit ledger. While
- *   PAYWALL_ENFORCED is not "true", nothing is deducted or blocked; once it
- *   is, each call takes credits from the account's balance and stops at zero.
+ * Credits are spread across the journey so the free tier takes one process
+ * all the way from map to plan, and runs out if you do much more than that.
+ * Like the free tiers of the big chat assistants, it is two limits at once:
  *
- * Costs and limits live here and nowhere else. The counting itself is one
- * database function (spend_generation) so two tabs can't race past a limit.
+ * - a rolling 7-day allowance, which refills as old use drops out of the
+ *   window, so coming back day after day runs out too, and
+ * - a per-hour burst cap, so doing a lot at once runs out sooner.
  *
- * If the allowance can't be checked (database down, tables not created yet),
- * the call goes ahead: a visitor is never blocked by our own outage.
+ * Tiers:
+ * - Guest (not signed in): one process end to end a week, and one map.
+ * - Free account: about two processes end to end a week, saved to the account.
+ * - Paid (credit_balances.plan other than "free"): no weekly limit, only a
+ *   generous hourly cap. When PAYWALL_ENFORCED is "true", paid calls draw
+ *   down the balance and stop at zero. Nothing is sold yet.
+ *
+ * Costs and limits live here and nowhere else. The counting is one database
+ * function (spend_generation_v2), so two tabs can't race past a limit. If the
+ * allowance can't be checked (database down), the call goes ahead: a visitor
+ * is never blocked by our own outage.
  *
  * Load inside a handler: `await import("@/lib/allowance.server")`.
  */
@@ -36,51 +40,47 @@ export type GenerationKind =
   | "benefits"
   | "lessons";
 
-/** What each call costs, in credits. One map is one credit. */
+/**
+ * Credits per call, roughly in line with what each costs us to run. One
+ * process end to end (outline, map, scope, gotchas, plan, integrations,
+ * blueprint, benefits, lessons) is 13, plus 1 for each PDF or picture read.
+ */
 export const COSTS: Record<GenerationKind, number> = {
   org: 0,
   chat: 1,
   "read-file": 1,
   outline: 1,
-  map: 1,
-  scope: 3,
-  gotchas: 2,
+  map: 2,
+  scope: 2,
+  gotchas: 1,
   plan: 3,
-  connects: 2,
-  blueprint: 2,
-  benefits: 2,
-  lessons: 2,
+  connects: 1,
+  blueprint: 1,
+  benefits: 1,
+  lessons: 1,
 };
 
-/** Steps that need an account. Mapping never does. */
-const NEEDS_ACCOUNT = new Set<GenerationKind>([
-  "scope",
-  "gotchas",
-  "plan",
-  "connects",
-  "blueprint",
-  "benefits",
-  "lessons",
-]);
-
-/**
- * What a visitor who isn't signed in can run per day (UTC), by kind: two
- * processes mapped end to end. Kinds not listed need an account.
- */
-export const SIGNED_OUT_DAILY: Partial<Record<GenerationKind, number>> = {
-  outline: 2, // finding the processes, plus one retry
-  map: 2, // two processes drawn
-  "read-file": 6, // PDFs and pictures read for those maps
-  chat: 5,
+type Tier = {
+  /** Credits in any rolling 7 days. */
+  week: number;
+  /** Credits in any rolling hour. */
+  hour: number;
+  /** Calls of one kind in any rolling 7 days. */
+  kinds: Partial<Record<GenerationKind, number>>;
 };
-/** Fair-use cap for a signed-in account per day, so a runaway loop can't run up the bill. */
-export const SIGNED_IN_DAILY = 1000;
+
+/** One process end to end, with a few file reads or questions spare. */
+export const GUEST: Tier = { week: 16, hour: 16, kinds: { map: 2, outline: 2 } };
+/** About two processes end to end a week, at most one at a time. */
+export const FREE_ACCOUNT: Tier = { week: 32, hour: 16, kinds: {} };
+/** Paid plans: the hourly cap only stops a runaway loop. */
+export const PAID_HOURLY = 300;
 
 export type Allowance = { ok: true; userId: string | null } | { ok: false; response: Response };
 
-const deny = (status: number, code: string, message: string) => ({
+const deny = (status: number, code: string, message: string, resetsAt?: string | null) => ({
   ok: false as const,
-  response: Response.json({ code, message }, { status }),
+  response: Response.json({ code, message, resetsAt: resetsAt ?? null }, { status }),
 });
 
 /** The signed-in user behind the request's bearer token, or null. */
@@ -119,57 +119,73 @@ async function visitorFrom(request: Request): Promise<string> {
 
 type SpendResult = {
   ok: boolean;
-  reason?: "daily_limit" | "no_credits";
-  used?: number;
-  limit?: number;
-  balance?: number;
+  reason?: "week_limit" | "hour_limit" | "kind_limit" | "no_credits";
+  resets_at?: string | null;
 };
 
 /**
  * Check and record one generation. Returns ok, or a ready response to send
- * back instead of calling the model.
+ * back instead of calling the model. Messages may carry {when}, which the
+ * browser fills in from resetsAt, in the visitor's own time.
  */
 export async function spendAllowance(request: Request, kind: GenerationKind): Promise<Allowance> {
   const userId = await userFrom(request);
-  if (!userId && NEEDS_ACCOUNT.has(kind)) {
-    return deny(
-      401,
-      "sign_in_required",
-      "Sign in to carry on to scope and plan. It's free, and your maps are kept as they are.",
-    );
-  }
   const cost = COSTS[kind];
   if (cost === 0) return { ok: true, userId };
 
-  const visitorLimit = SIGNED_OUT_DAILY[kind] ?? 0;
-  // A visitor's caps are per kind, so drawing maps can't use up the file reads.
-  const subject = userId ? `u:${userId}` : `${await visitorFrom(request)}:${kind}`;
+  const tier = userId ? FREE_ACCOUNT : GUEST;
+  const subject = userId ? `u:${userId}` : await visitorFrom(request);
   try {
     const { data, error } = await supabaseAdmin.rpc(
-      "spend_generation" as never,
+      "spend_generation_v2" as never,
       {
         p_subject: subject,
         p_user: userId,
         p_cost: cost,
         p_kind: kind,
-        p_daily_limit: userId ? SIGNED_IN_DAILY : visitorLimit * cost,
+        p_week_limit: tier.week,
+        p_hour_limit: tier.hour,
+        p_kind_week_limit: tier.kinds[kind] ?? null,
+        p_paid_hour_limit: PAID_HOURLY,
         p_enforce_balance: process.env["PAYWALL_ENFORCED"] === "true",
       } as never,
     );
     if (error) throw error;
     const result = data as unknown as SpendResult | null;
     if (!result || result.ok) return { ok: true, userId };
+    const when = result.resets_at ?? null;
+
     if (result.reason === "no_credits") {
-      return deny(402, "no_credits", "You've used all your credits. Top up to keep generating.");
+      return deny(402, "no_credits", "You've used all your credits.");
+    }
+    if (result.reason === "hour_limit") {
+      return deny(
+        429,
+        "hour_limit",
+        "That's a lot in one go. Give it a little while: you can carry on from {when}.",
+        when,
+      );
+    }
+    if (result.reason === "kind_limit" && !userId) {
+      return deny(
+        429,
+        "guest_map_limit",
+        "Free without an account covers one process end to end. Take this one on to Scope and Plan, or sign in (free) to map more.",
+        when,
+      );
     }
     return userId
-      ? deny(429, "daily_limit", "You've reached today's fair-use limit. It resets tomorrow.")
+      ? deny(
+          429,
+          "week_limit",
+          "You've used this week's free credits. They top up again from {when}. Paid plans for more are on the way.",
+          when,
+        )
       : deny(
           429,
-          "signed_out_limit",
-          kind === "map"
-            ? "Without an account you can map two processes a day. Sign in (free) to map the rest: everything you've made so far is kept."
-            : "You've used today's free mapping. Sign in (free) to keep going: everything you've made so far is kept.",
+          "guest_week_limit",
+          "You've used this week's free credits. Sign in (free) to double them and keep your work, or come back from {when}.",
+          when,
         );
   } catch (error) {
     // Never block a visitor because the allowance itself is unavailable.

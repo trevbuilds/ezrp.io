@@ -11,8 +11,10 @@ import { dismissAllowancePrompt, useAllowancePrompt } from "@/lib/allowance";
 
 const TITLES = {
   sign_in_required: "Sign in to keep going",
-  signed_out_limit: "You've used today's free mapping",
-  daily_limit: "That's today's limit",
+  guest_map_limit: "One process, end to end",
+  guest_week_limit: "You've used this week's free credits",
+  week_limit: "You've used this week's free credits",
+  hour_limit: "Take a breather",
   no_credits: "You're out of credits",
 } as const;
 
@@ -27,7 +29,8 @@ export function AllowancePrompt() {
   const signedIn = auth.status === "signed-in";
   // Signing in answers the prompt, so it closes itself.
   const open =
-    !!found && !(signedIn && found.code !== "daily_limit" && found.code !== "no_credits");
+    !!found &&
+    !(signedIn && (found.code === "sign_in_required" || found.code.startsWith("guest_")));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && dismissAllowancePrompt()}>
@@ -41,8 +44,8 @@ export function AllowancePrompt() {
         {!signedIn && (
           <div className="mt-1 space-y-2">
             <p className="text-sm text-muted-foreground">
-              Signed in, scope, gotchas, the plan and the delivery tracker are all unlocked, and
-              your work is saved to your account.
+              A free account doubles your weekly credits, lets you map more processes, and saves
+              your work to your account.
             </p>
             <SignInButton className="w-full rounded-[7px] bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground hover:brightness-110">
               Sign in or create a free account
