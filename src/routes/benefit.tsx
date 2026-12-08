@@ -199,6 +199,8 @@ function BenefitPage() {
                     what="the benefits"
                     madeAt={s.benefits.madeAt}
                     history={s.benefits.history}
+                    data={s.benefits.data}
+                    basis={s.benefits.basis}
                     inputs={s.benefits.inputs}
                     now={working ? null : benefitsInputsNow()}
                     error={s.benefits.status === "done" ? s.benefits.error : undefined}

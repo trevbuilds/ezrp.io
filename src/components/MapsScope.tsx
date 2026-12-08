@@ -211,6 +211,8 @@ export function MapsScope() {
                 what="the scope"
                 madeAt={s.scope.madeAt}
                 history={s.scope.history}
+                data={s.scope.data}
+                basis={s.scope.basis}
                 inputs={s.scope.inputs}
                 now={working ? null : inputsNow("scope")}
                 error={s.scope.status === "done" ? s.scope.error : undefined}

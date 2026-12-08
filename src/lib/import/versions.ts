@@ -1,6 +1,6 @@
 import { parsePartialJson } from "./partial-json";
 import { streamJson } from "./run";
-import { getSession, type Intake } from "./session";
+import { getSession, type Intake, type Session } from "./session";
 
 /**
  * Generated work is made once and kept. Each output remembers a fingerprint
@@ -10,7 +10,59 @@ import { getSession, type Intake } from "./session";
  * versions before it, so nothing is lost.
  */
 
-export type Version<T> = { at: string; data: T; inputs?: string };
+export type Version<T> = {
+  at: string;
+  data: T;
+  inputs?: string;
+  /** Plain facts about what it was made from, so versions can say what changed. */
+  basis?: string[];
+};
+
+/**
+ * What any output stands on, as short facts a person can read: the maps, the
+ * answers and the earlier steps. Two versions' lists differ where their inputs did.
+ */
+export function basisOf(s: Session): string[] {
+  const out: string[] = [];
+  for (const r of s.runs)
+    if (r.status === "done")
+      out.push(`Map: ${r.map.name ?? r.name} (${(r.map.steps ?? []).length} steps)`);
+  const i = s.intake;
+  const add = (k: string, v: string | undefined) => v?.trim() && out.push(`${k}: ${v.trim()}`);
+  add("Organisation", i.organisation);
+  add("Your role", i.role);
+  add("Industry", i.industry);
+  add("Size", i.size);
+  add("Heading to", i.vendor);
+  add("Go-live", i.golive);
+  for (const k of Object.keys(i.more ?? {}).sort()) add(k, i.more[k]);
+  const lines = s.scope.data?.lines?.length;
+  if (lines) out.push(`Scope: ${lines} lines`);
+  const g = s.gotchas.data?.gotchas?.filter((x) => !s.leftOut.includes(x.id)).length;
+  if (g) out.push(`Gotchas carried: ${g}`);
+  const ints = s.connects.data?.integrations?.length;
+  if (ints) out.push(`Integrations: ${ints}`);
+  for (const [k, v] of Object.entries(s.constraints ?? {})) add(`Constraint (${k})`, v);
+  return out;
+}
+
+/** What differs between two bases, newest second, as short phrases. */
+export function basisDiff(before: string[] | undefined, after: string[] | undefined): string[] {
+  if (!before || !after) return [];
+  // A map is known by its name; every other fact by its label, so a new value reads as a change.
+  const key = (x: string) =>
+    x.startsWith("Map: ") ? x.replace(/\s*\([^)]*\)$/, "") : x.slice(0, x.indexOf(":"));
+  const b = new Map(before.map((x) => [key(x), x]));
+  const a = new Map(after.map((x) => [key(x), x]));
+  const out: string[] = [];
+  for (const [k, x] of a) {
+    const was = b.get(k);
+    if (!was) out.push(`Added ${x}`);
+    else if (was !== x) out.push(`${was} → ${x.slice(x.indexOf(":") + 1).trim()}`);
+  }
+  for (const [k, x] of b) if (!a.has(k)) out.push(`Removed ${x}`);
+  return out;
+}
 
 /** How many earlier versions each output keeps. */
 export const KEEP = 5;
@@ -50,6 +102,8 @@ export type Kept<T> = {
   madeAt?: string;
   /** Earlier versions, newest first. */
   history?: Version<T>[];
+  /** What the current data was made from, as plain facts. */
+  basis?: string[];
 };
 
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
@@ -57,6 +111,7 @@ function toVersion<T>(p: Kept<T>, data: T): Version<T> {
     at: p.madeAt ?? new Date().toISOString(),
     data,
     ...(p.inputs ? { inputs: p.inputs } : {}),
+    ...(p.basis ? { basis: p.basis } : {}),
   };
 }
 
@@ -79,13 +134,14 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
   const rest = (p.history ?? []).filter((_, i) => i !== index);
   const history =
     p.data && p.status === "done" ? [toVersion(p, p.data), ...rest].slice(0, KEEP) : rest;
-  const { error: _e, inputs: _i, ...rest2 } = p;
+  const { error: _e, inputs: _i, basis: _b, ...rest2 } = p;
   return {
     ...rest2,
     data: pick.data,
     status: "done",
     madeAt: pick.at,
     ...(pick.inputs ? { inputs: pick.inputs } : {}),
+    ...(pick.basis ? { basis: pick.basis } : {}),
     history,
   };
 }
@@ -126,6 +182,7 @@ export async function generate<T, R = T>(opts: {
       data: parse(JSON.parse(final) as R),
       status: "done",
       inputs,
+      basis: basisOf(s),
       madeAt: new Date().toISOString(),
       history,
     });

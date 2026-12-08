@@ -139,6 +139,8 @@ function GotchasPage() {
                     what="the gotchas"
                     madeAt={s.gotchas.madeAt}
                     history={s.gotchas.history}
+                    data={s.gotchas.data}
+                    basis={s.gotchas.basis}
                     inputs={s.gotchas.inputs}
                     now={working ? null : inputsNow("gotchas")}
                     error={s.gotchas.status === "done" ? s.gotchas.error : undefined}

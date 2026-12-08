@@ -232,6 +232,8 @@ function DesignPage() {
                         what="this blueprint"
                         madeAt={bp.madeAt}
                         history={bp.history}
+                        data={bp.data}
+                        basis={bp.basis}
                         inputs={bp.inputs}
                         now={inputsNow("blueprint", stream)}
                         error={bp.error}
@@ -288,6 +290,8 @@ function DesignPage() {
                       what="this"
                       madeAt={s.connects.madeAt}
                       history={s.connects.history}
+                      data={s.connects.data}
+                      basis={s.connects.basis}
                       inputs={s.connects.inputs}
                       now={inputsNow("connects")}
                       error={s.connects.error}
