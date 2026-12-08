@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CurrentStateMap } from "@/components/CurrentStateMap";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
+import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
+import { useAuth } from "@/lib/auth";
 import { Versions } from "@/components/Versions";
 import { Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import {
   redrawMaps,
   restoreMap,
   retryMap,
+  SIGNED_OUT_MAPS,
   startMaps,
   startOutline,
   type Finding,
@@ -217,6 +220,8 @@ function Questions({ s }: { s: Session }) {
       : undefined;
 
   const ready = s.outlineStatus === "done" && s.chosen.length > 0;
+  const signedIn = useAuth().status === "signed-in";
+  const capped = !signedIn && s.chosen.length > SIGNED_OUT_MAPS;
   const go = () => {
     void startMaps();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -319,7 +324,12 @@ function Questions({ s }: { s: Session }) {
                 </>
               ) : (
                 <>
-                  Draw {s.chosen.length === 1 ? "my map" : `${s.chosen.length || ""} maps`}{" "}
+                  Draw{" "}
+                  {capped
+                    ? `${SIGNED_OUT_MAPS} maps`
+                    : s.chosen.length === 1
+                      ? "my map"
+                      : `${s.chosen.length || ""} maps`}{" "}
                   <ArrowRight />
                 </>
               )}
@@ -334,6 +344,16 @@ function Questions({ s }: { s: Session }) {
               </button>
             )}
           </div>
+          {capped && ready && (
+            <p className="text-sm text-muted-foreground">
+              Without an account you can draw {SIGNED_OUT_MAPS} maps a day, so we&rsquo;ll start
+              with the first {SIGNED_OUT_MAPS}.{" "}
+              <SignInButton className="h-auto p-0 align-baseline text-sm font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
+                Sign in (free)
+              </SignInButton>{" "}
+              to draw all {s.chosen.length}.
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -977,6 +997,14 @@ function Results({ s }: { s: Session }) {
   const toDraw = (s.outline?.processes ?? []).filter(
     (p) => p?.id && s.chosen.includes(p.id) && !mapped(s.runs, p),
   ).length;
+  const signedIn = useAuth().status === "signed-in";
+  const waiting = !running && toDraw > 0;
+  // Maps held back while signed out draw as soon as the person signs in, if
+  // their files are still loaded (they're never saved).
+  useEffect(() => {
+    if (signedIn && waiting && files.length) void startMaps();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
 
   const overview = s.outline && (
     <section className="rounded-xl border border-border bg-white px-4 py-3 print:hidden">
@@ -1028,6 +1056,27 @@ function Results({ s }: { s: Session }) {
     </section>
   );
 
+  const held = waiting && (!signedIn || !files.length) && (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm print:hidden">
+      {!signedIn ? (
+        <>
+          <span>
+            {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Without an account you can draw{" "}
+            {SIGNED_OUT_MAPS} maps a day.
+          </span>
+          <SignInButton className="h-auto p-0 font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
+            Sign in (free) to map these
+          </SignInButton>
+        </>
+      ) : (
+        <span>
+          {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Add your files again with
+          &ldquo;Add files or map more&rdquo; to draw {toDraw === 1 ? "it" : "them"}.
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
@@ -1064,6 +1113,7 @@ function Results({ s }: { s: Session }) {
         )}
       </div>
 
+      {held}
       {adding && !running && (
         <section className="mt-4 rounded-xl border border-border bg-surface p-4 print:hidden">
           <p className="text-sm">
