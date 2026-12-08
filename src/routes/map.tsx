@@ -326,7 +326,9 @@ function Questions({ s }: { s: Session }) {
                 <>
                   Draw{" "}
                   {capped
-                    ? `${SIGNED_OUT_MAPS} maps`
+                    ? SIGNED_OUT_MAPS === 1
+                      ? "my first map"
+                      : `${SIGNED_OUT_MAPS} maps`
                     : s.chosen.length === 1
                       ? "my map"
                       : `${s.chosen.length || ""} maps`}{" "}
@@ -346,8 +348,8 @@ function Questions({ s }: { s: Session }) {
           </div>
           {capped && ready && (
             <p className="text-sm text-muted-foreground">
-              Without an account you can draw {SIGNED_OUT_MAPS} maps a day, so we&rsquo;ll start
-              with the first {SIGNED_OUT_MAPS}.{" "}
+              Free without an account: one process, all the way from map to scope and plan.
+              We&rsquo;ll start with the first.{" "}
               <SignInButton className="h-auto p-0 align-baseline text-sm font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
                 Sign in (free)
               </SignInButton>{" "}
@@ -1061,8 +1063,8 @@ function Results({ s }: { s: Session }) {
       {!signedIn ? (
         <>
           <span>
-            {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Without an account you can draw{" "}
-            {SIGNED_OUT_MAPS} maps a day.
+            {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Free without an account covers
+            one process end to end: take this one on to Scope and Plan.
           </span>
           <SignInButton className="h-auto p-0 font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
             Sign in (free) to map these

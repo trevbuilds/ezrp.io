@@ -360,8 +360,8 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
  * coming back to the page never redraws (and pays for) what's already there.
  * Maps the new files touch show as out of date, to regenerate when you choose.
  */
-/** Maps a visitor who isn't signed in can draw: the server allows two a day. */
-export const SIGNED_OUT_MAPS = 2;
+/** Maps a visitor who isn't signed in can draw: one process, taken end to end (see allowance.server.ts). */
+export const SIGNED_OUT_MAPS = 1;
 
 /** How many more maps a signed-out visitor can draw in this session. */
 export function mapsLeftSignedOut(runs: MapRun[]): number {

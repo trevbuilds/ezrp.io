@@ -11,7 +11,13 @@ import { useSyncExternalStore } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-export type AllowanceCode = "sign_in_required" | "signed_out_limit" | "daily_limit" | "no_credits";
+export type AllowanceCode =
+  | "sign_in_required"
+  | "guest_map_limit"
+  | "guest_week_limit"
+  | "week_limit"
+  | "hour_limit"
+  | "no_credits";
 
 export type AllowancePrompt = { code: AllowanceCode; message: string };
 
@@ -38,10 +44,26 @@ export function dismissAllowancePrompt() {
 
 const CODES = new Set<string>([
   "sign_in_required",
-  "signed_out_limit",
-  "daily_limit",
+  "guest_map_limit",
+  "guest_week_limit",
+  "week_limit",
+  "hour_limit",
   "no_credits",
 ]);
+
+/** "{when}" in a server message, in the visitor's own time: "3:40 pm" today, else "Tue 15 Dec". */
+function fillWhen(message: string, resetsAt: string | null | undefined): string {
+  if (!message.includes("{when}")) return message;
+  const at = resetsAt ? new Date(resetsAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return message.replace("{when}", "later");
+  const sameDay = at.toDateString() === new Date().toDateString();
+  const text = sameDay
+    ? new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(at)
+    : new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(
+        at,
+      );
+  return message.replace("{when}", text);
+}
 
 async function token(): Promise<string | null> {
   try {
@@ -62,10 +84,13 @@ export async function aiFetch(url: string, init: RequestInit = {}): Promise<Resp
     const body = (await res
       .clone()
       .json()
-      .catch(() => null)) as { code?: string; message?: string } | null;
+      .catch(() => null)) as { code?: string; message?: string; resetsAt?: string | null } | null;
     if (body?.code && CODES.has(body.code)) {
-      prompt = { code: body.code as AllowanceCode, message: body.message ?? "" };
+      const message = fillWhen(body.message ?? "", body.resetsAt);
+      prompt = { code: body.code as AllowanceCode, message };
       notify();
+      // Callers read the message from the body: hand them the filled-in one.
+      return Response.json({ ...body, message }, { status: res.status });
     }
   }
   return res;
