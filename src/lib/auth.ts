@@ -27,6 +27,8 @@ export type AuthState =
       userId: string;
       email: string | null;
       name: string | null;
+      /** Set when the person asked to delete their account; purged after the retention period. */
+      deletionRequestedAt: string | null;
     };
 
 const LOADING: AuthState = { status: "loading" };
@@ -58,13 +60,14 @@ function toState(user: User | null): AuthState {
     userId: user.id,
     email: user.email ?? null,
     name: text(meta["display_name"]) ?? text(meta["full_name"]) ?? text(meta["name"]),
+    deletionRequestedAt: text(meta["ezrp_deletion_requested_at"]),
   };
 }
 
 function sameState(a: AuthState, b: AuthState) {
   if (a.status !== b.status) return false;
   if (a.status !== "signed-in" || b.status !== "signed-in") return true;
-  return a.userId === b.userId && a.email === b.email && a.name === b.name;
+  return a.userId === b.userId && a.email === b.email && a.name === b.name && a.deletionRequestedAt === b.deletionRequestedAt;
 }
 
 function publish(next: AuthState) {

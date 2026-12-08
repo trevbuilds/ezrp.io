@@ -14,6 +14,7 @@ import {
   currentProjectId,
   deleteProject,
   listProjects,
+  restoreProject,
   openProject,
   projectsKey,
   startNewProject,
@@ -21,6 +22,7 @@ import {
   setArchived,
 } from "@/lib/saved-projects";
 import { deleteScope, type SavedScope } from "@/lib/saved-scopes";
+import { formatDay, purgeDate, RETENTION_DAYS } from "@/lib/account";
 
 export const Route = createFileRoute("/work")({
   head: () => ({
@@ -55,7 +57,16 @@ function WorkPage() {
     <SiteShell>
       <section className="mx-auto max-w-4xl px-5 pt-12 pb-6">
         <p className="label-xs">My work</p>
-        {auth.status === "signed-in" && (
+        {auth.status === "signed-in" && auth.deletionRequestedAt && (
+          <p className="mt-4 max-w-2xl text-muted-foreground">
+            Your account is set to be deleted, so your projects are hidden.{" "}
+            <Link to="/profile" className="text-foreground underline underline-offset-2">
+              Restore it in Your profile
+            </Link>{" "}
+            to see them again.
+          </p>
+        )}
+        {auth.status === "signed-in" && !auth.deletionRequestedAt && (
           <>
             <SavedProjects userId={auth.userId} />
             <SavedScopes userId={auth.userId} />
@@ -337,7 +348,7 @@ function SavedProjects({ userId }: { userId: string }) {
           </button>
         </p>
       )}
-      {projects && projects.length === 0 && (
+      {projects && projects.filter((p) => !p.meta.deletedAt).length === 0 && (
         <section className="panel mt-8 rounded-lg p-5">
           <p className="label-xs">Nothing saved yet</p>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -351,25 +362,43 @@ function SavedProjects({ userId }: { userId: string }) {
           </Link>
         </section>
       )}
-      {projects && projects.some((p) => !p.meta.archived) && (
+      {projects && projects.some((p) => !p.meta.archived && !p.meta.deletedAt) && (
         <ul className="mt-8 space-y-3">
           {projects
-            .filter((p) => !p.meta.archived)
+            .filter((p) => !p.meta.archived && !p.meta.deletedAt)
             .map((project) => (
               <ProjectRow key={project.id} project={project} userId={userId} />
             ))}
         </ul>
       )}
-      {projects && projects.some((p) => p.meta.archived) && (
+      {projects && projects.some((p) => p.meta.archived && !p.meta.deletedAt) && (
         <details className="mt-6">
           <summary className="cursor-pointer text-sm text-muted-foreground">
-            Archived ({projects.filter((p) => p.meta.archived).length})
+            Archived ({projects.filter((p) => p.meta.archived && !p.meta.deletedAt).length})
           </summary>
           <ul className="mt-3 space-y-3 opacity-80">
             {projects
-              .filter((p) => p.meta.archived)
+              .filter((p) => p.meta.archived && !p.meta.deletedAt)
               .map((project) => (
                 <ProjectRow key={project.id} project={project} userId={userId} />
+              ))}
+          </ul>
+        </details>
+      )}
+      {projects && projects.some((p) => p.meta.deletedAt) && (
+        <details className="mt-6">
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Recently deleted ({projects.filter((p) => p.meta.deletedAt).length})
+          </summary>
+          <p className="mt-2 max-w-2xl text-xs text-muted-foreground">
+            Deleted projects are kept for {RETENTION_DAYS} days in case you change your mind, then
+            removed for good.
+          </p>
+          <ul className="mt-3 space-y-3">
+            {projects
+              .filter((p) => p.meta.deletedAt)
+              .map((project) => (
+                <DeletedRow key={project.id} project={project} userId={userId} />
               ))}
           </ul>
         </details>
@@ -379,6 +408,55 @@ function SavedProjects({ userId }: { userId: string }) {
         themselves are read in your browser and never saved.
       </p>
     </>
+  );
+}
+
+function DeletedRow({ project, userId }: { project: SavedProject; userId: string }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const restore = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await restoreProject(project.id);
+      queryClient.setQueryData<SavedProject[]>(projectsKey(userId), (old) =>
+        old?.map((item) => {
+          if (item.id !== project.id) return item;
+          const meta = { ...item.meta };
+          delete meta.deletedAt;
+          return { ...item, meta };
+        }),
+      );
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="panel flex flex-wrap items-center justify-between gap-3 rounded-lg p-4 opacity-80">
+      <div className="min-w-0">
+        <p className="font-display text-lg font-semibold">{project.name ?? "Untitled project"}</p>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">
+          removed for good on {formatDay(purgeDate(project.meta.deletedAt!))}
+        </p>
+        {failed && (
+          <p role="alert" className="mt-1 text-xs text-destructive">
+            Couldn&rsquo;t restore it. Try again.
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => void restore()}
+        disabled={busy}
+        className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold transition hover:border-primary/60 disabled:opacity-60"
+      >
+        {busy ? "Restoring\u2026" : "Restore"}
+      </button>
+    </li>
   );
 }
 
@@ -426,9 +504,14 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
     setFailed(null);
     try {
       await deleteProject(project.id);
+      const deletedAt = new Date().toISOString();
       queryClient.setQueryData<SavedProject[]>(projectsKey(userId), (old) =>
-        old?.filter((item) => item.id !== project.id),
+        old?.map((item) =>
+          item.id === project.id ? { ...item, meta: { ...item.meta, deletedAt } } : item,
+        ),
       );
+      setConfirming(false);
+      setBusy(false);
     } catch (error) {
       console.error(error);
       setFailed("Couldn\u2019t delete this project. Try again.");
@@ -460,7 +543,9 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
         <div className="flex shrink-0 items-center gap-2">
           {confirming ? (
             <>
-              <span className="text-xs text-muted-foreground">Delete this project?</span>
+              <span className="text-xs text-muted-foreground">
+                Delete this project? You can restore it for {RETENTION_DAYS} days.
+              </span>
               <button
                 type="button"
                 onClick={() => void remove()}

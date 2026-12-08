@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { resetOutline, startOutline } from "@/lib/import/run";
+import { getPrefs } from "@/lib/account";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
@@ -73,9 +74,27 @@ export function DropZone({
     const keep = adding
       ? getSession().workbooks.filter((w) => !read.some((r) => r.fileName === w.fileName))
       : [];
+    // A new project starts from the person's own defaults, when signed in.
+    const prefs =
+      !adding && getAuthState().status === "signed-in" ? await getPrefs().catch(() => null) : null;
+    const intake = prefs
+      ? {
+          ...emptyIntake,
+          role: prefs.role,
+          organisation: prefs.organisation,
+          industry: prefs.industry,
+        }
+      : emptyIntake;
     setSession({
       workbooks: [...keep, ...read],
-      ...(adding ? {} : { excluded: [], intake: emptyIntake, chosen: [] }),
+      ...(adding
+        ? {}
+        : {
+            excluded: [],
+            intake,
+            chosen: [],
+            ...(prefs ? { shareLessons: prefs.shareLessons } : {}),
+          }),
       outline: null,
       outlineStatus: "idle",
       // Adding files keeps the maps already drawn; only new processes get drawn.

@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthState } from "@/lib/auth";
 import {
   getSession,
   resetSession,
@@ -83,15 +84,32 @@ async function latestProject(): Promise<SavedProject | null> {
   const { data, error } = await table()
     .select(COLUMNS)
     .order("updated_at", { ascending: false })
-    .limit(1);
+    .limit(10);
   if (error) throw error;
-  return data && data[0] ? toProject(data[0]) : null;
+  const live = (data ?? []).map(toProject).find((p) => !p.data.project?.deletedAt);
+  return live ?? null;
 }
 
+/**
+ * Delete a project. It is hidden at once and can be restored for
+ * RETENTION_DAYS, after which the daily purge removes it for good.
+ */
 export async function deleteProject(id: string): Promise<void> {
-  const { error } = await table().delete().eq("id", id);
+  await setDeleted(id, new Date().toISOString());
+  if (link?.id === id) startNewProject();
+}
+
+/** Bring a deleted project back before it is purged. */
+export const restoreProject = (id: string) => setDeleted(id, undefined);
+
+async function setDeleted(id: string, deletedAt: string | undefined): Promise<void> {
+  const project = await fetchProject(id);
+  const meta = { ...project.data.project };
+  if (deletedAt) meta.deletedAt = deletedAt;
+  else delete meta.deletedAt;
+  const data = { ...project.data, project: meta };
+  const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
-  if (link?.id === id) setLink(null);
 }
 
 /**
@@ -227,6 +245,9 @@ function schedule(delay = 1500) {
 async function save(): Promise<void> {
   timer = null;
   if (!userId) return;
+  // An account waiting to be deleted saves nothing new.
+  const auth = getAuthState();
+  if (auth.status === "signed-in" && auth.deletionRequestedAt) return;
   if (saving) {
     await saving;
     return save();
@@ -335,6 +356,8 @@ export async function setProjectUser(next: string | null) {
     return;
   }
   if (restored) return;
+  const auth = getAuthState();
+  if (auth.status === "signed-in" && auth.deletionRequestedAt) return;
   try {
     const project = link ? await fetchProject(link.id) : await latestProject();
     // Only if the tab is still empty and the same person is still signed in.
