@@ -17,7 +17,7 @@ import { sheetsToText } from "./workbook";
  */
 
 type Req = {
-  mode: "outline" | "map" | "scope" | "gotchas" | "plan" | "connects" | "blueprint";
+  mode: "outline" | "map" | "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits";
   files: string[];
   text: string;
   context: Intake;

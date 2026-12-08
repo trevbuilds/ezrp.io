@@ -15,6 +15,7 @@ import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as GotchasRouteImport } from './routes/gotchas'
+import { Route as BenefitRouteImport } from './routes/benefit'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
@@ -67,6 +68,11 @@ const FrameworkRoute = FrameworkRouteImport.update({
 const DesignRoute = DesignRouteImport.update({
   id: '/design',
   path: '/design',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BenefitRoute = BenefitRouteImport.update({
+  id: '/benefit',
+  path: '/benefit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GotchasRoute = GotchasRouteImport.update({
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/benefit': typeof BenefitRoute
   '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
@@ -224,6 +231,7 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/benefit': typeof BenefitRoute
   '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/benefit': typeof BenefitRoute
   '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
@@ -289,6 +298,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/benefit'
     | '/design'
     | '/import'
     | '/map'
@@ -320,6 +330,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/benefit'
     | '/design'
     | '/import'
     | '/map'
@@ -351,6 +362,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/benefit'
     | '/design'
     | '/import'
     | '/map'
@@ -383,6 +395,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
   GotchasRoute: typeof GotchasRoute
+  BenefitRoute: typeof BenefitRoute
   DesignRoute: typeof DesignRoute
   ImportRoute: typeof ImportRoute
   MapRoute: typeof MapRoute
@@ -450,6 +463,13 @@ declare module '@tanstack/react-router' {
       path: '/gotchas'
       fullPath: '/gotchas'
       preLoaderRoute: typeof GotchasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/benefit': {
+      id: '/benefit'
+      path: '/benefit'
+      fullPath: '/benefit'
+      preLoaderRoute: typeof BenefitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design': {
@@ -623,6 +643,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
   GotchasRoute: GotchasRoute,
+  BenefitRoute: BenefitRoute,
   DesignRoute: DesignRoute,
   ImportRoute: ImportRoute,
   MapRoute: MapRoute,

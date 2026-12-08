@@ -10,6 +10,7 @@ import {
   planJsonSchema,
   scopeJsonSchema,
 } from "@/lib/import/phase2";
+import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
@@ -50,7 +51,17 @@ const Context = z
   .partial();
 
 const Body = z.object({
-  mode: z.enum(["outline", "map", "org", "scope", "gotchas", "plan", "connects", "blueprint"]),
+  mode: z.enum([
+    "outline",
+    "map",
+    "org",
+    "scope",
+    "gotchas",
+    "plan",
+    "connects",
+    "blueprint",
+    "benefits",
+  ]),
   files: z.array(z.string().max(300)).max(20),
   text: z.string().max(160_000),
   context: Context.optional(),
@@ -239,6 +250,23 @@ A service blueprint shows, stage by stage, what the person being served does and
 
 Base every stage on the maps. Where the maps say nothing about a stage, still fill it from standard practice, but set today to "Not in your maps yet" and leave steps empty.`;
 
+const BENEFITS_TASK = `Write the benefits register: what this programme is for, in numbers someone can measure, each traced back to the maps.
+
+- objectives: the 3 to 5 organisational objectives the benefits serve, in a few words each ("Lower cost to process", "Suppliers paid right, on time", "Fewer payment errors").
+- benefits: 6 to 12, most valuable first. Each starts from a pain point or gap on a map and runs through a capability in scope.
+  - id: "B-01", "B-02" and so on.
+  - title: the outcome, at most 7 words ("No PO invoice keyed by hand").
+  - measure: what is counted, at most 10 words ("PO invoices matched with no touch").
+  - direction: "down" when a lower number is better, else "up". unit: "%", "days", "hours a week", "a month", or "".
+  - baseline: today's value as the maps state it ("18 days", "about 300 lines a week"), or "Not known" when the maps don't give a number. baselineKnown: true only when the maps give the number. baselineValue: that number, or 0 when not known. Never invent a number the maps don't give.
+  - baselineHow: one line on how to measure the baseline before cutover, in their terms.
+  - target: a realistic target in words ("10 days", "70% by month 6"). targetValue: the number. targetMonth: months after go-live by which it should land (usually 3 to 12). Phrase targets as typical for organisations like this, to be agreed by the owner.
+  - owner: a role from the maps who will own the number, never a person's name.
+  - map, steps: the map id and step numbers or gap ids it comes from. pain: that pain point or gap in at most 10 words.
+  - capability: the capability in scope that delivers it, at most 10 words. capabilityRef: the scope line id or integration id ("SL-14", "I-02"), or "".
+  - objective: one of the objectives above, word for word.
+  - howMeasured: where the number will come from after go-live ("ERP match report, monthly"), at most 8 words.`;
+
 type Line =
   | { type: "delta"; text: string }
   | { type: "thinking" }
@@ -319,7 +347,8 @@ async function handle(request: Request): Promise<Response> {
     mode === "gotchas" ||
     mode === "plan" ||
     mode === "connects" ||
-    mode === "blueprint";
+    mode === "blueprint" ||
+    mode === "benefits";
   const phaseContent = [
     {
       type: "text",
@@ -336,7 +365,9 @@ async function handle(request: Request): Promise<Response> {
               ? CONNECTS_TASK
               : mode === "blueprint"
                 ? BLUEPRINT_TASK(stream ?? "the main value stream")
-                : PLAN_TASK(context?.golive ?? ""),
+                : mode === "benefits"
+                  ? BENEFITS_TASK
+                  : PLAN_TASK(context?.golive ?? ""),
     },
   ];
   const schema =
@@ -352,7 +383,9 @@ async function handle(request: Request): Promise<Response> {
               ? connectsJsonSchema
               : mode === "blueprint"
                 ? blueprintJsonSchema
-                : mapJsonSchema;
+                : mode === "benefits"
+                  ? benefitsJsonSchema
+                  : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

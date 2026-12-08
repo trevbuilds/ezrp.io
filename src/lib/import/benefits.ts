@@ -1,0 +1,324 @@
+/**
+ * Benefit: what the programme is for, and whether it is landing. Each benefit
+ * starts from a pain point or gap on a map, runs through a capability in
+ * scope, and has a measure, a baseline, a target and an owner. Readings are
+ * recorded month by month from go-live.
+ */
+
+import { parsePartialJson } from "./partial-json";
+import { digestMaps, fitLabel, gateDates, type Phase } from "./phase2";
+import { streamJson } from "./run";
+import { getSession, setSession } from "./session";
+
+export type Benefit = {
+  id: string;
+  title: string;
+  measure: string;
+  /** "down" when a lower number is better (days to pay), "up" otherwise. */
+  direction: "up" | "down";
+  unit: string;
+  baseline: string;
+  baselineValue: number | null;
+  baselineHow: string;
+  target: string;
+  targetValue: number | null;
+  targetMonth: number;
+  owner: string;
+  map: string;
+  steps: string[];
+  pain: string;
+  capability: string;
+  capabilityRef: string;
+  objective: string;
+  howMeasured: string;
+};
+export type Benefits = { objectives: string[]; benefits: Benefit[] };
+
+/** As the model writes it: a number is always present, with a flag for whether it is known. */
+type RawBenefits = { objectives?: string[]; benefits?: (Benefit & { baselineKnown?: boolean })[] };
+function normalise(raw: RawBenefits): Benefits {
+  return {
+    objectives: raw.objectives ?? [],
+    benefits: (raw.benefits ?? [])
+      .filter((b) => b?.id && b.title)
+      .map(({ baselineKnown, ...b }) => ({
+        ...b,
+        steps: b.steps ?? [],
+        baselineValue: baselineKnown === false ? null : (b.baselineValue ?? null),
+        targetValue: b.targetValue ?? null,
+      })),
+  };
+}
+
+export type Reading = { month: number; value: number };
+export type BenefitTrack = {
+  who?: string;
+  baselineValue?: number | null;
+  targetValue?: number | null;
+  readings?: Reading[];
+};
+
+const str = { type: "string" } as const;
+const num = { type: "number" } as const;
+const obj = (properties: Record<string, unknown>) => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+
+export const benefitsJsonSchema = obj({
+  objectives: { type: "array", items: str },
+  benefits: {
+    type: "array",
+    items: obj({
+      id: str,
+      title: str,
+      measure: str,
+      direction: { type: "string", enum: ["up", "down"] },
+      unit: str,
+      baseline: str,
+      baselineKnown: { type: "boolean" },
+      baselineValue: num,
+      baselineHow: str,
+      target: str,
+      targetValue: num,
+      targetMonth: { type: "integer" },
+      owner: str,
+      map: str,
+      steps: { type: "array", items: str },
+      pain: str,
+      capability: str,
+      capabilityRef: str,
+      objective: str,
+      howMeasured: str,
+    }),
+  },
+});
+
+/** Works out the benefits register from the maps, the scope and the integrations. */
+export async function startBenefits() {
+  const s = getSession();
+  const set = (p: Phase<Benefits>) => setSession({ benefits: p });
+  set({ data: null, status: "working" });
+  const scope = s.scope.data;
+  const lines = scope
+    ? scope.lines
+        .map(
+          (l) =>
+            `- [${l.id}] ${l.text} (${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")})`,
+        )
+        .join("\n")
+    : "(not worked out yet)";
+  const ints = (s.connects.data?.integrations ?? [])
+    .filter((i) => i?.id)
+    .map((i) => `- [${i.id}] ${i.what}`)
+    .join("\n");
+  try {
+    const final = await streamJson(
+      {
+        mode: "benefits",
+        files: s.workbooks.map((w) => w.fileName),
+        text: `${digestMaps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`,
+        context: s.intake,
+      },
+      (t) => {
+        const partial = parsePartialJson<RawBenefits>(t);
+        if (partial) set({ data: normalise(partial), status: "working" });
+      },
+    );
+    set({ data: normalise(JSON.parse(final) as RawBenefits), status: "done" });
+  } catch (err) {
+    set({
+      data: null,
+      status: "error",
+      error: err instanceof Error ? err.message : "Something went wrong.",
+    });
+  }
+}
+
+export function setBenefitTrack(id: string, patch: BenefitTrack) {
+  setSession((cur) => ({
+    benefitTrack: { ...cur.benefitTrack, [id]: { ...cur.benefitTrack[id], ...patch } },
+  }));
+}
+
+export function addReading(id: string, r: Reading) {
+  setSession((cur) => {
+    const t = cur.benefitTrack[id] ?? {};
+    const readings = [...(t.readings ?? []).filter((x) => x.month !== r.month), r].sort(
+      (a, b) => a.month - b.month,
+    );
+    return { benefitTrack: { ...cur.benefitTrack, [id]: { ...t, readings } } };
+  });
+}
+
+/** Adds a benefit the person writes themselves. */
+export function addBenefit(): string {
+  const cur = getSession().benefits.data;
+  const n = (cur?.benefits.length ?? 0) + 1;
+  const id = `B-${String(n).padStart(2, "0")}`;
+  const b: Benefit = {
+    id,
+    title: "New benefit",
+    measure: "What you will count",
+    direction: "up",
+    unit: "",
+    baseline: "",
+    baselineValue: null,
+    baselineHow: "Measure it the old way before cutover.",
+    target: "",
+    targetValue: null,
+    targetMonth: 6,
+    owner: "",
+    map: "",
+    steps: [],
+    pain: "",
+    capability: "",
+    capabilityRef: "",
+    objective: "",
+    howMeasured: "",
+  };
+  setSession((s) => ({
+    benefits: {
+      ...s.benefits,
+      status: "done",
+      data: {
+        objectives: s.benefits.data?.objectives ?? [],
+        benefits: [...(s.benefits.data?.benefits ?? []), b],
+      },
+    },
+  }));
+  return id;
+}
+
+export function editBenefit(id: string, patch: Partial<Benefit>) {
+  setSession((s) =>
+    s.benefits.data
+      ? {
+          benefits: {
+            ...s.benefits,
+            data: {
+              ...s.benefits.data,
+              benefits: s.benefits.data.benefits.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+            },
+          },
+        }
+      : {},
+  );
+}
+
+// ---------------------------------------------------------------- progress
+
+/** Go-live: the "Ready to cut over" gate date. */
+export const goLive = (golive: string) => gateDates(golive)[3]!;
+
+/** Whole months since go-live (negative before it). */
+export function monthsSince(d: Date, now = new Date()): number {
+  return (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth();
+}
+
+export const baselineOf = (b: Benefit, t?: BenefitTrack) =>
+  t?.baselineValue !== undefined ? t.baselineValue : b.baselineValue;
+export const targetOf = (b: Benefit, t?: BenefitTrack) =>
+  t?.targetValue !== undefined ? t.targetValue : b.targetValue;
+
+/** Where the target line says this benefit should be in a given month. */
+export function expected(b: Benefit, t: BenefitTrack | undefined, month: number): number | null {
+  const base = baselineOf(b, t);
+  const target = targetOf(b, t);
+  if (base == null || target == null) return null;
+  const by = Math.max(1, b.targetMonth || 6);
+  const f = Math.min(1, Math.max(0, month / by));
+  return base + (target - base) * f;
+}
+
+export const BENEFIT_STATUSES = [
+  "Baseline needed",
+  "Not started",
+  "On track",
+  "Behind",
+  "Realised",
+] as const;
+export type BenefitStatus = (typeof BENEFIT_STATUSES)[number];
+
+export function statusOfBenefit(b: Benefit, t?: BenefitTrack): BenefitStatus {
+  const base = baselineOf(b, t);
+  const target = targetOf(b, t);
+  if (base == null) return "Baseline needed";
+  const last = t?.readings?.at(-1);
+  if (!last || target == null) return "Not started";
+  const better = (x: number, y: number) => (b.direction === "down" ? x <= y : x >= y);
+  if (better(last.value, target)) return "Realised";
+  const exp = expected(b, t, last.month);
+  // Within a tenth of the distance still to cover counts as on track.
+  const slack = Math.abs(target - base) * 0.1;
+  if (exp == null) return "On track";
+  return better(last.value, b.direction === "down" ? exp + slack : exp - slack)
+    ? "On track"
+    : "Behind";
+}
+
+/** The register as a workbook. */
+export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack>) {
+  const bs = data.benefits;
+  const maxMonth = Math.max(
+    0,
+    ...bs.flatMap((b) => (track[b.id]?.readings ?? []).map((r) => r.month)),
+  );
+  const months = Array.from({ length: maxMonth + 1 }, (_, i) => i);
+  return [
+    {
+      name: "Benefits register",
+      widths: [7, 36, 36, 14, 14, 10, 24, 20, 16, 22, 30, 36, 24, 40],
+      rows: [
+        [
+          "ID",
+          "Benefit",
+          "Measure",
+          "Baseline",
+          "Target",
+          "By month",
+          "Owner (role)",
+          "Who",
+          "Status",
+          "Comes from",
+          "Capability",
+          "Objective",
+          "How it's measured",
+          "How to get the baseline",
+        ],
+        ...bs.map((b) => {
+          const t = track[b.id];
+          return [
+            b.id,
+            b.title,
+            b.measure,
+            baselineOf(b, t) ?? b.baseline,
+            targetOf(b, t) ?? b.target,
+            b.targetMonth,
+            b.owner,
+            t?.who ?? "",
+            statusOfBenefit(b, t),
+            `${b.map} ${b.steps.join(", ")}`.trim(),
+            `${b.capabilityRef} ${b.capability}`.trim(),
+            b.objective,
+            b.howMeasured,
+            b.baselineHow,
+          ];
+        }),
+      ] as (string | number)[][],
+    },
+    {
+      name: "Readings",
+      widths: [7, 36, ...months.map(() => 10)],
+      rows: [
+        ["ID", "Benefit", ...months.map((m) => (m === 0 ? "Go-live" : `Month ${m}`))],
+        ...bs.map((b) => {
+          const rs = track[b.id]?.readings ?? [];
+          return [b.id, b.title, ...months.map((m) => rs.find((r) => r.month === m)?.value ?? "")];
+        }),
+      ] as (string | number)[][],
+    },
+  ];
+}

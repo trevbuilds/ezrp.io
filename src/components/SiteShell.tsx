@@ -166,6 +166,7 @@ function Journey({ dark }: { dark: boolean }) {
       done: s.plan.status === "done",
     },
     { n: 4, label: "Deliver", to: "/deliver", on: pathname.startsWith("/deliver"), done: false },
+    { n: 5, label: "Benefit", to: "/benefit", on: pathname.startsWith("/benefit"), done: false },
   ] as const;
   const fromMaps = s.runs.length > 0;
   return (
@@ -323,7 +324,9 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
     try {
       await signOut();
       await router.navigate({ to: "/", replace: true });
-    } catch { setSignOutError(true); }
+    } catch {
+      setSignOutError(true);
+    }
   };
 
   return (
@@ -357,8 +360,19 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           >
             My work
           </Link>
-          <Button variant="ghost" role="menuitem" className="w-full justify-start" onClick={() => { setOpen(false); setProfileOpen(true); }}>Your profile</Button>
-          <Button variant="ghost"
+          <Button
+            variant="ghost"
+            role="menuitem"
+            className="w-full justify-start"
+            onClick={() => {
+              setOpen(false);
+              setProfileOpen(true);
+            }}
+          >
+            Your profile
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
             role="menuitem"
             onClick={() => void onSignOut()}
@@ -368,7 +382,11 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           </Button>
         </div>
       )}
-      {signOutError && <p role="alert" className="text-xs text-destructive">Couldn’t sign out. Please try again.</p>}
+      {signOutError && (
+        <p role="alert" className="text-xs text-destructive">
+          Couldn’t sign out. Please try again.
+        </p>
+      )}
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
     </div>
   );
