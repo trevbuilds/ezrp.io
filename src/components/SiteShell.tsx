@@ -363,7 +363,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           <Button
             variant="ghost"
             role="menuitem"
-            className="w-full justify-start"
+            className="w-full justify-start text-foreground"
             onClick={() => {
               setOpen(false);
               setProfileOpen(true);
