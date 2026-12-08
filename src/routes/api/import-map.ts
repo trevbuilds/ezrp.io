@@ -1,3 +1,4 @@
+import { modelFor } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -36,8 +37,6 @@ import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
  *   {type:"done", stopReason} the end
  *   {type:"error", message}
  */
-
-const MODEL = "claude-sonnet-5-5";
 
 const Context = z
   .object({
@@ -447,7 +446,7 @@ async function handle(request: Request): Promise<Response> {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: modelFor(mode),
       max_tokens: mode === "outline" ? 10000 : 24000,
       stream: true,
       system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
@@ -562,7 +561,7 @@ async function lookupOrg(key: string, org: string, files: string[]): Promise<Res
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: modelFor("org"),
       max_tokens: 1000,
       messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },

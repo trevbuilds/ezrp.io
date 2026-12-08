@@ -348,8 +348,8 @@ function Questions({ s }: { s: Session }) {
           </div>
           {capped && ready && (
             <p className="text-sm text-muted-foreground">
-              Free without an account: one process, all the way from map to scope and plan.
-              We&rsquo;ll start with the first.{" "}
+              Free without an account: one map, so you can see how it works. We&rsquo;ll start with
+              the first.{" "}
               <SignInButton className="h-auto p-0 align-baseline text-sm font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
                 Sign in (free)
               </SignInButton>{" "}
@@ -1064,7 +1064,7 @@ function Results({ s }: { s: Session }) {
         <>
           <span>
             {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Free without an account covers
-            one process end to end: take this one on to Scope and Plan.
+            one map. Sign in (free) to map the rest and take them on to Scope and Plan.
           </span>
           {done > 0 && (
             <Link to="/scope" className="font-semibold text-primary underline underline-offset-2">

@@ -10,9 +10,9 @@
  * - a per-hour burst cap, so doing a lot at once runs out sooner.
  *
  * Tiers:
- * - Guest (not signed in): one process end to end a week, and one map.
- * - Free account: one process end to end a week plus a few redos, saved to
- *   the account.
+ * - Guest (not signed in): maps one process (outline, map, a redraw, a file
+ *   read). Scope onwards asks for a free account.
+ * - Free account: one process end to end a week, saved to the account.
  * - Owner (credit_balances.plan "owner"): no limits at all, never counted.
  * - Paid (credit_balances.plan other than "free"): no weekly limit, only a
  *   generous hourly cap. When PAYWALL_ENFORCED is "true", paid calls draw
@@ -23,7 +23,8 @@
  *
  * On top of every tier sits a site-wide budget, so a viral day or a bot can't
  * run up an open-ended bill: AI_DAILY_CALLS (all calls in any 24 hours) and
- * AI_GUEST_DAILY_CALLS (calls without an account). Past either, new calls get
+ * AI_GUEST_DAILY_CALLS (calls without an account). The defaults, 450 and 150,
+ * are about $5 a day on Haiku 5.5 (roughly a cent a call). Past either, new calls get
  * a polite "busy" until the window rolls on. AI_PAUSED=true stops every call
  * except the owner's. If the allowance can't be checked (database down),
  * signed-in people go ahead and visitors without an account are turned away,
@@ -78,16 +79,19 @@ type Tier = {
 };
 
 /** One process end to end, with a few file reads or questions spare. */
-export const GUEST: Tier = { week: 14, hour: 14, kinds: { map: 2, outline: 2 } };
-/** One process end to end a week, plus a few redraws or questions. */
-export const FREE_ACCOUNT: Tier = { week: 20, hour: 14, kinds: {} };
+export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
+/** One process end to end a week (13), with one redraw or question spare. */
+export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
+
+/** What a visitor without an account can run. Everything else asks them to sign in. */
+const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "org", "read-file", "chat"]);
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
 
 /** Site-wide calls in any 24 hours, before new calls are turned away. */
-const DAILY_CALLS = Number(process.env["AI_DAILY_CALLS"] ?? 700);
+const DAILY_CALLS = Number(process.env["AI_DAILY_CALLS"] ?? 450);
 /** Of those, calls from visitors without an account. */
-const GUEST_DAILY_CALLS = Number(process.env["AI_GUEST_DAILY_CALLS"] ?? 300);
+const GUEST_DAILY_CALLS = Number(process.env["AI_GUEST_DAILY_CALLS"] ?? 150);
 
 export type Allowance = { ok: true; userId: string | null } | { ok: false; response: Response };
 
@@ -162,7 +166,7 @@ async function dailyCalls(): Promise<{ all: number; guests: number }> {
 }
 
 const BUSY =
-  "So many people are mapping right now that we've paused new AI work for a little while. Anything you've made is still here. Please try again later.";
+  "We've hit today's limit for free AI work. Anything you've made is still here. Please come back tomorrow.";
 
 type SpendResult = {
   ok: boolean;
@@ -179,6 +183,13 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
   const userId = await userFrom(request);
   const cost = COSTS[kind];
   if (cost === 0) return { ok: true, userId };
+  if (!userId && !GUEST_KINDS.has(kind)) {
+    return deny(
+      401,
+      "sign_in_required",
+      "Your map is ready. Sign in (free) to take it on to Scope, Plan and the rest, and keep your work.",
+    );
+  }
 
   const tier = userId ? FREE_ACCOUNT : GUEST;
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
@@ -223,7 +234,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
       return deny(
         429,
         "guest_map_limit",
-        "Free without an account covers one process end to end. Take this one on to Scope and Plan, or sign in (free) to map more.",
+        "Free without an account covers one map. Sign in (free) to map more and take it on to Scope and Plan.",
         when,
       );
     }
@@ -237,7 +248,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
       : deny(
           429,
           "guest_week_limit",
-          "You've used this week's free credits. Sign in (free) for more and to keep your work, or come back from {when}.",
+          "You've used this week's free credits. Sign in (free) to take your map on to Scope and Plan, or come back from {when}.",
           when,
         );
   } catch (error) {

@@ -14,10 +14,9 @@
  * anyone see accepted lessons only, and only the service role writes).
  */
 
+import { modelFor } from "@/lib/ai-model";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
-
-const MODEL = "claude-sonnet-5-5";
 
 /** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or Trev's public address. */
 export function isReviewerEmail(email: unknown): boolean {
@@ -117,14 +116,14 @@ List in sources only URLs that came back from your searches.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: MODEL,
+        model: modelFor("lessons"),
         max_tokens: 8000,
         messages,
         tools: [
           {
             type: "web_search_20260318",
             name: "web_search",
-            max_uses: Math.min(10, lessons.length + 3),
+            max_uses: Math.min(3, lessons.length + 1),
             allowed_domains: RECOGNISED,
           },
         ],

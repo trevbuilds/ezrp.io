@@ -45,7 +45,8 @@ export function AllowancePrompt() {
         {!signedIn && found?.code !== "busy" && (
           <div className="mt-1 space-y-2">
             <p className="text-sm text-muted-foreground">
-              A free account gives you more credits each week and saves your work to your account.
+              A free account takes your map on to Scope, Plan, Deliver and Benefit, and saves your
+              work to your account.
             </p>
             <SignInButton className="w-full rounded-[7px] bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground hover:brightness-110">
               Sign in or create a free account
