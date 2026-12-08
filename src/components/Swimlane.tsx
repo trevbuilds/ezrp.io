@@ -1,5 +1,7 @@
 import { forwardRef, useMemo } from "react";
 
+import { useWidth } from "@/hooks/use-width";
+
 import type { Flow, Lane, Step } from "@/lib/import/process-map";
 import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlane-layout";
 
@@ -68,143 +70,154 @@ type Props = {
   /** While streaming: new boxes fade in and new arrows draw along their path. */
   live?: boolean;
   onStep?: (step: PlacedStep, rect: { x: number; y: number; w: number; h: number }) => void;
+  /** Widen the lanes to fill the space the map is given. */
+  fill?: boolean | undefined;
 };
 
 export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
-  { lanes, steps, flows, pendingRows = 0, activeStep, onStep, live = false },
+  { lanes, steps, flows, pendingRows = 0, activeStep, onStep, live = false, fill = false },
   ref,
 ) {
-  const layout = useMemo(() => layoutMap(lanes, steps, flows), [lanes, steps, flows]);
+  const [box, room] = useWidth<HTMLDivElement>();
+  const target = fill ? room : 0;
+  const layout = useMemo(
+    () => layoutMap(lanes, steps, flows, target),
+    [lanes, steps, flows, target],
+  );
+  const lw = layout.laneW;
+  const chars = Math.round(lw / 9.7);
   const height = layout.height + pendingRows * L.rowH;
   const lastRow = layout.steps.length;
 
   return (
-    <svg
-      ref={ref}
-      xmlns="http://www.w3.org/2000/svg"
-      width={layout.width}
-      height={height}
-      viewBox={`0 0 ${layout.width} ${height}`}
-      fontFamily={FONT}
-      role="img"
-      aria-label="Current-state swimlane"
-      style={{ display: "block" }}
-    >
-      <defs>
-        <marker
-          id="ezrp-arrow"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="7.5"
-          markerHeight="7.5"
-          orient="auto"
-        >
-          <path d="M0 0.8 L10 5 L0 9.2 Z" fill={C.wire} />
-        </marker>
-      </defs>
-
-      {layout.lanes.map((lane) => (
-        <g key={lane.id}>
-          <rect
-            x={lane.x + 0.5}
-            y={0.5}
-            width={L.laneW - 1}
-            height={height - 1}
-            rx={10}
-            fill={C.laneBody}
-            stroke={C.laneLine}
-          />
-          <rect
-            x={lane.x + 0.5}
-            y={0.5}
-            width={L.laneW - 1}
-            height={L.headH}
-            rx={9}
-            fill={C.laneHead}
-            stroke={C.laneHeadLine}
-          />
-          {wrap(lane.name, 26, 1).map((t) => (
-            <text
-              key={t}
-              x={lane.x + L.laneW / 2}
-              y={lane.sub ? 27 : 36}
-              textAnchor="middle"
-              fontSize={15}
-              fontWeight={700}
-              fill={C.ink}
-            >
-              {t}
-            </text>
-          ))}
-          {lane.sub && (
-            <text x={lane.x + L.laneW / 2} y={45} textAnchor="middle" fontSize={12} fill={C.sub}>
-              {wrap(lane.sub, 34, 1)[0]}
-            </text>
-          )}
-        </g>
-      ))}
-
-      {layout.flows.map((f) => (
-        <path
-          key={`${f.from}-${f.to}`}
-          d={roundedPath(f.points)}
-          fill="none"
-          stroke={C.wire}
-          strokeWidth={1.6}
-          strokeDasharray={f.toGap ? "5 4" : undefined}
-          markerEnd="url(#ezrp-arrow)"
-          {...(live && !f.toGap ? { pathLength: 1, className: "ezrp-draw" } : {})}
-          {...(live && f.toGap ? { className: "ezrp-fade" } : {})}
-        />
-      ))}
-
-      {layout.steps.map((s) => (
-        <g key={s.id} className={live ? "ezrp-pop" : undefined}>
-          <StepShape
-            s={s}
-            active={activeStep === s.id}
-            onClick={
-              onStep
-                ? () => onStep(s, { x: s.cx - s.w / 2, y: s.cy - s.h / 2, w: s.w, h: s.h })
-                : undefined
-            }
-          />
-        </g>
-      ))}
-
-      {layout.flows.map((f) =>
-        f.labelAt ? (
-          <g key={`l-${f.from}-${f.to}`} className={live ? "ezrp-fade-late" : undefined}>
-            <FlowLabel text={f.label} at={f.labelAt} align={f.labelAlign} />
-          </g>
-        ) : null,
-      )}
-
-      {Array.from({ length: pendingRows }, (_, i) => {
-        const y = L.headH + L.pad + (lastRow + i) * L.rowH;
-        const x = (layout.lanes[(lastRow + i) % Math.max(1, layout.lanes.length)]?.x ?? 0) + 32;
-        return (
-          <rect
-            key={`p${i}`}
-            x={x}
-            y={y}
-            width={L.boxW}
-            height={L.boxH}
-            rx={9}
-            fill="#dfe8f7"
-            opacity={0.7 - i * 0.2}
+    <div ref={box}>
+      <svg
+        ref={ref}
+        xmlns="http://www.w3.org/2000/svg"
+        width={layout.width}
+        height={height}
+        viewBox={`0 0 ${layout.width} ${height}`}
+        fontFamily={FONT}
+        role="img"
+        aria-label="Current-state swimlane"
+        style={{ display: "block" }}
+      >
+        <defs>
+          <marker
+            id="ezrp-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7.5"
+            markerHeight="7.5"
+            orient="auto"
           >
-            <animate
-              attributeName="opacity"
-              values="0.35;0.75;0.35"
-              dur="1.6s"
-              repeatCount="indefinite"
+            <path d="M0 0.8 L10 5 L0 9.2 Z" fill={C.wire} />
+          </marker>
+        </defs>
+
+        {layout.lanes.map((lane) => (
+          <g key={lane.id}>
+            <rect
+              x={lane.x + 0.5}
+              y={0.5}
+              width={lw - 1}
+              height={height - 1}
+              rx={10}
+              fill={C.laneBody}
+              stroke={C.laneLine}
             />
-          </rect>
-        );
-      })}
-    </svg>
+            <rect
+              x={lane.x + 0.5}
+              y={0.5}
+              width={lw - 1}
+              height={L.headH}
+              rx={9}
+              fill={C.laneHead}
+              stroke={C.laneHeadLine}
+            />
+            {wrap(lane.name, chars, 1).map((t) => (
+              <text
+                key={t}
+                x={lane.x + lw / 2}
+                y={lane.sub ? 27 : 36}
+                textAnchor="middle"
+                fontSize={15}
+                fontWeight={700}
+                fill={C.ink}
+              >
+                {t}
+              </text>
+            ))}
+            {lane.sub && (
+              <text x={lane.x + lw / 2} y={45} textAnchor="middle" fontSize={12} fill={C.sub}>
+                {wrap(lane.sub, Math.round(lw / 7.4), 1)[0]}
+              </text>
+            )}
+          </g>
+        ))}
+
+        {layout.flows.map((f) => (
+          <path
+            key={`${f.from}-${f.to}`}
+            d={roundedPath(f.points)}
+            fill="none"
+            stroke={C.wire}
+            strokeWidth={1.6}
+            strokeDasharray={f.toGap ? "5 4" : undefined}
+            markerEnd="url(#ezrp-arrow)"
+            {...(live && !f.toGap ? { pathLength: 1, className: "ezrp-draw" } : {})}
+            {...(live && f.toGap ? { className: "ezrp-fade" } : {})}
+          />
+        ))}
+
+        {layout.steps.map((s) => (
+          <g key={s.id} className={live ? "ezrp-pop" : undefined}>
+            <StepShape
+              s={s}
+              active={activeStep === s.id}
+              onClick={
+                onStep
+                  ? () => onStep(s, { x: s.cx - s.w / 2, y: s.cy - s.h / 2, w: s.w, h: s.h })
+                  : undefined
+              }
+            />
+          </g>
+        ))}
+
+        {layout.flows.map((f) =>
+          f.labelAt ? (
+            <g key={`l-${f.from}-${f.to}`} className={live ? "ezrp-fade-late" : undefined}>
+              <FlowLabel text={f.label} at={f.labelAt} align={f.labelAlign} />
+            </g>
+          ) : null,
+        )}
+
+        {Array.from({ length: pendingRows }, (_, i) => {
+          const y = L.headH + L.pad + (lastRow + i) * L.rowH;
+          const x = (layout.lanes[(lastRow + i) % Math.max(1, layout.lanes.length)]?.x ?? 0) + 32;
+          return (
+            <rect
+              key={`p${i}`}
+              x={x}
+              y={y}
+              width={L.boxW}
+              height={L.boxH}
+              rx={9}
+              fill="#dfe8f7"
+              opacity={0.7 - i * 0.2}
+            >
+              <animate
+                attributeName="opacity"
+                values="0.35;0.75;0.35"
+                dur="1.6s"
+                repeatCount="indefinite"
+              />
+            </rect>
+          );
+        })}
+      </svg>
+    </div>
   );
 });
 
