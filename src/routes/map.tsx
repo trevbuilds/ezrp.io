@@ -18,7 +18,8 @@ import {
 } from "@/content/context";
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
-import { counts, drawable } from "@/lib/import/process-map";
+import { GOLIVE, ROLES } from "@/lib/import/intake-options";
+import { counts, drawable, type Company } from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -130,19 +131,6 @@ function Privacy() {
 
 // ---------------------------------------------------------------- questions
 
-const ROLES = [
-  "Finance lead",
-  "ERP project manager",
-  "Business analyst",
-  "Process or business owner",
-  "Systems accountant",
-  "Operations lead",
-  "IT or systems",
-  "Consultant",
-  "Something else",
-];
-const GOLIVE = ["Within 6 months", "6 to 12 months", "12 to 24 months", "Not set yet"];
-
 /** Which intake answers came from looking up the organisation, so we can say so. */
 type Auto = Partial<Record<"industry" | "size" | "orgType" | "country" | "states", string>>;
 
@@ -213,6 +201,12 @@ function Questions({ s }: { s: Session }) {
 
   const fromOrg = (k: keyof Auto, value: string) =>
     auto[k] && auto[k] === value ? "from the organisation name" : undefined;
+  // Details the files themselves state, filled in when the outline lands.
+  const company = s.outline?.company;
+  const fromFiles = (k: keyof Company, value: string) =>
+    company && value && company[k] === value
+      ? `from your files${company.evidence ? ` (${company.evidence})` : ""}`
+      : undefined;
 
   const ready = s.outlineStatus === "done" && s.chosen.length > 0;
   const go = () => {
@@ -235,10 +229,10 @@ function Questions({ s }: { s: Session }) {
 
         <div className="space-y-5">
           <Card n={1} time="About 20 seconds" title="Who you are">
-            <Field label="Your role">
+            <Field label="Your role" why={fromFiles("role", intake.role)}>
               <Chips options={ROLES} value={intake.role} onChange={(role) => set({ role })} />
             </Field>
-            <Field label="Organisation">
+            <Field label="Organisation" why={fromFiles("organisation", intake.organisation)}>
               <input
                 value={intake.organisation}
                 onChange={(e) => set({ organisation: e.target.value })}
@@ -251,6 +245,7 @@ function Questions({ s }: { s: Session }) {
               <Field
                 label="Industry"
                 why={
+                  fromFiles("industry", intake.industry) ??
                   fromOrg("industry", intake.industry) ??
                   (guesses.industry && intake.industry === guesses.industry.value
                     ? guesses.industry.why
@@ -268,7 +263,10 @@ function Questions({ s }: { s: Session }) {
                   ))}
                 </select>
               </Field>
-              <Field label="People in the organisation" why={fromOrg("size", intake.size)}>
+              <Field
+                label="People in the organisation"
+                why={fromFiles("size", intake.size) ?? fromOrg("size", intake.size)}
+              >
                 <Chips options={allSizes} value={intake.size} onChange={(size) => set({ size })} />
               </Field>
             </div>
@@ -277,7 +275,10 @@ function Questions({ s }: { s: Session }) {
           <Card n={2} time="About 10 seconds" title="Where you're heading">
             <Field
               label="Have you chosen a system?"
-              why={guesses.vendor ? `${guesses.vendor.why} in your notes` : undefined}
+              why={
+                fromFiles("vendor", intake.vendor) ??
+                (guesses.vendor ? `${guesses.vendor.why} in your notes` : undefined)
+              }
               hint="Naming a system lets us flag its known gotchas for your processes. If you haven't chosen, everything stays vendor-neutral."
             >
               <Chips
@@ -287,7 +288,7 @@ function Questions({ s }: { s: Session }) {
                 suggested={guesses.vendor?.value}
               />
             </Field>
-            <Field label="When do you want to be live?">
+            <Field label="When do you want to be live?" why={fromFiles("golive", intake.golive)}>
               <Chips
                 options={GOLIVE}
                 value={intake.golive}

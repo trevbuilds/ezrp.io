@@ -1,5 +1,5 @@
 import { parsePartialJson } from "./partial-json";
-import type { Outline, PartialMap } from "./process-map";
+import type { Company, Outline, PartialMap } from "./process-map";
 import {
   getSession,
   pickedSheets,
@@ -83,9 +83,17 @@ export function startOutline(): Promise<void> {
   const { s, text, files } = notes();
   if (!text.trim()) return Promise.resolve();
   setSession({ outlineStatus: "reading", outline: null, outlineError: undefined });
+  let filled = false;
   outlinePromise = streamJson({ mode: "outline", files, text, context: s.intake }, (t) => {
     const partial = parsePartialJson<Outline>(t);
     if (partial?.processes) setSession({ outline: partial });
+    // The company block comes first: once its last field has started, the rest
+    // are whole, so the intake can fill in while the processes are still read.
+    const c = partial?.company;
+    if (c && c.evidence !== undefined && !filled) {
+      filled = true;
+      setSession((cur) => ({ intake: fillFromFiles(cur.intake, c) }));
+    }
   })
     .then((t) => {
       const outline = JSON.parse(t) as Outline;
@@ -96,6 +104,7 @@ export function startOutline(): Promise<void> {
         outline,
         outlineStatus: "done",
         chosen: cur.chosen.length ? cur.chosen : all.map((p) => p.id),
+        intake: fillFromFiles(cur.intake, outline.company),
       }));
     })
     .catch((err: unknown) => {
@@ -106,6 +115,21 @@ export function startOutline(): Promise<void> {
       });
     });
   return outlinePromise;
+}
+
+/** Company details the files state, put into any intake answer still empty. */
+function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
+  if (!c) return intake;
+  const take = (now: string, v: string | undefined) => (now.trim() ? now : (v ?? "").trim());
+  return {
+    ...intake,
+    organisation: take(intake.organisation, c.organisation),
+    role: take(intake.role, c.role),
+    industry: take(intake.industry, c.industry),
+    size: take(intake.size, c.size),
+    vendor: take(intake.vendor, c.vendor),
+    golive: take(intake.golive, c.golive),
+  };
 }
 
 export function resetOutline() {
