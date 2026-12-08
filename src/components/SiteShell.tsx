@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { signOut, useAuth } from "@/lib/auth";
+import { useIsReviewer } from "@/lib/library/accepted";
 import { forgetProjectOnSignOut, projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
 import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
@@ -476,6 +477,7 @@ function SaveNote() {
 function LibraryMenu({ dark = false }: { dark?: boolean }) {
   const { open, setOpen, ref, pathname } = useDismissableMenu();
   const here = library.some((item) => pathname.startsWith(item.to));
+  const reviewer = useIsReviewer();
   return (
     <div ref={ref} className="relative">
       <button
@@ -509,6 +511,18 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
               <span className="block text-[12.5px] text-muted-foreground">{item.note}</span>
             </Link>
           ))}
+          {reviewer && (
+            <Link
+              to="/library/review"
+              role="menuitem"
+              className="block rounded-lg px-3 py-2.5 transition hover:bg-muted"
+            >
+              <b className="block text-[14.5px] font-semibold">Review queue</b>
+              <span className="block text-[12.5px] text-muted-foreground">
+                What the Library has learned, waiting for your yes
+              </span>
+            </Link>
+          )}
           <hr className="mx-1 my-1.5 border-border" />
           <a
             href={FEEDBACK_URL}

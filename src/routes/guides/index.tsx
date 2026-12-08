@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { NewInLibrary } from "@/components/FieldLessons";
 import { ChevronRight } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -186,6 +187,8 @@ function GuideLibrary() {
         {activeModule?.definition && (
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeModule.definition}</p>
         )}
+
+        {!activeModule && !q && <NewInLibrary />}
 
         <input
           value={q}

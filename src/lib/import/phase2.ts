@@ -746,7 +746,7 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 
 // ---------------------------------------------------------------- versions
 
-type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits";
+type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons";
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {

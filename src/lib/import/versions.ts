@@ -151,7 +151,7 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
  * version stays on screen with the error beside it.
  */
 export async function generate<T, R = T>(opts: {
-  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits";
+  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
   text: string;
   stream?: string;
   get: () => Kept<T> | undefined;
