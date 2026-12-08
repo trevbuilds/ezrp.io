@@ -12,6 +12,7 @@ import {
   Working,
 } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
+import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { VENDORS } from "@/lib/import/guesses";
@@ -82,7 +83,8 @@ function GotchasPage() {
   }, []);
 
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
-  const gotchas = (data?.gotchas ?? []).filter((g) => g?.id && g.title);
+  const lens = useLens();
+  const gotchas = (data?.gotchas ?? []).filter((g) => g?.id && g.title && lens.inLens(g.map));
   const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
 
   const toggle = (id: string) =>

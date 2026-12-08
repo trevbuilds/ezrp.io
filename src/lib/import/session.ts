@@ -56,6 +56,10 @@ export type Session = {
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
+  /** Value streams in view across the Scope pages; empty means every stream. */
+  lens?: string[];
+  /** Big picture (every stream in view, compact) or close up (one stream in full). */
+  zoom?: "big" | "close";
   plan: Phase<Plan>;
   tracker: Tracker;
   /** Systems, their disposition and the integrations between them. */

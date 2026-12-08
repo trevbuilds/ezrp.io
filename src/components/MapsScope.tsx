@@ -10,6 +10,7 @@ import {
   Working,
 } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
+import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
 import {
   fitLabel,
@@ -55,11 +56,21 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const lens = useLens();
+  const lensKey = lens.picked.join("|");
   const lines = useMemo(
-    () => (scope?.lines ?? []).filter((l) => l?.id && l.text && l.module),
-    [scope],
+    () => (scope?.lines ?? []).filter((l) => l?.id && l.text && l.module && lens.inLens(l.map)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, lensKey, s.runs],
   );
-  const modules = useMemo(() => (scope?.modules ?? []).filter((m) => m?.id && m.name), [scope]);
+  const modules = useMemo(
+    () =>
+      (scope?.modules ?? []).filter(
+        (m) => m?.id && m.name && (lens.all || lines.some((l) => l.module === m.id)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, lines],
+  );
   const [picked, setPicked] = useState<string | null>(null);
   const [hoverMap, setHoverMap] = useState<string | null>(null);
   const module = modules.find((m) => m.id === picked) ?? modules[0];
@@ -176,7 +187,7 @@ export function MapsScope() {
 
       {(modules.length > 0 || working) && (
         <ScopeWeb
-          scope={scope}
+          scope={scope ? { ...scope, modules } : scope}
           lines={lines}
           picked={module?.id ?? null}
           hoverMap={hoverMap}
@@ -319,7 +330,8 @@ function ScopeWeb({
   onHoverMap: (id: string | null) => void;
 }) {
   const s = useSession();
-  const done = s.runs.filter((r) => r.status === "done");
+  const lens = useLens();
+  const done = s.runs.filter((r) => r.status === "done" && lens.inLens(r.id));
   const modules = (scope?.modules ?? []).filter((m) => m?.id && m.name);
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(new Map<string, HTMLElement>());
