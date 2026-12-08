@@ -42,6 +42,10 @@ export const Route = createFileRoute("/deliver")({
         content:
           "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps.",
       },
+      { property: "og:title", content: "Deliver — EZRP" },
+      { property: "og:description", content: "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DeliverPage,

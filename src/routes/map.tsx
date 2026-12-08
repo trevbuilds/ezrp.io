@@ -53,6 +53,8 @@ export const Route = createFileRoute("/map")({
       },
       { property: "og:title", content: "Map your current state — EZRP" },
       { property: "og:type", content: "website" },
+      { property: "og:description", content: "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from." },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: MapPage,

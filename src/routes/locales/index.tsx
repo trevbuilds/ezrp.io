@@ -16,6 +16,7 @@ export const Route = createFileRoute("/locales/")({
       { property: "og:title", content: "Locales — EZRP" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:description", content: "The layer under Local-AU: payroll tax, long service leave, workers compensation, procurement and public finance obligations, state by state." },
     ],
   }),
   component: LocalesIndex,

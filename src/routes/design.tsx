@@ -41,6 +41,10 @@ export const Route = createFileRoute("/design")({
         content:
           "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
       },
+      { property: "og:title", content: "Service blueprints and integrations — EZRP" },
+      { property: "og:description", content: "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DesignPage,

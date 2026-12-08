@@ -31,6 +31,10 @@ export const Route = createFileRoute("/work")({
       },
       // A page of someone's own saved work has nothing for a search engine.
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "My work — EZRP" },
+      { property: "og:description", content: "Your saved projects and scopes. Open one to carry on where you left off." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: WorkPage,

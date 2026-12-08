@@ -71,6 +71,7 @@ export const Route = createFileRoute("/start")({
       { property: "og:title", content: "Start here — EZRP" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:description", content: "Answer four questions about your organisation and get a starting scope: the modules that dominate in your sector, the controls that intensify, and the obligations that apply where you operate." },
     ],
   }),
   component: StartPage,

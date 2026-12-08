@@ -40,6 +40,10 @@ export const Route = createFileRoute("/plan")({
         content:
           "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned.",
       },
+      { property: "og:title", content: "Your plan — EZRP" },
+      { property: "og:description", content: "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: PlanPage,

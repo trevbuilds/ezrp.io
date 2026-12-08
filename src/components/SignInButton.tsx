@@ -57,7 +57,7 @@ function SignInDialog({ open, onOpenChange, source }: { open: boolean; onOpenCha
     finally { setPending(false); }
   };
   return <Dialog open={open} onOpenChange={(next) => { if (!pending) { onOpenChange(next); if (!next) changeMode("signin"); } }}>
-    <DialogContent className="max-w-[26rem]">
+    <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[26rem] overflow-y-auto">
       <DialogHeader>
         <DialogTitle className="font-display text-2xl">{mode === "signup" ? "Create your EZRP account" : mode === "forgot" ? "Reset your password" : "Sign in to EZRP"}</DialogTitle>
         <DialogDescription>{mode === "forgot" ? "Enter your account’s email address." : "Your account"}</DialogDescription>

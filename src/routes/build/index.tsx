@@ -24,6 +24,7 @@ export const Route = createFileRoute("/build/")({
       { property: "og:title", content: "Build — EZRP" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:description", content: "The step after scoping: the documents a programme has to produce, starting with what each one needs as an input." },
     ],
   }),
   component: BuildIndex,

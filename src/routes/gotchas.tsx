@@ -27,6 +27,10 @@ export const Route = createFileRoute("/gotchas")({
         content:
           "Where the way you work today tends to collide with how your chosen ERP works, tied to the step on your map each one affects.",
       },
+      { property: "og:title", content: "Gotchas to check — EZRP" },
+      { property: "og:description", content: "Where the way you work today tends to collide with how your chosen ERP works, tied to the step on your map each one affects." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: GotchasPage,

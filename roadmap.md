@@ -8,6 +8,6 @@
 - [ ] GA: user wants new GA4 property — user creates it in analytics.google.com, then reconnect the Google Analytics connection with the new measurement ID
 - [x] Publish done, verify tag, add site, submit sitemap — new https://ezrp.io/ property verified, sitemap submitted (119 URLs)
 
-- [ ] Add email/password sign-up, sign-in, recovery and Google/Lovable options.
-- [ ] Add private display-name profiles and account editing.
-- [ ] Verify account flows and keep the library public.
+- [x] Add email/password sign-up, sign-in, recovery and Google/Lovable options.
+- [x] Add private display-name profiles and account editing.
+- [x] Verify profile saving after reload, sign-out, invalid sign-in, mobile forms and profile privacy; keep the library public. Email delivery and external provider redirects require a real inbox/provider account.
