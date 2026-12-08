@@ -934,8 +934,8 @@ function Results({ s }: { s: Session }) {
 
       <div className="mt-4 grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
-        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-92px)] xl:self-start">
-          <div className="shrink-0 space-y-1.5">
+        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-96px)] xl:self-start">
+          <div className="min-h-[7rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {s.runs.map((r) => (
               <RunCard
                 key={r.id}
@@ -946,8 +946,10 @@ function Results({ s }: { s: Session }) {
             ))}
           </div>
           {(running || feed.length > 0) && (
-            <div className="shrink-0 rounded-xl border border-border bg-surface p-3">
-              <p className="flex items-center gap-2 text-sm font-medium">
+            <div
+              className={`flex flex-col rounded-xl border border-border bg-surface p-3 ${running ? "min-h-48 flex-1" : "shrink-0"}`}
+            >
+              <p className="flex shrink-0 items-center gap-2 text-sm font-medium">
                 {running ? (
                   <>
                     <Loader2 className="size-4 animate-spin text-primary" /> {QUIRKS[quirk]}
@@ -957,7 +959,7 @@ function Results({ s }: { s: Session }) {
                 )}
               </p>
               <ul
-                className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "max-h-72" : "max-h-24"}`}
+                className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "min-h-0 flex-1" : "max-h-24"}`}
               >
                 {feed.slice(0, 40).map((f) => (
                   <li key={`${f.at}-${f.text}`} className="flex gap-2">
@@ -1019,7 +1021,6 @@ function Results({ s }: { s: Session }) {
                 </div>
               ) : (
                 <>
-                  {shown.status === "done" && <MapSummary run={shown} />}
                   <CurrentStateMap
                     map={shown.map}
                     organisation={s.intake.organisation}
@@ -1159,7 +1160,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="flex min-h-[22rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3">
+    <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3">
       <p className="shrink-0 text-sm font-medium">Did we miss anything?</p>
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
         <ul className="space-y-2 text-sm">

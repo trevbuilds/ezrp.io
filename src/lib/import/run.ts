@@ -37,7 +37,12 @@ export async function streamJson(
   });
   if (!res.ok || !res.body) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? `Mapping failed (error ${res.status}).`);
+    throw new Error(
+      body?.message ??
+        (res.status >= 500
+          ? `The site couldn't finish that request (error ${res.status}). Try again in a moment.`
+          : `That request failed (error ${res.status}).`),
+    );
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

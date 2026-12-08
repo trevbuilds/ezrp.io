@@ -45,14 +45,14 @@ export type PlacedFlow = {
 };
 export type Layout = {
   width: number;
+  /** Lane width: at least L.laneW, wider when the map is given room to fill. */
+  laneW: number;
   height: number;
   lanes: (Lane & { x: number })[];
   steps: PlacedStep[];
   flows: PlacedFlow[];
 };
 
-const laneX = (c: number) => c * (L.laneW + L.laneGap);
-const colX = (c: number) => laneX(c) + L.laneW / 2;
 const rowY = (r: number) => L.headH + L.pad + L.boxH / 2 + r * L.rowH;
 
 /** Flow order: steps sorted so every step comes after the steps that feed it (loops ignored). */
@@ -96,7 +96,17 @@ export function flowOrder(steps: Step[], flows: Flow[]): { order: Step[]; back: 
   return { order: order.map((id) => byId.get(id)!), back };
 }
 
-export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[]): Layout {
+/** Widest a lane grows when filling the page, so steps don't float in space. */
+const MAX_LANE_W = 360;
+
+export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0): Layout {
+  const n = Math.max(1, lanes.length);
+  const laneW = Math.max(
+    L.laneW,
+    Math.min(MAX_LANE_W, Math.floor((fill + L.laneGap) / n - L.laneGap)),
+  );
+  const laneX = (c: number) => c * (laneW + L.laneGap);
+  const colX = (c: number) => laneX(c) + laneW / 2;
   const col = new Map(lanes.map((l, i) => [l.id, i]));
   const { order } = flowOrder(steps, flows);
   const nums = numberSteps(order);
@@ -131,7 +141,7 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[]): Layout {
     const n = channelUse.get(key) ?? 0;
     channelUse.set(key, n + 1);
     const off = Math.min(n, 3) * 6;
-    return side === "left" ? laneX(c) + L.gutter + off : laneX(c) + L.laneW - L.gutter - off;
+    return side === "left" ? laneX(c) + L.gutter + off : laneX(c) + laneW - L.gutter - off;
   };
   const sideX = (p: PlacedStep, dir: 1 | -1) => p.cx + (dir * p.w) / 2;
   const top = (p: PlacedStep) => p.cy - p.h / 2;
@@ -243,10 +253,11 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[]): Layout {
     };
   });
 
-  const width = Math.max(1, lanes.length) * (L.laneW + L.laneGap) - L.laneGap;
+  const width = n * (laneW + L.laneGap) - L.laneGap;
   const height = rowY(Math.max(0, placed.length - 1)) + L.boxH / 2 + L.pad + 10;
   return {
     width,
+    laneW,
     height,
     lanes: lanes.map((l, i) => ({ ...l, x: laneX(i) })),
     steps: placed,

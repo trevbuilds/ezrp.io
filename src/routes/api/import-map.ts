@@ -204,190 +204,194 @@ export const Route = createFileRoute("/api/import-map")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env["ANTHROPIC_API_KEY"];
-        if (!key) {
+        try {
+          return await handle(request);
+        } catch (err) {
+          // Say what went wrong rather than a bare 500, so it can be fixed.
+          console.error("import-map crashed", err);
+          const detail = err instanceof Error ? err.message : String(err);
           return Response.json(
-            {
-              message:
-                "Mapping isn't switched on yet: the AI key is missing from the site's settings.",
-            },
-            { status: 503 },
+            { message: `Something broke on our side: ${detail.slice(0, 200)}` },
+            { status: 500 },
           );
         }
-        const parsed = Body.safeParse(await request.json().catch(() => null));
-        if (!parsed.success) {
-          return Response.json(
-            { message: "That request didn't include any notes." },
-            { status: 400 },
-          );
-        }
-        const { mode, files, text, context, process: proc } = parsed.data;
-        if (mode === "org") return lookupOrg(key, context?.organisation ?? "", files);
-        if (!text.trim()) {
-          return Response.json(
-            { message: "That request didn't include any notes." },
-            { status: 400 },
-          );
-        }
-        if (mode === "map" && !proc) {
-          return Response.json({ message: "Pick a process to map." }, { status: 400 });
-        }
-
-        const about = describeContext(context, files);
-        // The notes block is identical across the outline call and every map
-        // call, so it is cached once and reused.
-        const content = [
-          {
-            type: "text",
-            text: `${about ? `${about}\n\n` : ""}<notes>\n${text}\n</notes>`,
-            cache_control: { type: "ephemeral" },
-          },
-          { type: "text", text: mode === "outline" ? OUTLINE_TASK : MAP_TASK(proc!) },
-        ];
-        const phase = mode === "scope" || mode === "gotchas" || mode === "plan";
-        const phaseContent = [
-          {
-            type: "text",
-            text: `${about ? `${about}\n\n` : ""}<maps>\n${text}\n</maps>`,
-          },
-          {
-            type: "text",
-            text:
-              mode === "scope"
-                ? SCOPE_TASK
-                : mode === "gotchas"
-                  ? GOTCHAS_TASK(context?.vendor ?? "")
-                  : PLAN_TASK(context?.golive ?? ""),
-          },
-        ];
-        const schema =
-          mode === "outline"
-            ? outlineJsonSchema
-            : mode === "scope"
-              ? scopeJsonSchema
-              : mode === "gotchas"
-                ? gotchasJsonSchema
-                : mode === "plan"
-                  ? planJsonSchema
-                  : mapJsonSchema;
-
-        const upstream = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model: MODEL,
-            max_tokens: mode === "outline" ? 4000 : 24000,
-            stream: true,
-            system: phase ? PHASE_SYSTEM : SYSTEM,
-            messages: [{ role: "user", content: phase ? phaseContent : content }],
-            output_config: {
-              effort: mode === "outline" ? "low" : "medium",
-              format: { type: "json_schema", schema },
-            },
-          }),
-        });
-
-        if (!upstream.ok || !upstream.body) {
-          const detail = await upstream.text().catch(() => "");
-          console.error("import-map upstream error", upstream.status, detail.slice(0, 500));
-          const message =
-            upstream.status === 401
-              ? "The AI key was rejected. Check the site's settings."
-              : upstream.status === 429 || upstream.status === 529
-                ? "Our AI is busy right now. Try again in a minute."
-                : `We couldn't read this one (error ${upstream.status}).`;
-          return Response.json({ message }, { status: 502 });
-        }
-
-        const encoder = new TextEncoder();
-        const body = new ReadableStream<Uint8Array>({
-          async start(controller) {
-            const send = (line: Line) =>
-              controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
-            let pending = "";
-            let lastFlush = 0;
-            let lastBeat = 0;
-            let stopReason: string | null = null;
-            let usage: unknown = null;
-            const flush = (force = false) => {
-              if (pending && (force || Date.now() - lastFlush > 120)) {
-                send({ type: "delta", text: pending });
-                pending = "";
-                lastFlush = Date.now();
-              }
-            };
-            try {
-              const reader = upstream.body!.pipeThrough(new TextDecoderStream()).getReader();
-              let buffer = "";
-              for (;;) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                buffer += value;
-                let cut: number;
-                while ((cut = buffer.indexOf("\n\n")) >= 0) {
-                  const event = buffer.slice(0, cut);
-                  buffer = buffer.slice(cut + 2);
-                  const data = event
-                    .split("\n")
-                    .filter((l) => l.startsWith("data:"))
-                    .map((l) => l.slice(5).trim())
-                    .join("");
-                  if (!data) continue;
-                  const e = JSON.parse(data) as {
-                    type: string;
-                    delta?: { type?: string; text?: string; stop_reason?: string };
-                    usage?: unknown;
-                    error?: { message?: string };
-                  };
-                  if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
-                    pending += e.delta.text ?? "";
-                  } else if (e.type === "message_delta") {
-                    stopReason = e.delta?.stop_reason ?? stopReason;
-                    usage = e.usage ?? usage;
-                  } else if (e.type === "error") {
-                    throw new Error(e.error?.message ?? "The AI stopped with an error.");
-                  } else if (Date.now() - lastBeat > 1500) {
-                    lastBeat = Date.now();
-                    send({ type: "thinking" });
-                  }
-                  flush();
-                }
-              }
-              flush(true);
-              if (stopReason === "refusal") throw new Error("We couldn't map this file.");
-              if (stopReason === "max_tokens") {
-                throw new Error(
-                  "This map came out too large. Try fewer files or a narrower process.",
-                );
-              }
-              send({ type: "done", stopReason, usage });
-            } catch (err) {
-              console.error("import-map failed", err);
-              flush(true);
-              send({
-                type: "error",
-                message: err instanceof Error ? err.message : "Something went wrong.",
-              });
-            } finally {
-              controller.close();
-            }
-          },
-        });
-
-        return new Response(body, {
-          headers: {
-            "content-type": "application/x-ndjson; charset=utf-8",
-            "cache-control": "no-store",
-          },
-        });
       },
     },
   },
 });
+
+async function handle(request: Request): Promise<Response> {
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key) {
+    return Response.json(
+      {
+        message: "Mapping isn't switched on yet: the AI key is missing from the site's settings.",
+      },
+      { status: 503 },
+    );
+  }
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+  }
+  const { mode, files, text, context, process: proc } = parsed.data;
+  if (mode === "org") return lookupOrg(key, context?.organisation ?? "", files);
+  if (!text.trim()) {
+    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+  }
+  if (mode === "map" && !proc) {
+    return Response.json({ message: "Pick a process to map." }, { status: 400 });
+  }
+
+  const about = describeContext(context, files);
+  // The notes block is identical across the outline call and every map
+  // call, so it is cached once and reused.
+  const content = [
+    {
+      type: "text",
+      text: `${about ? `${about}\n\n` : ""}<notes>\n${text}\n</notes>`,
+      cache_control: { type: "ephemeral" },
+    },
+    { type: "text", text: mode === "outline" ? OUTLINE_TASK : MAP_TASK(proc!) },
+  ];
+  const phase = mode === "scope" || mode === "gotchas" || mode === "plan";
+  const phaseContent = [
+    {
+      type: "text",
+      text: `${about ? `${about}\n\n` : ""}<maps>\n${text}\n</maps>`,
+    },
+    {
+      type: "text",
+      text:
+        mode === "scope"
+          ? SCOPE_TASK
+          : mode === "gotchas"
+            ? GOTCHAS_TASK(context?.vendor ?? "")
+            : PLAN_TASK(context?.golive ?? ""),
+    },
+  ];
+  const schema =
+    mode === "outline"
+      ? outlineJsonSchema
+      : mode === "scope"
+        ? scopeJsonSchema
+        : mode === "gotchas"
+          ? gotchasJsonSchema
+          : mode === "plan"
+            ? planJsonSchema
+            : mapJsonSchema;
+
+  const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: mode === "outline" ? 4000 : 24000,
+      stream: true,
+      system: phase ? PHASE_SYSTEM : SYSTEM,
+      messages: [{ role: "user", content: phase ? phaseContent : content }],
+      output_config: {
+        effort: mode === "outline" ? "low" : "medium",
+        format: { type: "json_schema", schema },
+      },
+    }),
+  });
+
+  if (!upstream.ok || !upstream.body) {
+    const detail = await upstream.text().catch(() => "");
+    console.error("import-map upstream error", upstream.status, detail.slice(0, 500));
+    const message =
+      upstream.status === 401
+        ? "The AI key was rejected. Check the site's settings."
+        : upstream.status === 429 || upstream.status === 529
+          ? "Our AI is busy right now. Try again in a minute."
+          : `We couldn't read this one (error ${upstream.status}).`;
+    return Response.json({ message }, { status: 502 });
+  }
+
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: Line) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      let pending = "";
+      let lastFlush = 0;
+      let lastBeat = 0;
+      let stopReason: string | null = null;
+      let usage: unknown = null;
+      const flush = (force = false) => {
+        if (pending && (force || Date.now() - lastFlush > 120)) {
+          send({ type: "delta", text: pending });
+          pending = "";
+          lastFlush = Date.now();
+        }
+      };
+      try {
+        const reader = upstream.body!.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          let cut: number;
+          while ((cut = buffer.indexOf("\n\n")) >= 0) {
+            const event = buffer.slice(0, cut);
+            buffer = buffer.slice(cut + 2);
+            const data = event
+              .split("\n")
+              .filter((l) => l.startsWith("data:"))
+              .map((l) => l.slice(5).trim())
+              .join("");
+            if (!data) continue;
+            const e = JSON.parse(data) as {
+              type: string;
+              delta?: { type?: string; text?: string; stop_reason?: string };
+              usage?: unknown;
+              error?: { message?: string };
+            };
+            if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
+              pending += e.delta.text ?? "";
+            } else if (e.type === "message_delta") {
+              stopReason = e.delta?.stop_reason ?? stopReason;
+              usage = e.usage ?? usage;
+            } else if (e.type === "error") {
+              throw new Error(e.error?.message ?? "The AI stopped with an error.");
+            } else if (Date.now() - lastBeat > 1500) {
+              lastBeat = Date.now();
+              send({ type: "thinking" });
+            }
+            flush();
+          }
+        }
+        flush(true);
+        if (stopReason === "refusal") throw new Error("We couldn't map this file.");
+        if (stopReason === "max_tokens") {
+          throw new Error("This map came out too large. Try fewer files or a narrower process.");
+        }
+        send({ type: "done", stopReason, usage });
+      } catch (err) {
+        console.error("import-map failed", err);
+        flush(true);
+        send({
+          type: "error",
+          message: err instanceof Error ? err.message : "Something went wrong.",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(body, {
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
 
 /** A quick, non-streamed guess at the rest of the intake from the organisation's name. */
 async function lookupOrg(key: string, org: string, files: string[]): Promise<Response> {
