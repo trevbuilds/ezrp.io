@@ -1,0 +1,333 @@
+/**
+ * Saved projects: a signed-in user's Map → Scope → Plan → Deliver work, kept
+ * in their account so it outlives the tab and follows them to other devices.
+ *
+ * Signed out, nothing changes: the work lives in this tab's sessionStorage and
+ * is gone when the tab closes. Signed in, every change is also written to one
+ * row of `saved_projects`, debounced. The raw files a person dropped in are
+ * never saved, only what was made from them.
+ *
+ * The browser talks to the table directly; row level security limits every
+ * operation to the owner's rows (see supabase/migrations).
+ */
+
+import type { QueryClient } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useSyncExternalStore } from "react";
+
+import { supabase } from "@/integrations/supabase/client";
+import {
+  getSession,
+  resetSession,
+  setSession,
+  subscribeSession,
+  type Session,
+} from "@/lib/import/session";
+
+export type SavedProject = {
+  id: string;
+  name: string | null;
+  data: Partial<Session>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const projectsKey = (userId: string) => ["saved-projects", userId] as const;
+
+// Untyped until Lovable regenerates the Database type from the schema.
+const table = () => (supabase as unknown as SupabaseClient).from("saved_projects");
+
+const COLUMNS = "id,name,data,created_at,updated_at";
+const LIST_COLUMNS = "id,name,created_at,updated_at";
+
+function toProject(row: unknown): SavedProject {
+  const value = row as Record<string, unknown> | null;
+  if (!value || typeof value["id"] !== "string") throw new Error("Unexpected saved project row");
+  const data =
+    value["data"] && typeof value["data"] === "object" ? (value["data"] as Partial<Session>) : {};
+  return {
+    id: value["id"],
+    name: typeof value["name"] === "string" ? value["name"] : null,
+    data,
+    createdAt: String(value["created_at"]),
+    updatedAt: String(value["updated_at"]),
+  };
+}
+
+/** The list for "My work": each project's title and dates, not the whole thing. */
+export async function listProjects(): Promise<SavedProject[]> {
+  const { data, error } = await table()
+    .select(LIST_COLUMNS)
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []).map(toProject);
+}
+
+async function fetchProject(id: string): Promise<SavedProject> {
+  const { data, error } = await table().select(COLUMNS).eq("id", id).single();
+  if (error) throw error;
+  return toProject(data);
+}
+
+async function latestProject(): Promise<SavedProject | null> {
+  const { data, error } = await table()
+    .select(COLUMNS)
+    .order("updated_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  return data && data[0] ? toProject(data[0]) : null;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const { error } = await table().delete().eq("id", id);
+  if (error) throw error;
+  if (link?.id === id) setLink(null);
+}
+
+// ---------------------------------------------------------------- titles
+
+/**
+ * What to call a project: the organisation and what was mapped. Worked out on
+ * every save and stored as the row's name, so the list needn't fetch the maps.
+ */
+export function projectTitle(data: Partial<Session>): string {
+  const org = data.intake?.organisation?.trim();
+  const maps = (data.runs ?? []).filter((r) => r.status === "done").map((r) => r.name);
+  const what =
+    maps.length === 0
+      ? "Untitled project"
+      : maps.length <= 2
+        ? maps.join(" and ")
+        : `${maps.slice(0, 2).join(", ")} and ${maps.length - 2} more`;
+  const title = org ? `${org}: ${what}` : what;
+  return title.length > 160 ? `${title.slice(0, 157)}…` : title;
+}
+
+// ---------------------------------------------------------------- what gets saved
+
+const hasWork = (s: Session) => s.outline !== null || s.runs.some((r) => r.status === "done");
+
+/** Something is still streaming in: wait for it to land rather than save half of it. */
+const busy = (s: Session) =>
+  s.outlineStatus === "reading" ||
+  s.runs.some((r) => r.status === "queued" || r.status === "drawing") ||
+  s.scope.status === "working" ||
+  s.gotchas.status === "working" ||
+  s.plan.status === "working";
+
+/** The session minus the person's own files, which never leave the browser. */
+function snapshot(s: Session): Partial<Session> {
+  const { workbooks: _files, excluded: _excluded, ...rest } = s;
+  return rest;
+}
+
+// ---------------------------------------------------------------- which row this tab writes to
+
+type Link = { user: string; id: string };
+const LINK_KEY = "ezrp-project-link-v1";
+const RESTORED_KEY = "ezrp-project-restored-v1";
+
+function readLink(): Link | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(LINK_KEY);
+    return raw ? (JSON.parse(raw) as Link) : null;
+  } catch {
+    return null;
+  }
+}
+
+let link: Link | null = readLink();
+
+function setLink(next: Link | null) {
+  link = next;
+  try {
+    if (next) sessionStorage.setItem(LINK_KEY, JSON.stringify(next));
+    else sessionStorage.removeItem(LINK_KEY);
+  } catch {
+    /* storage full or blocked: the link just won't survive a reload */
+  }
+  notify();
+}
+
+export const currentProjectId = () => link?.id ?? null;
+
+// ---------------------------------------------------------------- save status
+
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+let status: SaveStatus = "idle";
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+function setStatus(next: SaveStatus) {
+  if (status === next) return;
+  status = next;
+  notify();
+}
+
+export function useProjectSaveStatus(): SaveStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => status,
+    () => "idle",
+  );
+}
+
+// ---------------------------------------------------------------- the engine
+
+let userId: string | null = null;
+let queryClient: QueryClient | null = null;
+let lastSaved: string | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let unsubscribe: (() => void) | null = null;
+let saving: Promise<void> | null = null;
+
+export function attachProjectQueryClient(client: QueryClient) {
+  queryClient = client;
+}
+
+function schedule(delay = 1500) {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void save(), delay);
+}
+
+async function save(): Promise<void> {
+  timer = null;
+  if (!userId) return;
+  if (saving) {
+    await saving;
+    return save();
+  }
+  const s = getSession();
+  if (!hasWork(s)) {
+    // Started again: the next piece of work is a new project, not this one.
+    if (link) setLink(null);
+    lastSaved = null;
+    return;
+  }
+  if (busy(s)) return; // the change that ends the stream schedules the save
+  const data = snapshot(s);
+  const body = JSON.stringify(data);
+  if (link?.user === userId && body === lastSaved) return;
+  if (!link || link.user !== userId) setLink({ user: userId, id: crypto.randomUUID() });
+  const id = link!.id;
+  const owner = userId;
+  setStatus("saving");
+  saving = (async () => {
+    try {
+      const { error } = await table().upsert(
+        { id, name: projectTitle(data), data },
+        { onConflict: "id" },
+      );
+      if (error) throw error;
+      lastSaved = body;
+      setStatus("saved");
+      void queryClient?.invalidateQueries({ queryKey: projectsKey(owner) });
+    } catch (error) {
+      console.error(error);
+      setStatus("error");
+      schedule(15_000);
+    } finally {
+      saving = null;
+    }
+  })();
+  await saving;
+}
+
+/** Push any pending change now, e.g. when the tab is being hidden. */
+export function flushProject() {
+  if (timer) {
+    clearTimeout(timer);
+    void save();
+  }
+}
+
+/** Put a saved project into this tab and carry on saving to it. */
+export async function openProject(id: string): Promise<void> {
+  const project = await fetchProject(id);
+  load(project);
+}
+
+function load(project: SavedProject) {
+  if (!userId) return;
+  const data = { ...project.data, workbooks: [], excluded: [] } as Partial<Session>;
+  setLink({ user: userId, id: project.id });
+  resetSession();
+  setSession(data);
+  lastSaved = JSON.stringify(snapshot(getSession()));
+  setStatus("saved");
+}
+
+/** Leave the current project: the tab empties and the next work is a new project. */
+export function startNewProject() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  setLink(null);
+  lastSaved = null;
+  resetSession();
+  setStatus("idle");
+}
+
+/**
+ * Called when who is signed in changes. On sign-in, work done while signed
+ * out is saved into the account; an empty tab picks up the latest project
+ * instead, once per tab, so a reload after "Start again" doesn't undo it.
+ */
+export async function setProjectUser(next: string | null) {
+  if (next === userId) return;
+  userId = next;
+  if (!next) {
+    unsubscribe?.();
+    unsubscribe = null;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    lastSaved = null;
+    setStatus("idle");
+    return;
+  }
+  if (link && link.user !== next) setLink(null);
+  unsubscribe ??= subscribeSession(() => schedule());
+
+  const s = getSession();
+  let restored = false;
+  try {
+    restored = sessionStorage.getItem(RESTORED_KEY) === next;
+    sessionStorage.setItem(RESTORED_KEY, next);
+  } catch {
+    /* ignore */
+  }
+  if (hasWork(s)) {
+    schedule(300);
+    return;
+  }
+  if (restored) return;
+  try {
+    const project = link ? await fetchProject(link.id) : await latestProject();
+    // Only if the tab is still empty and the same person is still signed in.
+    if (project && userId === next && !hasWork(getSession())) load(project);
+  } catch (error) {
+    // Most likely the table isn't there yet. Mapping must keep working.
+    console.error(error);
+  }
+}
+
+/**
+ * Signing out: once the work is safe in the account, this tab lets it go, so
+ * the next person on this browser doesn't inherit it. If the last save failed,
+ * the work stays in the tab rather than being lost.
+ */
+export function forgetProjectOnSignOut() {
+  const s = getSession();
+  const safe = !hasWork(s) || (status === "saved" && timer === null && !busy(s));
+  setLink(null);
+  lastSaved = null;
+  try {
+    sessionStorage.removeItem(RESTORED_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (safe) resetSession();
+}

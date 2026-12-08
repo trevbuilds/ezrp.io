@@ -155,7 +155,8 @@ export function DropZone({
           <Lock className="size-[15px] shrink-0 text-[#7fd4a0]" />
           <span>
             Your files are read in your browser and only their text is sent to our AI model. PDFs
-            and pictures are sent to be read. Nothing is stored once you close the tab.
+            and pictures are sent to be read. Nothing is stored once you close the tab, unless you
+            sign in to save your work.
           </span>
         </p>
       </div>

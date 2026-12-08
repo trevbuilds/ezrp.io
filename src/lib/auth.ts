@@ -190,6 +190,37 @@ export async function signInWithGoogle(source: string): Promise<void> {
   if (error) setNotice(explain(error.message), source);
 }
 
+/**
+ * Email sign-in: send a one-time link to the address. Opening it signs the
+ * visitor in and brings them back to this page. There is no password to set or
+ * forget, and the same call creates the account the first time.
+ *
+ * Returns an error message for the form to show, or null once the link is sent.
+ */
+export async function signInWithEmail(email: string): Promise<string | null> {
+  setNotice(null);
+  const address = email.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return "Enter a valid email address.";
+  const { origin, pathname, search } = window.location;
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: address,
+      options: { emailRedirectTo: `${origin}${pathname}${search}`, shouldCreateUser: true },
+    });
+    if (!error) return null;
+    if (/rate limit|too many/i.test(error.message)) {
+      return "Too many sign-in emails just now. Wait a minute and try again.";
+    }
+    if (/not enabled|disabled|not allowed/i.test(error.message)) {
+      return "Email sign-in isn't switched on for this site yet.";
+    }
+    return `Couldn't send the link: ${error.message}`;
+  } catch (error) {
+    console.error(error);
+    return "Couldn't send the link. Try again.";
+  }
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) console.error(error);

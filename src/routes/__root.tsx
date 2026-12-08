@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { initAnalytics, trackPageView } from "../lib/analytics";
+import { ProjectAutosave } from "../components/ProjectAutosave";
 import { ScopeAutosave } from "../components/ScopeAutosave";
 
 function NotFoundComponent() {
@@ -155,6 +156,7 @@ function RootComponent() {
       <Outlet />
       {/* Once, here, so autosave outlives any one page. Renders nothing. */}
       <ScopeAutosave />
+      <ProjectAutosave />
     </QueryClientProvider>
   );
 }

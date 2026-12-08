@@ -9,6 +9,16 @@ import { serialisePicks } from "@/content/scope";
 import { useRemoveCachedScope, useScopes } from "@/hooks/use-saved-scopes";
 import { forgetScope, setScopeLink, setStoredPicks, useScopeLink } from "@/hooks/use-scope";
 import { useAuth } from "@/lib/auth";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  currentProjectId,
+  deleteProject,
+  listProjects,
+  openProject,
+  projectsKey,
+  startNewProject,
+  type SavedProject,
+} from "@/lib/saved-projects";
 import { deleteScope, type SavedScope } from "@/lib/saved-scopes";
 
 export const Route = createFileRoute("/work")({
@@ -17,7 +27,7 @@ export const Route = createFileRoute("/work")({
       { title: "My work — EZRP" },
       {
         name: "description",
-        content: "The scopes you have saved. Open one to carry on where you left off.",
+        content: "Your saved projects and scopes. Open one to carry on where you left off.",
       },
       // A page of someone's own saved work has nothing for a search engine.
       { name: "robots", content: "noindex" },
@@ -37,7 +47,12 @@ function WorkPage() {
     <SiteShell>
       <section className="mx-auto max-w-4xl px-5 pt-12 pb-6">
         <p className="label-xs">My work</p>
-        {auth.status === "signed-in" && <SavedScopes userId={auth.userId} />}
+        {auth.status === "signed-in" && (
+          <>
+            <SavedProjects userId={auth.userId} />
+            <SavedScopes userId={auth.userId} />
+          </>
+        )}
         {auth.status === "signed-out" && <SignedOut />}
         {auth.status === "loading" && (
           <p className="mt-4 text-sm text-muted-foreground">Loading&hellip;</p>
@@ -50,15 +65,15 @@ function WorkPage() {
 function SignedOut() {
   return (
     <>
-      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Keep your scopes</h1>
+      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Keep your work</h1>
       <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-        Sign in and every scope you build is saved as you go, so you can pick it up on any device.
-        Nothing changes if you don&rsquo;t: the scope tool works the same signed out, and a scope is
-        still a link you can send.
+        Sign in and your maps, scope, plan and delivery tracker are saved as you go, so you can pick
+        them up on any device. Nothing changes if you don&rsquo;t: mapping works the same signed
+        out, and your work stays in this tab until you close it.
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <SignInButton className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60">
-          Sign in with Google
+          Sign in
         </SignInButton>
         <Link
           to="/guides"
@@ -84,7 +99,7 @@ function SavedScopes({ userId }: { userId: string }) {
 
   return (
     <>
-      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Your saved scopes</h1>
+      <h2 className="mt-14 text-2xl font-bold md:text-3xl">Library scopes</h2>
       <p className="mt-4 max-w-2xl text-base text-muted-foreground">
         Saved automatically as you build. Open one to carry on, or start a new scope.
       </p>
@@ -259,6 +274,186 @@ function ScopeRow({ scope, userId }: { scope: SavedScope; userId: string }) {
       {failed && (
         <p role="alert" className="mt-2 text-xs text-destructive">
           Couldn&rsquo;t delete this scope. Try again.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function SavedProjects({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const {
+    data: projects,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: projectsKey(userId),
+    queryFn: listProjects,
+    staleTime: 15_000,
+  });
+
+  const startNew = () => {
+    startNewProject();
+    void navigate({ to: "/map" });
+  };
+
+  return (
+    <>
+      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Your projects</h1>
+      <p className="mt-4 max-w-2xl text-base text-muted-foreground">
+        Maps, scope, plan and delivery tracker, saved as you go. Open one to carry on.
+      </p>
+      <div className="mt-5">
+        <button
+          type="button"
+          onClick={startNew}
+          className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
+        >
+          Start a new project
+        </button>
+      </div>
+
+      {isPending && (
+        <p className="mt-8 text-sm text-muted-foreground">Loading your projects&hellip;</p>
+      )}
+      {isError && (
+        <p role="alert" className="mt-8 text-sm text-muted-foreground">
+          <span className="text-destructive">Couldn&rsquo;t load your projects.</span>{" "}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="text-primary underline transition hover:brightness-110"
+          >
+            Try again
+          </button>
+        </p>
+      )}
+      {projects && projects.length === 0 && (
+        <section className="panel mt-8 rounded-lg p-5">
+          <p className="label-xs">Nothing saved yet</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Map a process and it appears here, saved as you go.
+          </p>
+          <Link
+            to="/map"
+            className="mt-3 inline-block text-sm text-primary transition hover:brightness-110"
+          >
+            Start mapping →
+          </Link>
+        </section>
+      )}
+      {projects && projects.length > 0 && (
+        <ul className="mt-8 space-y-3">
+          {projects.map((project) => (
+            <ProjectRow key={project.id} project={project} userId={userId} />
+          ))}
+        </ul>
+      )}
+      <p className="mt-6 max-w-2xl text-xs text-muted-foreground">
+        A project keeps what was made from your files: the maps, scope, plan and tracker. The files
+        themselves are read in your browser and never saved.
+      </p>
+    </>
+  );
+}
+
+function ProjectRow({ project, userId }: { project: SavedProject; userId: string }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const current = currentProjectId() === project.id;
+
+  const open = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await openProject(project.id);
+      void navigate({ to: "/map" });
+    } catch (error) {
+      console.error(error);
+      setFailed("Couldn\u2019t open this project. Try again.");
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await deleteProject(project.id);
+      queryClient.setQueryData<SavedProject[]>(projectsKey(userId), (old) =>
+        old?.filter((item) => item.id !== project.id),
+      );
+    } catch (error) {
+      console.error(error);
+      setFailed("Couldn\u2019t delete this project. Try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className={`panel rounded-lg p-4 ${current ? "border-l-2 border-primary" : ""}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-lg">
+            <span className="font-semibold">{project.name ?? "Untitled project"}</span>
+            {current && (
+              <span className="rounded border border-primary/45 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase text-primary">
+                Working on this
+              </span>
+            )}
+          </div>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            edited {formatDate(project.updatedAt)}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {confirming ? (
+            <>
+              <span className="text-xs text-muted-foreground">Delete this project?</span>
+              <button
+                type="button"
+                onClick={() => void remove()}
+                disabled={busy}
+                className="rounded bg-destructive px-3 py-1.5 font-display text-xs font-semibold text-destructive-foreground transition hover:brightness-110 disabled:opacity-60"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="text-xs text-muted-foreground underline transition hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void open()}
+                disabled={busy}
+                className="rounded bg-primary px-3 py-1.5 font-display text-xs font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
+              >
+                {busy ? "Opening\u2026" : "Open"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:border-destructive hover:text-destructive"
+              >
+                Delete
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-2 text-xs text-destructive">
+          {failed}
         </p>
       )}
     </li>

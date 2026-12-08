@@ -29,7 +29,7 @@ export function ScopeSaveStatus() {
           className="text-primary underline transition hover:brightness-110 disabled:opacity-60"
           noticeClassName="basis-full text-destructive"
         >
-          Sign in with Google to keep it in your account
+          Sign in to keep it in your account
         </SignInButton>
       </div>
     );

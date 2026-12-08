@@ -120,7 +120,8 @@ function Privacy() {
   return (
     <p className="mt-4 text-xs text-muted-foreground">
       Your files are read in your browser. Only their text is sent to our AI model to draw the maps,
-      and nothing is stored once you close this tab.
+      and nothing is stored once you close this tab. Signed in, your maps, scope and plan are saved
+      to your account; your original files never are.
     </p>
   );
 }
