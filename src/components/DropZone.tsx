@@ -4,13 +4,15 @@ import { useRef, useState } from "react";
 
 import { resetOutline, startOutline } from "@/lib/import/run";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
-import { ACCEPTED, readWorkbook, type Workbook } from "@/lib/import/workbook";
+import { ACCEPTED, ACCEPTED_LABELS, readWorkbook, type Workbook } from "@/lib/import/workbook";
 
 export const SAMPLE_URL = "/samples/sample-stakeholder-notes.csv";
 
 /**
- * Drop workshop notes here. Files are read in the browser; only their text
- * goes on to be mapped. Reading starts the outline call straight away, so the
+ * Drop anything about how the work is done today: notes, transcripts,
+ * procedures, decks, existing process maps, photos. Most files are read in the
+ * browser and only their text goes on to be mapped; PDFs and pictures are
+ * sent to our AI model to be read, and not kept. Reading starts the outline call straight away, so the
  * processes are usually ready by the time the questions are answered.
  */
 export function DropZone({
@@ -27,6 +29,7 @@ export function DropZone({
   const navigate = useNavigate();
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
 
   async function load(files: File[]) {
@@ -36,7 +39,8 @@ export function DropZone({
     const problems: string[] = [];
     for (const f of files) {
       try {
-        const wb = await readWorkbook(f);
+        setStatus(`Opening ${f.name}…`);
+        const wb = await readWorkbook(f, setStatus);
         if (!wb.sheets.some((s) => s.rows.length)) problems.push(`${f.name} looks empty.`);
         else read.push(wb);
       } catch (err) {
@@ -45,6 +49,7 @@ export function DropZone({
     }
     setErrors(problems);
     setBusy(false);
+    setStatus("");
     if (!read.length) return;
     const keep = append
       ? getSession().workbooks.filter((w) => !read.some((r) => r.fileName === w.fileName))
@@ -98,10 +103,12 @@ export function DropZone({
             {busy ? "Reading your files…" : "Drop your files here"}
           </h2>
           <p className="text-[15.5px] text-[#c9cee0]">
-            Stakeholder notes, workshop notes, process inventories
+            {busy && status
+              ? status
+              : "Notes, meeting transcripts, procedures, slide decks, existing process maps"}
           </p>
-          <div className="mb-[22px] mt-4 flex gap-2">
-            {["XLSX", "CSV", "DOCX"].map((t) => (
+          <div className="mb-[22px] mt-4 flex flex-wrap justify-center gap-2">
+            {ACCEPTED_LABELS.map((t) => (
               <span
                 key={t}
                 className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#e7e2d9]"
@@ -147,8 +154,9 @@ export function DropZone({
         <p className="mt-[22px] flex items-center justify-center gap-[9px] text-sm text-[#c9cee0]">
           <Lock className="size-[15px] shrink-0 text-[#7fd4a0]" />
           <span>
-            Your files are read in your browser. Only the text is sent to our AI model to draw the
-            maps. Nothing is stored once you close the tab, unless you sign in to save your work.
+            Your files are read in your browser and only their text is sent to our AI model. PDFs
+            and pictures are sent to be read. Nothing is stored once you close the tab, unless you
+            sign in to save your work.
           </span>
         </p>
       </div>
@@ -178,17 +186,18 @@ export function DropZone({
       >
         {compact ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Upload className="size-4" /> {busy ? "Reading…" : "Add more files"}
+            <Upload className="size-4" /> {busy ? status || "Reading…" : "Add more files"}
           </p>
         ) : (
           <div>
             <FileSpreadsheet className="mx-auto size-10 text-primary" />
             <p className="mt-3 text-lg font-semibold">
-              {busy ? "Reading your files…" : "Drop your notes here"}
+              {busy ? "Reading your files…" : "Drop your files here"}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Workshop notes, stakeholder interviews, a process list. Excel, CSV or Word, as many
-              files as you like.
+              {busy && status
+                ? status
+                : "Workshop notes, interview transcripts, procedures, slide decks, existing Visio or draw.io maps, even a photo of a whiteboard. As many files as you like."}
             </p>
             <span className="mt-4 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
               Choose files

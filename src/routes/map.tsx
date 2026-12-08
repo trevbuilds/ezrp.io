@@ -40,7 +40,7 @@ import {
   type MapRun,
   type Session,
 } from "@/lib/import/session";
-import { makeCellLookup, sheetsToText } from "@/lib/import/workbook";
+import { describeSheet, makeCellLookup, sheetsToText, type Workbook } from "@/lib/import/workbook";
 
 export const Route = createFileRoute("/map")({
   head: () => ({
@@ -364,7 +364,31 @@ const BADGE: Record<string, string> = {
   CSV: "bg-[#3d6db5]",
   TSV: "bg-[#3d6db5]",
   TXT: "bg-[#5b6478]",
+  MD: "bg-[#5b6478]",
   DOCX: "bg-[#24427f]",
+  PDF: "bg-[#b3261e]",
+  PPTX: "bg-[#c2491d]",
+  VTT: "bg-[#6b4fa0]",
+  SRT: "bg-[#6b4fa0]",
+  VSDX: "bg-[#3955a3]",
+  DRAWIO: "bg-[#d9771f]",
+  BPMN: "bg-[#2f6f6f]",
+  XML: "bg-[#2f6f6f]",
+  PNG: "bg-[#2a7f7f]",
+  JPG: "bg-[#2a7f7f]",
+  JPEG: "bg-[#2a7f7f]",
+};
+
+const KIND_WORD: Record<Workbook["kind"], string> = {
+  xlsx: "",
+  csv: "",
+  docx: "document",
+  text: "document",
+  pptx: "deck",
+  pdf: "read",
+  image: "read",
+  transcript: "transcript",
+  diagram: "process map",
 };
 
 /** What we're reading, front and centre: the files, their sheets, and the processes as they turn up. */
@@ -414,9 +438,18 @@ function ReadingPanel({ s }: { s: Session }) {
                   {wb.fileName}
                 </p>
                 <p className="text-xs text-[#1f7a45]">
-                  ✓ Opened · {sheets.length === 1 ? "1 sheet" : `${sheets.length} sheets`},{" "}
-                  {n.toLocaleString("en-AU")} rows
+                  ✓ {wb.kind === "pdf" || wb.kind === "image" ? "Read" : "Opened"} ·{" "}
+                  {wb.kind === "xlsx" || wb.kind === "csv"
+                    ? `${sheets.length === 1 ? "1 sheet" : `${sheets.length} sheets`}, ${n.toLocaleString("en-AU")} rows`
+                    : [KIND_WORD[wb.kind], ...sheets.map((sh) => describeSheet(sh))]
+                        .filter((x) => x && x !== "read")
+                        .join(", ")}
                 </p>
+                {wb.notes?.map((note) => (
+                  <p key={note} className="mt-0.5 text-xs text-muted-foreground">
+                    {note}
+                  </p>
+                ))}
                 {sheets.length > 1 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {sheets.map((sh) => {
@@ -444,7 +477,7 @@ function ReadingPanel({ s }: { s: Session }) {
                             off ? "Left out. Click to include." : "Included. Click to leave out."
                           }
                         >
-                          {sh.name} · {sh.rows.length}
+                          {sh.name} · {describeSheet(sh)}
                         </button>
                       );
                     })}
@@ -477,9 +510,9 @@ function ReadingPanel({ s }: { s: Session }) {
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          {rows.toLocaleString("en-AU")} rows with text.
+          {rows.toLocaleString("en-AU")} lines with text.
           {truncated &&
-            " That's more than we can read in one go, so the last rows are left out. Leave out a sheet you don't need."}
+            " That's more than we can read in one go, so each file keeps a fair share and the rest is left out. Leave out anything you don't need."}
         </p>
         {(reading || found.length > 0) && (
           <ul className="mt-3 space-y-1.5 text-sm">

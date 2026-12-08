@@ -25,6 +25,7 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
@@ -117,6 +118,11 @@ const ApiImportMapRoute = ApiImportMapRouteImport.update({
   path: '/api/import-map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReadFileRoute = ApiReadFileRouteImport.update({
+  id: '/api/read-file',
+  path: '/api/read-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuildIndexRoute = BuildIndexRouteImport.update({
   id: '/build/',
   path: '/build/',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/read-file': typeof ApiReadFileRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/locales/$code': typeof LocalesCodeRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/read-file'
     | '/build/$slug'
     | '/guides/$slug'
     | '/locales/$code'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiReadFileRoute: typeof ApiReadFileRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   LocalesCodeRoute: typeof LocalesCodeRoute
@@ -483,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImportMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/read-file': {
+      id: '/api/read-file'
+      path: '/api/read-file'
+      fullPath: '/api/read-file'
+      preLoaderRoute: typeof ApiReadFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build/': {
       id: '/build/'
       path: '/build'
@@ -574,6 +594,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiReadFileRoute: ApiReadFileRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   LocalesCodeRoute: LocalesCodeRoute,

@@ -53,30 +53,47 @@ const Body = z.object({
     .optional(),
 });
 
-const SYSTEM = `You turn an organisation's own working notes into current-state process maps for an ERP programme.
+const SYSTEM = `You turn an organisation's own material about how its work is done into current-state process maps for an ERP programme.
 
-The input is the text of one or more spreadsheets or documents. Every value carries its cell reference (for example "B12: Invoices arrive by email"), under a "### Sheet: <label> (from <file>)" heading. The notes are usually stakeholder interviews, workshop notes or a process inventory written by a finance or operations lead, and they are rarely tidy.
+The input is whatever they had to hand, often several kinds at once, each under a heading that says what it is and which file it came from:
+- "### Sheet: <label>": a spreadsheet. Every value carries its cell reference ("B12: Invoices arrive by email").
+- "### Document: <label>": a Word, text or Markdown document, one paragraph or table row per line, each starting with its reference in square brackets ("[¶12] …"). Lines starting "## " are headings.
+- "### Meeting transcript: <label>": a recorded conversation, one turn per line, starting with when it was said ("[12:31] Dana Smith: …").
+- "### Slide deck: <label>": slide text, tables and speaker notes ("[slide 4] …").
+- "### Existing process map: <label>": a map someone has already drawn, read straight from Visio, draw.io, BPMN or PowerPoint, as Lane, Step, Arrow and Note lines ("[S3] Step: Match invoice to PO (lane: AP; shape: task)").
+- "### Read from PDF or picture: <label>": a PDF, scan, screenshot or photo, transcribed page by page ("[p3.2] …"), with diagrams as Lane, Step, Arrow and Note lines ("[p5 S4] Step: …", "[fig1] Arrow: …").
 
 You describe how the work happens TODAY, not how it should happen.
 
-Ground rules:
-- Use only what the notes say. Never invent steps, roles, systems, volumes or timings.
-- Where the notes leave a hole (who approves, what happens on a mismatch, where a record goes), do not guess: record it as a gap.
-- Cite sources as "<sheet label>!<cell>", for example "Interviews!C14", using the label exactly as it appears in the heading.
-- Use the organisation's own names for roles, teams and systems.
-- Australian English (organise, minimise, cheque). Plain words, no jargon the notes don't use.`;
+How to read each kind:
+- Spreadsheets and notes are usually tidy-ish summaries; read them as stated.
+- Transcripts are messy. People think aloud, interrupt, restart, joke, contradict each other and talk about the future. Map only what someone says happens now. "We'd like to…", "in the new system…" and "ideally…" are not today's process: leave them out of the steps (they can inform a pain point or the change impact). When two people disagree about how something works, don't pick a side: make it a gap, or note the disagreement in the pain or detail, and cite both turns. Attribute claims to roles, not to named individuals, in what you write.
+- Procedures, policies and other current-state documents often say how work SHOULD happen. Where another source shows the practice differs, map the practice and record the difference as a pain point citing both. Where only the document speaks, map it, and phrase the detail so it is clear it comes from the procedure.
+- An existing process map is someone's earlier view of the process. Keep its lanes, steps and order where nothing contradicts them, using its wording, and cite its step and arrow references. Where other sources show something different or newer, follow the other sources and note the difference.
+- Pages and pictures were transcribed for you; "[unreadable]" means a word couldn't be made out. Never fill it in.
 
-const OUTLINE_TASK = `List the distinct end-to-end processes these notes describe, the way a practitioner would name them (for example "Supplier invoice without a PO", "Month-end close").
+Ground rules:
+- Use only what the sources say. Never invent steps, roles, systems, volumes or timings.
+- Where the sources leave a hole (who approves, what happens on a mismatch, where a record goes), do not guess: record it as a gap.
+- Cite sources as "<label>!<reference>", using the label exactly as it appears in the heading and the reference exactly as it appears at the start of the line: "Interviews!C14", "AP workshop!12:31", "Procedure!p3.2", "P2P map!S3", "Deck!slide 4", "Policy!¶12".
+- Use the organisation's own names for roles, teams and systems.
+- Australian English (organise, minimise, cheque). Plain words, no jargon the sources don't use.`;
+
+const OUTLINE_TASK = `List the distinct end-to-end processes these sources describe, the way a practitioner would name them (for example "Supplier invoice without a PO", "Month-end close"). The same process often turns up in several sources under different names (a workshop calls it "paying suppliers", the procedure "Accounts payable", the Visio map "P2P"): list it once, and say in evidence where each source covers it.
 
 - id: short kebab-case id.
 - name: at most 7 words.
 - valueStream: the value stream it sits in (Procure to pay, Order to cash, Record to report, Hire to retire, Plan to perform, Asset lifecycle, or another the notes make obvious).
-- covers: one sentence on what the notes say about it.
-- evidence: where it comes from, for example "Interviews rows 4–31, AP notes rows 2–18".
-- enough: true when there is enough to draw a map with at least five steps, false when it is only mentioned in passing.
+- covers: one sentence on what the sources say about it.
+- evidence: where it comes from, for example "Interviews rows 4–31, AP workshop 3:10–24:45, P2P map".
+- enough: true when there is enough to draw a map with at least five steps, false when it is only mentioned in passing. Wishes about the future don't count towards it.
 - title: a short name for the whole set of notes.
 
-Order the processes by how much the notes say about them, most first. Usually between 1 and 8.
+Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out.
+
+In covers, name every system, tool and team the notes tie to that process (for example a project portfolio tool, a works management system, a bank portal), so none is dropped when it is drawn.
+
+Order the processes by how much the notes say about them, most first. There are often 10 to 20.
 
 - links: how the processes hand off to each other, as arrows between process ids, so a reader can see how they tie together end to end. label: what passes between them, in a few words ("Approved PO", "Invoice ready to pay"). Only hand-offs the notes support or that are plain from the process names; leave it empty if there are none.`;
 
@@ -84,33 +101,37 @@ const MAP_TASK = (p: {
   id: string;
   name: string;
   covers: string;
-}) => `Draw the current-state map for one process: "${p.name}" (id "${p.id}"). What the notes say about it: ${p.covers}
+}) => `Draw the current-state map for one process: "${p.name}" (id "${p.id}"). What the sources say about it: ${p.covers}
+
+Pull together everything every source says about this process: a transcript may cover the middle, a procedure the approvals, an old Visio map the overall order. Where they overlap, merge them into one flow and cite each source that supports a step.
 
 The map is read top to bottom in vertical swimlanes, one lane per actor.
 
 Lanes:
 - One per role, team, system acting on its own, or external party. name: the organisation's own name. sub: a few words on who that is ("3 FTE, shared services"), or an empty string. kind: role, team, system or external. Short ids unique within the map. Usually 3 to 6 lanes.
 
+Coverage comes first. Every system, tool, team and record the notes connect to this process must appear on the map: as a lane, a step's tag, or in a step's detail. Before you finish, check the notes once more for any system or team tied to this process that you haven't used (a project portfolio tool, a works management system, a sourcing system, a bank portal, a spreadsheet) and add the steps where it is used. If the notes name a system here but don't say what it does, add a gap step saying so. Never return a map with no steps: if the notes say little, draw what they do say and mark the rest as gaps.
+
 Steps, in the order they happen:
 - title: verb-led, at most 6 words, no numbering ("Match invoice to purchase order").
-- detail: one line, at most 8 words, the most useful fact from the notes ("Manual, in a spreadsheet, about 40 a day"). Empty string if there is nothing more.
-- kind: "start" for the trigger, "end" for the outcome, "decision" for a branch (title phrased as a question), "wait" for a hand-off or delay the notes call out, "gap" for something the notes leave open (title says what is unknown, detail says "Gap: still open"), otherwise "task".
+- detail: one line, at most 8 words, the most useful fact from the sources ("Manual, in a spreadsheet, about 40 a day"). Empty string if there is nothing more.
+- kind: "start" for the trigger, "end" for the outcome, "decision" for a branch (title phrased as a question), "wait" for a hand-off or delay the sources call out, "gap" for something the sources leave open, or where sources disagree (title says what is unknown, detail says "Gap: still open"), otherwise "task".
 - doneBy: "person" when someone does it by hand, "system" when a system does it, "" when unclear.
 - tag: the system or tool used ("Excel", "TechOne", "Email"), or "".
-- pain: when the notes record a problem, workaround, delay, error or complaint at this step, one sentence on it; otherwise "". severity from the notes' own language, or "" when there is no pain.
-- sources (last): the cells the step came from. Every step except gaps needs at least one; gaps cite the cells that raise the question.
-- next: where the work goes after this step, as arrows to other step ids. Usually one; a decision has one per branch, labelled ("Yes", "No", "Over $10k"); other labels are "". Include the rework loops the notes describe (an arrow back to an earlier step). Arrows may point to steps you haven't written yet. Every step except end has at least one; every step except start is the target of at least one. End steps have an empty list.
+- pain: when the sources record a problem, workaround, delay, error or complaint at this step, one sentence on it; otherwise "". severity from the sources' own language, or "" when there is no pain.
+- sources (last): the references the step came from (cells, transcript times, paragraphs, pages, slides, steps on an existing map). Every step except gaps needs at least one; gaps cite the references that raise the question. Prefer the most specific reference ("Procedure!p3.2" over "Procedure!p3").
+- next: where the work goes after this step, as arrows to other step ids. Usually one; a decision has one per branch, labelled ("Yes", "No", "Over $10k"); other labels are "". Include the rework loops the sources describe (an arrow back to an earlier step). Arrows may point to steps you haven't written yet. Every step except end has at least one; every step except start is the target of at least one. End steps have an empty list.
 - Short ids unique within the map.
 
 Around the diagram:
 - whatThisIs: two sentences on what the map shows.
-- howItDiffers: one or two sentences on what makes this organisation's version unusual, from the notes, or "" if nothing stands out.
+- howItDiffers: one or two sentences on what makes this organisation's version unusual, from the sources, or "" if nothing stands out.
 - howItWorksToday: a short walk-through, one entry per main step (stepId and one or two sentences).
 - whereItGoesWrong: the three to five biggest problems, each a short title and one or two sentences.
 - changeImpact: one or two sentences on what a new ERP would change for the people in this process.
 - whoIsInvolved: one entry per lane: role, where they sit, what they do here.
 - systems and records: the systems used and the records that move (invoice, PO, journal).
-- notCovered: what is out of scope or not in the notes.
+- notCovered: what is out of scope or not in the sources.
 - openQuestions: what someone would need to ask to finish the map, one question each.`;
 
 const orgJsonSchema = {
@@ -290,7 +311,7 @@ async function handle(request: Request): Promise<Response> {
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: mode === "outline" ? 4000 : 24000,
+      max_tokens: mode === "outline" ? 10000 : 24000,
       stream: true,
       system: phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
