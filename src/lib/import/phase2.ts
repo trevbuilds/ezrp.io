@@ -6,11 +6,10 @@
  * point back to the step it came from.
  */
 
-import { parsePartialJson } from "./partial-json";
 import { drawable, numberSteps, type PartialMap } from "./process-map";
 import { flowOrder } from "./swimlane-layout";
-import { streamJson } from "./run";
 import { getSession, setSession, type MapRun, type Session } from "./session";
+import { fingerprint, generate, restoreVersion, type Kept } from "./versions";
 
 // ---------------------------------------------------------------- shapes
 
@@ -111,11 +110,7 @@ export type TaskTrack = { status?: TaskStatus; who?: string; due?: string };
 export type RiskTrack = { who?: string; closed?: boolean };
 export type Tracker = { tasks: Record<string, TaskTrack>; risks: Record<string, RiskTrack> };
 
-export type Phase<T> = {
-  data: T | null;
-  status: "idle" | "working" | "done" | "error";
-  error?: string;
-};
+export type Phase<T> = Kept<T>;
 
 // ---------------------------------------------------------------- JSON schemas
 
@@ -403,57 +398,60 @@ function digestGotchas(g: Gotchas | null, left: string[]): string {
 
 type PhaseKey = "scope" | "gotchas" | "plan" | "connects";
 
-async function runPhase<T>(key: PhaseKey, mode: PhaseKey, text: string) {
-  const s = getSession();
-  setSession({ [key]: { data: null, status: "working" } } as Partial<Session>);
-  try {
-    const final = await streamJson(
-      { mode, files: s.workbooks.map((w) => w.fileName), text, context: s.intake },
-      (t) => {
-        const partial = parsePartialJson<T>(t);
-        if (partial)
-          setSession({ [key]: { data: partial, status: "working" } } as Partial<Session>);
-      },
-    );
-    setSession({ [key]: { data: JSON.parse(final) as T, status: "done" } } as Partial<Session>);
-  } catch (err) {
-    setSession({
-      [key]: {
-        data: null,
-        status: "error",
-        error: err instanceof Error ? err.message : "Something went wrong.",
-      },
-    } as Partial<Session>);
-  }
+function runPhase<T>(key: PhaseKey, text: string) {
+  return generate<T>({
+    mode: key,
+    text,
+    get: () => getSession()[key] as Phase<T>,
+    set: (p) => setSession({ [key]: p } as Partial<Session>),
+  });
 }
 
-export function startScope() {
-  const s = getSession();
-  return runPhase<Scope>("scope", "scope", digestMaps(s.runs));
-}
-
-export function startGotchas() {
-  const s = getSession();
-  const scope = s.scope.data;
-  return runPhase<Gotchas>(
-    "gotchas",
-    "gotchas",
-    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(not worked out yet)"}`,
-  );
-}
-
-export function startPlan() {
-  const s = getSession();
-  const scope = s.scope.data;
-  return runPhase<Plan>(
-    "plan",
-    "plan",
-    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(none)"}\n\n# Gotchas to carry into the plan\n${
+/** What each step is made from, as sent to the AI. */
+export const inputText = {
+  scope: (s: Session) => digestMaps(s.runs),
+  gotchas: (s: Session) =>
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+  connects: (s: Session) =>
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+  plan: (s: Session) =>
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
     }`,
-  );
+  blueprint: (s: Session, stream: string) => {
+    const scope = s.scope.data;
+    const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
+    const scopeText = scope
+      ? digestScope({ ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) })
+      : "(not worked out yet)";
+    return `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
+      s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
+    }`;
+  },
+};
+
+/** The fingerprint a step would have if it were made now, to compare with what it was made from. */
+export function inputsNow(
+  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint",
+  stream = "",
+): string {
+  const s = getSession();
+  const text = mode === "blueprint" ? inputText.blueprint(s, stream) : inputText[mode](s);
+  return fingerprint(mode, text, s.intake, stream);
+}
+
+export function startScope() {
+  return runPhase<Scope>("scope", inputText.scope(getSession()));
+}
+
+export function startGotchas() {
+  return runPhase<Gotchas>("gotchas", inputText.gotchas(getSession()));
+}
+
+export function startPlan() {
+  return runPhase<Plan>("plan", inputText.plan(getSession()));
 }
 
 function digestDesign(s: Session): string {
@@ -504,50 +502,18 @@ export function valueStreams(runs: MapRun[]): string[] {
 
 /** Every system on the maps, how each is likely to be treated, and the hand-offs between them. */
 export function startConnects() {
-  const s = getSession();
-  const scope = s.scope.data;
-  return runPhase<Connects>(
-    "connects",
-    "connects",
-    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(not worked out yet)"}`,
-  );
+  return runPhase<Connects>("connects", inputText.connects(getSession()));
 }
 
 /** The future-state service blueprint for one value stream. */
-export async function startBlueprint(stream: string) {
-  const s = getSession();
-  const set = (p: Phase<Blueprint>) =>
-    setSession((cur) => ({ blueprints: { ...cur.blueprints, [stream]: p } }));
-  set({ data: null, status: "working" });
-  const scope = s.scope.data;
-  const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
-  const scopeText = scope
-    ? digestScope({ ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) })
-    : "(not worked out yet)";
-  try {
-    const final = await streamJson(
-      {
-        mode: "blueprint",
-        stream,
-        files: s.workbooks.map((w) => w.fileName),
-        text: `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
-          s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
-        }`,
-        context: s.intake,
-      },
-      (t) => {
-        const partial = parsePartialJson<Blueprint>(t);
-        if (partial) set({ data: partial, status: "working" });
-      },
-    );
-    set({ data: JSON.parse(final) as Blueprint, status: "done" });
-  } catch (err) {
-    set({
-      data: null,
-      status: "error",
-      error: err instanceof Error ? err.message : "Something went wrong.",
-    });
-  }
+export function startBlueprint(stream: string) {
+  return generate<Blueprint>({
+    mode: "blueprint",
+    stream,
+    text: inputText.blueprint(getSession(), stream),
+    get: () => getSession().blueprints[stream],
+    set: (p) => setSession((cur) => ({ blueprints: { ...cur.blueprints, [stream]: p } })),
+  });
 }
 
 // ---------------------------------------------------------------- dates and progress
@@ -623,15 +589,20 @@ export function setRisk(id: string, patch: RiskTrack) {
 export async function buildPlan() {
   // Show the plan as under way at once, so an old error doesn't sit above the
   // "working out the scope first" line while the scope runs.
-  setSession({ plan: { data: null, status: "working" } });
+  const first = !getSession().plan.data;
+  if (first) setSession((cur) => ({ plan: { ...cur.plan, data: null, status: "working" } }));
   if (!getSession().scope.data) await startScope();
   const scope = getSession().scope;
   if (!scope.data) {
-    setSession({
-      plan: { data: null, status: "error", error: scope.error ?? "Couldn't work out the scope." },
-    });
+    const error = scope.error ?? "Couldn't work out the scope.";
+    setSession((cur) => ({
+      plan: first ? { ...cur.plan, data: null, status: "error", error } : { ...cur.plan, error },
+    }));
     return;
   }
+  // The plan is marked working above only so the page shows progress; put it
+  // back so the run below sees it as not started and keeps its history.
+  if (first) setSession((cur) => ({ plan: { ...cur.plan, status: "idle" } }));
   // Integrations and system decisions become plan tasks, so work them out first.
   // The plan still runs without them if they fail.
   if (!getSession().connects.data) await startConnects();
@@ -711,4 +682,41 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
       steps: (p.thread?.steps ?? []).filter((x) => x?.label),
     },
   };
+}
+
+// ---------------------------------------------------------------- versions
+
+type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits";
+
+/** Puts an earlier version back; the current one goes into Versions. */
+export function restorePhase(key: KeptKey, index: number) {
+  setSession(
+    (cur) => ({ [key]: restoreVersion(cur[key] as Kept<unknown>, index) }) as Partial<Session>,
+  );
+}
+
+export function restoreBlueprint(stream: string, index: number) {
+  setSession((cur) => {
+    const p = cur.blueprints[stream];
+    return p ? { blueprints: { ...cur.blueprints, [stream]: restoreVersion(p, index) } } : {};
+  });
+}
+
+/** Records what work made before fingerprints existed stands on now. */
+export function stampPhase(key: KeptKey, now: string) {
+  setSession((cur) => {
+    const p = cur[key] as Kept<unknown>;
+    return p.data && p.status === "done" && !p.inputs
+      ? ({ [key]: { ...p, inputs: now } } as Partial<Session>)
+      : {};
+  });
+}
+
+export function stampBlueprint(stream: string, now: string) {
+  setSession((cur) => {
+    const p = cur.blueprints[stream];
+    return p?.data && p.status === "done" && !p.inputs
+      ? { blueprints: { ...cur.blueprints, [stream]: { ...p, inputs: now } } }
+      : {};
+  });
 }

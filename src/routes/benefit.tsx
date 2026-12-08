@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Download, Plus, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
@@ -29,10 +29,12 @@ import {
   type BenefitStatus,
   type BenefitTrack,
 } from "@/lib/import/benefits";
-import { fmtShort } from "@/lib/import/phase2";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
+import { Versions } from "@/components/Versions";
+import { benefitsInputsNow } from "@/lib/import/benefits";
+import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
 
 /**
  * Step 5, Benefit: every benefit traced from a pain point on a map, with a
@@ -190,11 +192,18 @@ function BenefitPage() {
                       to record readings
                     </span>
                   </h2>
-                  {!working && (
-                    <Button size="sm" variant="ghost" onClick={() => void startBenefits()}>
-                      <RotateCcw /> Redo
-                    </Button>
-                  )}
+                  <Versions
+                    what="the benefits"
+                    madeAt={s.benefits.madeAt}
+                    history={s.benefits.history}
+                    inputs={s.benefits.inputs}
+                    now={working ? null : benefitsInputsNow()}
+                    error={s.benefits.status === "done" ? s.benefits.error : undefined}
+                    working={working}
+                    onRegenerate={() => void startBenefits()}
+                    onRestore={(i) => restorePhase("benefits", i)}
+                    onStamp={(n) => stampPhase("benefits", n)}
+                  />
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[980px] text-sm">

@@ -1,4 +1,4 @@
-import { Download, RotateCcw } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 import {
   fitLabel,
   FITS,
+  inputsNow,
+  restorePhase,
+  stampPhase,
   startScope,
   type Fit,
   type Scope,
@@ -21,6 +24,7 @@ import {
 } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
+import { Versions } from "@/components/Versions";
 
 /**
  * Scope from the maps: every scope line exists because of a step, a pain
@@ -192,11 +196,18 @@ export function MapsScope() {
               </p>
             </div>
             <div className="flex gap-2">
-              {!working && (
-                <Button size="sm" variant="outline" onClick={() => void startScope()}>
-                  <RotateCcw /> Redo the scope
-                </Button>
-              )}
+              <Versions
+                what="the scope"
+                madeAt={s.scope.madeAt}
+                history={s.scope.history}
+                inputs={s.scope.inputs}
+                now={working ? null : inputsNow("scope")}
+                error={s.scope.status === "done" ? s.scope.error : undefined}
+                working={working}
+                onRegenerate={() => void startScope()}
+                onRestore={(i) => restorePhase("scope", i)}
+                onStamp={(n) => stampPhase("scope", n)}
+              />
               <Button size="sm" variant="outline" onClick={exportScope} disabled={!lines.length}>
                 <Download /> Export scope (Excel)
               </Button>
