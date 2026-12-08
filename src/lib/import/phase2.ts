@@ -316,11 +316,26 @@ export type Integration = {
   steps: string[];
   decision: string;
 };
+export const EXT_KINDS = ["addon", "partner", "custom", "decide"] as const;
+export type ExtKind = (typeof EXT_KINDS)[number];
+export const extKindLabel: Record<ExtKind, string> = {
+  addon: "Vendor add-on",
+  partner: "Third-party app",
+  custom: "Custom build",
+  decide: "Decide",
+};
+/** A module or capability beyond the ERP's standard core. */
+export type Extension = { id: string; name: string; kind: ExtKind; why: string };
+/** An architecture layer that runs across the ERP and the systems around it. */
+export type Layer = { id: string; name: string; what: string; parts: string[]; note: string };
 export type Connects = {
   systems: SystemNode[];
   standards: string;
   integrations: Integration[];
   blocking: string;
+  /** Missing on versions made before non-standard modules and layers were added. */
+  extensions?: Extension[];
+  layers?: Layer[];
 };
 
 export const blueprintJsonSchema = obj({
@@ -391,6 +406,8 @@ export const connectsJsonSchema = obj({
     }),
   ),
   blocking: str,
+  extensions: arr(obj({ id: str, name: str, kind: en(EXT_KINDS), why: str })),
+  layers: arr(obj({ id: str, name: str, what: str, parts: strs, note: str })),
 });
 
 // ---------------------------------------------------------------- digests for the model
@@ -540,7 +557,18 @@ function digestConnects(c: Connects | null): string {
         }; map "${i.map}" ${(i.steps ?? []).join(", ")}`,
     )
     .join("\n");
-  return `${systems}\n${ints}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
+  const exts = (c.extensions ?? [])
+    .filter((x) => x?.name)
+    .map((x) => `- Beyond standard: ${x.name} (${extKindLabel[x.kind] ?? x.kind}): ${x.why}`)
+    .join("\n");
+  const layers = (c.layers ?? [])
+    .filter((l) => l?.name)
+    .map(
+      (l) =>
+        `- Layer: ${l.name}: ${l.what}${l.parts?.length ? ` [${l.parts.map(nm).join(", ")}]` : ""}${l.note ? `; ${l.note}` : ""}`,
+    )
+    .join("\n");
+  return `${systems}\n${ints}${exts ? `\n${exts}` : ""}${layers ? `\n${layers}` : ""}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
 }
 
 /** The finished maps in one value stream. */

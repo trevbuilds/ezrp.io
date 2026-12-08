@@ -276,6 +276,81 @@
   display: block;
   font-size: 13.5px;
 }
+.ezd .core h5 {
+  font: 600 10.5px var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  margin-top: 14px;
+}
+.ezd .core h4 + h5 {
+  margin-top: 6px;
+}
+.ezd .core .mods.ext div {
+  border-style: dashed;
+  border-color: #b9a46a;
+  background: #fffdf6;
+}
+.ezd .core .mods small {
+  display: block;
+  font: 600 9.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a7b23;
+}
+.ezd .ctx > .layer {
+  display: grid;
+  gap: 8px 16px;
+  border: 1px solid #d9e4f5;
+  background: #f5f8fd;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+}
+.ezd .layer .lname b {
+  display: block;
+  font-size: 13.5px;
+}
+.ezd .layer .lname span {
+  color: var(--muted-foreground);
+}
+.ezd .layer .lparts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ezd .layer .lparts span {
+  display: inline-flex;
+  align-items: baseline;
+  border: 1.5px solid #c8d3e6;
+  border-radius: 999px;
+  background: #fff;
+  padding: 2px 10px;
+  font-weight: 600;
+}
+.ezd .layer .lparts span.decide {
+  border-style: dashed;
+  border-color: #d4a017;
+}
+.ezd .layer .lparts small {
+  display: inline;
+  margin-left: 6px;
+  font: 600 9.5px var(--font-mono);
+  text-transform: uppercase;
+  color: #9a7b23;
+}
+.ezd .layer .lparts em {
+  font-style: normal;
+  color: var(--muted-foreground);
+}
+@media (min-width: 1100px) {
+  .ezd .ctx > .cell.layer {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+    align-items: center;
+  }
+}
 .ezd .legend {
   display: flex;
   gap: 18px;
