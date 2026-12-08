@@ -90,32 +90,40 @@ const initial: Session = {
 
 const KEY = "ezrp-session-v1";
 
-/** What was saved in this tab, if anything. Anything half-finished restarts as not started. */
+/**
+ * Anything half-finished, or that failed, restarts as not started, so each
+ * page runs it again by itself. A failure saved by an older version of the
+ * site would otherwise sit on screen after the fix ships.
+ */
+export function settle(saved: Session): Session {
+  const phase = <T>(p: Phase<T>): Phase<T> =>
+    p.status === "working" || p.status === "error" ? { data: null, status: "idle" } : p;
+  return {
+    ...saved,
+    outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
+    runs: saved.runs.map((r) =>
+      r.status === "queued" || r.status === "drawing"
+        ? { ...r, status: "error", error: "Stopped when the page reloaded." }
+        : r,
+    ),
+    scope: phase(saved.scope),
+    gotchas: phase(saved.gotchas),
+    plan: phase(saved.plan),
+    connects: phase(saved.connects),
+    benefits: phase(saved.benefits),
+    blueprints: Object.fromEntries(
+      Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
+    ),
+  };
+}
+
+/** What was saved in this tab, if anything. */
 function restore(): Session {
   if (typeof sessionStorage === "undefined") return initial;
   try {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return initial;
-    const saved = { ...initial, ...(JSON.parse(raw) as Partial<Session>) };
-    const settle = <T>(p: Phase<T>): Phase<T> =>
-      p.status === "working" ? { data: null, status: "idle" } : p;
-    return {
-      ...saved,
-      outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
-      runs: saved.runs.map((r) =>
-        r.status === "queued" || r.status === "drawing"
-          ? { ...r, status: "error", error: "Stopped when the page reloaded." }
-          : r,
-      ),
-      scope: settle(saved.scope),
-      gotchas: settle(saved.gotchas),
-      plan: settle(saved.plan),
-      connects: settle(saved.connects),
-      benefits: settle(saved.benefits),
-      blueprints: Object.fromEntries(
-        Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, settle(v)]),
-      ),
-    };
+    return settle({ ...initial, ...(JSON.parse(raw) as Partial<Session>) });
   } catch {
     return initial;
   }

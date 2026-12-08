@@ -621,8 +621,19 @@ export function setRisk(id: string, patch: RiskTrack) {
 
 /** Builds the plan, working out the scope and the integrations first if they haven't been. */
 export async function buildPlan() {
+  // Show the plan as under way at once, so an old error doesn't sit above the
+  // "working out the scope first" line while the scope runs.
+  setSession({ plan: { data: null, status: "working" } });
   if (!getSession().scope.data) await startScope();
+  const scope = getSession().scope;
+  if (!scope.data) {
+    setSession({
+      plan: { data: null, status: "error", error: scope.error ?? "Couldn't work out the scope." },
+    });
+    return;
+  }
   // Integrations and system decisions become plan tasks, so work them out first.
+  // The plan still runs without them if they fail.
   if (!getSession().connects.data) await startConnects();
   await startPlan();
 }

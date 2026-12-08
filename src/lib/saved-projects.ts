@@ -20,6 +20,7 @@ import {
   getSession,
   resetSession,
   setSession,
+  settle,
   subscribeSession,
   type Session,
 } from "@/lib/import/session";
@@ -260,6 +261,7 @@ function load(project: SavedProject) {
   setLink({ user: userId, id: project.id });
   resetSession();
   setSession(data);
+  setSession((s) => settle(s));
   lastSaved = JSON.stringify(snapshot(getSession()));
   setStatus("saved");
 }
