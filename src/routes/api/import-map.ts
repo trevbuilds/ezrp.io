@@ -1,4 +1,4 @@
-import { modelFor } from "@/lib/ai-model";
+import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -349,7 +349,29 @@ export const Route = createFileRoute("/api/import-map")({
 });
 
 async function handle(request: Request): Promise<Response> {
-  const key = process.env["ANTHROPIC_API_KEY"];
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+  }
+  const { mode, files, text, context, process: proc, stream } = parsed.data;
+  const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
+  if (mode === "org") {
+    const allowedOrg = await spendAllowance(request, "org");
+    if (!allowedOrg.ok) return allowedOrg.response;
+    if (!allowedOrg.key) return Response.json({ known: false });
+    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd) =>
+      recordSpend(allowedOrg.meter, "org", usd),
+    );
+  }
+  if (!text.trim()) {
+    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+  }
+  if (mode === "map" && !proc) {
+    return Response.json({ message: "Pick a process to map." }, { status: 400 });
+  }
+  const allowed = await spendAllowance(request, mode);
+  if (!allowed.ok) return allowed.response;
+  const key = allowed.key;
   if (!key) {
     return Response.json(
       {
@@ -358,21 +380,7 @@ async function handle(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  const parsed = Body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
-  }
-  const { mode, files, text, context, process: proc, stream } = parsed.data;
-  if (mode === "org") return lookupOrg(key, context?.organisation ?? "", files);
-  if (!text.trim()) {
-    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
-  }
-  if (mode === "map" && !proc) {
-    return Response.json({ message: "Pick a process to map." }, { status: 400 });
-  }
-  const { spendAllowance } = await import("@/lib/allowance.server");
-  const allowed = await spendAllowance(request, mode);
-  if (!allowed.ok) return allowed.response;
+  const model = modelFor(mode);
 
   const about = describeContext(context, files);
   // The notes block is identical across the outline call and every map
@@ -446,7 +454,7 @@ async function handle(request: Request): Promise<Response> {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: modelFor(mode),
+      model,
       max_tokens: mode === "outline" ? 10000 : 24000,
       stream: true,
       system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
@@ -463,7 +471,9 @@ async function handle(request: Request): Promise<Response> {
     console.error("import-map upstream error", upstream.status, detail.slice(0, 500));
     const message =
       upstream.status === 401
-        ? "The AI key was rejected. Check the site's settings."
+        ? allowed.ownKey
+          ? "Your own AI key was rejected. Check it, or remove it to use the free allowance."
+          : "The AI key was rejected. Check the site's settings."
         : upstream.status === 429 || upstream.status === 529
           ? "Our AI is busy right now. Try again in a minute."
           : `We couldn't read this one (error ${upstream.status}).`;
@@ -478,7 +488,7 @@ async function handle(request: Request): Promise<Response> {
       let lastFlush = 0;
       let lastBeat = 0;
       let stopReason: string | null = null;
-      let usage: unknown = null;
+      let usage: Usage | null = null;
       const flush = (force = false) => {
         if (pending && (force || Date.now() - lastFlush > 120)) {
           send({ type: "delta", text: pending });
@@ -506,14 +516,16 @@ async function handle(request: Request): Promise<Response> {
             const e = JSON.parse(data) as {
               type: string;
               delta?: { type?: string; text?: string; stop_reason?: string };
-              usage?: unknown;
+              usage?: Usage;
+              message?: { usage?: Usage };
               error?: { message?: string };
             };
+            if (e.type === "message_start") usage = mergeUsage(usage, e.message?.usage);
             if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
               pending += e.delta.text ?? "";
             } else if (e.type === "message_delta") {
               stopReason = e.delta?.stop_reason ?? stopReason;
-              usage = e.usage ?? usage;
+              usage = mergeUsage(usage, e.usage);
             } else if (e.type === "error") {
               throw new Error(e.error?.message ?? "The AI stopped with an error.");
             } else if (Date.now() - lastBeat > 1500) {
@@ -538,6 +550,7 @@ async function handle(request: Request): Promise<Response> {
         });
       } finally {
         controller.close();
+        await recordSpend(allowed.meter, mode, costUsd(model, usage));
       }
     },
   });
@@ -551,7 +564,12 @@ async function handle(request: Request): Promise<Response> {
 }
 
 /** A quick, non-streamed guess at the rest of the intake from the organisation's name. */
-async function lookupOrg(key: string, org: string, files: string[]): Promise<Response> {
+async function lookupOrg(
+  key: string,
+  org: string,
+  files: string[],
+  spent: (usd: number) => Promise<void>,
+): Promise<Response> {
   if (org.trim().length < 3) return Response.json({ known: false });
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -571,7 +589,11 @@ async function lookupOrg(key: string, org: string, files: string[]): Promise<Res
     console.error("org lookup error", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return Response.json({ known: false });
   }
-  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const data = (await res.json()) as {
+    content?: { type: string; text?: string }[];
+    usage?: Usage;
+  };
+  await spent(costUsd(modelFor("org"), data.usage ?? null));
   const out = data.content?.find((c) => c.type === "text")?.text ?? "";
   try {
     return Response.json(JSON.parse(out), { headers: { "cache-control": "no-store" } });

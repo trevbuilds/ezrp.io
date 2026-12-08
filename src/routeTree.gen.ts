@@ -27,6 +27,7 @@ import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
@@ -133,6 +134,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminUsageRoute = AdminUsageRouteImport.update({
+  id: '/admin/usage',
+  path: '/admin/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
     | '/api/read-file'
@@ -362,6 +372,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
     | '/api/read-file'
@@ -396,6 +407,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
     | '/api/read-file'
@@ -431,6 +443,7 @@ export interface RootRouteChildren {
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  AdminUsageRoute: typeof AdminUsageRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
@@ -575,6 +588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/usage': {
+      id: '/admin/usage'
+      path: '/admin/usage'
+      fullPath: '/admin/usage'
+      preLoaderRoute: typeof AdminUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -696,6 +716,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkRoute: WorkRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  AdminUsageRoute: AdminUsageRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
   ApiReadFileRoute: ApiReadFileRoute,

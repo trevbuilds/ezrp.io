@@ -1,3 +1,5 @@
+import { OwnKeyForm } from "@/components/OwnKeyForm";
+import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
 import {
   Dialog,
@@ -42,7 +44,7 @@ export function AllowancePrompt() {
           </DialogTitle>
           <DialogDescription>{found?.message}</DialogDescription>
         </DialogHeader>
-        {!signedIn && found?.code !== "busy" && (
+        {!signedIn && (
           <div className="mt-1 space-y-2">
             <p className="text-sm text-muted-foreground">
               A free account takes your map on to Scope, Plan, Deliver and Benefit, and saves your
@@ -51,6 +53,12 @@ export function AllowancePrompt() {
             <SignInButton className="w-full rounded-[7px] bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground hover:brightness-110">
               Sign in or create a free account
             </SignInButton>
+          </div>
+        )}
+        {signedIn && found && found.code !== "sign_in_required" && <RequestMoreUsage />}
+        {found && found.code !== "sign_in_required" && (
+          <div className="border-t border-border pt-3">
+            <OwnKeyForm onSaved={dismissAllowancePrompt} />
           </div>
         )}
       </DialogContent>

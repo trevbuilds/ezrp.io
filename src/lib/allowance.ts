@@ -76,11 +76,50 @@ async function token(): Promise<string | null> {
   }
 }
 
+const OWN_KEY = "ezrp-ai-key";
+const keyListeners = new Set<() => void>();
+
+/** The visitor's own AI key, kept only in this browser. */
+export function getOwnKey(): string | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage.getItem(OWN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Save (or, with null, forget) the visitor's own AI key in this browser. */
+export function setOwnKey(key: string | null) {
+  try {
+    if (key) localStorage.setItem(OWN_KEY, key.trim());
+    else localStorage.removeItem(OWN_KEY);
+  } catch {
+    // Private mode or storage off: nothing to keep.
+  }
+  keyListeners.forEach((l) => l());
+}
+
+export function useOwnKey(): string | null {
+  return useSyncExternalStore(
+    (l) => {
+      keyListeners.add(l);
+      return () => keyListeners.delete(l);
+    },
+    getOwnKey,
+    () => null,
+  );
+}
+
+/** Looks like a key the AI provider issues. The server checks it again. */
+export const looksLikeKey = (key: string) => /^sk-ant-[A-Za-z0-9_-]{20,200}$/.test(key.trim());
+
 /** fetch for /api/import-map, /api/read-file and /api/chat. */
 export async function aiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const bearer = await token();
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
+  const own = getOwnKey();
+  if (own) headers.set("x-ai-key", own);
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401 || res.status === 402 || res.status === 429 || res.status === 503) {
     const body = (await res

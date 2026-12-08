@@ -1,4 +1,4 @@
-import { modelFor } from "@/lib/ai-model";
+import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -95,8 +95,7 @@ export const Route = createFileRoute("/api/read-file")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env["ANTHROPIC_API_KEY"];
-        if (!key) {
+        if (!process.env["ANTHROPIC_API_KEY"] && !request.headers.get("x-ai-key")) {
           return Response.json(
             {
               message:
@@ -124,9 +123,11 @@ export const Route = createFileRoute("/api/read-file")({
           );
         }
         const { purpose, fileName, parts } = parsed.data;
-        const { spendAllowance } = await import("@/lib/allowance.server");
+        const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
         const allowed = await spendAllowance(request, "read-file");
         if (!allowed.ok) return allowed.response;
+        const key = allowed.key ?? "";
+        const model = modelFor("read-file");
 
         const content: unknown[] = [];
         for (const p of parts) {
@@ -156,7 +157,7 @@ export const Route = createFileRoute("/api/read-file")({
             "anthropic-version": "2023-06-01",
           },
           body: JSON.stringify({
-            model: modelFor("read-file"),
+            model,
             max_tokens: 32000,
             stream: true,
             system: SYSTEM,
@@ -173,7 +174,9 @@ export const Route = createFileRoute("/api/read-file")({
           console.error("read-file upstream error", upstream.status, detail.slice(0, 500));
           const message =
             upstream.status === 401
-              ? "The AI key was rejected. Check the site's settings."
+              ? allowed.ownKey
+                ? "Your own AI key was rejected. Check it, or remove it to use the free allowance."
+                : "The AI key was rejected. Check the site's settings."
               : upstream.status === 429 || upstream.status === 529
                 ? "Our AI is busy right now. Try again in a minute."
                 : upstream.status === 413 || /too (large|long)|maximum|pages/i.test(detail)
@@ -191,6 +194,7 @@ export const Route = createFileRoute("/api/read-file")({
             let lastFlush = 0;
             let lastBeat = 0;
             let stopReason: string | null = null;
+            let usage: Usage | null = null;
             const flush = (force = false) => {
               if (pending && (force || Date.now() - lastFlush > 150)) {
                 send({ type: "delta", text: pending });
@@ -218,12 +222,16 @@ export const Route = createFileRoute("/api/read-file")({
                   const e = JSON.parse(data) as {
                     type: string;
                     delta?: { type?: string; text?: string; stop_reason?: string };
+                    usage?: Usage;
+                    message?: { usage?: Usage };
                     error?: { message?: string };
                   };
+                  if (e.type === "message_start") usage = mergeUsage(usage, e.message?.usage);
                   if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
                     pending += e.delta.text ?? "";
                   } else if (e.type === "message_delta") {
                     stopReason = e.delta?.stop_reason ?? stopReason;
+                    usage = mergeUsage(usage, e.usage);
                   } else if (e.type === "error") {
                     throw new Error(e.error?.message ?? "The AI stopped with an error.");
                   }
@@ -246,6 +254,7 @@ export const Route = createFileRoute("/api/read-file")({
               });
             } finally {
               controller.close();
+              await recordSpend(allowed.meter, "read-file", costUsd(model, usage));
             }
           },
         });
