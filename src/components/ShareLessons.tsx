@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { LessonBody, Tag } from "@/components/FieldLessons";
-import { SignInButton } from "@/components/SignInButton";
 import { Versions } from "@/components/Versions";
-import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { restorePhase, stampPhase } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
@@ -37,18 +35,16 @@ export function ShareLessons() {
   const p = s.lessons;
   const working = p?.status === "working";
   const ready = readyForLessons(s);
-  // Finding lessons uses AI, which needs an account.
-  const signedIn = useAuth().status === "signed-in";
   const terms = useMemo(() => identifyingTerms(s), [s]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Made once, when there is enough to learn from and sharing is on.
   useEffect(() => {
-    if (on && signedIn && ready && s.benefits.status === "done" && (!p || p.status === "idle"))
+    if (on && ready && s.benefits.status === "done" && (!p || p.status === "idle"))
       void startLessons();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, signedIn, ready, s.benefits.status]);
+  }, [on, ready, s.benefits.status]);
 
   const lessons = useMemo(
     () =>
@@ -168,15 +164,9 @@ export function ShareLessons() {
           )}
           {(!p || p.status === "idle") && (
             <div className="mt-4">
-              {signedIn ? (
-                <Button size="sm" variant="outline" onClick={() => void startLessons()}>
-                  Find lessons
-                </Button>
-              ) : (
-                <SignInButton className="h-auto p-0 text-sm font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
-                  Sign in (free) to find lessons
-                </SignInButton>
-              )}
+              <Button size="sm" variant="outline" onClick={() => void startLessons()}>
+                Find lessons
+              </Button>
             </div>
           )}
 

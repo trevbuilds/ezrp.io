@@ -1066,6 +1066,11 @@ function Results({ s }: { s: Session }) {
             {toDraw} more process{toDraw === 1 ? "" : "es"} to map. Free without an account covers
             one process end to end: take this one on to Scope and Plan.
           </span>
+          {done > 0 && (
+            <Link to="/scope" className="font-semibold text-primary underline underline-offset-2">
+              Take it to Scope
+            </Link>
+          )}
           <SignInButton className="h-auto p-0 font-semibold text-primary underline underline-offset-2 hover:bg-transparent">
             Sign in (free) to map these
           </SignInButton>
@@ -1076,6 +1081,21 @@ function Results({ s }: { s: Session }) {
           &ldquo;Add files or map more&rdquo; to draw {toDraw === 1 ? "it" : "them"}.
         </span>
       )}
+    </div>
+  );
+
+  // A guest's free process is mapped: point them on to the rest of the journey.
+  const nudge = !signedIn && !running && !waiting && done > 0 && (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm print:hidden">
+      <span>
+        Your map is ready. Take this process on to Scope and Plan: it&rsquo;s included free, all the
+        way through.
+      </span>
+      <Button size="sm" asChild>
+        <Link to="/scope">
+          Take it to Scope <ArrowRight />
+        </Link>
+      </Button>
     </div>
   );
 
@@ -1116,6 +1136,7 @@ function Results({ s }: { s: Session }) {
       </div>
 
       {held}
+      {nudge}
       {adding && !running && (
         <section className="mt-4 rounded-xl border border-border bg-surface p-4 print:hidden">
           <p className="text-sm">
