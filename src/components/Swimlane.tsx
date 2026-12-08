@@ -1,4 +1,4 @@
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useEffect, useMemo, useState } from "react";
 
 import { useWidth } from "@/hooks/use-width";
 
@@ -79,6 +79,16 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
   ref,
 ) {
   const [box, room] = useWidth<HTMLDivElement>();
+  // The first time a finished map appears it draws itself in, step by step,
+  // rather than arriving as a finished sheet. After that it stays still.
+  const [intro, setIntro] = useState(!live);
+  useEffect(() => {
+    const t = setTimeout(() => setIntro(false), 2600);
+    return () => clearTimeout(t);
+  }, []);
+  const stagger = (i: number) =>
+    intro && !live ? { style: { animationDelay: `${Math.min(i * 45, 1300)}ms` } } : {};
+  const anim = live || intro;
   const target = fill ? room : 0;
   const layout = useMemo(
     () => layoutMap(lanes, steps, flows, target),
@@ -157,7 +167,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
           </g>
         ))}
 
-        {layout.flows.map((f) => (
+        {layout.flows.map((f, i) => (
           <path
             key={`${f.from}-${f.to}`}
             d={roundedPath(f.points)}
@@ -166,13 +176,14 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
             strokeWidth={1.6}
             strokeDasharray={f.toGap ? "5 4" : undefined}
             markerEnd="url(#ezrp-arrow)"
-            {...(live && !f.toGap ? { pathLength: 1, className: "ezrp-draw" } : {})}
-            {...(live && f.toGap ? { className: "ezrp-fade" } : {})}
+            {...(anim && !f.toGap ? { pathLength: 1, className: "ezrp-draw" } : {})}
+            {...(anim && f.toGap ? { className: "ezrp-fade" } : {})}
+            {...stagger(i + 1)}
           />
         ))}
 
-        {layout.steps.map((s) => (
-          <g key={s.id} className={live ? "ezrp-pop" : undefined}>
+        {layout.steps.map((s, i) => (
+          <g key={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
             <StepShape
               s={s}
               active={activeStep === s.id}
@@ -187,7 +198,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
 
         {layout.flows.map((f) =>
           f.labelAt ? (
-            <g key={`l-${f.from}-${f.to}`} className={live ? "ezrp-fade-late" : undefined}>
+            <g key={`l-${f.from}-${f.to}`} className={anim ? "ezrp-fade-late" : undefined}>
               <FlowLabel text={f.label} at={f.labelAt} align={f.labelAlign} />
             </g>
           ) : null,

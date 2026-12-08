@@ -28,7 +28,11 @@ export const Route = createFileRoute("/scope")({
       { property: "og:title", content: "Your scope — EZRP" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:description", content: "Pick the areas you intend to change and see the end-to-end that implies: the value streams they sit on, the modules they drag in, and the concerns they raise." },
+      {
+        property: "og:description",
+        content:
+          "Pick the areas you intend to change and see the end-to-end that implies: the value streams they sit on, the modules they drag in, and the concerns they raise.",
+      },
     ],
   }),
   component: ScopePage,
@@ -41,7 +45,7 @@ function ScopePage() {
   if (!search.pick && s.runs.some((r) => r.status === "done"))
     return (
       <SiteShell>
-        <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+        <div className="ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
           <MapsScope />
         </div>
       </SiteShell>

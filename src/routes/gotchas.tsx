@@ -110,7 +110,7 @@ function GotchasPage() {
 
   return (
     <SiteShell>
-      <div className="mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -187,6 +187,7 @@ function GotchasPage() {
                   const out = s.leftOut.includes(g.id);
                   return (
                     <article
+                      data-stream
                       key={g.id}
                       className={`grid gap-5 rounded-xl border border-border bg-white p-5 text-[#1a1a1a] md:grid-cols-[1fr_15rem] ${
                         out ? "opacity-55" : ""

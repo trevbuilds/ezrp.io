@@ -120,7 +120,7 @@ function PlanPage() {
 
   return (
     <SiteShell>
-      <div className="mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
         <PageHead
           eyebrow="Plan"
           title={`${name}: the plan`}
