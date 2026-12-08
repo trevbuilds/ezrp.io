@@ -18,6 +18,7 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthState } from "@/lib/auth";
 import {
+  emptySession,
   getSession,
   resetSession,
   setSession,
@@ -311,6 +312,47 @@ function load(project: SavedProject) {
   setSession((s) => settle(s));
   lastSaved = JSON.stringify(snapshot(getSession()));
   setStatus("saved");
+}
+
+/**
+ * Moves some maps into a project of their own, e.g. when safety files ended
+ * up in a finance project. The new project starts from those maps (and the
+ * organisation details); its scope, plan and the rest are made fresh there.
+ * Signed out there is nowhere to keep a second project, so this returns null
+ * and the caller just takes the maps out.
+ */
+export async function splitProject(ids: string[], name: string): Promise<string | null> {
+  if (!userId) return null;
+  const s = getSession();
+  const keep = new Set(ids);
+  const runs = s.runs.filter((r) => keep.has(r.id));
+  if (!runs.length) return null;
+  const blank = emptySession();
+  const data: Partial<Session> = {
+    ...snapshot(blank),
+    intake: s.intake,
+    outline: s.outline
+      ? {
+          ...s.outline,
+          title: name,
+          processes: s.outline.processes.filter((p) => keep.has(p.id)),
+          ...(s.outline.links
+            ? { links: s.outline.links.filter((l) => keep.has(l.from) && keep.has(l.to)) }
+            : {}),
+        }
+      : null,
+    outlineStatus: s.outlineStatus,
+    chosen: s.chosen.filter((id) => keep.has(id)),
+    runs,
+    startedAt: s.startedAt,
+    fitOk: true,
+    project: { name },
+  };
+  const id = crypto.randomUUID();
+  const { error } = await table().insert({ id, name: projectTitle(data), data });
+  if (error) throw error;
+  void queryClient?.invalidateQueries({ queryKey: projectsKey(userId) });
+  return id;
 }
 
 /** Leave the current project: the tab empties and the next work is a new project. */

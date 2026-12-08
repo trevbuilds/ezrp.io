@@ -1,7 +1,15 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Moon, Sun } from "lucide-react";
+import { ChevronDown, Moon, Pencil, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
@@ -9,12 +17,17 @@ import { clearPrefs, formatDay, purgeDate } from "@/lib/account";
 import { signOut, useAuth } from "@/lib/auth";
 import { useIsReviewer } from "@/lib/library/accepted";
 import {
+  currentProjectId,
+  flushProject,
   forgetProjectOnSignOut,
+  listProjects,
+  openProject,
+  projectsKey,
   projectTitle,
   startNewProject,
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
-import { useSession } from "@/lib/import/session";
+import { setSession, useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
@@ -428,16 +441,27 @@ function DeletionBar() {
 /** Which project is loaded, on every page once there is work, with a way to its settings. */
 function ProjectBar({ wide }: { wide: boolean }) {
   const s = useSession();
-  const user = useAuth().status === "signed-in";
+  const auth = useAuth();
+  const user = auth.status === "signed-in";
   const status = useProjectSaveStatus();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
   const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
   if (!hasWork) return null;
   const title = projectTitle(s);
   const saved = !user
     ? "Not saved: sign in to keep it"
     : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
+  const rename = () => {
+    const name = draft.trim();
+    setSession((cur) => {
+      const { name: _old, ...rest } = cur.project ?? {};
+      return { project: name ? { ...rest, name } : rest };
+    });
+    setEditing(false);
+  };
   return (
     <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
@@ -446,46 +470,187 @@ function ProjectBar({ wide }: { wide: boolean }) {
         }`}
       >
         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-        <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+        <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary sm:inline">
           Active project
         </span>
-        <Link
-          to="/project"
-          className="min-w-0 truncate font-semibold hover:underline"
-          title={`${title}: settings and sources`}
-        >
-          {title}
-        </Link>
-        {s.project?.phase && (
+        {editing ? (
+          <form
+            className="flex min-w-0 flex-1 items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              rename();
+            }}
+          >
+            <input
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+              placeholder="Name this project"
+              aria-label="Project name"
+              maxLength={160}
+              className="min-w-0 flex-1 rounded border border-primary/50 bg-white px-2 py-0.5 text-[13px] font-semibold outline-none focus:border-primary"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded bg-primary px-2 py-0.5 text-[12px] font-medium text-primary-foreground"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="shrink-0 px-1 text-[12px] text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <>
+            {user ? (
+              <ProjectSwitcher userId={auth.userId} title={title} />
+            ) : (
+              <Link
+                to="/project"
+                className="min-w-0 truncate font-semibold hover:underline"
+                title={`${title}: settings and sources`}
+              >
+                {title}
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(s.project?.name ?? title);
+                setEditing(true);
+              }}
+              className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white hover:text-foreground"
+              title="Rename this project"
+              aria-label="Rename this project"
+            >
+              <Pencil className="size-3.5" />
+            </button>
+          </>
+        )}
+        {!editing && s.project?.phase && (
           <span className="hidden shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground sm:inline">
             {s.project.phase}
           </span>
         )}
-        {s.project?.archived && (
+        {!editing && s.project?.archived && (
           <span className="shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground">
             Archived
           </span>
         )}
-        <span className="ml-auto hidden shrink-0 text-muted-foreground sm:inline">{saved}</span>
-        {!pathname.startsWith("/project") && (
-          <Link to="/project" className="hidden shrink-0 underline underline-offset-2 md:inline">
-            Settings and sources
-          </Link>
-        )}
-        {user && (
-          <button
-            type="button"
-            onClick={() => {
-              startNewProject();
-              void navigate({ to: "/" });
-            }}
-            className="shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[12px] font-medium hover:border-primary/60"
-          >
-            New project
-          </button>
+        {!editing && (
+          <>
+            <span className="ml-auto hidden shrink-0 text-muted-foreground lg:inline">{saved}</span>
+            {!pathname.startsWith("/project") && (
+              <Link
+                to="/project"
+                className="ml-auto hidden shrink-0 underline underline-offset-2 md:inline lg:ml-0"
+              >
+                Settings and sources
+              </Link>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  startNewProject();
+                  void navigate({ to: "/" });
+                }}
+                className="ml-auto shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[12px] font-medium hover:border-primary/60 md:ml-0"
+              >
+                New project
+              </button>
+            )}
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+/** The project name, as a menu of the person's other projects to switch to. */
+function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const { data: projects, isLoading } = useQuery({
+    queryKey: projectsKey(userId),
+    queryFn: listProjects,
+    enabled: open,
+    staleTime: 30_000,
+  });
+  const current = currentProjectId();
+  const others = (projects ?? []).filter((p) => !p.meta.deletedAt && !p.meta.archived);
+  const pick = async (id: string) => {
+    if (id === current) return;
+    setSwitching(id);
+    try {
+      flushProject();
+      await openProject(id);
+      void navigate({ to: "/map" });
+    } finally {
+      setSwitching(null);
+    }
+  };
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger
+        className="flex min-w-0 items-center gap-1 rounded px-1 font-semibold hover:bg-white"
+        title="Switch project"
+      >
+        <span className="truncate">{title}</span>
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-[min(26rem,calc(100vw-2rem))]">
+        <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          Switch project
+        </DropdownMenuLabel>
+        {isLoading && <div className="px-2 py-1.5 text-[13px] text-muted-foreground">Loading…</div>}
+        {others.map((p) => (
+          <DropdownMenuItem
+            key={p.id}
+            onSelect={(e) => {
+              e.preventDefault();
+              void pick(p.id).then(() => setOpen(false));
+            }}
+            className="flex items-start gap-2"
+          >
+            <span
+              className={`mt-1.5 size-1.5 shrink-0 rounded-full ${p.id === current ? "bg-primary" : "bg-transparent"}`}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">
+                {p.meta.name?.trim() || p.name || "Untitled project"}
+              </span>
+              <span className="block text-[11px] text-muted-foreground">
+                {p.id === current
+                  ? "Open now"
+                  : switching === p.id
+                    ? "Opening…"
+                    : `Updated ${new Date(p.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        {!isLoading && others.length === 0 && (
+          <div className="px-2 py-1.5 text-[13px] text-muted-foreground">
+            No other projects yet.
+          </div>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/project">Settings and sources</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/work">All projects, archived and deleted</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

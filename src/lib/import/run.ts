@@ -245,6 +245,111 @@ function mapHistory(run: MapRun): Version<PartialMap>[] {
   ].slice(0, 3);
 }
 
+/**
+ * Takes a source out of the project. The file leaves this tab, and from each
+ * map goes every step whose sources all come from it, with the arrows to
+ * those steps. The drawing before is kept in the map's Versions, and the
+ * changed maps flow on: scope, plan and the rest then show "changed since"
+ * with Regenerate. Returns how many maps changed.
+ */
+export function removeSource(name: string): number {
+  const s = getSession();
+  const wb = s.workbooks.find((w) => w.fileName === name);
+  const names = new Set([name, ...(wb ? wb.sheets.map((sh) => sh.name) : [])]);
+  const from = (ref: string) => ref.split("!")[0]?.trim() ?? "";
+  let changed = 0;
+  const runs = s.runs.map((r) => {
+    if (r.status !== "done") return r;
+    const steps = r.map.steps ?? [];
+    const gone = new Set(
+      steps
+        .filter((st) => st?.sources?.length && st.sources.every((ref) => names.has(from(ref))))
+        .map((st) => st.id),
+    );
+    if (!gone.size) return r;
+    changed++;
+    const map = {
+      ...r.map,
+      steps: steps
+        .filter((st) => !gone.has(st.id))
+        .map((st) => (st.next ? { ...st, next: st.next.filter((n) => !gone.has(n.to)) } : st)),
+      ...(r.map.flows
+        ? { flows: r.map.flows.filter((f) => !gone.has(f.from) && !gone.has(f.to)) }
+        : {}),
+    };
+    return { ...r, history: mapHistory(r), map, madeAt: new Date().toISOString() };
+  });
+  setSession({
+    runs,
+    workbooks: s.workbooks.filter((w) => w.fileName !== name),
+    removedSources: [
+      ...(s.removedSources ?? []),
+      { name, at: new Date().toISOString(), maps: changed },
+    ],
+  });
+  return changed;
+}
+
+/**
+ * Takes whole maps out of the project, and their processes out of the list
+ * to draw. They are set aside rather than lost, so they can be put back.
+ * movedTo names the project they went to, when they were split out.
+ */
+export function removeMaps(ids: string[], movedTo?: string) {
+  const gone = new Set(ids);
+  const s = getSession();
+  const at = new Date().toISOString();
+  setSession({
+    runs: s.runs.filter((r) => !gone.has(r.id)),
+    chosen: s.chosen.filter((id) => !gone.has(id)),
+    outline: s.outline
+      ? {
+          ...s.outline,
+          processes: s.outline.processes.filter((p) => !gone.has(p.id)),
+          ...(s.outline.links
+            ? { links: s.outline.links.filter((l) => !gone.has(l.from) && !gone.has(l.to)) }
+            : {}),
+        }
+      : null,
+    removedMaps: [
+      ...(s.removedMaps ?? []),
+      ...s.runs
+        .filter((r) => gone.has(r.id))
+        .map((run) => ({ run, at, ...(movedTo ? { movedTo } : {}) })),
+    ],
+  });
+}
+
+/** Puts a map that was taken out back into the project. */
+export function putMapBack(id: string) {
+  const s = getSession();
+  const kept = s.removedMaps?.find((m) => m.run.id === id);
+  if (!kept) return;
+  const { run } = kept;
+  setSession({
+    runs: [...s.runs.filter((r) => r.id !== id), run],
+    chosen: s.chosen.includes(id) ? s.chosen : [...s.chosen, id],
+    outline:
+      s.outline && !s.outline.processes.some((p) => p.id === id)
+        ? {
+            ...s.outline,
+            processes: [
+              ...s.outline.processes,
+              {
+                id,
+                name: run.name,
+                valueStream: run.map.valueStream ?? "",
+                covers: run.covers,
+                evidence: "",
+                enough: true,
+              },
+            ],
+          }
+        : s.outline,
+    removedMaps: (s.removedMaps ?? []).filter((m) => m.run.id !== id),
+  });
+}
+
 /** Puts an earlier drawing back, and keeps the current one in the history. */
 export function restoreMap(id: string, index: number) {
   const run = getSession().runs.find((r) => r.id === id);

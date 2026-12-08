@@ -80,6 +80,10 @@ export type Session = {
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
   /** The person chose to carry on with files that don't look ERP related. */
   fitOk?: boolean;
+  /** Sources taken out of the project, with when. What came only from them was removed from the maps. */
+  removedSources?: { name: string; at: string; maps: number }[];
+  /** Maps taken out of the project, kept so they can be put back. */
+  removedMaps?: { run: MapRun; at: string; movedTo?: string }[];
   /** Value streams in view across the Scope pages; empty means every stream. */
   lens?: string[];
   /** Big picture (every stream in view, compact) or close up (one stream in full). */
@@ -136,6 +140,9 @@ const initial: Session = {
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
 };
+
+/** A project with nothing in it yet. */
+export const emptySession = (): Session => initial;
 
 const KEY = "ezrp-session-v1";
 
