@@ -41,26 +41,29 @@ function Home() {
   return (
     <SiteShell
       hero={
-        <div className="px-6 pb-[72px]">
-          <div className="mx-auto max-w-[1040px] pt-16 text-center">
-            <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#ffb48f]">
-              ERP scoping and implementation · self-serve
-            </p>
-            <h1 className="mx-auto my-[18px] max-w-[940px] font-display text-[38px] font-medium leading-[1.12] tracking-[-0.015em] md:text-[54px]">
-              Your workshop notes, turned into{" "}
-              <em className="text-[#ffb48f]">process maps, a scope and an ERP plan</em> you can run.
-            </h1>
-            <p className="mx-auto max-w-[640px] text-lg text-[#c9cee0]">
-              For finance and operations teams getting ready for a new ERP. Drop in what you already
-              have and work through it yourself.
-            </p>
+        <div className="px-5 pb-10 md:px-12 lg:pb-12">
+          <div className="mx-auto grid max-w-[1248px] items-center gap-8 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pt-10">
+            <div className="text-center lg:text-left">
+              <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#ffb48f]">
+                ERP scoping and implementation · self-serve
+              </p>
+              <h1 className="mx-auto my-4 max-w-[640px] font-display text-[34px] font-medium leading-[1.12] tracking-[-0.015em] md:text-[44px] lg:mx-0 xl:text-[50px]">
+                Your workshop notes, turned into{" "}
+                <em className="text-[#ffb48f]">process maps, a scope and an ERP plan</em> you can
+                run.
+              </h1>
+              <p className="mx-auto max-w-[560px] text-[17px] text-[#c9cee0] lg:mx-0">
+                For finance and operations teams getting ready for a new ERP. Drop in what you
+                already have and work through it yourself.
+              </p>
+            </div>
             <DropZone hero />
           </div>
         </div>
       }
     >
       <div className="mx-auto max-w-[1344px] px-5 md:px-12">
-        <div className="grid gap-[22px] pt-14 md:grid-cols-3">
+        <div className="grid gap-[22px] pt-10 md:grid-cols-3">
           <StepCard
             on={stage === "map"}
             onPick={() => pick("map")}
