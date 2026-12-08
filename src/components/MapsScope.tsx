@@ -9,6 +9,7 @@ import {
   StepChips,
   Working,
 } from "@/components/delivery";
+import { ScopeTabs } from "@/components/ScopeTabs";
 import { Button } from "@/components/ui/button";
 import {
   fitLabel,
@@ -158,6 +159,8 @@ export function MapsScope() {
           )
         }
       />
+
+      <ScopeTabs on="fit" />
 
       {s.scope.status === "error" && (
         <ErrorNote

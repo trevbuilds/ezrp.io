@@ -114,7 +114,9 @@ const busy = (s: Session) =>
   s.runs.some((r) => r.status === "queued" || r.status === "drawing") ||
   s.scope.status === "working" ||
   s.gotchas.status === "working" ||
-  s.plan.status === "working";
+  s.plan.status === "working" ||
+  s.connects.status === "working" ||
+  Object.values(s.blueprints).some((b) => b.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
 function snapshot(s: Session): Partial<Session> {

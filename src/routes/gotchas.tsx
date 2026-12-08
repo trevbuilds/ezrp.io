@@ -11,6 +11,7 @@ import {
   StepChips,
   Working,
 } from "@/components/delivery";
+import { ScopeTabs } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { VENDORS } from "@/lib/import/guesses";
@@ -112,6 +113,8 @@ function GotchasPage() {
                 </>
               }
             />
+
+            <ScopeTabs on="gotchas" />
 
             <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-5 py-3 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
@@ -225,10 +228,10 @@ function GotchasPage() {
 
             {!working && gotchas.length > 0 && (
               <NextBanner
-                title="Next: turn all of this into a plan"
-                sub="Scope lines, gotchas and gaps become tasks, decisions and risks across five gates."
-                to="/plan"
-                label="Build my plan"
+                title="Next: design the service"
+                sub="Service blueprints for each value stream, how the new system connects to everything around it, and the integration register."
+                to="/design"
+                label="See the blueprints"
               />
             )}
           </>

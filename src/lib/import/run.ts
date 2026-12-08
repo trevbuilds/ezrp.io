@@ -17,11 +17,12 @@ import { sheetsToText } from "./workbook";
  */
 
 type Req = {
-  mode: "outline" | "map" | "scope" | "gotchas" | "plan";
+  mode: "outline" | "map" | "scope" | "gotchas" | "plan" | "connects" | "blueprint";
   files: string[];
   text: string;
   context: Intake;
   process?: { id: string; name: string; covers: string };
+  stream?: string;
 };
 
 /** Posts to the mapping endpoint and calls onText with the JSON so far, as it grows. */

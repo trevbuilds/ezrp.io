@@ -16,6 +16,7 @@ import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as GotchasRouteImport } from './routes/gotchas'
+import { Route as DesignRouteImport } from './routes/design'
 import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as PlanRouteImport } from './routes/plan'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -65,6 +66,11 @@ const ImportRoute = ImportRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignRoute = DesignRouteImport.update({
+  id: '/design',
+  path: '/design',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GotchasRoute = GotchasRouteImport.update({
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
+  '/design': typeof DesignRoute
   '/deliver': typeof DeliverRoute
   '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
+  '/design': typeof DesignRoute
   '/deliver': typeof DeliverRoute
   '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/gotchas': typeof GotchasRoute
+  '/design': typeof DesignRoute
   '/deliver': typeof DeliverRoute
   '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/gotchas'
+    | '/design'
     | '/deliver'
     | '/plan'
     | '/mcp'
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/gotchas'
+    | '/design'
     | '/deliver'
     | '/plan'
     | '/mcp'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/map'
     | '/gotchas'
+    | '/design'
     | '/deliver'
     | '/plan'
     | '/mcp'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   ImportRoute: typeof ImportRoute
   MapRoute: typeof MapRoute
   GotchasRoute: typeof GotchasRoute
+  DesignRoute: typeof DesignRoute
   DeliverRoute: typeof DeliverRoute
   PlanRoute: typeof PlanRoute
   McpRoute: typeof McpRoute
@@ -431,6 +444,13 @@ declare module '@tanstack/react-router' {
       path: '/gotchas'
       fullPath: '/gotchas'
       preLoaderRoute: typeof GotchasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/design': {
+      id: '/design'
+      path: '/design'
+      fullPath: '/design'
+      preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deliver': {
@@ -584,6 +604,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImportRoute: ImportRoute,
   MapRoute: MapRoute,
   GotchasRoute: GotchasRoute,
+  DesignRoute: DesignRoute,
   DeliverRoute: DeliverRoute,
   PlanRoute: PlanRoute,
   McpRoute: McpRoute,
