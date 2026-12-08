@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import { costUsd, modelFor } from "@/lib/ai-model";
+
 /**
  * Reads what someone typed into "Did we miss anything?" and works out what
  * they want done to the project: keep it as context, take sources or maps
@@ -10,8 +12,6 @@ import { z } from "zod";
  * Nothing is stored. The request carries the message plus the names of the
  * project's sources and maps; the response is one small JSON object.
  */
-
-const MODEL = "claude-sonnet-5-5";
 
 const Body = z.object({
   message: z.string().min(1).max(2000),
@@ -93,17 +93,18 @@ export const Route = createFileRoute("/api/steer")({
 });
 
 async function handle(request: Request): Promise<Response> {
-  const key = process.env["ANTHROPIC_API_KEY"];
-  if (!key) {
-    return Response.json({ message: "This isn't switched on yet." }, { status: 503 });
-  }
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ message: "That message couldn't be read." }, { status: 400 });
   }
-  const { spendAllowance } = await import("@/lib/allowance.server");
+  const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
   const allowed = await spendAllowance(request, "chat");
   if (!allowed.ok) return allowed.response;
+  const key = allowed.key;
+  if (!key) {
+    return Response.json({ message: "This isn't switched on yet." }, { status: 503 });
+  }
+  const model = modelFor("chat");
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -113,7 +114,7 @@ async function handle(request: Request): Promise<Response> {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       max_tokens: 1500,
       messages: [{ role: "user", content: TASK(parsed.data) }],
       output_config: { effort: "low", format: { type: "json_schema", schema } },
@@ -123,7 +124,11 @@ async function handle(request: Request): Promise<Response> {
     console.error("steer error", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return Response.json({ message: "Couldn't read that just now. Try again." }, { status: 502 });
   }
-  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const data = (await res.json()) as {
+    content?: { type: string; text?: string }[];
+    usage?: Parameters<typeof costUsd>[1];
+  };
+  await recordSpend(allowed.meter, "chat", costUsd(model, data.usage ?? null)).catch(() => {});
   const out = data.content?.find((c) => c.type === "text")?.text ?? "";
   try {
     const steer = JSON.parse(out) as Record<string, unknown>;
