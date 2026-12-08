@@ -14,10 +14,10 @@
  * anyone see accepted lessons only, and only the service role writes).
  */
 
+import { costUsd, modelFor, type Usage } from "@/lib/ai-model";
+import { recordSpend } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
-
-const MODEL = "claude-sonnet-5-5";
 
 /** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or Trev's public address. */
 export function isReviewerEmail(email: unknown): boolean {
@@ -117,14 +117,14 @@ List in sources only URLs that came back from your searches.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: MODEL,
+        model: modelFor("lessons"),
         max_tokens: 8000,
         messages,
         tools: [
           {
             type: "web_search_20260318",
             name: "web_search",
-            max_uses: Math.min(10, lessons.length + 3),
+            max_uses: Math.min(3, lessons.length + 1),
             allowed_domains: RECOGNISED,
           },
         ],
@@ -142,6 +142,7 @@ List in sources only URLs that came back from your searches.`;
       );
     }
     const data = (await res.json()) as {
+      usage?: Usage;
       stop_reason?: string;
       content?: {
         type: string;
@@ -149,6 +150,7 @@ List in sources only URLs that came back from your searches.`;
         content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
       }[];
     };
+    await recordSpend("account", "lessons", costUsd(modelFor("lessons"), data.usage ?? null));
     for (const b of data.content ?? []) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const r of b.content) if (r.url) seen.set(r.url, r.title ?? r.url);
