@@ -1005,6 +1005,44 @@ const QUIRKS = [
   "Checking each step against the cell it came from…",
 ];
 
+/**
+ * Keeps the left rail inside the screen at every scroll position, so the
+ * chat's input and Send button are always in view on wide screens. The rail
+ * sticks under the header once scrolled; before that it starts lower down,
+ * so its height is worked out from where it actually is.
+ */
+function useRailFit() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1280px)");
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const el = ref.current;
+        if (!el) return;
+        if (!wide.matches) {
+          el.style.height = "";
+          return;
+        }
+        const top = Math.max(el.getBoundingClientRect().top, 108);
+        el.style.height = `${Math.max(240, window.innerHeight - top - 12)}px`;
+      });
+    };
+    fit();
+    window.addEventListener("scroll", fit, { passive: true });
+    window.addEventListener("resize", fit);
+    wide.addEventListener("change", fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      wide.removeEventListener("change", fit);
+    };
+  }, []);
+  return ref;
+}
+
 function Results({ s }: { s: Session }) {
   const [view, setView] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -1013,6 +1051,7 @@ function Results({ s }: { s: Session }) {
   useEffect(() => setOvOpen(!view), [view]);
   const [feed, setFeed] = useState<Finding[]>([]);
   const [quirk, setQuirk] = useState(0);
+  const rail = useRailFit();
   const running = s.runs.some((r) => r.status === "queued" || r.status === "drawing");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const picked = useMemo(() => pickedSheets(s), [s.workbooks, s.excluded]);
@@ -1225,8 +1264,11 @@ function Results({ s }: { s: Session }) {
 
       <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
-        <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:h-[calc(100vh-120px)] xl:self-start">
-          <div className="min-h-[7rem] shrink space-y-1.5 overflow-y-auto pr-1">
+        <aside
+          ref={rail}
+          className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start"
+        >
+          <div className="min-h-[4rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {groups.map((g) => (
               <div key={g.stream} className="space-y-1.5">
                 <p className="sticky top-0 z-[1] bg-background px-1 pb-0.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
@@ -1560,7 +1602,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3">
+    <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[12rem]">
       <p className="shrink-0 text-sm font-medium">Did we miss anything?</p>
       <div ref={scroller} className="mt-2 min-h-0 flex-1 overflow-y-auto">
         <ul className="space-y-2 text-sm">
