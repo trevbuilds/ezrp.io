@@ -1,0 +1,302 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronDown, Download, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+import {
+  ErrorNote,
+  GateStepper,
+  levelCls,
+  NeedsMaps,
+  NextBanner,
+  PageHead,
+  Panel,
+  Working,
+  WorkstreamMatrix,
+} from "@/components/delivery";
+import { SiteShell } from "@/components/SiteShell";
+import { Button } from "@/components/ui/button";
+import {
+  buildPlan,
+  cleanPlan,
+  dueDates,
+  fmtMonth,
+  fmtShort,
+  GATES,
+  gateDates,
+  planSheets,
+  setTask,
+  toIso,
+  type PlanTask,
+} from "@/lib/import/phase2";
+import { setSession, useSession } from "@/lib/import/session";
+import { downloadXlsx } from "@/lib/xlsx-write";
+
+export const Route = createFileRoute("/plan")({
+  head: () => ({
+    meta: [
+      { title: "Your plan — EZRP" },
+      {
+        name: "description",
+        content:
+          "Your scope, gotchas and gaps turned into tasks, decisions and risks across five gates, from mobilise to benefits owned.",
+      },
+    ],
+  }),
+  component: PlanPage,
+});
+
+const GOLIVE = ["Within 6 months", "6 to 12 months", "12 to 24 months", "Not set yet"];
+const KIND: Record<PlanTask["kind"], string> = {
+  decision: "bg-[#fff1c2] text-[#7a5a00]",
+  test: "bg-[#e6eefc] text-[#3f5d8c]",
+  task: "",
+};
+
+function PlanPage() {
+  const s = useSession();
+  const done = s.runs.filter((r) => r.status === "done");
+  const working = s.plan.status === "working" || s.scope.status === "working";
+  const plan = cleanPlan(s.plan.data);
+  const [open, setOpen] = useState<number[]>([1, 2]);
+
+  useEffect(() => {
+    if (s.plan.status === "idle" && done.length) void buildPlan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const gates = useMemo(
+    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now())),
+    [s.intake.golive, s.startedAt],
+  );
+  const due = useMemo(
+    () =>
+      plan ? dueDates(plan, gates, new Date(s.startedAt ?? Date.now())) : new Map<string, Date>(),
+    [plan, gates, s.startedAt],
+  );
+  const vendor =
+    s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
+  const gotchaCount = (s.gotchas.data?.gotchas ?? []).filter(
+    (g) => !s.leftOut.includes(g.id),
+  ).length;
+  const name = plan?.name || s.scope.data?.title || "Your programme";
+
+  if (!done.length)
+    return (
+      <SiteShell>
+        <div className="px-5 py-12">
+          <NeedsMaps />
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            Or start from the library:{" "}
+            <Link to="/build" className="underline">
+              build a plan from library picks
+            </Link>
+          </p>
+        </div>
+      </SiteShell>
+    );
+
+  return (
+    <SiteShell>
+      <div className="mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+        <PageHead
+          eyebrow="Plan"
+          title={`${name}: the plan`}
+          sub={
+            <>
+              Built from {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and{" "}
+              {gotchaCount} gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
+              <select
+                value={s.intake.golive || "Not set yet"}
+                onChange={(e) =>
+                  setSession((cur) => ({ intake: { ...cur.intake, golive: e.target.value } }))
+                }
+                className="rounded border border-border bg-background px-1 py-0.5 text-sm text-foreground"
+                aria-label="Target go-live"
+              >
+                {GOLIVE.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>{" "}
+              ({fmtMonth(gates[3]!)}).
+            </>
+          }
+          actions={
+            <>
+              {!working && (
+                <Button size="sm" variant="outline" onClick={() => void buildPlan()}>
+                  <RotateCcw /> Rebuild
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!plan?.tasks.length || working}
+                onClick={() =>
+                  plan &&
+                  downloadXlsx(
+                    `${name.replace(/\W+/g, "-")}-plan.xlsx`,
+                    planSheets(plan, s.tracker, gates, due),
+                  )
+                }
+              >
+                <Download /> Export plan (Excel)
+              </Button>
+            </>
+          }
+        />
+
+        {s.plan.status === "error" && (
+          <ErrorNote
+            text={s.plan.error ?? "Couldn't build the plan."}
+            onRetry={() => void buildPlan()}
+          />
+        )}
+        {s.scope.status === "working" && <Working text="Working out the scope first…" />}
+        {s.plan.status === "working" && (
+          <Working text={`Building your plan… ${plan?.tasks.length ?? 0} tasks so far`} />
+        )}
+
+        {plan && plan.tasks.length > 0 && (
+          <>
+            <GateStepper plan={plan} tracker={s.tracker} dates={gates} />
+
+            <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+              <div className="space-y-6">
+                <Panel title="Workstreams by gate" aside="tasks done of total">
+                  <WorkstreamMatrix plan={plan} tracker={s.tracker} />
+                </Panel>
+
+                {GATES.map((g, i) => {
+                  const n = i + 1;
+                  const tasks = plan.tasks.filter((t) => t.gate === n);
+                  if (!tasks.length) return null;
+                  const isOpen = open.includes(n);
+                  return (
+                    <section
+                      key={g}
+                      className="rounded-xl border border-border bg-white text-[#1a1a1a]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpen((cur) =>
+                            cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n],
+                          )
+                        }
+                        className="flex w-full flex-wrap items-baseline gap-x-3 px-5 py-4 text-left"
+                      >
+                        <ChevronDown
+                          className={`size-4 self-center text-muted-foreground transition ${isOpen ? "rotate-180" : ""}`}
+                        />
+                        <span className="font-display text-xl">
+                          {n}. {g}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {n === 5
+                            ? `by ${fmtMonth(gates[i]!)}`
+                            : `due ${fmtShort(gates[i]!)} ${gates[i]!.getFullYear()}`}{" "}
+                          · {tasks.length} tasks ·{" "}
+                          {tasks.filter((t) => t.kind === "decision").length} decisions
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="overflow-x-auto border-t border-[#eef0f4]">
+                          <table className="w-full min-w-[900px] text-sm">
+                            <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+                              <tr>
+                                <th className="px-5 py-2 font-normal">Task</th>
+                                <th className="px-2 py-2 font-normal">Workstream</th>
+                                <th className="px-2 py-2 font-normal">Owner</th>
+                                <th className="px-2 py-2 font-normal">Who</th>
+                                <th className="px-2 py-2 font-normal">Due</th>
+                                <th className="px-5 py-2 font-normal">Comes from</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {tasks.map((t) => (
+                                <tr key={t.id} className="border-t border-[#eef0f4] align-top">
+                                  <td className="px-5 py-2.5">
+                                    {t.title}
+                                    {t.kind !== "task" && (
+                                      <span
+                                        className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] ${KIND[t.kind]}`}
+                                      >
+                                        {t.kind === "decision" ? "Decision" : "Test"}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-2 py-2.5 text-[#4a4a4a]">{t.workstream}</td>
+                                  <td className="px-2 py-2.5 text-[#4a4a4a]">{t.owner}</td>
+                                  <td className="px-2 py-2">
+                                    <input
+                                      value={s.tracker.tasks[t.id]?.who ?? ""}
+                                      onChange={(e) => setTask(t.id, { who: e.target.value })}
+                                      placeholder="Name"
+                                      className="w-32 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                                    />
+                                  </td>
+                                  <td className="px-2 py-2">
+                                    <input
+                                      type="date"
+                                      value={
+                                        s.tracker.tasks[t.id]?.due ??
+                                        (due.get(t.id) ? toIso(due.get(t.id)!) : "")
+                                      }
+                                      onChange={(e) => setTask(t.id, { due: e.target.value })}
+                                      className="rounded border border-transparent bg-transparent px-1 py-0.5 text-sm hover:border-border focus:border-border"
+                                    />
+                                  </td>
+                                  <td className="px-5 py-2.5 font-mono text-xs text-[#6b6b6b]">
+                                    {t.from}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+
+              <aside className="space-y-4 xl:sticky xl:top-24">
+                <Panel title="Risks" aside={`${plan.risks.length}`}>
+                  <ul className="space-y-3 text-sm">
+                    {plan.risks.map((r) => (
+                      <li key={r.id} className="border-b border-[#eef0f4] pb-3 last:border-0">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
+                        >
+                          {r.level}
+                        </span>
+                        <p className="mt-1 font-medium">
+                          {r.id} {r.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {r.owner} · from {r.from}
+                        </p>
+                        {r.mitigation && (
+                          <p className="mt-1 text-xs text-[#4a4a4a]">{r.mitigation}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </aside>
+            </div>
+
+            {!working && (
+              <NextBanner
+                title="Next: run it"
+                sub="Deliver tracks where you are, what's at risk and what's waiting on a decision, gate by gate."
+                to="/deliver"
+                label="Start delivering"
+              />
+            )}
+          </>
+        )}
+      </div>
+    </SiteShell>
+  );
+}

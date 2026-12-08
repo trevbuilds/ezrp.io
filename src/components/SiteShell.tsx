@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { signOut, useAuth } from "@/lib/auth";
+import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
 
@@ -134,11 +135,32 @@ function Journey({ dark }: { dark: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const picks = useStoredPicks();
   const pick = useStoredPick();
+  const s = useSession();
   const steps = [
-    { n: 1, label: "Map", to: "/map", on: pathname.startsWith("/map") },
-    { n: 2, label: "Scope", to: "/scope", on: pathname.startsWith("/scope") },
-    { n: 3, label: "Plan", to: "/build", on: pathname.startsWith("/build") },
+    {
+      n: 1,
+      label: "Map",
+      to: "/map",
+      on: pathname.startsWith("/map"),
+      done: s.runs.some((r) => r.status === "done"),
+    },
+    {
+      n: 2,
+      label: "Scope",
+      to: "/scope",
+      on: pathname.startsWith("/scope") || pathname.startsWith("/gotchas"),
+      done: s.scope.status === "done",
+    },
+    {
+      n: 3,
+      label: "Plan",
+      to: "/plan",
+      on: pathname.startsWith("/plan") || pathname.startsWith("/build"),
+      done: s.plan.status === "done",
+    },
+    { n: 4, label: "Deliver", to: "/deliver", on: pathname.startsWith("/deliver"), done: false },
   ] as const;
+  const fromMaps = s.runs.length > 0;
   return (
     <nav aria-label="Main" className="flex items-center gap-1">
       {steps.map((step, i) => (
@@ -146,7 +168,7 @@ function Journey({ dark }: { dark: boolean }) {
           {i > 0 && <span className={`h-px w-[18px] ${dark ? "bg-white/20" : "bg-border"}`} />}
           <Link
             to={step.to}
-            {...(step.to === "/map" ? {} : { search: pick ? { pick } : {} })}
+            {...(step.to === "/scope" && !fromMaps && pick ? { search: { pick } } : {})}
             className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] pr-[14px] text-[14.5px] font-medium transition ${
               step.on
                 ? dark
@@ -162,10 +184,10 @@ function Journey({ dark }: { dark: boolean }) {
                 step.on ? "bg-primary text-white" : "border border-current opacity-75"
               }`}
             >
-              {step.n}
+              {step.done && !step.on ? "✓" : step.n}
             </i>
             {step.label}
-            {step.to === "/scope" && picks.length > 0 && (
+            {step.to === "/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}
                 className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 font-mono text-[0.625rem] font-semibold leading-[1.25rem] text-primary-foreground"

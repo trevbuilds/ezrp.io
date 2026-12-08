@@ -66,7 +66,7 @@ function MapPage() {
         className={`mx-auto px-5 ${s.runs.length ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}
       >
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
-        {!s.workbooks.length ? <Empty /> : s.runs.length ? <Results s={s} /> : <Questions s={s} />}
+        {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>
     </SiteShell>
   );

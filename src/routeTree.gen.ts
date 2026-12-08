@@ -15,6 +15,9 @@ import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as GotchasRouteImport } from './routes/gotchas'
+import { Route as DeliverRouteImport } from './routes/deliver'
+import { Route as PlanRouteImport } from './routes/plan'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
@@ -61,6 +64,21 @@ const ImportRoute = ImportRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GotchasRoute = GotchasRouteImport.update({
+  id: '/gotchas',
+  path: '/gotchas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeliverRoute = DeliverRouteImport.update({
+  id: '/deliver',
+  path: '/deliver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanRoute = PlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -157,6 +175,9 @@ export interface FileRoutesByFullPath {
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
+  '/gotchas': typeof GotchasRoute
+  '/deliver': typeof DeliverRoute
+  '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -182,6 +203,9 @@ export interface FileRoutesByTo {
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
+  '/gotchas': typeof GotchasRoute
+  '/deliver': typeof DeliverRoute
+  '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -208,6 +232,9 @@ export interface FileRoutesById {
   '/framework': typeof FrameworkRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
+  '/gotchas': typeof GotchasRoute
+  '/deliver': typeof DeliverRoute
+  '/plan': typeof PlanRoute
   '/mcp': typeof McpRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -235,6 +262,9 @@ export interface FileRouteTypes {
     | '/framework'
     | '/import'
     | '/map'
+    | '/gotchas'
+    | '/deliver'
+    | '/plan'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -260,6 +290,9 @@ export interface FileRouteTypes {
     | '/framework'
     | '/import'
     | '/map'
+    | '/gotchas'
+    | '/deliver'
+    | '/plan'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -285,6 +318,9 @@ export interface FileRouteTypes {
     | '/framework'
     | '/import'
     | '/map'
+    | '/gotchas'
+    | '/deliver'
+    | '/plan'
     | '/mcp'
     | '/scope'
     | '/start'
@@ -311,6 +347,9 @@ export interface RootRouteChildren {
   FrameworkRoute: typeof FrameworkRoute
   ImportRoute: typeof ImportRoute
   MapRoute: typeof MapRoute
+  GotchasRoute: typeof GotchasRoute
+  DeliverRoute: typeof DeliverRoute
+  PlanRoute: typeof PlanRoute
   McpRoute: typeof McpRoute
   ScopeRoute: typeof ScopeRoute
   StartRoute: typeof StartRoute
@@ -372,6 +411,27 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gotchas': {
+      id: '/gotchas'
+      path: '/gotchas'
+      fullPath: '/gotchas'
+      preLoaderRoute: typeof GotchasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deliver': {
+      id: '/deliver'
+      path: '/deliver'
+      fullPath: '/deliver'
+      preLoaderRoute: typeof DeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan': {
+      id: '/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -503,6 +563,9 @@ const rootRouteChildren: RootRouteChildren = {
   FrameworkRoute: FrameworkRoute,
   ImportRoute: ImportRoute,
   MapRoute: MapRoute,
+  GotchasRoute: GotchasRoute,
+  DeliverRoute: DeliverRoute,
+  PlanRoute: PlanRoute,
   McpRoute: McpRoute,
   ScopeRoute: ScopeRoute,
   StartRoute: StartRoute,

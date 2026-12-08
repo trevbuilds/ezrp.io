@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from "react";
 
+import type { Gotchas, Phase, Plan, Scope, Tracker } from "./phase2";
 import type { Outline, PartialMap } from "./process-map";
 import type { PickedSheet, Workbook } from "./workbook";
 
 /**
- * The mapping session, kept in memory only so it survives moving between the
- * homepage and /map but never touches storage: a client's notes stay in this
- * tab and are gone when it closes.
+ * The working session: notes, maps, scope, plan and tracker. Kept in this
+ * tab's sessionStorage so a reload doesn't lose the work, and gone when the
+ * tab closes: a client's notes never leave the browser except as text sent to
+ * draw the maps.
  */
 
 export type Intake = {
@@ -40,6 +42,12 @@ export type Session = {
   chosen: string[];
   runs: MapRun[];
   startedAt: string | null;
+  scope: Phase<Scope>;
+  gotchas: Phase<Gotchas>;
+  /** Gotcha ids the person left out of the plan. */
+  leftOut: string[];
+  plan: Phase<Plan>;
+  tracker: Tracker;
 };
 
 export const emptyIntake: Intake = {
@@ -61,9 +69,60 @@ const initial: Session = {
   chosen: [],
   runs: [],
   startedAt: null,
+  scope: { data: null, status: "idle" },
+  gotchas: { data: null, status: "idle" },
+  leftOut: [],
+  plan: { data: null, status: "idle" },
+  tracker: { tasks: {}, risks: {} },
 };
 
-let state: Session = initial;
+const KEY = "ezrp-session-v1";
+
+/** What was saved in this tab, if anything. Anything half-finished restarts as not started. */
+function restore(): Session {
+  if (typeof sessionStorage === "undefined") return initial;
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    if (!raw) return initial;
+    const saved = { ...initial, ...(JSON.parse(raw) as Partial<Session>) };
+    const settle = <T>(p: Phase<T>): Phase<T> =>
+      p.status === "working" ? { data: null, status: "idle" } : p;
+    return {
+      ...saved,
+      outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
+      runs: saved.runs.map((r) =>
+        r.status === "queued" || r.status === "drawing"
+          ? { ...r, status: "error", error: "Stopped when the page reloaded." }
+          : r,
+      ),
+      scope: settle(saved.scope),
+      gotchas: settle(saved.gotchas),
+      plan: settle(saved.plan),
+    };
+  } catch {
+    return initial;
+  }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function save() {
+  if (typeof sessionStorage === "undefined") return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      // Too big for the tab's storage: keep everything but the raw notes.
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify({ ...state, workbooks: [] }));
+      } catch {
+        /* nothing more we can do */
+      }
+    }
+  }, 400);
+}
+
+let state: Session = restore();
 const listeners = new Set<() => void>();
 
 export function getSession(): Session {
@@ -73,11 +132,13 @@ export function getSession(): Session {
 export function setSession(update: Partial<Session> | ((s: Session) => Partial<Session>)) {
   const patch = typeof update === "function" ? update(state) : update;
   state = { ...state, ...patch };
+  save();
   for (const l of listeners) l();
 }
 
 export function resetSession() {
   state = initial;
+  save();
   for (const l of listeners) l();
 }
 
