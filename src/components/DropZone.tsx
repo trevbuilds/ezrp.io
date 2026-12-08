@@ -2,7 +2,17 @@ import { useNavigate } from "@tanstack/react-router";
 import { FileSpreadsheet, Lock, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { resetOutline, startOutline } from "@/lib/import/run";
+import { getAuthState } from "@/lib/auth";
+import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
 import { ACCEPTED, ACCEPTED_LABELS, readWorkbook, type Workbook } from "@/lib/import/workbook";
 
@@ -31,9 +41,18 @@ export function DropZone({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  // Files dropped while a project is open wait here until the person says
+  // whether they belong to it or start a new one.
+  const [pending, setPending] = useState<File[] | null>(null);
 
-  async function load(files: File[]) {
+  async function load(files: File[], into?: "same" | "new") {
     if (!files.length) return;
+    if (!append && !into && hasWork(getSession())) {
+      setPending(files);
+      return;
+    }
+    if (into === "new") startNewProject();
+    const adding = append || into === "same";
     setBusy(true);
     const read: Workbook[] = [];
     const problems: string[] = [];
@@ -51,16 +70,16 @@ export function DropZone({
     setBusy(false);
     setStatus("");
     if (!read.length) return;
-    const keep = append
+    const keep = adding
       ? getSession().workbooks.filter((w) => !read.some((r) => r.fileName === w.fileName))
       : [];
     setSession({
       workbooks: [...keep, ...read],
-      ...(append ? {} : { excluded: [], intake: emptyIntake, chosen: [] }),
+      ...(adding ? {} : { excluded: [], intake: emptyIntake, chosen: [] }),
       outline: null,
       outlineStatus: "idle",
       // Adding files keeps the maps already drawn; only new processes get drawn.
-      ...(append ? {} : { runs: [] }),
+      ...(adding ? {} : { runs: [] }),
     });
     resetOutline();
     void startOutline();
@@ -73,9 +92,52 @@ export function DropZone({
     await load([new File([blob], "sample-stakeholder-notes.csv", { type: "text/csv" })]);
   }
 
+  const current = projectTitle(getSession());
+  const chooser = (
+    <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Which project are these files for?</DialogTitle>
+          <DialogDescription>
+            You have <b className="text-foreground">{current}</b> open.{" "}
+            {pending?.length === 1 ? pending[0]!.name : `${pending?.length ?? 0} files`} can be
+            added to it, or start a project of their own.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              const f = pending ?? [];
+              setPending(null);
+              void load(f, "new");
+            }}
+          >
+            Start a new project
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const f = pending ?? [];
+              setPending(null);
+              void load(f, "same");
+            }}
+          >
+            Add to this project
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {getAuthState().status === "signed-in"
+            ? "Starting a new project leaves this one as it is, in Your projects."
+            : "You're not signed in, so starting a new project clears this one from the tab. Sign in first to keep it."}
+        </p>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (hero) {
     return (
       <div>
+        {chooser}
         <div
           role="button"
           tabIndex={0}
@@ -166,6 +228,7 @@ export function DropZone({
 
   return (
     <div>
+      {chooser}
       <div
         role="button"
         tabIndex={0}
