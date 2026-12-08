@@ -151,6 +151,9 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+/** Hear about every change, e.g. to save signed-in work to the account. */
+export const subscribeSession = subscribe;
+
 export function useSession(): Session {
   return useSyncExternalStore(subscribe, getSession, () => initial);
 }

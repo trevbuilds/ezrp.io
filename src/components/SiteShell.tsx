@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { signOut, useAuth } from "@/lib/auth";
+import { forgetProjectOnSignOut, useProjectSaveStatus } from "@/lib/saved-projects";
 import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
@@ -306,6 +307,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
     // This device's copy goes with the session: the scope is safe in the
     // account, and the next person to use this browser should not inherit it.
     forgetScope();
+    forgetProjectOnSignOut();
     await signOut();
   };
 
@@ -331,6 +333,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
               {auth.name ?? "Signed in"}
             </p>
             {auth.email && <p className="truncate text-xs text-muted-foreground">{auth.email}</p>}
+            <SaveNote />
           </div>
           <Link
             to="/work"
@@ -350,6 +353,24 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Whether the Map → Deliver work in this tab is safe in the account. */
+function SaveNote() {
+  const status = useProjectSaveStatus();
+  const text = {
+    idle: "Your maps, scope and plan save to your account as you go.",
+    saving: "Saving your work…",
+    saved: "All work saved to your account.",
+    error: "Couldn't save just now. Retrying.",
+  }[status];
+  return (
+    <p
+      className={`mt-1 text-[11.5px] ${status === "error" ? "text-destructive" : "text-muted-foreground"}`}
+    >
+      {text}
+    </p>
   );
 }
 

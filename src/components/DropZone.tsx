@@ -148,7 +148,7 @@ export function DropZone({
           <Lock className="size-[15px] shrink-0 text-[#7fd4a0]" />
           <span>
             Your files are read in your browser. Only the text is sent to our AI model to draw the
-            maps. Nothing is stored once you close the tab.
+            maps. Nothing is stored once you close the tab, unless you sign in to save your work.
           </span>
         </p>
       </div>
