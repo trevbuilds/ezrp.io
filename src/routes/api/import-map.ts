@@ -76,7 +76,11 @@ const OUTLINE_TASK = `List the distinct end-to-end processes these notes describ
 - enough: true when there is enough to draw a map with at least five steps, false when it is only mentioned in passing.
 - title: a short name for the whole set of notes.
 
-Order the processes by how much the notes say about them, most first. Usually between 1 and 8.
+Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out.
+
+In covers, name every system, tool and team the notes tie to that process (for example a project portfolio tool, a works management system, a bank portal), so none is dropped when it is drawn.
+
+Order the processes by how much the notes say about them, most first. There are often 10 to 20.
 
 - links: how the processes hand off to each other, as arrows between process ids, so a reader can see how they tie together end to end. label: what passes between them, in a few words ("Approved PO", "Invoice ready to pay"). Only hand-offs the notes support or that are plain from the process names; leave it empty if there are none.`;
 
@@ -90,6 +94,8 @@ The map is read top to bottom in vertical swimlanes, one lane per actor.
 
 Lanes:
 - One per role, team, system acting on its own, or external party. name: the organisation's own name. sub: a few words on who that is ("3 FTE, shared services"), or an empty string. kind: role, team, system or external. Short ids unique within the map. Usually 3 to 6 lanes.
+
+Coverage comes first. Every system, tool, team and record the notes connect to this process must appear on the map: as a lane, a step's tag, or in a step's detail. Before you finish, check the notes once more for any system or team tied to this process that you haven't used (a project portfolio tool, a works management system, a sourcing system, a bank portal, a spreadsheet) and add the steps where it is used. If the notes name a system here but don't say what it does, add a gap step saying so. Never return a map with no steps: if the notes say little, draw what they do say and mark the rest as gaps.
 
 Steps, in the order they happen:
 - title: verb-led, at most 6 words, no numbering ("Match invoice to purchase order").
@@ -290,7 +296,7 @@ async function handle(request: Request): Promise<Response> {
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: mode === "outline" ? 4000 : 24000,
+      max_tokens: mode === "outline" ? 10000 : 24000,
       stream: true,
       system: phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
