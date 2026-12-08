@@ -1,11 +1,11 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { ProfileDialog } from "./ProfileDialog";
 import { ChevronDown, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
+import { clearPrefs, formatDay, purgeDate } from "@/lib/account";
 import { signOut, useAuth } from "@/lib/auth";
 import { useIsReviewer } from "@/lib/library/accepted";
 import {
@@ -141,6 +141,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
           <AccountMenu dark={dark} />
         </div>
       </div>
+      <DeletionBar />
       {!dark && <ProjectBar wide={wide} />}
     </header>
   );
@@ -305,7 +306,6 @@ function useDismissableMenu() {
 function AccountMenu({ dark = false }: { dark?: boolean }) {
   const auth = useAuth();
   const { open, setOpen, ref } = useDismissableMenu();
-  const [profileOpen, setProfileOpen] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -343,6 +343,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
     // account, and the next person to use this browser should not inherit it.
     forgetScope();
     forgetProjectOnSignOut();
+    clearPrefs();
     try {
       await signOut();
       await router.navigate({ to: "/", replace: true });
@@ -382,17 +383,14 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           >
             My work
           </Link>
-          <Button
-            variant="ghost"
+          <Link
+            to="/profile"
             role="menuitem"
-            className="w-full justify-start text-foreground"
-            onClick={() => {
-              setOpen(false);
-              setProfileOpen(true);
-            }}
+            onClick={() => setOpen(false)}
+            className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
           >
-            Your profile
-          </Button>
+            Your profile and account
+          </Link>
           <Button
             variant="ghost"
             type="button"
@@ -409,7 +407,20 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           Couldn’t sign out. Please try again.
         </p>
       )}
-      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
+    </div>
+  );
+}
+
+/** While an account waits to be deleted, say so on every page, with the way back. */
+function DeletionBar() {
+  const auth = useAuth();
+  if (auth.status !== "signed-in" || !auth.deletionRequestedAt) return null;
+  return (
+    <div className="border-t border-destructive/30 bg-[#fdecea] px-5 py-1.5 text-center text-[13px] text-[#1a1a1a]">
+      Your account is set to be deleted on {formatDay(purgeDate(auth.deletionRequestedAt))}.{" "}
+      <Link to="/profile" className="font-semibold underline underline-offset-2">
+        Restore it
+      </Link>
     </div>
   );
 }

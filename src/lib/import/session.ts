@@ -57,6 +57,8 @@ export type ProjectMeta = {
   phase?: string;
   /** Archived projects drop out of the main list in My work but are kept. */
   archived?: boolean;
+  /** Deleted: hidden at once, restorable until the purge after RETENTION_DAYS. */
+  deletedAt?: string;
 };
 
 export type Session = {

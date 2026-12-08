@@ -84,7 +84,7 @@ const deny = (status: number, code: string, message: string, resetsAt?: string |
 });
 
 /** The signed-in user behind the request's bearer token, or null. */
-async function userFrom(request: Request): Promise<string | null> {
+export async function userFrom(request: Request): Promise<string | null> {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return null;
@@ -192,4 +192,52 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     console.error("allowance check failed, letting the call through", error);
     return { ok: true, userId };
   }
+}
+
+/**
+ * What the caller has used in the rolling week and the last hour, against
+ * their tier's limits, for the profile page. Read only: spends nothing.
+ */
+export async function usageSummary(request: Request) {
+  const userId = await userFrom(request);
+  const tier = userId ? FREE_ACCOUNT : GUEST;
+  const subject = userId ? `u:${userId}` : await visitorFrom(request);
+  let plan = "free";
+  if (userId) {
+    const { data } = await supabaseAdmin
+      .from("credit_balances" as never)
+      .select("plan")
+      .eq("user_id", userId)
+      .maybeSingle();
+    plan = (data as { plan?: string } | null)?.plan ?? "free";
+  }
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: rows } = await supabaseAdmin
+    .from("usage_events" as never)
+    .select("cost,at")
+    .eq("subject", subject)
+    .gt("at", since)
+    .order("at", { ascending: true });
+  const events = ((rows ?? []) as { cost: number; at: string }[]).map((r) => ({
+    cost: r.cost,
+    at: new Date(r.at).getTime(),
+  }));
+  const hourAgo = Date.now() - 60 * 60 * 1000;
+  const inHour = events.filter((e) => e.at > hourAgo);
+  const plus = (t: number | undefined, ms: number) =>
+    t === undefined ? null : new Date(t + ms).toISOString();
+  return {
+    signedIn: !!userId,
+    plan,
+    week: {
+      used: events.reduce((a, e) => a + e.cost, 0),
+      limit: plan === "free" ? tier.week : null,
+      resetsAt: plus(events[0]?.at, 7 * 24 * 60 * 60 * 1000),
+    },
+    hour: {
+      used: inHour.reduce((a, e) => a + e.cost, 0),
+      limit: plan === "free" ? tier.hour : PAID_HOURLY,
+      resetsAt: plus(inHour[0]?.at, 60 * 60 * 1000),
+    },
+  };
 }

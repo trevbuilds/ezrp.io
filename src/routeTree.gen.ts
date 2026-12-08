@@ -21,6 +21,7 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PlanRouteImport } from './routes/plan'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectRouteImport } from './routes/project'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScopeRouteImport } from './routes/scope'
@@ -29,7 +30,9 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
+import { Route as ApiUsageRouteImport } from './routes/api/usage'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
@@ -102,6 +105,11 @@ const PlanRoute = PlanRouteImport.update({
   path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectRoute = ProjectRouteImport.update({
   id: '/project',
   path: '/project',
@@ -143,9 +151,19 @@ const ApiImportMapRoute = ApiImportMapRouteImport.update({
   path: '/api/import-map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPurgeRoute = ApiPurgeRouteImport.update({
+  id: '/api/purge',
+  path: '/api/purge',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReadFileRoute = ApiReadFileRouteImport.update({
   id: '/api/read-file',
   path: '/api/read-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUsageRoute = ApiUsageRouteImport.update({
+  id: '/api/usage',
+  path: '/api/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildIndexRoute = BuildIndexRouteImport.update({
@@ -217,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
@@ -225,7 +244,9 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -251,6 +272,7 @@ export interface FileRoutesByTo {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
@@ -259,7 +281,9 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -286,6 +310,7 @@ export interface FileRoutesById {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
@@ -294,7 +319,9 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
+  '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -322,6 +349,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/profile'
     | '/project'
     | '/reset-password'
     | '/scope'
@@ -330,7 +358,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/purge'
     | '/api/read-file'
+    | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -356,6 +386,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/profile'
     | '/project'
     | '/reset-password'
     | '/scope'
@@ -364,7 +395,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/purge'
     | '/api/read-file'
+    | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -390,6 +423,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/profile'
     | '/project'
     | '/reset-password'
     | '/scope'
@@ -398,7 +432,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/purge'
     | '/api/read-file'
+    | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -425,6 +461,7 @@ export interface RootRouteChildren {
   MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
   PlanRoute: typeof PlanRoute
+  ProfileRoute: typeof ProfileRoute
   ProjectRoute: typeof ProjectRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScopeRoute: typeof ScopeRoute
@@ -433,7 +470,9 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
+  ApiUsageRoute: typeof ApiUsageRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   LibraryReviewRoute: typeof LibraryReviewRoute
@@ -533,6 +572,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/project': {
       id: '/project'
       path: '/project'
@@ -589,11 +635,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImportMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/purge': {
+      id: '/api/purge'
+      path: '/api/purge'
+      fullPath: '/api/purge'
+      preLoaderRoute: typeof ApiPurgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/read-file': {
       id: '/api/read-file'
       path: '/api/read-file'
       fullPath: '/api/read-file'
       preLoaderRoute: typeof ApiReadFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/usage': {
+      id: '/api/usage'
+      path: '/api/usage'
+      fullPath: '/api/usage'
+      preLoaderRoute: typeof ApiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/build/': {
@@ -689,6 +749,7 @@ const rootRouteChildren: RootRouteChildren = {
   MapRoute: MapRoute,
   McpRoute: McpRoute,
   PlanRoute: PlanRoute,
+  ProfileRoute: ProfileRoute,
   ProjectRoute: ProjectRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ScopeRoute: ScopeRoute,
@@ -698,7 +759,9 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
+  ApiUsageRoute: ApiUsageRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   LibraryReviewRoute: LibraryReviewRoute,
