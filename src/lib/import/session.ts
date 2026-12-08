@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { Gotchas, Phase, Plan, Scope, Tracker } from "./phase2";
+import type { Blueprint, Connects, Gotchas, Phase, Plan, Scope, Tracker } from "./phase2";
 import type { Outline, PartialMap } from "./process-map";
 import type { PickedSheet, Workbook } from "./workbook";
 
@@ -48,6 +48,10 @@ export type Session = {
   leftOut: string[];
   plan: Phase<Plan>;
   tracker: Tracker;
+  /** Systems, their disposition and the integrations between them. */
+  connects: Phase<Connects>;
+  /** Future-state service blueprints, by value stream. */
+  blueprints: Record<string, Phase<Blueprint>>;
 };
 
 export const emptyIntake: Intake = {
@@ -74,6 +78,8 @@ const initial: Session = {
   leftOut: [],
   plan: { data: null, status: "idle" },
   tracker: { tasks: {}, risks: {} },
+  connects: { data: null, status: "idle" },
+  blueprints: {},
 };
 
 const KEY = "ezrp-session-v1";
@@ -98,6 +104,10 @@ function restore(): Session {
       scope: settle(saved.scope),
       gotchas: settle(saved.gotchas),
       plan: settle(saved.plan),
+      connects: settle(saved.connects),
+      blueprints: Object.fromEntries(
+        Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, settle(v)]),
+      ),
     };
   } catch {
     return initial;

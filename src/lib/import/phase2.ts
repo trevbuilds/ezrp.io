@@ -184,6 +184,137 @@ export const planJsonSchema = obj({
   thread: obj({ source: str, steps: arr(obj({ label: str, ref: str, text: str })) }),
 });
 
+// ---------------------------------------------------------------- service design: blueprints, systems, integrations
+
+export const DISPOSITIONS = [
+  "adopt",
+  "configure",
+  "integrate",
+  "retain",
+  "retire",
+  "decide",
+] as const;
+export type Disposition = (typeof DISPOSITIONS)[number];
+export const dispositionLabel: Record<Disposition, string> = {
+  adopt: "Adopt",
+  configure: "Configure",
+  integrate: "Integrate",
+  retain: "Retain",
+  retire: "Retire",
+  decide: "Decide",
+};
+
+export type BlueprintStage = {
+  name: string;
+  goal: string;
+  touch: string;
+  does: string;
+  feels: string;
+  front: string;
+  back: string;
+  system: string;
+  disposition: Disposition;
+  today: string;
+  map: string;
+  steps: string[];
+  moment: string;
+  good: string;
+};
+export type Blueprint = {
+  stream: string;
+  actor: string;
+  frontActor: string;
+  backActor: string;
+  stages: BlueprintStage[];
+};
+
+export type SystemNode = {
+  id: string;
+  name: string;
+  role: string;
+  side: "in" | "out";
+  disposition: Disposition;
+  note: string;
+};
+export type Integration = {
+  id: string;
+  from: string;
+  to: string;
+  what: string;
+  label: string;
+  today: string;
+  pattern: string;
+  disposition: Disposition;
+  dispositionNote: string;
+  agreed: boolean;
+  map: string;
+  steps: string[];
+  decision: string;
+};
+export type Connects = {
+  systems: SystemNode[];
+  standards: string;
+  integrations: Integration[];
+  blocking: string;
+};
+
+export const blueprintJsonSchema = obj({
+  stream: str,
+  actor: str,
+  frontActor: str,
+  backActor: str,
+  stages: arr(
+    obj({
+      name: str,
+      goal: str,
+      touch: str,
+      does: str,
+      feels: str,
+      front: str,
+      back: str,
+      system: str,
+      disposition: en(DISPOSITIONS),
+      today: str,
+      map: str,
+      steps: strs,
+      moment: str,
+      good: str,
+    }),
+  ),
+});
+
+export const connectsJsonSchema = obj({
+  systems: arr(
+    obj({
+      id: str,
+      name: str,
+      role: str,
+      side: en(["in", "out"]),
+      disposition: en(DISPOSITIONS),
+      note: str,
+    }),
+  ),
+  standards: str,
+  integrations: arr(
+    obj({
+      id: str,
+      from: str,
+      to: str,
+      what: str,
+      label: str,
+      today: str,
+      pattern: str,
+      disposition: en(DISPOSITIONS),
+      dispositionNote: str,
+      agreed: { type: "boolean" },
+      map: str,
+      steps: strs,
+      decision: str,
+    }),
+  ),
+  blocking: str,
+});
+
 // ---------------------------------------------------------------- digests for the model
 
 /** Step numbers as the maps show them ("4", "G1"), by step id, for one map. */
@@ -242,7 +373,7 @@ function digestGotchas(g: Gotchas | null, left: string[]): string {
 
 // ---------------------------------------------------------------- runners
 
-type PhaseKey = "scope" | "gotchas" | "plan";
+type PhaseKey = "scope" | "gotchas" | "plan" | "connects";
 
 async function runPhase<T>(key: PhaseKey, mode: PhaseKey, text: string) {
   const s = getSession();
@@ -291,8 +422,94 @@ export function startPlan() {
     "plan",
     `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut) || "(none)"
-    }`,
+    }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}`,
   );
+}
+
+function digestConnects(c: Connects | null): string {
+  if (!c) return "";
+  const names = new Map((c.systems ?? []).map((x) => [x.id, x.name]));
+  const nm = (id: string) => names.get(id) ?? (id === "erp" ? "ERP" : id);
+  const systems = (c.systems ?? [])
+    .filter((x) => x?.name)
+    .map(
+      (x) =>
+        `- ${x.name} (${x.role}): ${dispositionLabel[x.disposition] ?? x.disposition}${x.note ? `; ${x.note}` : ""}`,
+    )
+    .join("\n");
+  const ints = (c.integrations ?? [])
+    .filter((i) => i?.id && i.what)
+    .map(
+      (i) =>
+        `- [${i.id}] ${nm(i.from)} -> ${nm(i.to)}: ${i.what}; ${dispositionLabel[i.disposition] ?? i.disposition}${
+          i.decision ? `; DECISION: ${i.decision}` : ""
+        }; map "${i.map}" ${(i.steps ?? []).join(", ")}`,
+    )
+    .join("\n");
+  return `${systems}\n${ints}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
+}
+
+/** The finished maps in one value stream. */
+const streamMaps = (runs: MapRun[], stream: string) =>
+  runs.filter((r) => r.status === "done" && (r.map.valueStream || "Other") === stream);
+
+/** Value streams with at least one finished map, most maps first. */
+export function valueStreams(runs: MapRun[]): string[] {
+  const n = new Map<string, number>();
+  for (const r of runs)
+    if (r.status === "done") {
+      const v = r.map.valueStream || "Other";
+      n.set(v, (n.get(v) ?? 0) + 1);
+    }
+  return [...n].sort((a, b) => b[1] - a[1]).map(([v]) => v);
+}
+
+/** Every system on the maps, how each is likely to be treated, and the hand-offs between them. */
+export function startConnects() {
+  const s = getSession();
+  const scope = s.scope.data;
+  return runPhase<Connects>(
+    "connects",
+    "connects",
+    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(not worked out yet)"}`,
+  );
+}
+
+/** The future-state service blueprint for one value stream. */
+export async function startBlueprint(stream: string) {
+  const s = getSession();
+  const set = (p: Phase<Blueprint>) =>
+    setSession((cur) => ({ blueprints: { ...cur.blueprints, [stream]: p } }));
+  set({ data: null, status: "working" });
+  const scope = s.scope.data;
+  const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
+  const scopeText = scope
+    ? digestScope({ ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) })
+    : "(not worked out yet)";
+  try {
+    const final = await streamJson(
+      {
+        mode: "blueprint",
+        stream,
+        files: s.workbooks.map((w) => w.fileName),
+        text: `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
+          s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
+        }`,
+        context: s.intake,
+      },
+      (t) => {
+        const partial = parsePartialJson<Blueprint>(t);
+        if (partial) set({ data: partial, status: "working" });
+      },
+    );
+    set({ data: JSON.parse(final) as Blueprint, status: "done" });
+  } catch (err) {
+    set({
+      data: null,
+      status: "error",
+      error: err instanceof Error ? err.message : "Something went wrong.",
+    });
+  }
 }
 
 // ---------------------------------------------------------------- dates and progress
@@ -364,9 +581,11 @@ export function setRisk(id: string, patch: RiskTrack) {
   }));
 }
 
-/** Builds the plan, working out the scope first if it hasn't been. */
+/** Builds the plan, working out the scope and the integrations first if they haven't been. */
 export async function buildPlan() {
   if (!getSession().scope.data) await startScope();
+  // Integrations and system decisions become plan tasks, so work them out first.
+  if (!getSession().connects.data) await startConnects();
   await startPlan();
 }
 

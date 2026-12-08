@@ -152,7 +152,10 @@ function Journey({ dark }: { dark: boolean }) {
       n: 2,
       label: "Scope",
       to: "/scope",
-      on: pathname.startsWith("/scope") || pathname.startsWith("/gotchas"),
+      on:
+        pathname.startsWith("/scope") ||
+        pathname.startsWith("/gotchas") ||
+        pathname.startsWith("/design"),
       done: s.scope.status === "done",
     },
     {

@@ -1,0 +1,721 @@
+import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { Download, Printer, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+
+import {
+  ErrorNote,
+  NeedsMaps,
+  NextBanner,
+  PageHead,
+  stepIndex,
+  StepChips,
+  Working,
+} from "@/components/delivery";
+import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
+import { SiteShell } from "@/components/SiteShell";
+import { Button } from "@/components/ui/button";
+import {
+  dispositionLabel,
+  DISPOSITIONS,
+  startBlueprint,
+  startConnects,
+  valueStreams,
+  type Blueprint,
+  type BlueprintStage,
+  type Connects,
+  type Disposition,
+  type Integration,
+  type SystemNode,
+} from "@/lib/import/phase2";
+import { setSession, useSession } from "@/lib/import/session";
+import { downloadXlsx } from "@/lib/xlsx-write";
+
+import "@/components/service-design.css";
+
+export const Route = createFileRoute("/design")({
+  head: () => ({
+    meta: [
+      { title: "Service blueprints and integrations — EZRP" },
+      {
+        name: "description",
+        content:
+          "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
+      },
+    ],
+  }),
+  component: DesignPage,
+});
+
+const BORDER: Record<Disposition, string> = {
+  adopt: "oklch(0.55 0.12 155)",
+  configure: "oklch(0.48 0.07 255)",
+  integrate: "oklch(0.5 0.09 200)",
+  retain: "oklch(0.5 0.1 280)",
+  decide: "oklch(0.72 0.14 80)",
+  retire: "oklch(0.55 0.2 27)",
+};
+
+function DesignPage() {
+  const s = useSession();
+  const done = s.runs.filter((r) => r.status === "done");
+  const streams = useMemo(() => valueStreams(s.runs), [s.runs]);
+  const [stream, setStream] = useState<string>(streams[0] ?? "");
+  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
+  const on: ScopeTab = hash === "ctx" || hash === "ig" ? hash : "bp";
+
+  useEffect(() => {
+    if (!done.length) return;
+    if (s.connects.status === "idle") void startConnects();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!stream && streams[0]) setStream(streams[0]);
+  }, [stream, streams]);
+
+  useEffect(() => {
+    if (!stream) return;
+    const bp = s.blueprints[stream];
+    if (!bp || bp.status === "idle") void startBlueprint(stream);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream]);
+
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hash]);
+
+  const info = useMemo(() => stepIndex(s.runs), [s.runs]);
+  const bp = stream ? s.blueprints[stream] : undefined;
+  const connects = s.connects.data;
+  const systems = (connects?.systems ?? []).filter((x) => x?.id && x.name);
+  const ints = (connects?.integrations ?? []).filter((i) => i?.id && i.what && i.from && i.to);
+  const open = ints.filter((i) => i.disposition === "decide" || i.decision).length;
+
+  const exportAll = () => {
+    const name = (id: string) =>
+      id === "erp" ? "ERP" : (systems.find((x) => x.id === id)?.name ?? id);
+    const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
+    const blueprints = Object.entries(s.blueprints)
+      .filter(([, p]) => p.status === "done" && p.data)
+      .map(([v, p]) => ({ v, b: p.data! }));
+    downloadXlsx(`${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-service-design.xlsx`, [
+      ...blueprints.map(({ v, b }) => blueprintSheet(v, b)),
+      {
+        name: "Systems",
+        widths: [26, 30, 10, 14, 60],
+        rows: [
+          ["System", "What it does", "Side", "Disposition", "Note"],
+          ...systems.map((x) => [
+            x.name,
+            x.role,
+            x.side === "in" ? "Sends in" : "Receives",
+            dispositionLabel[x.disposition] ?? x.disposition,
+            x.note,
+          ]),
+        ],
+      },
+      {
+        name: "Integrations",
+        widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
+        rows: [
+          [
+            "ID",
+            "From",
+            "To",
+            "What moves",
+            "How it works today",
+            "Pattern",
+            "Disposition",
+            "Note",
+            "Agreed",
+            "Comes from (map)",
+            "Steps",
+            "Decision needed",
+          ],
+          ...ints.map((i) => [
+            i.id,
+            name(i.from),
+            name(i.to),
+            i.what,
+            i.today,
+            i.pattern,
+            dispositionLabel[i.disposition] ?? i.disposition,
+            i.dispositionNote,
+            i.agreed ? "Yes" : "To decide",
+            mapName.get(i.map) ?? i.map,
+            (i.steps ?? []).join(", "),
+            i.decision,
+          ]),
+        ],
+      },
+    ]);
+  };
+
+  return (
+    <SiteShell>
+      <div className="ezd mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+        {!done.length ? (
+          <NeedsMaps />
+        ) : (
+          <>
+            <PageHead
+              eyebrow={`Scope · ${stream || "Service design"}`}
+              title="Design the service, then the system"
+              sub={`Built from your ${done.length} maps${s.scope.data ? " and the scope" : ""}. Every cell traces back to a step, a pain point or a gap. Click any cell to edit it; it stays in your plan.`}
+              actions={
+                <>
+                  <Button size="sm" variant="outline" onClick={() => window.print()}>
+                    <Printer /> Print or PDF
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={exportAll}
+                    disabled={!ints.length && !bp?.data}
+                  >
+                    <Download /> Excel
+                  </Button>
+                </>
+              }
+            />
+            <div className="mt-6 mb-6">
+              <ScopeTabs on={on} />
+            </div>
+            <div className="why">
+              <div>
+                <b>Service blueprint</b>Future state for each value stream: what people do and feel,
+                what happens behind the scenes, and the system behind each stage.
+              </div>
+              <div>
+                <b>How it connects</b>The new ERP in the middle, every system it touches around it,
+                and what happens to each one: adopt, integrate, retain, retire or decide.
+              </div>
+              <div>
+                <b>Integrations</b>One row per hand-off between systems: what moves, how it works
+                today, the pattern and the decision it needs.
+              </div>
+            </div>
+
+            {/* ---------------------------------------------------------- blueprint */}
+            <div className="sech" id="bp">
+              <h2>Service blueprint: {stream}</h2>
+              <span className="flex flex-wrap items-center gap-2">
+                {bp?.data?.stages?.length ?? 0} stages · draft for review ·
+                <select
+                  value={stream}
+                  onChange={(e) => setStream(e.target.value)}
+                  className="rounded-md border border-border bg-white px-2 py-1 text-sm text-foreground"
+                  aria-label="Value stream"
+                >
+                  {streams.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+                {bp?.status === "done" && (
+                  <Button size="sm" variant="ghost" onClick={() => void startBlueprint(stream)}>
+                    <RotateCcw /> Redo
+                  </Button>
+                )}
+              </span>
+            </div>
+            {bp?.status === "error" && (
+              <ErrorNote
+                text={bp.error ?? "Couldn't draft the blueprint."}
+                onRetry={() => void startBlueprint(stream)}
+              />
+            )}
+            {bp?.status === "working" && (
+              <Working text={`Drafting the future-state blueprint for ${stream}…`} />
+            )}
+            {bp?.data && (
+              <BlueprintGrid
+                stream={stream}
+                bp={bp.data}
+                info={info}
+                working={bp.status === "working"}
+              />
+            )}
+            <p className="mt-3 text-[13px] text-muted-foreground">
+              The orange row is today, from your maps, so the design is tested against real pain.
+              Moments that matter and outcomes are drafts for your team to agree.
+            </p>
+
+            {/* ---------------------------------------------------------- context diagram */}
+            <div className="sech" id="ctx">
+              <h2>How it connects</h2>
+              <span>
+                {systems.length} systems from your maps · solid = agreed hand-off · dashed = still
+                to decide
+              </span>
+              {s.connects.status === "done" && (
+                <Button size="sm" variant="ghost" onClick={() => void startConnects()}>
+                  <RotateCcw /> Redo
+                </Button>
+              )}
+            </div>
+            {s.connects.status === "error" && (
+              <ErrorNote
+                text={s.connects.error ?? "Couldn't work out the systems."}
+                onRetry={() => void startConnects()}
+              />
+            )}
+            {s.connects.status === "working" && (
+              <Working text="Finding every system on your maps and how each one connects…" />
+            )}
+            {(systems.length > 0 || s.connects.status === "working") && (
+              <ContextDiagram systems={systems} ints={ints} standards={connects?.standards ?? ""} />
+            )}
+            <div className="legend">
+              {(["adopt", "integrate", "retain", "decide", "retire"] as const).map((d) => (
+                <span key={d}>
+                  <i style={{ borderColor: BORDER[d] }} />
+                  {d === "adopt" ? "Adopt (standard)" : dispositionLabel[d]}
+                </span>
+              ))}
+            </div>
+
+            {/* ---------------------------------------------------------- integrations */}
+            <div className="sech" id="ig">
+              <h2>Integrations</h2>
+              <span>
+                {ints.length} hand-offs · {open} decision{open === 1 ? "" : "s"} open · each one
+                becomes a design and test task in your plan
+              </span>
+            </div>
+            {ints.length > 0 && <IntegrationTable ints={ints} systems={systems} info={info} />}
+            {connects?.blocking && s.connects.status === "done" && (
+              <div className="callout">
+                <b>Decisions that block design:</b> {connects.blocking}
+              </div>
+            )}
+
+            {s.connects.status === "done" && (
+              <div className="mt-10">
+                <NextBanner
+                  title="Next: the plan"
+                  sub="Every integration, decision and moment that matters becomes a task, a test or a risk across the five gates."
+                  to="/plan"
+                  label="Build the plan"
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+// ---------------------------------------------------------------- blueprint
+
+type Field = Exclude<keyof BlueprintStage, "steps" | "disposition" | "map">;
+
+function setStage(stream: string, i: number, field: Field, value: string) {
+  setSession((cur) => {
+    const p = cur.blueprints[stream];
+    if (!p?.data) return {};
+    const stages = p.data.stages.map((st, j) => (j === i ? { ...st, [field]: value } : st));
+    return { blueprints: { ...cur.blueprints, [stream]: { ...p, data: { ...p.data, stages } } } };
+  });
+}
+
+function Cell({
+  stream,
+  i,
+  field,
+  value,
+  cls = "",
+  editable,
+  children,
+}: {
+  stream: string;
+  i: number;
+  field: Field;
+  value: string;
+  cls?: string;
+  editable: boolean;
+  children?: ReactNode;
+}) {
+  if (!value && !children) return <div className={`c pending ${cls}`} />;
+  return (
+    <div className={`c ${cls}`}>
+      {children}
+      <span
+        contentEditable={editable}
+        suppressContentEditableWarning
+        className="outline-none"
+        onBlur={(e) => {
+          const v = e.currentTarget.textContent ?? "";
+          if (v !== value) setStage(stream, i, field, v);
+        }}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function BlueprintGrid({
+  stream,
+  bp,
+  info,
+  working,
+}: {
+  stream: string;
+  bp: Partial<Blueprint>;
+  info: ReturnType<typeof stepIndex>;
+  working: boolean;
+}) {
+  const stages = (bp.stages ?? []).filter((st) => st?.name);
+  if (!stages.length) return null;
+  const n = stages.length;
+  const edit = !working;
+  const row = (
+    label: string,
+    sub: string,
+    field: Field,
+    cls = "",
+    render?: (st: BlueprintStage) => ReactNode,
+  ) => (
+    <>
+      <div className="lab">
+        {label}
+        <span>{sub}</span>
+      </div>
+      {stages.map((st, i) => (
+        <Cell
+          key={i}
+          stream={stream}
+          i={i}
+          field={field}
+          value={(st[field] as string | undefined) ?? ""}
+          cls={cls}
+          editable={edit}
+        >
+          {render?.(st)}
+        </Cell>
+      ))}
+    </>
+  );
+  const line = (t: string) => <div className="line">{t}</div>;
+  return (
+    <div className="bpwrap">
+      <div
+        className="bp"
+        style={{
+          gridTemplateColumns: `170px repeat(${n}, minmax(190px, 1fr))`,
+          minWidth: 170 + n * 205,
+        }}
+      >
+        <div />
+        {stages.map((st, i) => (
+          <div key={i} className="st">
+            <small>STAGE {i + 1}</small>
+            <b>{st.name}</b>
+            <span>{st.goal}</span>
+          </div>
+        ))}
+        {row("Touchpoints", "What people use", "touch")}
+        {row(`${bp.actor || "Customer"} does`, "Person served", "does")}
+        {row(`${bp.actor || "Customer"} feels`, "In their words", "feels", "feel")}
+        {line("Line of interaction")}
+        {row("Frontstage", bp.frontActor || "Team in front", "front")}
+        {line("Line of visibility")}
+        {row("Backstage", bp.backActor || "Support", "back", "back")}
+        {line("Line of internal interaction")}
+        {row("Systems and records", "Target", "system", "sys", (st) =>
+          st.disposition ? (
+            <span className={`d ${st.disposition}`}>
+              {dispositionLabel[st.disposition] ?? st.disposition}
+            </span>
+          ) : null,
+        )}
+        <div className="lab">
+          Today<span>From your maps</span>
+        </div>
+        {stages.map((st, i) =>
+          st.today ? (
+            <div key={i} className="c today">
+              <span
+                contentEditable={edit}
+                suppressContentEditableWarning
+                className="outline-none"
+                onBlur={(e) => {
+                  const v = e.currentTarget.textContent ?? "";
+                  if (v !== st.today) setStage(stream, i, "today", v);
+                }}
+              >
+                {st.today}
+              </span>{" "}
+              {(st.steps ?? []).length > 0 && (
+                <StepChips steps={st.steps} info={info.get(st.map)} />
+              )}
+            </div>
+          ) : (
+            <div key={i} className="c pending" />
+          ),
+        )}
+        {row("Moment that matters", "What we design for", "moment", "mom")}
+        {row("What good looks like", "The outcome", "good", "good", () => "✓ ")}
+      </div>
+    </div>
+  );
+}
+
+function blueprintSheet(stream: string, b: Blueprint) {
+  const stages = b.stages ?? [];
+  const r = (label: string, f: (st: BlueprintStage) => string) => [label, ...stages.map(f)];
+  return {
+    name: `Blueprint ${stream}`.slice(0, 31).replace(/[\\/?*[\]:]/g, " "),
+    widths: [24, ...stages.map(() => 34)],
+    rows: [
+      r("Stage", (st) => `${st.name}: ${st.goal}`),
+      r("Touchpoints", (st) => st.touch),
+      r(`${b.actor} does`, (st) => st.does),
+      r(`${b.actor} feels`, (st) => st.feels),
+      r(`Frontstage (${b.frontActor})`, (st) => st.front),
+      r(`Backstage (${b.backActor})`, (st) => st.back),
+      r("Systems and records", (st) => `${dispositionLabel[st.disposition] ?? ""}: ${st.system}`),
+      r("Today, from the maps", (st) => `${st.today} (${(st.steps ?? []).join(", ")})`),
+      r("Moment that matters", (st) => st.moment),
+      r("What good looks like", (st) => st.good),
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- context diagram
+
+/** One arrow between a system box and the ERP core, labelled with what moves. */
+function Wire({
+  sys,
+  ints,
+  side,
+}: {
+  sys: SystemNode;
+  ints: Integration[];
+  side: "left" | "right";
+}) {
+  const mine = ints.filter((i) => i.from === sys.id || i.to === sys.id);
+  if (!mine.length) return <div className="wire" />;
+  const fromSys = mine.some((i) => i.from === sys.id);
+  const toSys = mine.some((i) => i.to === sys.id) || mine.some((i) => /both/i.test(i.pattern));
+  // Left boxes sit before the core, so "towards the ERP" points right; right boxes the reverse.
+  const headEnd = side === "left" ? fromSys : toSys;
+  const headStart = side === "left" ? toSys : fromSys;
+  const dashed = mine.every((i) => !i.agreed);
+  const label = mine
+    .map((i) => i.label || i.what)
+    .slice(0, 2)
+    .join(", ");
+  const id = `ah-${sys.id}`;
+  return (
+    <div className="wire" title={mine.map((i) => `${i.id}: ${i.what}`).join("\n")}>
+      <div className="mb-1 leading-tight">
+        {label}
+        {dashed ? " (decide)" : ""}
+      </div>
+      <svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden>
+        <defs>
+          <marker
+            id={id}
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            markerUnits="userSpaceOnUse"
+            orient="auto-start-reverse"
+          >
+            <path d="M0 1L10 5L0 9z" fill="#313131" />
+          </marker>
+        </defs>
+        <line
+          x1="1"
+          y1="6"
+          x2="99"
+          y2="6"
+          stroke="#313131"
+          strokeWidth="1.6"
+          vectorEffect="non-scaling-stroke"
+          strokeDasharray={dashed ? "6 5" : undefined}
+          markerEnd={headEnd ? `url(#${id})` : undefined}
+          markerStart={headStart ? `url(#${id})` : undefined}
+        />
+      </svg>
+    </div>
+  );
+}
+
+function SysBox({ x }: { x: SystemNode }) {
+  const c = BORDER[x.disposition] ?? "#999";
+  return (
+    <div className="sysb" style={{ borderColor: c }} title={x.note}>
+      <b>{x.name}</b>
+      {x.role}
+      <br />
+      <small style={{ color: c }}>{dispositionLabel[x.disposition] ?? x.disposition}</small>
+      {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
+    </div>
+  );
+}
+
+function ContextDiagram({
+  systems,
+  ints,
+  standards,
+}: {
+  systems: SystemNode[];
+  ints: Integration[];
+  standards: string;
+}) {
+  const s = useSession();
+  const modules = (s.scope.data?.modules ?? []).filter((m) => m?.name);
+  // Keep the two sides roughly even even when the model puts most on one side.
+  let left = systems.filter((x) => x.side === "in");
+  let right = systems.filter((x) => x.side !== "in");
+  while (left.length > right.length + 1) right = [...right, left.pop()!];
+  while (right.length > left.length + 1) left = [...left, right.pop()!];
+  const rows = Math.max(left.length, right.length, 1);
+  const at = (c: number, r: number | string) =>
+    ({ "--c": c, "--r": typeof r === "number" ? r + 1 : r }) as CSSProperties;
+
+  return (
+    <div className="ctx">
+      {left.flatMap((x, i) => [
+        <div key={x.id} className="cell" style={at(1, i)}>
+          <SysBox x={x} />
+        </div>,
+        <div key={`${x.id}-w`} className="cell wirecell" style={at(2, i)}>
+          <Wire sys={x} ints={ints} side="left" />
+        </div>,
+      ])}
+      <div className="cell core" style={at(3, `1 / span ${rows}`)}>
+        <h4>New ERP · standard modules</h4>
+        <div className="mods">
+          {modules.length
+            ? modules.map((m) => (
+                <div key={m.id}>
+                  <b>{m.name}</b>
+                  <span className="line-clamp-2 text-muted-foreground">{m.why}</span>
+                </div>
+              ))
+            : [1, 2, 3, 4, 5, 6].map((k) => <div key={k} className="h-14 opacity-50" />)}
+        </div>
+        {standards && (
+          <div className="mt-3 rounded-[9px] bg-[#eef0ea] px-3 py-2.5 text-[12.5px]">
+            <b>Configuration standards</b> · {standards}
+          </div>
+        )}
+      </div>
+      {right.flatMap((x, i) => [
+        <div key={`${x.id}-w`} className="cell wirecell" style={at(4, i)}>
+          <Wire sys={x} ints={ints} side="right" />
+        </div>,
+        <div key={x.id} className="cell" style={at(5, i)}>
+          <SysBox x={x} />
+        </div>,
+      ])}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- integration register
+
+function IntegrationTable({
+  ints,
+  systems,
+  info,
+}: {
+  ints: Integration[];
+  systems: SystemNode[];
+  info: ReturnType<typeof stepIndex>;
+}) {
+  const s = useSession();
+  const name = (id: string) =>
+    id === "erp" ? "ERP" : (systems.find((x) => x.id === id)?.name ?? id);
+  const mapName = (id: string) => {
+    const r = s.runs.find((x) => x.id === id);
+    return r ? (r.map.name ?? r.name) : "";
+  };
+  const setDisposition = (id: string, d: Disposition) =>
+    setSession((cur) =>
+      cur.connects.data
+        ? {
+            connects: {
+              ...cur.connects,
+              data: {
+                ...cur.connects.data,
+                integrations: cur.connects.data.integrations.map((i) =>
+                  i.id === id ? { ...i, disposition: d, agreed: d !== "decide" } : i,
+                ),
+              } satisfies Connects,
+            },
+          }
+        : {},
+    );
+  return (
+    <div className="igwrap">
+      <table className="ig">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>From → to</th>
+            <th>What moves</th>
+            <th>How it works today</th>
+            <th>Pattern</th>
+            <th>Disposition</th>
+            <th>Comes from</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ints.map((i) => (
+            <tr key={i.id}>
+              <td className="id">{i.id}</td>
+              <td>
+                <b>{name(i.from)}</b> <span className="arrow">→</span> <b>{name(i.to)}</b>
+              </td>
+              <td>
+                {i.what}
+                {i.decision && (
+                  <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
+                    Ask: {i.decision}
+                  </span>
+                )}
+              </td>
+              <td className="note">{i.today}</td>
+              <td>{i.pattern}</td>
+              <td>
+                <select
+                  value={i.disposition}
+                  onChange={(e) => setDisposition(i.id, e.target.value as Disposition)}
+                  className={`d ${i.disposition} cursor-pointer border-0`}
+                  aria-label="Disposition"
+                >
+                  {DISPOSITIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {dispositionLabel[d]}
+                    </option>
+                  ))}
+                </select>
+                {i.dispositionNote && (
+                  <span className="mt-1 block text-[12px] text-muted-foreground">
+                    {i.dispositionNote}
+                  </span>
+                )}
+              </td>
+              <td>
+                <StepChips steps={i.steps ?? []} info={info.get(i.map)} />
+                {mapName(i.map) && (
+                  <span className="mt-1 block text-[11px] text-muted-foreground">
+                    {mapName(i.map)}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

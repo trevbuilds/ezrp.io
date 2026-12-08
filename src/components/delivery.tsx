@@ -72,7 +72,7 @@ export function NextBanner({
 }: {
   title: string;
   sub: string;
-  to: "/scope" | "/gotchas" | "/plan" | "/deliver";
+  to: "/scope" | "/gotchas" | "/design" | "/plan" | "/deliver";
   label: string;
 }) {
   return (
