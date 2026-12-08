@@ -6,6 +6,7 @@ import { CurrentStateMap } from "@/components/CurrentStateMap";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SiteShell } from "@/components/SiteShell";
+import { Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
 import {
   allCountries,
@@ -17,7 +18,7 @@ import {
 } from "@/content/context";
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
-import { counts } from "@/lib/import/process-map";
+import { counts, drawable } from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -826,6 +827,9 @@ const QUIRKS = [
 
 function Results({ s }: { s: Session }) {
   const [view, setView] = useState<string | null>(null);
+  // The overview folds away when a map is opened, to give the map the room.
+  const [ovOpen, setOvOpen] = useState(true);
+  useEffect(() => setOvOpen(!view), [view]);
   const [feed, setFeed] = useState<Finding[]>([]);
   const [quirk, setQuirk] = useState(0);
   const running = s.runs.some((r) => r.status === "queued" || r.status === "drawing");
@@ -853,28 +857,50 @@ function Results({ s }: { s: Session }) {
 
   const overview = s.outline && (
     <section className="rounded-xl border border-border bg-white px-4 py-3 print:hidden">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold text-[#1a1a1a]">
-          How your processes tie together
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Grouped by value stream. Arrows show what passes between them. Click a process to open it.
-        </p>
-      </div>
-      <ProcessOverview
-        outline={s.outline}
-        runs={s.runs}
-        active={shown?.id ?? null}
-        onOpen={setView}
-      />
-      {shared.length > 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">Shared across processes: </span>
-          {shared
-            .slice(0, 6)
-            .map((r) => `${r.name} (${r.maps.length})`)
-            .join(" · ")}
-        </p>
+      <button
+        type="button"
+        onClick={() => setOvOpen((o) => !o)}
+        aria-expanded={ovOpen}
+        className="flex w-full flex-wrap items-baseline justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2">
+          <ChevronDown
+            className={`size-4 self-center text-muted-foreground transition ${ovOpen ? "rotate-180" : ""}`}
+          />
+          <span className="font-display text-lg font-bold text-[#1a1a1a]">
+            How your processes tie together
+          </span>
+          {!ovOpen && (
+            <span className="text-xs text-muted-foreground">
+              {(s.outline.processes ?? []).length} processes · {(s.outline.links ?? []).length}{" "}
+              hand-offs
+            </span>
+          )}
+        </span>
+        {ovOpen && (
+          <span className="text-xs text-muted-foreground">
+            Arrows show what passes between them. Click a process to open it.
+          </span>
+        )}
+      </button>
+      {ovOpen && (
+        <div className="mt-2">
+          <ProcessOverview
+            outline={s.outline}
+            runs={s.runs}
+            active={shown?.id ?? null}
+            onOpen={setView}
+          />
+          {shared.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Shared across processes: </span>
+              {shared
+                .slice(0, 6)
+                .map((r) => `${r.name} (${r.maps.length})`)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );
@@ -930,7 +956,9 @@ function Results({ s }: { s: Session }) {
                   "What we found"
                 )}
               </p>
-              <ul className="mt-3 max-h-72 space-y-1.5 overflow-y-auto text-xs">
+              <ul
+                className={`mt-3 space-y-1.5 overflow-y-auto text-xs ${running ? "max-h-72" : "max-h-40"}`}
+              >
                 {feed.slice(0, 40).map((f) => (
                   <li key={`${f.at}-${f.text}`} className="flex gap-2">
                     <span
@@ -956,6 +984,9 @@ function Results({ s }: { s: Session }) {
                 {!feed.length && <li className="text-muted-foreground">Starting…</li>}
               </ul>
             </div>
+          )}
+          {!running && s.runs.some((r) => r.status === "done") && (
+            <MissedChat runs={s.runs} focus={shown?.id ?? null} />
           )}
         </aside>
 
@@ -1021,62 +1052,187 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
   const m = run.map;
   const c = counts(m);
   const problems = (m.whereItGoesWrong ?? []).filter((w) => w?.title).slice(0, 3);
-  const gaps = (m.steps ?? []).filter((st) => st?.kind === "gap").length;
+  const { lanes, steps, flows } = useMemo(() => drawable(m), [m]);
   return (
     <div
-      className={`rounded-xl border border-border bg-white p-5 text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
+      className={`overflow-hidden rounded-xl border border-border bg-white text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-            {m.valueStream || "Process"}
-          </p>
-          <h3 className="mt-1 font-display text-xl font-bold">{m.name ?? run.name}</h3>
-        </div>
-        {onOpen && (
-          <Button size="sm" onClick={onOpen}>
-            Open the map <ArrowRight />
-          </Button>
-        )}
-      </div>
-      {m.whatThisIs && (
-        <p className="mt-2 text-sm leading-relaxed text-[#4a4a4a]">{m.whatThisIs}</p>
-      )}
-      <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
-        {[
-          ["Steps", c.steps],
-          ["Pain points", c.pains],
-          ["Gaps", gaps],
-          ["Roles", c.roles],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-lg bg-[#f3f3f3] px-2 py-2">
-            <dd className="font-display text-2xl font-bold">{v}</dd>
-            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+      {onOpen && steps.length > 0 && (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open the map: ${m.name ?? run.name}`}
+          className="relative block h-64 w-full overflow-hidden border-b border-border bg-white"
+        >
+          <div className="pointer-events-none p-3 [&_svg]:h-auto [&_svg]:w-full">
+            <Swimlane lanes={lanes} steps={steps} flows={flows} />
           </div>
-        ))}
-      </dl>
-      {problems.length > 0 && (
-        <div className="mt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Where it goes wrong
-          </p>
-          <ul className="mt-1.5 space-y-1.5 text-sm">
+          <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />
+        </button>
+      )}
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              {m.valueStream || "Process"}
+            </p>
+            <h3 className="mt-1 font-display text-xl font-bold">{m.name ?? run.name}</h3>
+          </div>
+          {onOpen && (
+            <Button size="sm" onClick={onOpen} className="shrink-0">
+              Open <ArrowRight />
+            </Button>
+          )}
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {c.steps} steps · {c.pains} pain points · {c.gaps} gaps · {c.roles} roles
+        </p>
+        {problems.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
             {problems.map((w, i) => (
-              <li key={i} className="flex gap-2">
+              <li key={i} className="flex gap-2" title={w.text}>
                 <span className="mt-1.5 inline-block size-2 shrink-0 rounded-sm border border-[#ff6464] bg-[#ffc6c6]" />
-                <span>
-                  <b>{w.title}.</b> <span className="text-[#4a4a4a]">{w.text}</span>
-                </span>
+                <span>{w.title}</span>
               </li>
             ))}
           </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type ChatLine = { from: "us" | "you"; text: string };
+const MISSED_KEY = "Added after the first draw";
+
+/**
+ * "Did we miss anything?": asks the maps' own open questions, takes the
+ * answers (or anything else), adds them to the context and redraws.
+ */
+function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
+  const done = runs.filter((r) => r.status === "done");
+  const [lines, setLines] = useState<ChatLine[]>([
+    {
+      from: "us",
+      text: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
+    },
+  ]);
+  const [asked, setAsked] = useState<string[]>([]);
+  const [replyTo, setReplyTo] = useState<{ run: MapRun; q: string } | null>(null);
+  const [text, setText] = useState("");
+
+  const questions = done
+    .flatMap((r) => (r.map.openQuestions ?? []).filter(Boolean).map((q) => ({ run: r, q })))
+    .filter((x) => !asked.includes(x.q))
+    .sort((a, b) => Number(b.run.id === focus) - Number(a.run.id === focus))
+    .slice(0, 3);
+
+  const send = () => {
+    const answer = text.trim();
+    if (!answer) return;
+    const entry = replyTo ? `${replyTo.run.name}: Q: ${replyTo.q} A: ${answer}` : answer;
+    setSession((cur) => {
+      const prev = cur.intake.more[MISSED_KEY] ?? "";
+      return {
+        intake: {
+          ...cur.intake,
+          more: { ...cur.intake.more, [MISSED_KEY]: prev ? `${prev}\n${entry}` : entry },
+        },
+      };
+    });
+    const targets = replyTo ? [replyTo.run] : focus ? done.filter((r) => r.id === focus) : done;
+    for (const r of targets) retryMap(r.id);
+    setLines((cur) => [
+      ...cur,
+      ...(replyTo ? [{ from: "us" as const, text: replyTo.q }] : []),
+      { from: "you", text: answer },
+      {
+        from: "us",
+        text:
+          targets.length === 1
+            ? `Thanks. Redrawing "${targets[0]!.name}" with that.`
+            : `Thanks. Redrawing all ${targets.length} maps with that.`,
+      },
+    ]);
+    if (replyTo) setAsked((cur) => [...cur, replyTo.q]);
+    setReplyTo(null);
+    setText("");
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <p className="text-sm font-medium">Did we miss anything?</p>
+      <ul className="mt-3 space-y-2 text-sm">
+        {lines.map((l, i) => (
+          <li
+            key={i}
+            className={`rounded-lg px-3 py-2 ${
+              l.from === "you"
+                ? "ml-6 bg-primary text-primary-foreground"
+                : "mr-6 bg-background text-foreground"
+            }`}
+          >
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      {questions.length > 0 && !replyTo && (
+        <div className="mt-3 space-y-1.5">
+          <p className="text-xs text-muted-foreground">Open questions from your maps</p>
+          {questions.map((x) => (
+            <button
+              type="button"
+              key={x.q}
+              onClick={() => setReplyTo(x)}
+              className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
+            >
+              {x.q}
+              <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
+                {x.run.name}
+              </span>
+            </button>
+          ))}
         </div>
       )}
-      {m.changeImpact && (
-        <p className="mt-4 border-l-4 border-[#659df2] bg-[#f0f5fd] px-3 py-2 text-sm">
-          {m.changeImpact}
+      {replyTo && (
+        <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
+          <span className="text-muted-foreground">Answering: </span>
+          {replyTo.q}{" "}
+          <button
+            type="button"
+            onClick={() => setReplyTo(null)}
+            className="text-muted-foreground underline hover:text-foreground"
+          >
+            cancel
+          </button>
         </p>
       )}
+      <form
+        className="mt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+          rows={3}
+          placeholder={
+            replyTo ? "Your answer" : "For example: approvals over $50k also go to the CFO"
+          }
+          className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+        <Button type="submit" size="sm" className="mt-2 w-full" disabled={!text.trim()}>
+          Add and redraw
+        </Button>
+      </form>
     </div>
   );
 }
