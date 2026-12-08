@@ -18,7 +18,9 @@ export type AllowanceCode =
   | "week_limit"
   | "hour_limit"
   | "no_credits"
-  | "busy";
+  | "busy"
+  | "daily_share"
+  | "guest_daily_share";
 
 export type AllowancePrompt = { code: AllowanceCode; message: string };
 
@@ -51,6 +53,8 @@ const CODES = new Set<string>([
   "hour_limit",
   "no_credits",
   "busy",
+  "daily_share",
+  "guest_daily_share",
 ]);
 
 /** "{when}" in a server message, in the visitor's own time: "3:40 pm" today, else "Tue 15 Dec". */
