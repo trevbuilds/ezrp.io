@@ -85,9 +85,6 @@ export function SiteShell({
             >
               Feedback
             </a>
-            <a href={TALK_TO_TREV} className="hover:text-foreground">
-              Talk it through with Trev (optional)
-            </a>
             <ThemeToggle />
           </div>
         </div>

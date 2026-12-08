@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { DropZone } from "@/components/DropZone";
-import { SiteShell, TALK_TO_TREV } from "@/components/SiteShell";
+import { SiteShell } from "@/components/SiteShell";
 import { Swimlane } from "@/components/Swimlane";
 import { sampleMap } from "@/content/sample-map";
 
@@ -163,14 +163,6 @@ function Home() {
             </span>
           </div>
         </section>
-
-        <p className="mt-16 text-center text-[14.5px] text-muted-foreground">
-          Everything here works on your own. If you would like a second pair of eyes, you can{" "}
-          <a href={TALK_TO_TREV} className="text-foreground underline">
-            talk it through with Trev
-          </a>
-          . It is never a required step.
-        </p>
       </div>
     </SiteShell>
   );
