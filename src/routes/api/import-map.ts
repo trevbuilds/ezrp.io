@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { allCountries, allIndustries, allOrgTypes, allSizes } from "@/content/context";
 import { jurisdictions } from "@/content/jurisdictions";
+import { gotchasJsonSchema, planJsonSchema, scopeJsonSchema } from "@/lib/import/phase2";
 import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
@@ -43,7 +44,7 @@ const Context = z
   .partial();
 
 const Body = z.object({
-  mode: z.enum(["outline", "map", "org"]),
+  mode: z.enum(["outline", "map", "org", "scope", "gotchas", "plan"]),
   files: z.array(z.string().max(300)).max(20),
   text: z.string().max(160_000),
   context: Context.optional(),
@@ -143,6 +144,41 @@ Say what you know about this organisation so their intake form can fill itself i
 - why: one short line saying what it is ("Melbourne's eastern water retailer, owned by the Victorian Government"), or "".
 Never guess to fill a field.`;
 
+const PHASE_SYSTEM = `You help an organisation move from current-state process maps to an ERP scope, the known trouble spots for their chosen system, and a delivery plan they run themselves.
+
+The input is their current-state maps, already drawn from their own notes. Steps are numbered as the maps show them ("Step 4"), and gaps (things the notes don't say) are "G1", "G2". Every line you write must trace to a step, a pain point or a gap on a named map: cite the map id and the step numbers exactly as given. Never invent facts about the organisation. Where something isn't known, say what to ask, not what the answer is.
+
+Australian English (organise, minimise, programme). Plain words. Short sentences.`;
+
+const SCOPE_TASK = `Work out the scope these maps pull in.
+
+- title: a short name for the programme, from the maps ("Finance systems renewal").
+- modules: the ERP modules the maps need, named the way a practitioner would (Purchasing, Payables, Supplier management, General ledger, Cash management, Fixed assets, Expenses, Receivables, Billing, Projects, Payroll, Budgeting). id short kebab-case. why: one line on which maps pull it in. Usually 3 to 9.
+- lines: the scope lines. Each is a capability the new system must provide, written as an outcome ("Payment files reach the bank with no manual file handling"), at most 14 words. module: a module id above. map: the map id it comes from. steps: the step numbers or gap ids it covers ("4", "5", "G1"). fit: a first-pass judgement from general ERP knowledge, not vendor-specific: "standard" when modern ERPs do this out of the box, "configure" when it needs rules or set-up, "gap" when it usually needs an extension, a third-party product or a process change, "validate" when the maps leave it open (gaps) so it can't be judged yet. todo: one short line on what to do about it, or "" when it fits as standard. Cover every step with a pain point and every gap. Usually 4 to 10 lines per module.
+- outside: what the maps touch but the programme probably leaves alone ("stays": a system that stays, with its interface) or hasn't decided ("undecided": a value stream with no map yet). Up to 4.`;
+
+const GOTCHAS_TASK = (vendor: string) => `${
+  vendor && !/not chosen|another/i.test(vendor)
+    ? `They are heading to ${vendor}. List the places where the way they work today, as the maps show it, tends to collide with how ${vendor} usually works.`
+    : `They haven't chosen a system. List the places where the way they work today, as the maps show it, tends to collide with how modern cloud ERPs usually work, as questions to put to every vendor.`
+}
+
+This is general advice, not a statement of fact about the product: phrase it as what is typical or common, never as a guarantee. Only include what you are confident is broadly true.
+
+- vendor: the system named, or "Vendor-neutral".
+- gotchas: 5 to 10, most important first. kind: "decide" (a design decision to make before design starts), "pilot" (prove it with their own data early), "validate" (the maps leave it open), "know" (good to know, plan for it). title: at most 12 words. body: two or three sentences that start from what their map shows today, then what typically happens in the system. ask: the one question to put to their implementer. map and steps: where it lands on their maps (step numbers or gap ids). planAs: how it should enter the plan. source: the kind of public source to check it against, named ("${vendor || "Vendor"} documentation: approval management", "Australian Payments Network: BECS direct entry"). search: a web search query that would find that source.`;
+
+const PLAN_TASK = (
+  golive: string,
+) => `Turn the scope and gotchas into a delivery plan across five gates: 1 Mobilise, 2 Design signed off, 3 Built and tested, 4 Ready to cut over, 5 Benefits owned.${
+  golive ? ` Planned go-live: ${golive}.` : ""
+}
+
+- name: the programme name.
+- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Include revalidating the current-state maps in gate 1 or 2, design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5.
+- risks: 4 to 8, from the pain points, gaps and gotchas. level, owner (a role), from, mitigation (one line).
+- thread: follow the most important pain point forward to go-live, so a reader sees how one sentence in an interview turns into a cutover check. source: the map and step it starts from. steps: exactly five, labelled "Pain point", "Requirement", "Design", "Test", "Cutover", each with a short ref (the step, a scope line id, a task id) and one line of text.`;
+
 type Line =
   | { type: "delta"; text: string }
   | { type: "thinking" }
@@ -208,6 +244,32 @@ export const Route = createFileRoute("/api/import-map")({
           },
           { type: "text", text: mode === "outline" ? OUTLINE_TASK : MAP_TASK(proc!) },
         ];
+        const phase = mode === "scope" || mode === "gotchas" || mode === "plan";
+        const phaseContent = [
+          {
+            type: "text",
+            text: `${about ? `${about}\n\n` : ""}<maps>\n${text}\n</maps>`,
+          },
+          {
+            type: "text",
+            text:
+              mode === "scope"
+                ? SCOPE_TASK
+                : mode === "gotchas"
+                  ? GOTCHAS_TASK(context?.vendor ?? "")
+                  : PLAN_TASK(context?.golive ?? ""),
+          },
+        ];
+        const schema =
+          mode === "outline"
+            ? outlineJsonSchema
+            : mode === "scope"
+              ? scopeJsonSchema
+              : mode === "gotchas"
+                ? gotchasJsonSchema
+                : mode === "plan"
+                  ? planJsonSchema
+                  : mapJsonSchema;
 
         const upstream = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
@@ -220,14 +282,11 @@ export const Route = createFileRoute("/api/import-map")({
             model: MODEL,
             max_tokens: mode === "outline" ? 4000 : 24000,
             stream: true,
-            system: SYSTEM,
-            messages: [{ role: "user", content }],
+            system: phase ? PHASE_SYSTEM : SYSTEM,
+            messages: [{ role: "user", content: phase ? phaseContent : content }],
             output_config: {
               effort: mode === "outline" ? "low" : "medium",
-              format: {
-                type: "json_schema",
-                schema: mode === "outline" ? outlineJsonSchema : mapJsonSchema,
-              },
+              format: { type: "json_schema", schema },
             },
           }),
         });

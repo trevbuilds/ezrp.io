@@ -1,0 +1,446 @@
+/**
+ * Scope, gotchas and plan: what the maps turn into.
+ *
+ * Each is one call to the mapping endpoint, streamed, built only from the
+ * maps (never the raw notes again) so every scope line, gotcha and task can
+ * point back to the step it came from.
+ */
+
+import { parsePartialJson } from "./partial-json";
+import { drawable, numberSteps, type PartialMap } from "./process-map";
+import { flowOrder } from "./swimlane-layout";
+import { streamJson } from "./run";
+import { getSession, setSession, type MapRun, type Session } from "./session";
+
+// ---------------------------------------------------------------- shapes
+
+export const FITS = ["standard", "configure", "gap", "validate"] as const;
+export type Fit = (typeof FITS)[number];
+export const fitLabel: Record<Fit, string> = {
+  standard: "Fits as standard",
+  configure: "Needs configuring",
+  gap: "Gap",
+  validate: "Validate first",
+};
+
+export type ScopeLine = {
+  id: string;
+  module: string;
+  text: string;
+  map: string;
+  steps: string[];
+  fit: Fit;
+  todo: string;
+};
+export type ScopeModule = { id: string; name: string; why: string };
+export type Outside = { name: string; kind: "stays" | "undecided"; note: string };
+export type Scope = {
+  title: string;
+  modules: ScopeModule[];
+  lines: ScopeLine[];
+  outside: Outside[];
+};
+
+export const GOTCHA_KINDS = ["decide", "pilot", "validate", "know"] as const;
+export type GotchaKind = (typeof GOTCHA_KINDS)[number];
+export const gotchaLabel: Record<GotchaKind, string> = {
+  decide: "Decide before design",
+  pilot: "Check in a pilot",
+  validate: "Validate first",
+  know: "Good to know",
+};
+export type Gotcha = {
+  id: string;
+  kind: GotchaKind;
+  title: string;
+  body: string;
+  ask: string;
+  map: string;
+  steps: string[];
+  planAs: "decision" | "test" | "task" | "risk";
+  source: string;
+  search: string;
+};
+export type Gotchas = { vendor: string; gotchas: Gotcha[] };
+
+export const GATES = [
+  "Mobilise",
+  "Design signed off",
+  "Built and tested",
+  "Ready to cut over",
+  "Benefits owned",
+] as const;
+export const WORKSTREAMS = [
+  "Process and design",
+  "Data",
+  "Integrations",
+  "Testing",
+  "Change and training",
+  "Cutover",
+] as const;
+export type Workstream = (typeof WORKSTREAMS)[number];
+
+export type PlanTask = {
+  id: string;
+  title: string;
+  workstream: Workstream;
+  gate: number;
+  owner: string;
+  kind: "task" | "decision" | "test";
+  from: string;
+};
+export type PlanRisk = {
+  id: string;
+  title: string;
+  level: "high" | "medium" | "low";
+  owner: string;
+  from: string;
+  mitigation: string;
+};
+export type ThreadStep = { label: string; ref: string; text: string };
+export type Plan = {
+  name: string;
+  tasks: PlanTask[];
+  risks: PlanRisk[];
+  thread: { source: string; steps: ThreadStep[] };
+};
+
+export const TASK_STATUSES = ["Not started", "On track", "Waiting", "At risk", "Done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type TaskTrack = { status?: TaskStatus; who?: string; due?: string };
+export type RiskTrack = { who?: string; closed?: boolean };
+export type Tracker = { tasks: Record<string, TaskTrack>; risks: Record<string, RiskTrack> };
+
+export type Phase<T> = {
+  data: T | null;
+  status: "idle" | "working" | "done" | "error";
+  error?: string;
+};
+
+// ---------------------------------------------------------------- JSON schemas
+
+const str = { type: "string" } as const;
+const strs = { type: "array", items: str } as const;
+const num = { type: "integer" } as const;
+const en = (values: readonly string[]) => ({ type: "string", enum: [...values] });
+const obj = (properties: Record<string, unknown>) => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const arr = (items: unknown) => ({ type: "array", items });
+
+export const scopeJsonSchema = obj({
+  title: str,
+  modules: arr(obj({ id: str, name: str, why: str })),
+  lines: arr(
+    obj({ id: str, module: str, text: str, map: str, steps: strs, fit: en(FITS), todo: str }),
+  ),
+  outside: arr(obj({ name: str, kind: en(["stays", "undecided"]), note: str })),
+});
+
+export const gotchasJsonSchema = obj({
+  vendor: str,
+  gotchas: arr(
+    obj({
+      id: str,
+      kind: en(GOTCHA_KINDS),
+      title: str,
+      body: str,
+      ask: str,
+      map: str,
+      steps: strs,
+      planAs: en(["decision", "test", "task", "risk"]),
+      source: str,
+      search: str,
+    }),
+  ),
+});
+
+export const planJsonSchema = obj({
+  name: str,
+  tasks: arr(
+    obj({
+      id: str,
+      title: str,
+      workstream: en(WORKSTREAMS),
+      gate: num,
+      owner: str,
+      kind: en(["task", "decision", "test"]),
+      from: str,
+    }),
+  ),
+  risks: arr(
+    obj({
+      id: str,
+      title: str,
+      level: en(["high", "medium", "low"]),
+      owner: str,
+      from: str,
+      mitigation: str,
+    }),
+  ),
+  thread: obj({ source: str, steps: arr(obj({ label: str, ref: str, text: str })) }),
+});
+
+// ---------------------------------------------------------------- digests for the model
+
+/** Step numbers as the maps show them ("4", "G1"), by step id, for one map. */
+export function stepNumbers(map: PartialMap): Map<string, string> {
+  const { steps, flows } = drawable(map);
+  return numberSteps(flowOrder(steps, flows).order);
+}
+
+/** A compact, numbered text version of every finished map. */
+export function digestMaps(runs: MapRun[]): string {
+  return runs
+    .filter((r) => r.status === "done")
+    .map((r) => {
+      const m = r.map;
+      const nums = stepNumbers(m);
+      const lanes = new Map((m.lanes ?? []).map((l) => [l.id, l.name]));
+      const steps = (m.steps ?? [])
+        .filter(Boolean)
+        .map((s) => ({ s, n: nums.get(s.id) ?? "?" }))
+        .sort((a, b) => order(a.n) - order(b.n))
+        .map(
+          ({ s, n }) =>
+            `  ${s.kind === "gap" ? n : `Step ${n}`} [${lanes.get(s.lane) ?? s.lane}${s.tag ? `, ${s.tag}` : ""}] ${s.title}${
+              s.detail && s.kind !== "gap" ? ` (${s.detail})` : ""
+            }${s.pain ? ` PAIN: ${s.pain}` : ""}${s.kind === "gap" ? " GAP: not in the notes" : ""}`,
+        )
+        .join("\n");
+      const wrong = (m.whereItGoesWrong ?? []).map((w) => `  - ${w.title}: ${w.text}`).join("\n");
+      return `## Map "${r.id}": ${m.name ?? r.name} (${m.valueStream ?? ""})\n${steps}${
+        wrong ? `\n Where it goes wrong:\n${wrong}` : ""
+      }${m.systems?.length ? `\n Systems today: ${m.systems.join(", ")}` : ""}`;
+    })
+    .join("\n\n");
+}
+const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Number(n) || 0);
+
+function digestScope(scope: Scope): string {
+  const mods = new Map(scope.modules.map((m) => [m.id, m.name]));
+  return scope.lines
+    .map(
+      (l) =>
+        `- [${l.id}] ${mods.get(l.module) ?? l.module}: ${l.text} — ${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")}${
+          l.todo ? `; ${l.todo}` : ""
+        }`,
+    )
+    .join("\n");
+}
+
+function digestGotchas(g: Gotchas | null, left: string[]): string {
+  if (!g) return "";
+  return g.gotchas
+    .filter((x) => !left.includes(x.id))
+    .map((x) => `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${x.planAs}): ${x.ask}`)
+    .join("\n");
+}
+
+// ---------------------------------------------------------------- runners
+
+type PhaseKey = "scope" | "gotchas" | "plan";
+
+async function runPhase<T>(key: PhaseKey, mode: PhaseKey, text: string) {
+  const s = getSession();
+  setSession({ [key]: { data: null, status: "working" } } as Partial<Session>);
+  try {
+    const final = await streamJson(
+      { mode, files: s.workbooks.map((w) => w.fileName), text, context: s.intake },
+      (t) => {
+        const partial = parsePartialJson<T>(t);
+        if (partial)
+          setSession({ [key]: { data: partial, status: "working" } } as Partial<Session>);
+      },
+    );
+    setSession({ [key]: { data: JSON.parse(final) as T, status: "done" } } as Partial<Session>);
+  } catch (err) {
+    setSession({
+      [key]: {
+        data: null,
+        status: "error",
+        error: err instanceof Error ? err.message : "Something went wrong.",
+      },
+    } as Partial<Session>);
+  }
+}
+
+export function startScope() {
+  const s = getSession();
+  return runPhase<Scope>("scope", "scope", digestMaps(s.runs));
+}
+
+export function startGotchas() {
+  const s = getSession();
+  const scope = s.scope.data;
+  return runPhase<Gotchas>(
+    "gotchas",
+    "gotchas",
+    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(not worked out yet)"}`,
+  );
+}
+
+export function startPlan() {
+  const s = getSession();
+  const scope = s.scope.data;
+  return runPhase<Plan>(
+    "plan",
+    "plan",
+    `${digestMaps(s.runs)}\n\n# Scope\n${scope ? digestScope(scope) : "(none)"}\n\n# Gotchas to carry into the plan\n${
+      digestGotchas(s.gotchas.data, s.leftOut) || "(none)"
+    }`,
+  );
+}
+
+// ---------------------------------------------------------------- dates and progress
+
+const MONTHS: Record<string, number> = {
+  "Within 6 months": 6,
+  "6 to 12 months": 10,
+  "12 to 24 months": 18,
+  "Not set yet": 12,
+};
+
+/** Target dates for the five gates, from today and the go-live answer. */
+export function gateDates(golive: string, from = new Date()): Date[] {
+  const months = MONTHS[golive] ?? 12;
+  const day = 24 * 3600 * 1000;
+  const span = months * 30.4 * day;
+  const at = (f: number) => new Date(from.getTime() + span * f);
+  return [at(0.08), at(0.4), at(0.78), at(1), new Date(from.getTime() + span + 90 * day)];
+}
+
+export const fmtShort = (d: Date) =>
+  d.toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+export const fmtMonth = (d: Date) =>
+  d.toLocaleDateString("en-AU", { month: "short", year: "numeric" });
+
+/** A default due date for each task: spread across its gate's window. */
+export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<string, Date> {
+  const out = new Map<string, Date>();
+  for (let g = 1; g <= 5; g++) {
+    const tasks = plan.tasks.filter((t) => t.gate === g);
+    const start = g === 1 ? from : gates[g - 2]!;
+    const end = gates[g - 1]!;
+    tasks.forEach((t, i) => {
+      const f = (i + 1) / (tasks.length + 1);
+      out.set(
+        t.id,
+        new Date(start.getTime() + (end.getTime() - start.getTime()) * (0.3 + 0.7 * f)),
+      );
+    });
+  }
+  return out;
+}
+
+export const statusOf = (tr: Tracker, id: string): TaskStatus =>
+  tr.tasks[id]?.status ?? "Not started";
+
+/** The first gate with work still open: where the programme is. */
+export function currentGate(plan: Plan, tr: Tracker): number {
+  for (let g = 1; g <= 5; g++)
+    if (plan.tasks.some((t) => t.gate === g && statusOf(tr, t.id) !== "Done")) return g;
+  return 5;
+}
+
+export function setTask(id: string, patch: TaskTrack) {
+  setSession((cur) => ({
+    tracker: {
+      ...cur.tracker,
+      tasks: { ...cur.tracker.tasks, [id]: { ...cur.tracker.tasks[id], ...patch } },
+    },
+  }));
+}
+
+export function setRisk(id: string, patch: RiskTrack) {
+  setSession((cur) => ({
+    tracker: {
+      ...cur.tracker,
+      risks: { ...cur.tracker.risks, [id]: { ...cur.tracker.risks[id], ...patch } },
+    },
+  }));
+}
+
+/** Builds the plan, working out the scope first if it hasn't been. */
+export async function buildPlan() {
+  if (!getSession().scope.data) await startScope();
+  await startPlan();
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+export const toIso = iso;
+
+/** The plan as a workbook: tasks, risks, gates. */
+export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<string, Date>) {
+  return [
+    {
+      name: "Tasks",
+      widths: [8, 54, 20, 20, 22, 20, 12, 14, 30],
+      rows: [
+        ["ID", "Task", "Gate", "Workstream", "Owner (role)", "Who", "Due", "Status", "Comes from"],
+        ...plan.tasks.map((t) => [
+          t.id,
+          t.title,
+          `${t.gate} ${GATES[t.gate - 1] ?? ""}`,
+          t.workstream,
+          t.owner,
+          tr.tasks[t.id]?.who ?? "",
+          tr.tasks[t.id]?.due ?? (due.get(t.id) ? iso(due.get(t.id)!) : ""),
+          statusOf(tr, t.id),
+          t.from,
+        ]),
+      ] as (string | number)[][],
+    },
+    {
+      name: "Risks",
+      widths: [8, 54, 10, 22, 20, 30, 50, 10],
+      rows: [
+        ["ID", "Risk", "Level", "Owner (role)", "Who", "Comes from", "Mitigation", "Status"],
+        ...plan.risks.map((r) => [
+          r.id,
+          r.title,
+          r.level,
+          r.owner,
+          tr.risks[r.id]?.who ?? "",
+          r.from,
+          r.mitigation,
+          tr.risks[r.id]?.closed ? "Closed" : "Open",
+        ]),
+      ] as (string | number)[][],
+    },
+    {
+      name: "Gates",
+      widths: [6, 24, 14, 10, 10],
+      rows: [
+        ["Gate", "Name", "Target", "Tasks", "Done"],
+        ...GATES.map((g, i) => {
+          const ts = plan.tasks.filter((t) => t.gate === i + 1);
+          return [
+            i + 1,
+            g,
+            iso(gates[i]!),
+            ts.length,
+            ts.filter((t) => statusOf(tr, t.id) === "Done").length,
+          ];
+        }),
+      ] as (string | number)[][],
+    },
+  ];
+}
+
+/** Tasks with every field present: the plan streams in, so some are half-written. */
+export function cleanPlan(p: Partial<Plan> | null): Plan | null {
+  if (!p) return null;
+  return {
+    name: p.name ?? "",
+    tasks: (p.tasks ?? []).filter((t) => t?.id && t.title && t.gate >= 1 && t.gate <= 5),
+    risks: (p.risks ?? []).filter((r) => r?.id && r.title),
+    thread: {
+      source: p.thread?.source ?? "",
+      steps: (p.thread?.steps ?? []).filter((x) => x?.label),
+    },
+  };
+}

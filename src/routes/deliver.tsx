@@ -1,0 +1,336 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Download, Printer } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+
+import {
+  GateStepper,
+  levelCls,
+  NeedsMaps,
+  PageHead,
+  Panel,
+  statusCls,
+  WorkstreamMatrix,
+} from "@/components/delivery";
+import { SiteShell, TALK_TO_TREV } from "@/components/SiteShell";
+import { Button } from "@/components/ui/button";
+import {
+  cleanPlan,
+  currentGate,
+  dueDates,
+  fmtMonth,
+  fmtShort,
+  GATES,
+  gateDates,
+  planSheets,
+  setRisk,
+  setTask,
+  statusOf,
+  TASK_STATUSES,
+  toIso,
+  type TaskStatus,
+} from "@/lib/import/phase2";
+import { useSession } from "@/lib/import/session";
+import { downloadXlsx } from "@/lib/xlsx-write";
+
+export const Route = createFileRoute("/deliver")({
+  head: () => ({
+    meta: [
+      { title: "Deliver — EZRP" },
+      {
+        name: "description",
+        content:
+          "Track your ERP programme gate by gate: tasks, risks and decisions, each traced back to your current-state maps.",
+      },
+    ],
+  }),
+  component: DeliverPage,
+});
+
+const DAY = 24 * 3600 * 1000;
+
+function DeliverPage() {
+  const s = useSession();
+  const done = s.runs.filter((r) => r.status === "done");
+  const plan = cleanPlan(s.plan.data);
+  const from = new Date(s.startedAt ?? Date.now());
+  const gates = useMemo(
+    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now())),
+    [s.intake.golive, s.startedAt],
+  );
+  const due = useMemo(
+    () => (plan ? dueDates(plan, gates, from) : new Map<string, Date>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plan, gates],
+  );
+
+  if (!done.length)
+    return (
+      <SiteShell>
+        <div className="px-5 py-12">
+          <NeedsMaps />
+        </div>
+      </SiteShell>
+    );
+
+  if (!plan || !plan.tasks.length)
+    return (
+      <SiteShell>
+        <div className="mx-auto max-w-xl px-5 py-12 text-center">
+          <p className="font-display text-2xl">Build the plan first</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Deliver tracks the plan built from your maps, scope and gotchas.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/plan">
+              Build the plan <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      </SiteShell>
+    );
+
+  const tr = s.tracker;
+  const here = currentGate(plan, tr);
+  const name = plan.name || s.scope.data?.title || "Your programme";
+  const vendor =
+    s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
+  const allDone = plan.tasks.filter((t) => statusOf(tr, t.id) === "Done").length;
+  const gateTasks = plan.tasks.filter((t) => t.gate === here);
+  const gateDone = gateTasks.filter((t) => statusOf(tr, t.id) === "Done").length;
+  const dueOf = (id: string) => tr.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "");
+  const sorted = [...gateTasks].sort((a, b) => dueOf(a.id).localeCompare(dueOf(b.id)));
+  const gateDate = gates[here - 1]!;
+  const days = Math.max(0, Math.ceil((gateDate.getTime() - Date.now()) / DAY));
+  const openRisks = plan.risks.filter((r) => !tr.risks[r.id]?.closed);
+  const high = openRisks.filter((r) => r.level === "high").length;
+  const noOwner = openRisks.filter((r) => !tr.risks[r.id]?.who?.trim()).length;
+  const decisions = gateTasks.filter((t) => t.kind === "decision" && statusOf(tr, t.id) !== "Done");
+  const overdue = decisions.filter((t) => {
+    const d = dueOf(t.id);
+    return d && d < toIso(new Date());
+  }).length;
+
+  return (
+    <SiteShell>
+      <div className="mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+        <PageHead
+          eyebrow="Deliver"
+          title={`${name}: plan and tracker`}
+          sub={
+            <>
+              Built from {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and{" "}
+              {(s.gotchas.data?.gotchas ?? []).filter((g) => !s.leftOut.includes(g.id)).length}{" "}
+              gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live {fmtMonth(gates[3]!)}.
+            </>
+          }
+          actions={
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  downloadXlsx(
+                    `${name.replace(/\W+/g, "-")}-tracker.xlsx`,
+                    planSheets(plan, tr, gates, due),
+                  )
+                }
+              >
+                <Download /> Export plan (Excel)
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => window.print()}>
+                <Printer /> Status report (PDF)
+              </Button>
+            </>
+          }
+        />
+
+        <GateStepper plan={plan} tracker={tr} dates={gates} here={here} />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="Tasks done" value={`${allDone} of ${plan.tasks.length}`}>
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+              <span
+                className="block h-full bg-primary"
+                style={{ width: `${(allDone / plan.tasks.length) * 100}%` }}
+              />
+            </span>
+            <span className="mt-1.5 block">
+              {gateDone} of {gateTasks.length} in this gate
+            </span>
+          </Kpi>
+          <Kpi label="Next gate in" value={`${days} days`}>
+            {GATES[here - 1]} · {fmtShort(gateDate)} {gateDate.getFullYear()}
+          </Kpi>
+          <Kpi label="Open risks" value={`${openRisks.length}${high ? ` · ${high} high` : ""}`}>
+            {noOwner ? `${noOwner} with no owner yet` : "Every risk has an owner"}
+          </Kpi>
+          <Kpi label="Decisions waiting" value={`${decisions.length}`}>
+            {overdue ? `${overdue} past their due date` : "None overdue"}
+          </Kpi>
+        </div>
+
+        <Panel title="Workstreams by gate" aside="tasks done of total">
+          <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
+        </Panel>
+
+        <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+          <Panel
+            title={`This gate: ${GATES[here - 1]}`}
+            aside={`${gateTasks.length} tasks · sorted by due date`}
+          >
+            <div className="-mx-5 overflow-x-auto">
+              <table className="w-full min-w-[900px] text-sm">
+                <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+                  <tr>
+                    <th className="px-5 py-2 font-normal">Task</th>
+                    <th className="px-2 py-2 font-normal">Workstream</th>
+                    <th className="px-2 py-2 font-normal">Who</th>
+                    <th className="px-2 py-2 font-normal">Due</th>
+                    <th className="px-2 py-2 font-normal">Status</th>
+                    <th className="px-5 py-2 font-normal">Comes from</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((t) => {
+                    const st = statusOf(tr, t.id);
+                    return (
+                      <tr key={t.id} className="border-t border-[#eef0f4] align-top">
+                        <td className="px-5 py-2.5">
+                          {t.title}
+                          {t.kind === "decision" && (
+                            <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
+                              Decision
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2.5 text-[#4a4a4a]">{t.workstream}</td>
+                        <td className="px-2 py-2">
+                          <input
+                            value={tr.tasks[t.id]?.who ?? ""}
+                            onChange={(e) => setTask(t.id, { who: e.target.value })}
+                            placeholder={t.owner || "Name"}
+                            className="w-36 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                          />
+                        </td>
+                        <td className="px-2 py-2">
+                          <input
+                            type="date"
+                            value={dueOf(t.id)}
+                            onChange={(e) => setTask(t.id, { due: e.target.value })}
+                            className="rounded border border-transparent bg-transparent px-1 py-0.5 text-sm hover:border-border focus:border-border"
+                          />
+                        </td>
+                        <td className="px-2 py-2">
+                          <select
+                            value={st}
+                            onChange={(e) =>
+                              setTask(t.id, { status: e.target.value as TaskStatus })
+                            }
+                            className={`rounded-full border-0 px-2 py-0.5 text-xs ${statusCls[st] ?? ""}`}
+                            aria-label={`Status of ${t.title}`}
+                          >
+                            {TASK_STATUSES.map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-5 py-2.5 font-mono text-xs text-[#6b6b6b]">{t.from}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          <aside className="space-y-4 xl:sticky xl:top-24">
+            <Panel title="Risks" aside={`${openRisks.length} open`}>
+              <ul className="space-y-3 text-sm">
+                {plan.risks.map((r) => {
+                  const closed = !!tr.risks[r.id]?.closed;
+                  return (
+                    <li
+                      key={r.id}
+                      className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
+                        >
+                          {r.level}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setRisk(r.id, { closed: !closed })}
+                          className="text-xs text-muted-foreground underline hover:text-foreground"
+                        >
+                          {closed ? "Reopen" : "Close"}
+                        </button>
+                      </div>
+                      <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
+                        {r.id} {r.title}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                        Owner:
+                        <input
+                          value={tr.risks[r.id]?.who ?? ""}
+                          onChange={(e) => setRisk(r.id, { who: e.target.value })}
+                          placeholder={r.owner ? `${r.owner} (name)` : "No owner yet"}
+                          className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border"
+                        />
+                      </p>
+                      <p className="text-xs text-muted-foreground">from {r.from}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+            <div className="rounded-xl border border-border bg-surface p-5 text-sm">
+              <p className="font-semibold">Stuck on a decision?</p>
+              <p className="mt-1 text-muted-foreground">
+                Everything here works without help. If a second opinion would be useful, you can{" "}
+                <a href={TALK_TO_TREV} className="text-foreground underline">
+                  talk it through with Trev
+                </a>
+                . Optional, 30 minutes, and he sees only what you choose to share.
+              </p>
+            </div>
+          </aside>
+        </div>
+
+        {plan.thread.steps.length > 0 && (
+          <Panel title="Follow one thread, from a pain point to go-live">
+            <p className="-mt-1 mb-4 text-sm text-muted-foreground">
+              Every pain point on a map can be traced forward.
+              {plan.thread.source ? ` This one started at ${plan.thread.source}.` : ""}
+            </p>
+            <div className="grid gap-3 md:grid-cols-5">
+              {plan.thread.steps.map((x, i) => (
+                <div key={i} className="relative rounded-lg border border-[#e3e8f0] p-4">
+                  <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-primary">
+                    {x.label}
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs text-[#6b6b6b]">{x.ref}</p>
+                  <p className="mt-2 text-sm">{x.text}</p>
+                  {i < plan.thread.steps.length - 1 && (
+                    <ArrowRight className="absolute -right-3 top-1/2 hidden size-4 -translate-y-1/2 bg-white text-[#c0c4cc] md:block" />
+                  )}
+                </div>
+              ))}
+            </div>
+          </Panel>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+      <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
+      <p className="mt-1 font-display text-2xl">{value}</p>
+      <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { MapsScope } from "@/components/MapsScope";
 import { SiteShell } from "@/components/SiteShell";
 import { guideBySlug } from "@/content/guides";
 import { moduleLabel } from "@/content/labels";
@@ -8,6 +9,7 @@ import { computeScope, parsePicks, serialisePicks } from "@/content/scope";
 import type { DataFlow } from "@/content/integrations";
 import { ScopeSaveStatus } from "@/components/ScopeSaveStatus";
 import { useScopeSync } from "@/hooks/use-scope";
+import { useSession } from "@/lib/import/session";
 
 type ScopeSearch = { pick?: string | undefined };
 
@@ -31,7 +33,22 @@ export const Route = createFileRoute("/scope")({
   component: ScopePage,
 });
 
+/** With maps in this tab, scope comes from them; otherwise from library picks. */
 function ScopePage() {
+  const search = Route.useSearch();
+  const s = useSession();
+  if (!search.pick && s.runs.some((r) => r.status === "done"))
+    return (
+      <SiteShell>
+        <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+          <MapsScope />
+        </div>
+      </SiteShell>
+    );
+  return <LibraryScopePage />;
+}
+
+function LibraryScopePage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const picks = parsePicks(search.pick);
