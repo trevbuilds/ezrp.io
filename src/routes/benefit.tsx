@@ -10,7 +10,7 @@ import {
   StepChips,
   Working,
 } from "@/components/delivery";
-import { SiteShell, TALK_TO_TREV } from "@/components/SiteShell";
+import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
   addBenefit,
@@ -388,17 +388,6 @@ function BenefitPage() {
                       })}
                     </ul>
                   </section>
-                  <div className="rounded-xl border border-dashed border-border p-5 text-sm">
-                    <p className="font-semibold">Benefits not landing?</p>
-                    <p className="mt-1 text-muted-foreground">
-                      Everything here works without help. If a second opinion would be useful, you
-                      can{" "}
-                      <a href={TALK_TO_TREV} className="text-foreground underline">
-                        talk it through with Trev
-                      </a>
-                      . Optional, 30 minutes.
-                    </p>
-                  </div>
                 </aside>
               </div>
             )}

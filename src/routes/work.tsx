@@ -18,6 +18,7 @@ import {
   projectsKey,
   startNewProject,
   type SavedProject,
+  setArchived,
 } from "@/lib/saved-projects";
 import { deleteScope, type SavedScope } from "@/lib/saved-scopes";
 
@@ -32,7 +33,10 @@ export const Route = createFileRoute("/work")({
       // A page of someone's own saved work has nothing for a search engine.
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "My work — EZRP" },
-      { property: "og:description", content: "Your saved projects and scopes. Open one to carry on where you left off." },
+      {
+        property: "og:description",
+        content: "Your saved projects and scopes. Open one to carry on where you left off.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -347,12 +351,28 @@ function SavedProjects({ userId }: { userId: string }) {
           </Link>
         </section>
       )}
-      {projects && projects.length > 0 && (
+      {projects && projects.some((p) => !p.meta.archived) && (
         <ul className="mt-8 space-y-3">
-          {projects.map((project) => (
-            <ProjectRow key={project.id} project={project} userId={userId} />
-          ))}
+          {projects
+            .filter((p) => !p.meta.archived)
+            .map((project) => (
+              <ProjectRow key={project.id} project={project} userId={userId} />
+            ))}
         </ul>
+      )}
+      {projects && projects.some((p) => p.meta.archived) && (
+        <details className="mt-6">
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Archived ({projects.filter((p) => p.meta.archived).length})
+          </summary>
+          <ul className="mt-3 space-y-3 opacity-80">
+            {projects
+              .filter((p) => p.meta.archived)
+              .map((project) => (
+                <ProjectRow key={project.id} project={project} userId={userId} />
+              ))}
+          </ul>
+        </details>
       )}
       <p className="mt-6 max-w-2xl text-xs text-muted-foreground">
         A project keeps what was made from your files: the maps, scope, plan and tracker. The files
@@ -383,6 +403,24 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
     }
   };
 
+  const archive = async (archived: boolean) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await setArchived(project.id, archived);
+      queryClient.setQueryData<SavedProject[]>(projectsKey(userId), (old) =>
+        old?.map((item) =>
+          item.id === project.id ? { ...item, meta: { ...item.meta, archived } } : item,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+      setFailed("Couldn\u2019t change this project. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async () => {
     setBusy(true);
     setFailed(null);
@@ -404,6 +442,11 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-lg">
             <span className="font-semibold">{project.name ?? "Untitled project"}</span>
+            {project.meta.phase && (
+              <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground">
+                {project.meta.phase}
+              </span>
+            )}
             {current && (
               <span className="rounded border border-primary/45 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase text-primary">
                 Working on this
@@ -443,6 +486,14 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
                 className="rounded bg-primary px-3 py-1.5 font-display text-xs font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
               >
                 {busy ? "Opening\u2026" : "Open"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void archive(!project.meta.archived)}
+                disabled={busy}
+                className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+              >
+                {project.meta.archived ? "Bring back" : "Archive"}
               </button>
               <button
                 type="button"

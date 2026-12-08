@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { signOut, useAuth } from "@/lib/auth";
-import { forgetProjectOnSignOut, useProjectSaveStatus } from "@/lib/saved-projects";
+import { forgetProjectOnSignOut, projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
 import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
@@ -85,9 +85,6 @@ export function SiteShell({
             >
               Feedback
             </a>
-            <a href={TALK_TO_TREV} className="hover:text-foreground">
-              Talk it through with Trev (optional)
-            </a>
             <ThemeToggle />
           </div>
         </div>
@@ -138,6 +135,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
           <AccountMenu dark={dark} />
         </div>
       </div>
+      {!dark && <ProjectBar wide={wide} />}
     </header>
   );
 }
@@ -406,6 +404,52 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
         </p>
       )}
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
+    </div>
+  );
+}
+
+/** Which project is loaded, on every page once there is work, with a way to its settings. */
+function ProjectBar({ wide }: { wide: boolean }) {
+  const s = useSession();
+  const user = useAuth().status === "signed-in";
+  const status = useProjectSaveStatus();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
+  if (!hasWork) return null;
+  const title = projectTitle(s);
+  const saved = !user
+    ? "Not saved: sign in to keep it"
+    : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
+  return (
+    <div className="border-t border-border/70 bg-[#f6f1ea]/70">
+      <div
+        className={`mx-auto flex items-center gap-2 px-5 py-1 text-[12.5px] ${
+          wide ? "max-w-[2200px] md:px-8" : "max-w-[1344px] md:px-12"
+        }`}
+      >
+        <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+          Project
+        </span>
+        <span className="min-w-0 truncate font-semibold" title={title}>
+          {title}
+        </span>
+        {s.project?.phase && (
+          <span className="hidden shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground sm:inline">
+            {s.project.phase}
+          </span>
+        )}
+        {s.project?.archived && (
+          <span className="shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground">
+            Archived
+          </span>
+        )}
+        <span className="ml-auto hidden shrink-0 text-muted-foreground sm:inline">{saved}</span>
+        {!pathname.startsWith("/project") && (
+          <Link to="/project" className="shrink-0 underline underline-offset-2">
+            Settings and sources
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
