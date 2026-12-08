@@ -8,6 +8,13 @@
       "when": 1796691731111,
       "tag": "0000_user_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796703166741,
+      "tag": "0001_generation_credits",
+      "breakpoints": true
     }
   ]
 }
