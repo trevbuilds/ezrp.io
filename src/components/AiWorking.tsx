@@ -34,6 +34,12 @@ export function StopButton({
   );
 }
 
+/** The last full sentence of the AI's thinking, for a one-line glimpse. */
+function lastThought(t: string | undefined): string | undefined {
+  const parts = (t ?? "").split(/(?<=[.!?])\s+/).filter((x) => x.trim().length > 8);
+  return parts.length ? parts[parts.length - 1]!.trim() : undefined;
+}
+
 /** What is generating right now, in plain words, and its progress so far. */
 function generating(s: Session): { what: string; phase?: Kept<unknown> } | null {
   const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
@@ -75,7 +81,7 @@ export function GeneratingBar() {
           {so
             ? `${g.what} · ${so}`
             : g.phase?.stage === "thinking"
-              ? `${g.what} · thinking`
+              ? (lastThought(g.phase.thoughts) ?? `${g.what} · thinking`)
               : g.what}
         </span>
         <StopButton
@@ -112,7 +118,25 @@ function latest(data: unknown): string {
   return out;
 }
 
-type Step = { label: string; state: "done" | "now" | "next"; detail?: string | undefined };
+type Step = {
+  label: string;
+  state: "done" | "now" | "next";
+  detail?: string | undefined;
+  /** What the AI says it is thinking through, shown as it streams. */
+  thoughts?: string | undefined;
+};
+
+/** The tail of the AI's thinking, from a sentence start where possible. */
+function thoughtTail(t: string | undefined): string {
+  if (!t) return "";
+  const tail = t.slice(-700);
+  if (tail.length < t.length) {
+    const cut = tail.search(/[.!?\n]\s+\S/);
+    if (cut >= 0 && cut < 200) return `…${tail.slice(cut + 1).trimStart()}`;
+    return `…${tail}`;
+  }
+  return tail;
+}
 
 export function AiWorking({
   text,
@@ -131,7 +155,8 @@ export function AiWorking({
   /** Steps that ran before this one in the same chain, already finished. */
   before?: string[];
 }) {
-  const [open, setOpen] = useState(false);
+  // Open by default: people want to see what it is working through.
+  const [open, setOpen] = useState(true);
 
   const stage = phase?.stage ?? "sending";
   const so = tally(phase?.data);
@@ -147,9 +172,10 @@ export function AiWorking({
       label: "Thinking it through",
       state: stage === "thinking" ? "now" : stage === "writing" ? "done" : "next",
       detail:
-        stage === "thinking"
+        stage === "thinking" && !phase?.thoughts
           ? "Reading everything before it writes. On big projects this can take a minute or two."
           : undefined,
+      thoughts: thoughtTail(phase?.thoughts),
     },
     {
       label: "Writing",
@@ -171,7 +197,7 @@ export function AiWorking({
           <Activity
             text={so && stage === "writing" ? `${text} ${so} so far.` : text}
             since={phase?.startedAt ?? null}
-            className="min-w-0 flex-1"
+            className="min-w-[14rem] flex-1"
           />
           <div className="flex items-center gap-2">
             <button
@@ -210,6 +236,16 @@ export function AiWorking({
                   </span>
                   {st.detail && (
                     <span className="block break-words text-muted-foreground">{st.detail}</span>
+                  )}
+                  {st.thoughts && (
+                    <span
+                      className={`mt-1 flex max-h-40 flex-col-reverse overflow-y-auto whitespace-pre-line break-words rounded-md border-l-2 border-[var(--logo-accent)] bg-muted/40 px-3 py-2 text-[12.5px] leading-relaxed text-muted-foreground ${
+                        st.state === "now" ? "" : "opacity-70"
+                      }`}
+                      aria-live="polite"
+                    >
+                      <span>{st.thoughts}</span>
+                    </span>
                   )}
                 </span>
               </li>
