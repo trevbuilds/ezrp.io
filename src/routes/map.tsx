@@ -1002,7 +1002,7 @@ function Results({ s }: { s: Session }) {
         </span>
         {ovOpen && (
           <span className="text-xs text-muted-foreground">
-            Arrows show what passes between them. Click a process to open it.
+            Pick a process to see its hand-offs. Mapped ones open their map.
           </span>
         )}
       </button>
@@ -1205,6 +1205,7 @@ function Results({ s }: { s: Session }) {
                         what="this map"
                         madeAt={shown.madeAt}
                         history={shown.history}
+                        data={shown.map}
                         inputs={shown.inputs}
                         now={files.length ? mapInputsNow(shown) : null}
                         error={shown.error}

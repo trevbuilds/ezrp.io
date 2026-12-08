@@ -139,6 +139,8 @@ function PlanPage() {
                 what="the plan"
                 madeAt={s.plan.madeAt}
                 history={s.plan.history}
+                data={s.plan.data}
+                basis={s.plan.basis}
                 inputs={s.plan.inputs}
                 now={working ? null : inputsNow("plan")}
                 error={s.plan.status === "done" ? s.plan.error : undefined}
