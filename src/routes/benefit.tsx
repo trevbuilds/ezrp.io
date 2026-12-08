@@ -1,0 +1,740 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Download, Plus, Printer, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import {
+  ErrorNote,
+  NeedsMaps,
+  PageHead,
+  stepIndex,
+  StepChips,
+  Working,
+} from "@/components/delivery";
+import { SiteShell, TALK_TO_TREV } from "@/components/SiteShell";
+import { Button } from "@/components/ui/button";
+import {
+  addBenefit,
+  addReading,
+  baselineOf,
+  benefitSheets,
+  editBenefit,
+  expected,
+  goLive,
+  monthsSince,
+  setBenefitTrack,
+  startBenefits,
+  statusOfBenefit,
+  targetOf,
+  type Benefit,
+  type BenefitStatus,
+  type BenefitTrack,
+} from "@/lib/import/benefits";
+import { fmtShort } from "@/lib/import/phase2";
+import { useSession } from "@/lib/import/session";
+import { downloadXlsx } from "@/lib/xlsx-write";
+
+/**
+ * Step 5, Benefit: every benefit traced from a pain point on a map, with a
+ * measure, baseline, target and owner, tracked month by month from go-live.
+ * Follows the 09 mock-up.
+ */
+export const Route = createFileRoute("/benefit")({
+  head: () => ({
+    meta: [
+      { title: "Benefit — EZRP" },
+      {
+        name: "description",
+        content:
+          "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual.",
+      },
+    ],
+  }),
+  component: BenefitPage,
+});
+
+const STATUS_CLS: Record<BenefitStatus, string> = {
+  "On track": "bg-[#e7f6ec] text-[#1f7a45]",
+  Realised: "bg-[#e7f6ec] text-[#1f7a45]",
+  Behind: "bg-[#ffe1e1] text-[#b42323]",
+  "Baseline needed": "bg-[#fff1c2] text-[#7a5a00]",
+  "Not started": "bg-[#f1f1f1] text-[#5b6478]",
+};
+const ORANGE = "oklch(0.57 0.17 40)";
+
+function BenefitPage() {
+  const s = useSession();
+  const done = s.runs.filter((r) => r.status === "done");
+  const data = s.benefits.data;
+  const working = s.benefits.status === "working";
+  const benefits = (data?.benefits ?? []).filter((b) => b?.id && b.title);
+  const track = s.benefitTrack;
+  const info = useMemo(() => stepIndex(s.runs), [s.runs]);
+  const live = goLive(s.intake.golive);
+  const nowMonth = monthsSince(live);
+  const [picked, setPicked] = useState<string | null>(null);
+  const sel = benefits.find((b) => b.id === picked) ?? benefits[0];
+
+  useEffect(() => {
+    if (s.benefits.status === "idle" && done.length) void startBenefits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const statuses = benefits.map((b) => statusOfBenefit(b, track[b.id]));
+  const pains = benefits.filter((b) => !(b.steps ?? []).some((x) => x.startsWith("G"))).length;
+  const gaps = benefits.length - pains;
+  const owners = benefits.filter((b) => track[b.id]?.who?.trim()).length;
+  const baselines = benefits.filter((b) => baselineOf(b, track[b.id]) != null).length;
+  const good = statuses.filter((x) => x === "On track" || x === "Realised").length;
+  const behind = statuses.filter((x) => x === "Behind").length;
+  const attention = benefits.filter((b) => {
+    const st = statusOfBenefit(b, track[b.id]);
+    return st === "Behind" || st === "Baseline needed";
+  });
+
+  const exportRegister = () =>
+    data &&
+    downloadXlsx(
+      `${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-benefits.xlsx`,
+      benefitSheets({ ...data, benefits }, track),
+    );
+
+  return (
+    <SiteShell>
+      <div className="mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+        {!done.length ? (
+          <NeedsMaps />
+        ) : (
+          <>
+            <PageHead
+              eyebrow="Benefit"
+              title="Prove the benefits"
+              sub={
+                <>
+                  Every benefit starts from a pain point on your maps, and has a measure, a
+                  baseline, a target and an owner. Track them from go-live until they are business
+                  as usual.{" "}
+                  {nowMonth < 0
+                    ? `Go-live is planned for ${live.toLocaleDateString("en-AU", { month: "long", year: "numeric" })}.`
+                    : nowMonth === 0
+                      ? "Go-live month."
+                      : `Month ${nowMonth} after go-live.`}
+                </>
+              }
+              actions={
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={exportRegister}
+                    disabled={!benefits.length}
+                  >
+                    <Download /> Export register (Excel)
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => window.print()}>
+                    <Printer /> Benefits report (PDF)
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={working}
+                    onClick={() => setPicked(addBenefit())}
+                    className="bg-[oklch(0.19_0.055_265)] text-white hover:bg-[oklch(0.25_0.055_265)]"
+                  >
+                    <Plus /> Add a benefit
+                  </Button>
+                </>
+              }
+            />
+
+            {s.benefits.status === "error" && (
+              <ErrorNote
+                text={s.benefits.error ?? "Couldn't work out the benefits."}
+                onRetry={() => void startBenefits()}
+              />
+            )}
+            {working && <Working text="Tracing benefits from the pain points on your maps…" />}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Tile label="Benefits tracked" value={`${benefits.length}`}>
+                From {pains} pain point{pains === 1 ? "" : "s"} and {gaps} gap
+                {gaps === 1 ? "" : "s"}
+              </Tile>
+              <Tile label="Owners named" value={`${owners}`} of={benefits.length} bar>
+                {owners === benefits.length && owners > 0
+                  ? "Every benefit has one owner"
+                  : "Name a person for each role below"}
+              </Tile>
+              <Tile label="Baselines captured" value={`${baselines}`} of={benefits.length} bar>
+                {benefits.length - baselines} still to measure before cutover
+              </Tile>
+              <Tile label="On track or realised" value={`${good}`} of={benefits.length}>
+                {behind} behind · next review {nextReview(live)}
+              </Tile>
+            </div>
+
+            {benefits.length > 0 && (
+              <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-lg font-semibold">
+                    Benefits register{" "}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      baseline from your maps · owners are roles until you name people · pick a row
+                      to record readings
+                    </span>
+                  </h2>
+                  {!working && (
+                    <Button size="sm" variant="ghost" onClick={() => void startBenefits()}>
+                      <RotateCcw /> Redo
+                    </Button>
+                  )}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[980px] text-sm">
+                    <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+                      <tr>
+                        <th className="py-2 pr-3 font-normal">ID</th>
+                        <th className="py-2 pr-3 font-normal">Benefit and measure</th>
+                        <th className="py-2 pr-3 font-normal">Baseline</th>
+                        <th className="py-2 pr-3 font-normal">Target</th>
+                        <th className="py-2 pr-3 font-normal">Owner</th>
+                        <th className="py-2 pr-3 font-normal">Trend</th>
+                        <th className="py-2 pr-3 font-normal">Status</th>
+                        <th className="py-2 font-normal">Comes from</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {benefits.map((b) => {
+                        const t = track[b.id];
+                        const st = statusOfBenefit(b, t);
+                        const base = baselineOf(b, t);
+                        const target = targetOf(b, t);
+                        return (
+                          <tr
+                            key={b.id}
+                            onClick={() => setPicked(b.id)}
+                            className={`cursor-pointer border-t border-[#eef0f4] align-middle transition ${
+                              sel?.id === b.id ? "bg-primary/5" : "hover:bg-[#faf8f4]"
+                            }`}
+                          >
+                            <td className="py-3 pr-3 font-mono text-xs text-muted-foreground">
+                              {b.id}
+                            </td>
+                            <td className="py-3 pr-3">
+                              <b>{b.title}</b>
+                              <span className="block text-[12.5px] text-muted-foreground">
+                                {b.measure}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap py-3 pr-3 font-mono text-[12.5px]">
+                              {base != null ? fmt(base, b.unit) : b.baseline || "Not known"}
+                            </td>
+                            <td className="whitespace-nowrap py-3 pr-3 font-mono text-[12.5px]">
+                              {b.target || (target != null ? fmt(target, b.unit) : "")}
+                            </td>
+                            <td className="py-3 pr-3">
+                              {b.owner}
+                              {t?.who && (
+                                <span className="block text-[12px] text-muted-foreground">
+                                  {t.who}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 pr-3">
+                              <Spark b={b} t={t} />
+                            </td>
+                            <td className="py-3 pr-3">
+                              <span
+                                className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
+                              >
+                                {st}
+                              </span>
+                            </td>
+                            <td className="py-3">
+                              <StepChips steps={b.steps ?? []} info={info.get(b.map)} />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {benefits.length > 0 && (
+              <div className="grid items-start gap-6 lg:grid-cols-[1fr_21rem]">
+                <div className="space-y-6">
+                  <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
+                  {sel && (
+                    <BenefitDetail key={sel.id} b={sel} t={track[sel.id]} nowMonth={nowMonth} />
+                  )}
+                </div>
+                <aside className="space-y-4">
+                  <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+                    <h2 className="text-lg font-semibold">
+                      Needs attention{" "}
+                      <span className="text-sm font-normal text-muted-foreground">
+                        {attention.length}
+                      </span>
+                    </h2>
+                    {attention.length === 0 && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Nothing behind right now.
+                      </p>
+                    )}
+                    <ul className="mt-2 divide-y divide-[#eef0f4]">
+                      {attention.map((b) => {
+                        const st = statusOfBenefit(b, track[b.id]);
+                        return (
+                          <li key={b.id} className="py-3">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
+                            >
+                              {st === "Baseline needed" ? "Baseline" : st}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPicked(b.id)}
+                              className="mt-1.5 block text-left text-sm font-semibold hover:underline"
+                            >
+                              {b.id} {b.title}
+                            </button>
+                            <p className="text-[13px] text-muted-foreground">
+                              {st === "Behind"
+                                ? `Behind the target line. ${b.owner || "The owner"} reviews what's in the way at the next review.`
+                                : b.baselineHow}
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                  <div className="rounded-xl border border-dashed border-border p-5 text-sm">
+                    <p className="font-semibold">Benefits not landing?</p>
+                    <p className="mt-1 text-muted-foreground">
+                      Everything here works without help. If a second opinion would be useful, you
+                      can{" "}
+                      <a href={TALK_TO_TREV} className="text-foreground underline">
+                        talk it through with Trev
+                      </a>
+                      . Optional, 30 minutes.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+            )}
+
+            {benefits.length > 0 && <ReviewRhythm nowMonth={nowMonth} />}
+
+            {benefits.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">
+                <div>
+                  <p className="font-display text-xl">Close the loop</p>
+                  <p className="text-sm text-[#f6f1ea]/75">
+                    Lessons from what landed and what didn&rsquo;t feed the next value
+                    stream&rsquo;s maps.
+                  </p>
+                </div>
+                <Button asChild>
+                  <Link to="/map">
+                    Map the next value stream <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+// ---------------------------------------------------------------- pieces
+
+const fmt = (v: number, unit: string) =>
+  unit === "%" ? `${round(v)}%` : unit ? `${round(v)} ${unit}` : `${round(v)}`;
+const round = (v: number) => (Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+
+/** The next quarterly review: three, six, nine or twelve months after go-live. */
+function nextReview(live: Date): string {
+  const now = new Date();
+  for (let m = 3; m <= 36; m += 3) {
+    const d = new Date(live);
+    d.setMonth(d.getMonth() + m);
+    if (d > now) return fmtShort(d);
+  }
+  return "not set";
+}
+
+function Tile({
+  label,
+  value,
+  of,
+  bar,
+  children,
+}: {
+  label: string;
+  value: string;
+  of?: number | undefined;
+  bar?: boolean | undefined;
+  children: ReactNode;
+}) {
+  const pct = of ? (100 * Number(value)) / of : 0;
+  return (
+    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+      <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
+      <p className="mt-1 font-display text-3xl">
+        {value}
+        {of !== undefined && (
+          <em className="ml-1.5 font-mono text-base not-italic text-[#6b6b6b]">of {of}</em>
+        )}
+      </p>
+      <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>
+      {bar && (
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-[#e3e8f0]">
+          <div className="h-full bg-[oklch(0.19_0.055_265)]" style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Baseline then each month's reading. */
+function series(b: Benefit, t?: BenefitTrack): { month: number; value: number }[] {
+  const base = baselineOf(b, t);
+  const rs = t?.readings ?? [];
+  return base != null && !rs.some((r) => r.month === 0) ? [{ month: 0, value: base }, ...rs] : rs;
+}
+
+function Spark({ b, t }: { b: Benefit; t?: BenefitTrack | undefined }) {
+  const pts = series(b, t);
+  if (pts.length < 2) return <span className="text-xs text-muted-foreground">From go-live</span>;
+  const w = 90;
+  const h = 24;
+  const vs = pts.map((p) => p.value);
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  const span = hi - lo || 1;
+  const last = pts.at(-1)!.month || 1;
+  const d = pts
+    .map(
+      (p) =>
+        `${((p.month / last) * w).toFixed(1)},${(h - 2 - ((p.value - lo) / span) * (h - 4)).toFixed(1)}`,
+    )
+    .join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
+      <polyline points={d} fill="none" stroke={ORANGE} strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+function PainToPayoff({
+  benefits,
+  sel,
+  onPick,
+}: {
+  benefits: Benefit[];
+  sel?: string | undefined;
+  onPick: (id: string) => void;
+}) {
+  const s = useSession();
+  const lane = (map: string) => s.runs.find((r) => r.id === map)?.map.name ?? "";
+  const shown = benefits.slice(0, 4);
+  const col = "flex flex-col gap-2.5 border-l border-dashed border-border px-2.5 first:border-l-0";
+  const node = "rounded-[9px] border px-3 py-2 text-[13px]";
+  const tag = "block font-mono text-[10.5px] opacity-70";
+  return (
+    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+      <h2 className="text-lg font-semibold">
+        From pain to payoff{" "}
+        <span className="text-sm font-normal text-muted-foreground">
+          how each benefit traces back{benefits.length > 4 ? " · first four shown" : ""}
+        </span>
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <div className="grid min-w-[720px] grid-cols-4">
+          {[
+            "Pain point on the map",
+            "Capability in scope",
+            "Benefit and measure",
+            "What it serves",
+          ].map((h, i) => (
+            <div key={h} className={col}>
+              <p className="px-0.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                {h}
+              </p>
+              {shown.map((b) => {
+                const on = sel === b.id ? "ring-2 ring-primary/50" : "";
+                const click = { onClick: () => onPick(b.id), role: "button" as const };
+                if (i === 0)
+                  return (
+                    <div
+                      key={b.id}
+                      {...click}
+                      className={`${node} ${on} border-[#ff9a9a] bg-[#ffeaea]`}
+                    >
+                      <span className={tag}>
+                        {(b.steps ?? []).join(", ") || "—"}
+                        {lane(b.map) ? ` · ${lane(b.map)}` : ""}
+                      </span>
+                      {b.pain}
+                    </div>
+                  );
+                if (i === 1)
+                  return (
+                    <div
+                      key={b.id}
+                      {...click}
+                      className={`${node} ${on} border-border bg-[#eef1f8]`}
+                    >
+                      <span className={tag}>{b.capabilityRef || "Scope"}</span>
+                      {b.capability}
+                    </div>
+                  );
+                if (i === 2)
+                  return (
+                    <div
+                      key={b.id}
+                      {...click}
+                      className={`${node} ${on} border-[1.5px] border-[oklch(0.55_0.12_155)] bg-white`}
+                    >
+                      <span className={tag}>{b.id}</span>
+                      {b.target ? `${b.target}: ` : ""}
+                      {b.measure}
+                    </div>
+                  );
+                return (
+                  <div
+                    key={b.id}
+                    {...click}
+                    className={`${node} ${on} border-transparent bg-[oklch(0.19_0.055_265)] text-[#f6f1ea]`}
+                  >
+                    <span className={tag}>Objective</span>
+                    {b.objective}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function BenefitDetail({
+  b,
+  t,
+  nowMonth,
+}: {
+  b: Benefit;
+  t?: BenefitTrack | undefined;
+  nowMonth: number;
+}) {
+  const base = baselineOf(b, t);
+  const target = targetOf(b, t);
+  const pts = series(b, t);
+  const [month, setMonth] = useState(Math.max(0, nowMonth));
+  const [value, setValue] = useState("");
+  const last = pts.at(-1);
+  const horizon = Math.max(12, b.targetMonth || 6, last?.month ?? 0);
+
+  const W = 900;
+  const H = 220;
+  const exp = Array.from({ length: horizon + 1 }, (_, m) => ({ m, v: expected(b, t, m) }));
+  const vals = [
+    ...pts.map((p) => p.value),
+    ...exp.map((e) => e.v).filter((v): v is number => v != null),
+  ];
+  const lo = vals.length ? Math.min(0, ...vals) : 0;
+  const hi = vals.length ? Math.max(...vals) * 1.1 || 1 : 1;
+  const X = (m: number) => 44 + (m * (W - 64)) / horizon;
+  const Y = (v: number) => H - 26 - ((v - lo) / (hi - lo)) * (H - 44);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + (hi - lo) * f);
+
+  const numInput = (label: string, v: number | null, on: (n: number | null) => void) => (
+    <label className="text-xs text-muted-foreground">
+      {label}
+      <input
+        type="number"
+        defaultValue={v ?? ""}
+        onBlur={(e) => on(e.target.value === "" ? null : Number(e.target.value))}
+        className="mt-1 block w-24 rounded-md border border-border px-2 py-1 font-mono text-sm text-foreground"
+      />
+    </label>
+  );
+
+  return (
+    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+      <h2 className="text-lg font-semibold">
+        <span
+          contentEditable
+          suppressContentEditableWarning
+          className="outline-none"
+          onBlur={(e) => editBenefit(b.id, { title: e.currentTarget.textContent ?? b.title })}
+        >
+          {b.id} {b.title}
+        </span>{" "}
+        <span className="text-sm font-normal text-muted-foreground">
+          target (dashed) against actual · owner: {b.owner || "not set"}
+        </span>
+      </h2>
+      {pts.length > 0 || exp.some((e) => e.v != null) ? (
+        <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-[230px] w-full" preserveAspectRatio="none">
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={44} x2={W - 20} y1={Y(v)} y2={Y(v)} stroke="#eee" />
+              <text x={4} y={Y(v) + 4} fontSize={11} fill="#888">
+                {round(v)}
+                {b.unit === "%" ? "%" : ""}
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: horizon + 1 }, (_, m) => m)
+            .filter((m) => m % Math.max(1, Math.round(horizon / 6)) === 0)
+            .map((m) => (
+              <text key={m} x={X(m)} y={H - 6} fontSize={11} fill="#888" textAnchor="middle">
+                {m === 0 ? "Go-live" : `M${m}`}
+              </text>
+            ))}
+          {exp.every((e) => e.v != null) && (
+            <polyline
+              points={exp.map((e) => `${X(e.m)},${Y(e.v!)}`).join(" ")}
+              fill="none"
+              stroke="#9aa6bd"
+              strokeWidth={2}
+              strokeDasharray="6 5"
+            />
+          )}
+          {pts.length > 1 && (
+            <polyline
+              points={pts.map((p) => `${X(p.month)},${Y(p.value)}`).join(" ")}
+              fill="none"
+              stroke={ORANGE}
+              strokeWidth={2.6}
+            />
+          )}
+          {last && (
+            <>
+              <circle cx={X(last.month)} cy={Y(last.value)} r={4.5} fill={ORANGE} />
+              <text x={X(last.month) + 8} y={Y(last.value) - 8} fontSize={12} fill="#1b2340">
+                {fmt(last.value, b.unit)}
+                {last.month ? ` at month ${last.month}` : " at go-live"}
+              </text>
+            </>
+          )}
+        </svg>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">No baseline yet. {b.baselineHow}</p>
+      )}
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        {b.howMeasured
+          ? `Measured from ${b.howMeasured.replace(/^./, (c) => c.toLowerCase())}. `
+          : ""}
+        The owner confirms the number at each review.
+      </p>
+      <div className="mt-4 flex flex-wrap items-end gap-4 border-t border-[#eef0f4] pt-4">
+        <label className="text-xs text-muted-foreground">
+          Who owns it
+          <input
+            defaultValue={t?.who ?? ""}
+            placeholder={b.owner}
+            onBlur={(e) => setBenefitTrack(b.id, { who: e.target.value })}
+            className="mt-1 block w-44 rounded-md border border-border px-2 py-1 text-sm text-foreground"
+          />
+        </label>
+        {numInput("Baseline", base, (n) => setBenefitTrack(b.id, { baselineValue: n }))}
+        {numInput("Target", target, (n) => setBenefitTrack(b.id, { targetValue: n }))}
+        <span className="mx-1 h-8 w-px bg-border" />
+        <label className="text-xs text-muted-foreground">
+          Reading for
+          <select
+            value={month}
+            onChange={(e) => setMonth(Number(e.target.value))}
+            className="mt-1 block rounded-md border border-border px-2 py-1 text-sm text-foreground"
+          >
+            {Array.from({ length: Math.max(13, nowMonth + 2) }, (_, m) => (
+              <option key={m} value={m}>
+                {m === 0 ? "Go-live" : `Month ${m}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-muted-foreground">
+          Value{b.unit ? ` (${b.unit})` : ""}
+          <input
+            type="number"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="mt-1 block w-24 rounded-md border border-border px-2 py-1 font-mono text-sm text-foreground"
+          />
+        </label>
+        <Button
+          size="sm"
+          disabled={value === ""}
+          onClick={() => {
+            addReading(b.id, { month, value: Number(value) });
+            setValue("");
+          }}
+        >
+          Record
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ReviewRhythm({ nowMonth }: { nowMonth: number }) {
+  const stages = [
+    {
+      when: "Before cutover",
+      title: "Lock the baselines",
+      text: "Measure every benefit the old way, so there is something to compare.",
+      on: nowMonth < 0,
+    },
+    {
+      when: "Go-live + 30 days",
+      title: "Hypercare check",
+      text: "Are the measures being captured at all? Fix the reports first.",
+      on: nowMonth >= 0 && nowMonth < 2,
+    },
+    {
+      when: "Every quarter",
+      title: "Owners report",
+      text: "Each owner confirms the number, the trend and what's in the way.",
+      on: nowMonth >= 2 && nowMonth < 12,
+    },
+    {
+      when: "Month 12",
+      title: "Hand to business as usual",
+      text: "Benefits that landed move to the team's own KPIs. The rest get a plan or are closed.",
+      on: nowMonth >= 12,
+    },
+  ];
+  return (
+    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+      <h2 className="text-lg font-semibold">
+        Review rhythm{" "}
+        <span className="text-sm font-normal text-muted-foreground">
+          set at gate 5, Benefits owned
+        </span>
+      </h2>
+      <div className="mt-3 grid gap-3 md:grid-cols-4">
+        {stages.map((x) => (
+          <div
+            key={x.title}
+            className={`rounded-[11px] border bg-white px-3.5 py-3 text-[13px] ${
+              x.on ? "border-primary ring-1 ring-primary" : "border-border"
+            }`}
+          >
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-primary">
+              {x.when}
+            </p>
+            <p className="font-semibold">{x.title}</p>
+            <p className="text-muted-foreground">{x.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -116,6 +116,7 @@ const busy = (s: Session) =>
   s.gotchas.status === "working" ||
   s.plan.status === "working" ||
   s.connects.status === "working" ||
+  s.benefits.status === "working" ||
   Object.values(s.blueprints).some((b) => b.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
