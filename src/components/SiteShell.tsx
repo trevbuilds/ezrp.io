@@ -43,7 +43,16 @@ const FEEDBACK_URL = `${REPO}/issues/new?labels=feedback&title=${encodeURICompon
   ].join("\n"),
 )}`;
 
-export function SiteShell({ children, hero }: { children: ReactNode; hero?: ReactNode }) {
+export function SiteShell({
+  children,
+  hero,
+  wide = false,
+}: {
+  children: ReactNode;
+  hero?: ReactNode;
+  /** Full-width pages (the live maps) stretch the header to match. */
+  wide?: boolean;
+}) {
   return (
     <div className="min-h-screen">
       {hero ? (
@@ -52,7 +61,7 @@ export function SiteShell({ children, hero }: { children: ReactNode; hero?: Reac
           {hero}
         </div>
       ) : (
-        <Header />
+        <Header wide={wide} />
       )}
       <main>{children}</main>
       <footer className="mt-16 border-t border-border">
@@ -86,7 +95,7 @@ export function SiteShell({ children, hero }: { children: ReactNode; hero?: Reac
  * The journey is the menu: Map, then Scope, then Plan, with reference
  * material tucked under Library. On the homepage it sits on the navy hero.
  */
-function Header({ dark = false }: { dark?: boolean }) {
+function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean }) {
   return (
     <header
       className={`z-40 border-b ${
@@ -95,7 +104,11 @@ function Header({ dark = false }: { dark?: boolean }) {
           : "sticky top-0 border-border bg-background/90 backdrop-blur"
       }`}
     >
-      <div className="mx-auto flex min-h-[68px] max-w-[1344px] flex-wrap items-center gap-x-9 gap-y-2 px-5 py-2 md:px-12">
+      <div
+        className={`mx-auto flex flex-wrap items-center gap-x-9 gap-y-2 px-5 py-2 ${
+          wide ? "min-h-[60px] max-w-[2200px] md:px-8" : "min-h-[68px] max-w-[1344px] md:px-12"
+        }`}
+      >
         <Link
           to="/"
           className="flex items-baseline gap-2 font-display text-[25px] font-semibold tracking-[0.01em]"

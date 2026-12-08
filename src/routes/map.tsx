@@ -19,14 +19,17 @@ import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
 import { counts } from "@/lib/import/process-map";
 import {
+  lookupOrg,
   onFinding,
   resetOutline,
   retryMap,
   startMaps,
   startOutline,
   type Finding,
+  type OrgGuess,
 } from "@/lib/import/run";
 import {
+  getSession,
   pickedSheets,
   resetSession,
   setSession,
@@ -57,11 +60,11 @@ export const Route = createFileRoute("/map")({
 function MapPage() {
   const s = useSession();
   return (
-    <SiteShell>
+    <SiteShell wide={s.runs.length > 0}>
       <div
-        className={`mx-auto px-5 py-10 ${s.runs.length ? "max-w-[2200px] md:px-8" : "max-w-6xl"}`}
+        className={`mx-auto px-5 ${s.runs.length ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}
       >
-        <Steps at={s.runs.length ? 2 : s.workbooks.length ? 1 : 0} />
+        {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
         {!s.workbooks.length ? <Empty /> : s.runs.length ? <Results s={s} /> : <Questions s={s} />}
       </div>
     </SiteShell>
@@ -125,13 +128,19 @@ function Privacy() {
 
 const ROLES = [
   "Finance lead",
+  "ERP project manager",
+  "Business analyst",
+  "Process or business owner",
+  "Systems accountant",
   "Operations lead",
-  "Programme or project lead",
   "IT or systems",
   "Consultant",
   "Something else",
 ];
 const GOLIVE = ["Within 6 months", "6 to 12 months", "12 to 24 months", "Not set yet"];
+
+/** Which intake answers came from looking up the organisation, so we can say so. */
+type Auto = Partial<Record<"industry" | "size" | "orgType" | "country" | "states", string>>;
 
 function Questions({ s }: { s: Session }) {
   const intake = s.intake;
@@ -140,11 +149,10 @@ function Questions({ s }: { s: Session }) {
   const setMore = (k: string, v: string) =>
     setSession((cur) => ({ intake: { ...cur.intake, more: { ...cur.intake.more, [k]: v } } }));
   const guesses = useMemo(() => guessFromNotes(s.workbooks), [s.workbooks]);
-  const { rows, truncated } = useMemo(
-    () => sheetsToText(pickedSheets(s)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [s.workbooks, s.excluded],
-  );
+  const [auto, setAuto] = useState<Auto>({});
+  const [org, setOrg] = useState<{ status: "idle" | "looking" | "done"; guess?: OrgGuess }>({
+    status: "idle",
+  });
 
   // Offer the guesses once, without overriding anything already chosen.
   useEffect(() => {
@@ -152,127 +160,264 @@ function Questions({ s }: { s: Session }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guesses]);
 
-  const outline = s.outline;
-  const ready = s.outlineStatus === "done" && s.chosen.length > 0;
+  // Typing the organisation fills in the rest: industry, size, type and where
+  // it operates. Only empty answers, or ones we filled before, are replaced.
+  useEffect(() => {
+    const name = intake.organisation.trim();
+    if (name.length < 3) {
+      setOrg({ status: "idle" });
+      return;
+    }
+    let stale = false;
+    const t = setTimeout(() => {
+      setOrg({ status: "looking" });
+      lookupOrg(name)
+        .catch((): OrgGuess => ({ known: false }))
+        .then((g) => {
+          if (stale) return;
+          setOrg({ status: "done", guess: g });
+          if (!g.known) return;
+          const cur = getSession().intake;
+          const more = { ...cur.more };
+          const patch: Partial<Intake> = {};
+          const next: Auto = { ...auto };
+          const take = (k: keyof Auto, now: string, value: string | undefined, also?: string) => {
+            if (!value) return false;
+            if (now && now !== auto[k] && now !== also) return false;
+            next[k] = value;
+            return true;
+          };
+          if (take("industry", cur.industry, g.industry, guesses.industry?.value))
+            patch.industry = g.industry!;
+          if (take("size", cur.size, g.size)) patch.size = g.size!;
+          if (take("orgType", more["Organisation type"] ?? "", g.orgType))
+            more["Organisation type"] = g.orgType!;
+          if (take("country", more["Country"] ?? "", g.country)) more["Country"] = g.country!;
+          const states = (g.states ?? []).join(", ");
+          if (take("states", more["States and territories"] ?? "", states))
+            more["States and territories"] = states;
+          setAuto(next);
+          setSession((c) => ({ intake: { ...c.intake, ...patch, more } }));
+        });
+    }, 800);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intake.organisation]);
 
+  const fromOrg = (k: keyof Auto, value: string) =>
+    auto[k] && auto[k] === value ? "from the organisation name" : undefined;
+
+  const ready = s.outlineStatus === "done" && s.chosen.length > 0;
   const go = () => {
     void startMaps();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-      <div className="space-y-6">
-        <div>
-          <h1 className="font-display text-3xl font-bold">A few questions while we read.</h1>
-          <p className="mt-2 text-muted-foreground">
-            They sharpen the maps. Everything is optional, and you can skip straight to drawing.
-          </p>
-        </div>
+    <div>
+      <h1 className="font-display text-3xl font-bold md:text-4xl">
+        A few questions while we read your files
+      </h1>
+      <p className="mt-2 max-w-3xl text-muted-foreground">
+        We guess what we can and fill it in. Fix anything that is wrong. Reading carries on while
+        you answer, and you can skip straight to the maps.
+      </p>
 
-        <Card title="Who you are">
-          <Field label="Your role">
-            <Chips options={ROLES} value={intake.role} onChange={(role) => set({ role })} />
-          </Field>
-          <Field label="Organisation">
-            <input
-              value={intake.organisation}
-              onChange={(e) => set({ organisation: e.target.value })}
-              placeholder="For the map headers, for example Northbank Water"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-            />
-          </Field>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field
-              label="Industry"
-              hint={
-                guesses.industry && intake.industry === guesses.industry.value
-                  ? `Our guess: ${guesses.industry.why}`
-                  : undefined
-              }
-            >
-              <select
-                value={intake.industry}
-                onChange={(e) => set({ industry: e.target.value })}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+        <ReadingPanel s={s} />
+
+        <div className="space-y-5">
+          <Card n={1} time="About 20 seconds" title="Who you are">
+            <Field label="Your role">
+              <Chips options={ROLES} value={intake.role} onChange={(role) => set({ role })} />
+            </Field>
+            <Field label="Organisation">
+              <input
+                value={intake.organisation}
+                onChange={(e) => set({ organisation: e.target.value })}
+                placeholder="For example Northbank Water"
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+              <OrgStatus org={org} name={intake.organisation} />
+            </Field>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="Industry"
+                why={
+                  fromOrg("industry", intake.industry) ??
+                  (guesses.industry && intake.industry === guesses.industry.value
+                    ? guesses.industry.why
+                    : undefined)
+                }
               >
-                <option value="">Choose…</option>
-                {allIndustries.map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="People in the organisation">
-              <Chips options={allSizes} value={intake.size} onChange={(size) => set({ size })} />
-            </Field>
-          </div>
-        </Card>
+                <select
+                  value={intake.industry}
+                  onChange={(e) => set({ industry: e.target.value })}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Choose…</option>
+                  {allIndustries.map((i) => (
+                    <option key={i}>{i}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="People in the organisation" why={fromOrg("size", intake.size)}>
+                <Chips options={allSizes} value={intake.size} onChange={(size) => set({ size })} />
+              </Field>
+            </div>
+          </Card>
 
-        <Card title="Where you're heading">
-          <Field
-            label="ERP vendor"
-            hint={
-              guesses.vendor
-                ? `Your notes mention it: ${guesses.vendor.why}`
-                : "If you've chosen one, we'll look for its common gotchas later."
-            }
-          >
-            <Chips
-              options={[...VENDORS, "Another vendor", "Not chosen yet"]}
-              value={intake.vendor}
-              onChange={(vendor) => set({ vendor })}
-              suggested={guesses.vendor?.value}
-            />
-          </Field>
-          <Field label="Planned go-live">
-            <Chips options={GOLIVE} value={intake.golive} onChange={(golive) => set({ golive })} />
-          </Field>
-        </Card>
-
-        <Card title="Which processes to map">
-          <Processes s={s} />
-        </Card>
-
-        <MoreQuestions intake={intake} setMore={setMore} />
-
-        <div className="flex flex-wrap items-center gap-4">
-          <Button size="lg" onClick={go} disabled={!ready}>
-            {s.outlineStatus === "reading" ? (
-              <>
-                <Loader2 className="animate-spin" /> Still reading your notes…
-              </>
-            ) : (
-              <>
-                Draw {s.chosen.length === 1 ? "my map" : `${s.chosen.length || ""} maps`}{" "}
-                <ArrowRight />
-              </>
-            )}
-          </Button>
-          {ready && (
-            <button
-              type="button"
-              onClick={go}
-              className="text-sm text-muted-foreground hover:text-foreground"
+          <Card n={2} time="About 10 seconds" title="Where you're heading">
+            <Field
+              label="Have you chosen a system?"
+              why={guesses.vendor ? `${guesses.vendor.why} in your notes` : undefined}
+              hint="Naming a system lets us flag its known gotchas for your processes. If you haven't chosen, everything stays vendor-neutral."
             >
-              Skip the questions
-            </button>
-          )}
+              <Chips
+                options={[...VENDORS, "Another system", "Not chosen yet"]}
+                value={intake.vendor}
+                onChange={(vendor) => set({ vendor })}
+                suggested={guesses.vendor?.value}
+              />
+            </Field>
+            <Field label="When do you want to be live?">
+              <Chips
+                options={GOLIVE}
+                value={intake.golive}
+                onChange={(golive) => set({ golive })}
+              />
+            </Field>
+          </Card>
+
+          <MoreQuestions intake={intake} setMore={setMore} auto={auto} />
+
+          <Card n={3} time="About 10 seconds" title="Which processes to map">
+            <Processes s={s} />
+          </Card>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <Button size="lg" onClick={go} disabled={!ready}>
+              {s.outlineStatus === "reading" ? (
+                <>
+                  <Loader2 className="animate-spin" /> Still reading your notes…
+                </>
+              ) : (
+                <>
+                  Draw {s.chosen.length === 1 ? "my map" : `${s.chosen.length || ""} maps`}{" "}
+                  <ArrowRight />
+                </>
+              )}
+            </Button>
+            {ready && (
+              <button
+                type="button"
+                onClick={go}
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
+                Skip the questions
+              </button>
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <aside className="space-y-4">
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <p className="label-xs">Your files</p>
-          <ul className="mt-3 space-y-3 text-sm">
-            {s.workbooks.map((wb) => (
-              <li key={wb.fileName}>
-                <p className="truncate font-medium" title={wb.fileName}>
+function OrgStatus({
+  org,
+  name,
+}: {
+  org: { status: "idle" | "looking" | "done"; guess?: OrgGuess };
+  name: string;
+}) {
+  if (org.status === "looking")
+    return (
+      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Loader2 className="size-3 animate-spin" /> Looking up {name.trim()} to fill in the rest…
+      </p>
+    );
+  if (org.status === "done" && org.guess?.known)
+    return (
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        <span className="text-primary">✻</span> {org.guess.why || "We know this one."} We&rsquo;ve
+        filled in what we could. Fix anything that&rsquo;s wrong.
+      </p>
+    );
+  if (org.status === "done")
+    return (
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        We don&rsquo;t know this one well enough to guess, so fill in the rest below.
+      </p>
+    );
+  return null;
+}
+
+const BADGE: Record<string, string> = {
+  XLSX: "bg-[#1f7a45]",
+  XLSM: "bg-[#1f7a45]",
+  CSV: "bg-[#3d6db5]",
+  TSV: "bg-[#3d6db5]",
+  TXT: "bg-[#5b6478]",
+  DOCX: "bg-[#24427f]",
+};
+
+/** What we're reading, front and centre: the files, their sheets, and the processes as they turn up. */
+function ReadingPanel({ s }: { s: Session }) {
+  const { rows, truncated } = useMemo(
+    () => sheetsToText(pickedSheets(s)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.workbooks, s.excluded],
+  );
+  const [since, setSince] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (s.outlineStatus !== "reading") return;
+    setSince(Date.now());
+    const t = setInterval(() => tick((n) => n + 1), 400);
+    return () => clearInterval(t);
+  }, [s.outlineStatus]);
+  const found = (s.outline?.processes ?? []).filter((p) => p?.name);
+  const reading = s.outlineStatus === "reading";
+  // An honest-looking estimate: most outlines take 15 to 25 seconds.
+  const pct =
+    s.outlineStatus === "done"
+      ? 100
+      : reading
+        ? Math.min(94, Math.round(100 * (1 - Math.exp(-(Date.now() - since) / 9000))))
+        : 0;
+
+  return (
+    <aside className="rounded-xl border border-border bg-surface p-5 lg:sticky lg:top-6">
+      <p className="label-xs">Your files</p>
+      <ul className="mt-3 divide-y divide-border">
+        {s.workbooks.map((wb) => {
+          const ext = (wb.fileName.split(".").pop() ?? "").toUpperCase();
+          const sheets = wb.sheets.filter((sh) => sh.rows.length);
+          const n = sheets.reduce((a, sh) => a + sh.rows.length, 0);
+          return (
+            <li key={wb.fileName} className="flex gap-3 py-3 first:pt-0">
+              <span
+                className={`flex size-10 shrink-0 items-center justify-center rounded-md text-[0.625rem] font-bold text-white ${
+                  BADGE[ext] ?? "bg-[#5b6478]"
+                }`}
+              >
+                {ext || "FILE"}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium" title={wb.fileName}>
                   {wb.fileName}
                 </p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {wb.sheets
-                    .filter((sh) => sh.rows.length)
-                    .map((sh) => {
+                <p className="text-xs text-[#1f7a45]">
+                  ✓ Opened · {sheets.length === 1 ? "1 sheet" : `${sheets.length} sheets`},{" "}
+                  {n.toLocaleString("en-AU")} rows
+                </p>
+                {sheets.length > 1 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {sheets.map((sh) => {
                       const key = sheetKey(wb.fileName, sh.name);
                       const off = s.excluded.includes(key);
                       return (
@@ -288,7 +433,7 @@ function Questions({ s }: { s: Session }) {
                             resetOutline();
                             void startOutline();
                           }}
-                          className={`rounded border px-2 py-0.5 text-xs ${
+                          className={`rounded border px-1.5 py-0.5 text-[0.6875rem] ${
                             off
                               ? "border-border text-muted-foreground line-through"
                               : "border-primary/50 text-foreground"
@@ -297,36 +442,87 @@ function Questions({ s }: { s: Session }) {
                             off ? "Left out. Click to include." : "Included. Click to leave out."
                           }
                         >
-                          {sh.name} · {sh.rows.length} rows
+                          {sh.name} · {sh.rows.length}
                         </button>
                       );
                     })}
-                </div>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-2 border-t border-border pt-4">
+        <div className="flex items-center justify-between text-sm">
+          <span className="flex items-center gap-1.5 font-medium">
+            {reading && <Loader2 className="size-3.5 animate-spin text-primary" />}
+            {s.outlineStatus === "done"
+              ? `Read · ${found.length === 1 ? "1 process" : `${found.length} processes`} found`
+              : s.outlineStatus === "error"
+                ? "Reading stopped"
+                : "Reading your notes"}
+          </span>
+          {reading && <span className="tabular-nums text-muted-foreground">{pct}%</span>}
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              s.outlineStatus === "done" ? "bg-[#2dc75c]" : "bg-primary"
+            }`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {rows.toLocaleString("en-AU")} rows with text.
+          {truncated &&
+            " That's more than we can read in one go, so the last rows are left out. Leave out a sheet you don't need."}
+        </p>
+        {(reading || found.length > 0) && (
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {found.map((p, i) => (
+              <li key={p.id ?? i} className="ezrp-fade flex items-start gap-2">
+                <span
+                  className={`mt-1.5 inline-block size-1.5 shrink-0 rounded-full ${
+                    p.enough === false ? "bg-muted-foreground/50" : "bg-[#2dc75c]"
+                  }`}
+                />
+                <span className="min-w-0">
+                  {p.name}
+                  {p.evidence && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {p.evidence}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
+            {reading && (
+              <li className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="inline-block size-1.5 animate-pulse rounded-full bg-primary" />
+                {found.length ? "Looking for more…" : "Finding the processes in your notes…"}
+              </li>
+            )}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {rows.toLocaleString("en-AU")} rows with text.
-            {truncated &&
-              " That's more than we can read in one go, so the last rows are left out. Leave out a sheet you don't need."}
-          </p>
-          <div className="mt-3">
-            <DropZone compact append />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              resetSession();
-              resetOutline();
-            }}
-            className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <RotateCcw className="size-3" /> Start again with different files
-          </button>
-        </div>
-        <Privacy />
-      </aside>
-    </div>
+        )}
+      </div>
+
+      <div className="mt-4">
+        <DropZone compact append />
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          resetSession();
+          resetOutline();
+        }}
+        className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
+        <RotateCcw className="size-3" /> Start again with different files
+      </button>
+      <Privacy />
+    </aside>
   );
 }
 
@@ -408,10 +604,14 @@ function Processes({ s }: { s: Session }) {
 function MoreQuestions({
   intake,
   setMore,
+  auto,
 }: {
   intake: Intake;
   setMore: (k: string, v: string) => void;
+  auto: Auto;
 }) {
+  const fromOrg = (k: keyof Auto, v: string | undefined) =>
+    v && auto[k] === v ? "from the organisation name" : undefined;
   const m = intake.more;
   const answered = Object.values(m).filter((v) => v.trim()).length;
   const integrations = intake.industry
@@ -423,11 +623,13 @@ function MoreQuestions({
     setMore(key, (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]).join(", "));
 
   return (
-    <details className="group rounded-xl border border-border bg-surface">
+    <details open className="group rounded-xl border border-border bg-surface">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
         <span>
-          <span className="font-semibold">Answer more questions</span>
-          <span className="ml-2 text-sm text-muted-foreground">Optional · {answered} answered</span>
+          <span className="font-display text-2xl">Answer more questions</span>
+          <span className="ml-3 rounded-full border border-border px-2 py-0.5 align-middle text-xs text-muted-foreground">
+            Optional · {answered} answered
+          </span>
           <span className="block text-sm text-muted-foreground">
             The more we know, the sharper the scope and plan that follow.
           </span>
@@ -435,7 +637,11 @@ function MoreQuestions({
         <ChevronDown className="size-4 transition group-open:rotate-180" />
       </summary>
       <div className="space-y-5 border-t border-border p-5">
-        <Field label="Type of organisation" hint="Shapes governance and approvals in the plan.">
+        <Field
+          label="Type of organisation"
+          hint="Shapes governance and approvals in the plan."
+          why={fromOrg("orgType", m["Organisation type"])}
+        >
           <Chips
             options={allOrgTypes}
             value={m["Organisation type"] ?? ""}
@@ -445,6 +651,7 @@ function MoreQuestions({
         <Field
           label="Where you operate"
           hint="Feeds local obligations: payroll tax, long service leave, reporting."
+          why={fromOrg("country", m["Country"])}
         >
           <Chips
             options={allCountries}
@@ -552,11 +759,27 @@ function Chips({
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({
+  n,
+  time,
+  title,
+  children,
+}: {
+  n: number;
+  time: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
-      <h2 className="font-semibold">{title}</h2>
-      {children}
+    <section className="flex gap-5 rounded-xl border border-border bg-surface p-5 md:p-6">
+      <span className="font-display text-4xl leading-none text-primary">{n}</span>
+      <div className="min-w-0 flex-1 space-y-4">
+        <div>
+          <p className="label-xs">{time}</p>
+          <h2 className="mt-1 font-display text-2xl">{title}</h2>
+        </div>
+        {children}
+      </div>
     </section>
   );
 }
@@ -564,15 +787,25 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 function Field({
   label,
   hint,
+  why,
   children,
 }: {
   label: string;
   hint?: string | undefined;
+  /** Where a filled-in answer came from, shown as a small tag by the label. */
+  why?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-sm font-medium">{label}</p>
+      <p className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-medium">
+        {label}
+        {why && (
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.6875rem] font-normal text-primary">
+            ✻ {why}
+          </span>
+        )}
+      </p>
       {children}
       {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -619,9 +852,9 @@ function Results({ s }: { s: Session }) {
   const files = s.workbooks.map((w) => w.fileName);
 
   const overview = s.outline && (
-    <section className="rounded-xl border border-border bg-white p-4 print:hidden">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl font-bold text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white px-4 py-3 print:hidden">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg font-bold text-[#1a1a1a]">
           How your processes tie together
         </h2>
         <p className="text-xs text-muted-foreground">
@@ -635,7 +868,7 @@ function Results({ s }: { s: Session }) {
         onOpen={setView}
       />
       {shared.length > 0 && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">Shared across processes: </span>
           {shared
             .slice(0, 6)
@@ -648,12 +881,12 @@ function Results({ s }: { s: Session }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
-        <div>
-          <h1 className="font-display text-3xl font-bold">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="font-display text-2xl font-bold">
             {running ? "Drawing your maps" : "Your current-state maps"}
           </h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {running
               ? `${done} of ${s.runs.length} done. They draw in as we read, so you can start looking now.`
               : `${done} map${done === 1 ? "" : "s"} from ${files.length} file${files.length === 1 ? "" : "s"}. Open one for the full map, or click any step to see the note it came from.`}
@@ -661,10 +894,10 @@ function Results({ s }: { s: Session }) {
         </div>
         {!running && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setSession({ runs: [] })}>
+            <Button size="sm" variant="outline" onClick={() => setSession({ runs: [] })}>
               Map more processes
             </Button>
-            <Button asChild>
+            <Button size="sm" asChild>
               <Link to="/scope">
                 Next: scope it <ArrowRight />
               </Link>
@@ -673,9 +906,9 @@ function Results({ s }: { s: Session }) {
         )}
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="mt-4 grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
-        <aside className="space-y-4 print:hidden xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto">
+        <aside className="space-y-4 print:hidden xl:sticky xl:top-[76px] xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto">
           <div className="space-y-2">
             {s.runs.map((r) => (
               <RunCard

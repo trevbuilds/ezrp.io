@@ -205,3 +205,32 @@ export function retryMap(id: string) {
   const run = s.runs.find((r) => r.id === id);
   if (run) void drawOne(run, text, files);
 }
+
+/** What we could tell about an organisation from its name. */
+export type OrgGuess = {
+  known: boolean;
+  name?: string;
+  industry?: string;
+  size?: string;
+  orgType?: string;
+  country?: string;
+  states?: string[];
+  why?: string;
+};
+
+/** Asks for a first guess at industry, size, type and location from the organisation's name. */
+export async function lookupOrg(organisation: string): Promise<OrgGuess> {
+  const s = getSession();
+  const res = await fetch("/api/import-map", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      mode: "org",
+      files: s.workbooks.map((w) => w.fileName),
+      text: "",
+      context: { organisation },
+    }),
+  });
+  if (!res.ok) return { known: false };
+  return ((await res.json().catch(() => null)) as OrgGuess | null) ?? { known: false };
+}
