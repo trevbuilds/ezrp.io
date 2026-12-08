@@ -12,7 +12,7 @@ import {
   statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
-import { SiteShell, TALK_TO_TREV } from "@/components/SiteShell";
+import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
   cleanPlan,
@@ -230,16 +230,6 @@ function DeliverPage() {
                 })}
               </ul>
             </Panel>
-            <div className="rounded-xl border border-border bg-surface p-5 text-sm">
-              <p className="font-semibold">Stuck on a decision?</p>
-              <p className="mt-1 text-muted-foreground">
-                Everything here works without help. If a second opinion would be useful, you can{" "}
-                <a href={TALK_TO_TREV} className="text-foreground underline">
-                  talk it through with Trev
-                </a>
-                . Optional, 30 minutes, and he sees only what you choose to share.
-              </p>
-            </div>
           </aside>
         </div>
 
