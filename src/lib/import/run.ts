@@ -1,5 +1,6 @@
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
+import type { Constraints } from "./phase2";
 import {
   getSession,
   pickedSheets,
@@ -99,7 +100,10 @@ export function startOutline(): Promise<void> {
     const c = partial?.company;
     if (c && c.evidence !== undefined && !filled) {
       filled = true;
-      setSession((cur) => ({ intake: fillFromFiles(cur.intake, c) }));
+      setSession((cur) => ({
+        intake: fillFromFiles(cur.intake, c),
+        constraints: constraintsFromFiles(cur.constraints, c),
+      }));
     }
   })
     .then((t) => {
@@ -122,6 +126,7 @@ export function startOutline(): Promise<void> {
             .map((p) => p.id),
         ],
         intake: fillFromFiles(cur.intake, outline.company),
+        constraints: constraintsFromFiles(cur.constraints, outline.company),
       }));
     })
     .catch((err: unknown) => {
@@ -132,6 +137,28 @@ export function startOutline(): Promise<void> {
       });
     });
   return outlinePromise;
+}
+
+/** Constraints the files state, put into any constraint still empty. */
+function constraintsFromFiles(now: Constraints | undefined, c: Company | undefined): Constraints {
+  const out: Constraints = { ...now };
+  const keys = {
+    date: "other",
+    blackout: "blackout",
+    team: "team",
+    budget: "budget",
+    legacy: "legacy",
+    other: "other",
+  } as const;
+  for (const line of c?.constraints ?? []) {
+    const m = /^(date|blackout|team|budget|legacy|other)\s*:\s*(.+)$/i.exec(line.trim());
+    if (!m) continue;
+    const k = keys[m[1]!.toLowerCase() as keyof typeof keys];
+    if (now?.[k]?.trim()) continue;
+    const v = (m[1]!.toLowerCase() === "date" ? "Go-live: " : "") + m[2]!.trim();
+    out[k] = out[k] ? `${out[k]}; ${v}` : v;
+  }
+  return out;
 }
 
 /** Company details the files state, put into any intake answer still empty. */

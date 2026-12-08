@@ -215,7 +215,7 @@ export function editBenefit(id: string, patch: Partial<Benefit>) {
 // ---------------------------------------------------------------- progress
 
 /** Go-live: the "Ready to cut over" gate date. */
-export const goLive = (golive: string) => gateDates(golive)[3]!;
+export const goLive = (golive: string, fixed?: string) => gateDates(golive, new Date(), fixed)[3]!;
 
 /** Whole months since go-live (negative before it). */
 export function monthsSince(d: Date, now = new Date()): number {

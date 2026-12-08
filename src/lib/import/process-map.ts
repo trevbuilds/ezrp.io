@@ -32,6 +32,7 @@ export const CompanySchema = z.object({
   systems: z.array(z.string()).optional(),
   /** Of those, the ones the sources say the new ERP replaces. */
   replacing: z.array(z.string()).optional(),
+  constraints: z.array(z.string()).optional(),
   evidence: z.string(),
 });
 export type Company = z.infer<typeof CompanySchema>;
@@ -128,6 +129,7 @@ export const outlineJsonSchema = obj({
     golive: en([...GOLIVE.filter((g) => g !== "Not set yet"), ""]),
     systems: arr(str),
     replacing: arr(str),
+    constraints: arr(str),
     evidence: str,
   }),
   processes: arr(
