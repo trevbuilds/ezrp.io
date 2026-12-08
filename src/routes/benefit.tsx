@@ -47,6 +47,10 @@ export const Route = createFileRoute("/benefit")({
         content:
           "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual.",
       },
+      { property: "og:title", content: "Benefit — EZRP" },
+      { property: "og:description", content: "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: BenefitPage,

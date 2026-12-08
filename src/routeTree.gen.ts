@@ -10,14 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BenefitRouteImport } from './routes/benefit'
 import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as GotchasRouteImport } from './routes/gotchas'
-import { Route as BenefitRouteImport } from './routes/benefit'
-import { Route as DesignRouteImport } from './routes/design'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -46,6 +45,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BenefitRoute = BenefitRouteImport.update({
+  id: '/benefit',
+  path: '/benefit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeliverRoute = DeliverRouteImport.update({
   id: '/deliver',
   path: '/deliver',
@@ -69,16 +73,6 @@ const ExploreRoute = ExploreRouteImport.update({
 const FrameworkRoute = FrameworkRouteImport.update({
   id: '/framework',
   path: '/framework',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DesignRoute = DesignRouteImport.update({
-  id: '/design',
-  path: '/design',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BenefitRoute = BenefitRouteImport.update({
-  id: '/benefit',
-  path: '/benefit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GotchasRoute = GotchasRouteImport.update({
@@ -200,14 +194,13 @@ const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/benefit': typeof BenefitRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
-  '/benefit': typeof BenefitRoute
-  '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
@@ -233,14 +226,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/benefit': typeof BenefitRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
-  '/benefit': typeof BenefitRoute
-  '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
@@ -267,14 +259,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/benefit': typeof BenefitRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
-  '/benefit': typeof BenefitRoute
-  '/design': typeof DesignRoute
   '/import': typeof ImportRoute
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
@@ -302,14 +293,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/benefit'
     | '/deliver'
     | '/design'
     | '/disclaimer'
     | '/explore'
     | '/framework'
     | '/gotchas'
-    | '/benefit'
-    | '/design'
     | '/import'
     | '/map'
     | '/mcp'
@@ -335,14 +325,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/benefit'
     | '/deliver'
     | '/design'
     | '/disclaimer'
     | '/explore'
     | '/framework'
     | '/gotchas'
-    | '/benefit'
-    | '/design'
     | '/import'
     | '/map'
     | '/mcp'
@@ -368,14 +357,13 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/benefit'
     | '/deliver'
     | '/design'
     | '/disclaimer'
     | '/explore'
     | '/framework'
     | '/gotchas'
-    | '/benefit'
-    | '/design'
     | '/import'
     | '/map'
     | '/mcp'
@@ -402,14 +390,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BenefitRoute: typeof BenefitRoute
   DeliverRoute: typeof DeliverRoute
   DesignRoute: typeof DesignRoute
   DisclaimerRoute: typeof DisclaimerRoute
   ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
   GotchasRoute: typeof GotchasRoute
-  BenefitRoute: typeof BenefitRoute
-  DesignRoute: typeof DesignRoute
   ImportRoute: typeof ImportRoute
   MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
@@ -441,6 +428,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/benefit': {
+      id: '/benefit'
+      path: '/benefit'
+      fullPath: '/benefit'
+      preLoaderRoute: typeof BenefitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deliver': {
@@ -483,20 +477,6 @@ declare module '@tanstack/react-router' {
       path: '/gotchas'
       fullPath: '/gotchas'
       preLoaderRoute: typeof GotchasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/benefit': {
-      id: '/benefit'
-      path: '/benefit'
-      fullPath: '/benefit'
-      preLoaderRoute: typeof BenefitRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/design': {
-      id: '/design'
-      path: '/design'
-      fullPath: '/design'
-      preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/import': {
@@ -658,14 +638,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BenefitRoute: BenefitRoute,
   DeliverRoute: DeliverRoute,
   DesignRoute: DesignRoute,
   DisclaimerRoute: DisclaimerRoute,
   ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
   GotchasRoute: GotchasRoute,
-  BenefitRoute: BenefitRoute,
-  DesignRoute: DesignRoute,
   ImportRoute: ImportRoute,
   MapRoute: MapRoute,
   McpRoute: McpRoute,
