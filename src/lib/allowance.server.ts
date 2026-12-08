@@ -11,15 +11,23 @@
  *
  * Tiers:
  * - Guest (not signed in): one process end to end a week, and one map.
- * - Free account: about two processes end to end a week, saved to the account.
+ * - Free account: one process end to end a week plus a few redos, saved to
+ *   the account.
+ * - Owner (credit_balances.plan "owner"): no limits at all, never counted.
  * - Paid (credit_balances.plan other than "free"): no weekly limit, only a
  *   generous hourly cap. When PAYWALL_ENFORCED is "true", paid calls draw
  *   down the balance and stop at zero. Nothing is sold yet.
  *
  * Costs and limits live here and nowhere else. The counting is one database
- * function (spend_generation_v2), so two tabs can't race past a limit. If the
- * allowance can't be checked (database down), the call goes ahead: a visitor
- * is never blocked by our own outage.
+ * function (spend_generation_v2), so two tabs can't race past a limit.
+ *
+ * On top of every tier sits a site-wide budget, so a viral day or a bot can't
+ * run up an open-ended bill: AI_DAILY_CALLS (all calls in any 24 hours) and
+ * AI_GUEST_DAILY_CALLS (calls without an account). Past either, new calls get
+ * a polite "busy" until the window rolls on. AI_PAUSED=true stops every call
+ * except the owner's. If the allowance can't be checked (database down),
+ * signed-in people go ahead and visitors without an account are turned away,
+ * so an outage can't become an unmetered free-for-all.
  *
  * Load inside a handler: `await import("@/lib/allowance.server")`.
  */
@@ -70,11 +78,16 @@ type Tier = {
 };
 
 /** One process end to end, with a few file reads or questions spare. */
-export const GUEST: Tier = { week: 16, hour: 16, kinds: { map: 2, outline: 2 } };
-/** About two processes end to end a week, at most one at a time. */
-export const FREE_ACCOUNT: Tier = { week: 32, hour: 16, kinds: {} };
+export const GUEST: Tier = { week: 14, hour: 14, kinds: { map: 2, outline: 2 } };
+/** One process end to end a week, plus a few redraws or questions. */
+export const FREE_ACCOUNT: Tier = { week: 20, hour: 14, kinds: {} };
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
+
+/** Site-wide calls in any 24 hours, before new calls are turned away. */
+const DAILY_CALLS = Number(process.env["AI_DAILY_CALLS"] ?? 700);
+/** Of those, calls from visitors without an account. */
+const GUEST_DAILY_CALLS = Number(process.env["AI_GUEST_DAILY_CALLS"] ?? 300);
 
 export type Allowance = { ok: true; userId: string | null } | { ok: false; response: Response };
 
@@ -117,6 +130,40 @@ async function visitorFrom(request: Request): Promise<string> {
   return `v:${hex.slice(0, 32)}`;
 }
 
+async function isOwner(userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  const { data } = await supabaseAdmin
+    .from("credit_balances" as never)
+    .select("plan")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return (data as { plan?: string } | null)?.plan === "owner";
+}
+
+let budgetCache: { at: number; all: number; guests: number } | null = null;
+
+/** Calls in the last 24 hours, site-wide and from guests. Cached for a minute. */
+async function dailyCalls(): Promise<{ all: number; guests: number }> {
+  if (budgetCache && Date.now() - budgetCache.at < 60_000) return budgetCache;
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const count = async (guestsOnly: boolean) => {
+    let q = supabaseAdmin
+      .from("usage_events" as never)
+      .select("id", { count: "exact", head: true })
+      .gte("at", since);
+    if (guestsOnly) q = q.like("subject", "v:%");
+    const { count: n, error } = await q;
+    if (error) throw error;
+    return n ?? 0;
+  };
+  const [all, guests] = await Promise.all([count(false), count(true)]);
+  budgetCache = { at: Date.now(), all, guests };
+  return budgetCache;
+}
+
+const BUSY =
+  "So many people are mapping right now that we've paused new AI work for a little while. Anything you've made is still here. Please try again later.";
+
 type SpendResult = {
   ok: boolean;
   reason?: "week_limit" | "hour_limit" | "kind_limit" | "no_credits";
@@ -136,6 +183,12 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
   const tier = userId ? FREE_ACCOUNT : GUEST;
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
   try {
+    if (await isOwner(userId)) return { ok: true, userId };
+    if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
+    const calls = await dailyCalls();
+    if (calls.all >= DAILY_CALLS || (!userId && calls.guests >= GUEST_DAILY_CALLS)) {
+      return deny(503, "busy", BUSY);
+    }
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation_v2" as never,
       {
@@ -184,12 +237,13 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
       : deny(
           429,
           "guest_week_limit",
-          "You've used this week's free credits. Sign in (free) to double them and keep your work, or come back from {when}.",
+          "You've used this week's free credits. Sign in (free) for more and to keep your work, or come back from {when}.",
           when,
         );
   } catch (error) {
-    // Never block a visitor because the allowance itself is unavailable.
-    console.error("allowance check failed, letting the call through", error);
-    return { ok: true, userId };
+    // Signed-in people aren't blocked by our own outage; visitors without an
+    // account are, so an outage can't turn into unmetered spend.
+    console.error("allowance check failed", error);
+    return userId ? { ok: true, userId } : deny(503, "busy", BUSY);
   }
 }

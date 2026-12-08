@@ -17,7 +17,8 @@ export type AllowanceCode =
   | "guest_week_limit"
   | "week_limit"
   | "hour_limit"
-  | "no_credits";
+  | "no_credits"
+  | "busy";
 
 export type AllowancePrompt = { code: AllowanceCode; message: string };
 
@@ -49,6 +50,7 @@ const CODES = new Set<string>([
   "week_limit",
   "hour_limit",
   "no_credits",
+  "busy",
 ]);
 
 /** "{when}" in a server message, in the visitor's own time: "3:40 pm" today, else "Tue 15 Dec". */
@@ -80,7 +82,7 @@ export async function aiFetch(url: string, init: RequestInit = {}): Promise<Resp
   const bearer = await token();
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
   const res = await fetch(url, { ...init, headers });
-  if (res.status === 401 || res.status === 402 || res.status === 429) {
+  if (res.status === 401 || res.status === 402 || res.status === 429 || res.status === 503) {
     const body = (await res
       .clone()
       .json()
