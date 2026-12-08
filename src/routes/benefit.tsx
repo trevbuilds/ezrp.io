@@ -32,6 +32,7 @@ import {
 import { fmtShort } from "@/lib/import/phase2";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
+import { useWidth } from "@/hooks/use-width";
 
 /**
  * Step 5, Benefit: every benefit traced from a pain point on a map, with a
@@ -48,7 +49,11 @@ export const Route = createFileRoute("/benefit")({
           "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual.",
       },
       { property: "og:title", content: "Benefit — EZRP" },
-      { property: "og:description", content: "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual." },
+      {
+        property: "og:description",
+        content:
+          "A benefits register traced from your process maps: measure, baseline, target and owner for each benefit, tracked from go-live until it is business as usual.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -265,7 +270,7 @@ function BenefitPage() {
             )}
 
             {benefits.length > 0 && (
-              <div className="grid items-start gap-6 lg:grid-cols-[1fr_21rem]">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
                 <div className="space-y-6">
                   <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
                   {sel && (
@@ -455,7 +460,38 @@ function PainToPayoff({
           how each benefit traces back{benefits.length > 4 ? " · first four shown" : ""}
         </span>
       </h2>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3 grid gap-3 md:hidden">
+        {shown.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            onClick={() => onPick(b.id)}
+            className={`grid gap-1.5 rounded-xl border border-border p-2.5 text-left ${sel === b.id ? "ring-2 ring-primary/50" : ""}`}
+          >
+            <div className={`${node} border-[#ff9a9a] bg-[#ffeaea]`}>
+              <span className={tag}>
+                Pain · {(b.steps ?? []).join(", ") || "—"}
+                {lane(b.map) ? ` · ${lane(b.map)}` : ""}
+              </span>
+              {b.pain}
+            </div>
+            <div className={`${node} border-border bg-[#eef1f8]`}>
+              <span className={tag}>Capability · {b.capabilityRef || "Scope"}</span>
+              {b.capability}
+            </div>
+            <div className={`${node} border-[1.5px] border-[oklch(0.55_0.12_155)] bg-white`}>
+              <span className={tag}>Benefit · {b.id}</span>
+              {b.target ? `${b.target}: ` : ""}
+              {b.measure}
+            </div>
+            <div className={`${node} border-transparent bg-[oklch(0.19_0.055_265)] text-[#f6f1ea]`}>
+              <span className={tag}>Objective</span>
+              {b.objective}
+            </div>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 hidden overflow-x-auto md:block">
         <div className="grid min-w-[720px] grid-cols-4">
           {[
             "Pain point on the map",
@@ -543,7 +579,8 @@ function BenefitDetail({
   const last = pts.at(-1);
   const horizon = Math.max(12, b.targetMonth || 6, last?.month ?? 0);
 
-  const W = 900;
+  const [wrap, width] = useWidth<HTMLDivElement>();
+  const W = Math.max(300, width || 900);
   const H = 220;
   const exp = Array.from({ length: horizon + 1 }, (_, m) => ({ m, v: expected(b, t, m) }));
   const vals = [
@@ -584,50 +621,58 @@ function BenefitDetail({
         </span>
       </h2>
       {pts.length > 0 || exp.some((e) => e.v != null) ? (
-        <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-[230px] w-full" preserveAspectRatio="none">
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={44} x2={W - 20} y1={Y(v)} y2={Y(v)} stroke="#eee" />
-              <text x={4} y={Y(v) + 4} fontSize={11} fill="#888">
-                {round(v)}
-                {b.unit === "%" ? "%" : ""}
-              </text>
-            </g>
-          ))}
-          {Array.from({ length: horizon + 1 }, (_, m) => m)
-            .filter((m) => m % Math.max(1, Math.round(horizon / 6)) === 0)
-            .map((m) => (
-              <text key={m} x={X(m)} y={H - 6} fontSize={11} fill="#888" textAnchor="middle">
-                {m === 0 ? "Go-live" : `M${m}`}
-              </text>
+        <div ref={wrap} className="mt-2 w-full">
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full">
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={44} x2={W - 20} y1={Y(v)} y2={Y(v)} stroke="#eee" />
+                <text x={4} y={Y(v) + 4} fontSize={11} fill="#888">
+                  {round(v)}
+                  {b.unit === "%" ? "%" : ""}
+                </text>
+              </g>
             ))}
-          {exp.every((e) => e.v != null) && (
-            <polyline
-              points={exp.map((e) => `${X(e.m)},${Y(e.v!)}`).join(" ")}
-              fill="none"
-              stroke="#9aa6bd"
-              strokeWidth={2}
-              strokeDasharray="6 5"
-            />
-          )}
-          {pts.length > 1 && (
-            <polyline
-              points={pts.map((p) => `${X(p.month)},${Y(p.value)}`).join(" ")}
-              fill="none"
-              stroke={ORANGE}
-              strokeWidth={2.6}
-            />
-          )}
-          {last && (
-            <>
-              <circle cx={X(last.month)} cy={Y(last.value)} r={4.5} fill={ORANGE} />
-              <text x={X(last.month) + 8} y={Y(last.value) - 8} fontSize={12} fill="#1b2340">
-                {fmt(last.value, b.unit)}
-                {last.month ? ` at month ${last.month}` : " at go-live"}
-              </text>
-            </>
-          )}
-        </svg>
+            {Array.from({ length: horizon + 1 }, (_, m) => m)
+              .filter((m) => m % Math.max(1, Math.round(horizon / (W < 560 ? 4 : 6))) === 0)
+              .map((m) => (
+                <text key={m} x={X(m)} y={H - 6} fontSize={11} fill="#888" textAnchor="middle">
+                  {m === 0 ? "Go-live" : `M${m}`}
+                </text>
+              ))}
+            {exp.every((e) => e.v != null) && (
+              <polyline
+                points={exp.map((e) => `${X(e.m)},${Y(e.v!)}`).join(" ")}
+                fill="none"
+                stroke="#9aa6bd"
+                strokeWidth={2}
+                strokeDasharray="6 5"
+              />
+            )}
+            {pts.length > 1 && (
+              <polyline
+                points={pts.map((p) => `${X(p.month)},${Y(p.value)}`).join(" ")}
+                fill="none"
+                stroke={ORANGE}
+                strokeWidth={2.6}
+              />
+            )}
+            {last && (
+              <>
+                <circle cx={X(last.month)} cy={Y(last.value)} r={4.5} fill={ORANGE} />
+                <text
+                  x={X(last.month) + (X(last.month) > W - 140 ? -8 : 8)}
+                  y={Y(last.value) - 8}
+                  fontSize={12}
+                  fill="#1b2340"
+                  textAnchor={X(last.month) > W - 140 ? "end" : "start"}
+                >
+                  {fmt(last.value, b.unit)}
+                  {last.month ? ` at month ${last.month}` : " at go-live"}
+                </text>
+              </>
+            )}
+          </svg>
+        </div>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">No baseline yet. {b.baselineHow}</p>
       )}

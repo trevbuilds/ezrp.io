@@ -54,7 +54,11 @@ export const Route = createFileRoute("/map")({
       },
       { property: "og:title", content: "Map your current state — EZRP" },
       { property: "og:type", content: "website" },
-      { property: "og:description", content: "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from." },
+      {
+        property: "og:description",
+        content:
+          "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from.",
+      },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
@@ -969,7 +973,7 @@ function Results({ s }: { s: Session }) {
         )}
       </div>
 
-      <div className="mt-4 grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
         <aside className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[76px] xl:h-[calc(100vh-96px)] xl:self-start">
           <div className="min-h-[7rem] shrink space-y-1.5 overflow-y-auto pr-1">

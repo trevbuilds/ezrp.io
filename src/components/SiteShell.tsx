@@ -125,7 +125,10 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
             BETA
           </small>
         </Link>
-        <Journey dark={dark} />
+        {/* On a phone the journey takes its own full-width row under the logo. */}
+        <div className="order-last w-full lg:order-none lg:w-auto">
+          <Journey dark={dark} />
+        </div>
         <div className="ml-auto flex items-center gap-4 text-[14.5px]">
           <LibraryMenu dark={dark} />
           <AccountMenu dark={dark} />
@@ -172,12 +175,22 @@ function Journey({ dark }: { dark: boolean }) {
   return (
     <nav aria-label="Main" className="flex items-center gap-1">
       {steps.map((step, i) => (
-        <span key={step.to} className="flex items-center gap-1">
-          {i > 0 && <span className={`h-px w-[18px] ${dark ? "bg-white/20" : "bg-border"}`} />}
+        <span
+          key={step.to}
+          className={`flex items-center gap-1 ${i > 0 ? "flex-1 lg:flex-none" : ""} ${step.on ? "shrink-0" : ""}`}
+        >
+          {i > 0 && (
+            <span
+              className={`h-px min-w-[6px] flex-1 lg:w-[18px] lg:flex-none ${dark ? "bg-white/20" : "bg-border"}`}
+            />
+          )}
           <Link
             to={step.to}
             {...(step.to === "/scope" && !fromMaps && pick ? { search: { pick } } : {})}
-            className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] pr-[14px] text-[14.5px] font-medium transition ${
+            aria-label={step.label}
+            className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] text-[14.5px] font-medium transition ${
+              step.on ? "pr-[14px]" : "pr-[9px] lg:pr-[14px]"
+            } ${
               step.on
                 ? dark
                   ? "bg-[#f6f1ea] text-[oklch(0.19_0.055_265)]"
@@ -194,7 +207,8 @@ function Journey({ dark }: { dark: boolean }) {
             >
               {step.done && !step.on ? "✓" : step.n}
             </i>
-            {step.label}
+            {/* Phones show every step's number and only the current step's name. */}
+            <span className={step.on ? "" : "hidden lg:inline"}>{step.label}</span>
             {step.to === "/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}

@@ -28,7 +28,11 @@ export const Route = createFileRoute("/gotchas")({
           "Where the way you work today tends to collide with how your chosen ERP works, tied to the step on your map each one affects.",
       },
       { property: "og:title", content: "Gotchas to check — EZRP" },
-      { property: "og:description", content: "Where the way you work today tends to collide with how your chosen ERP works, tied to the step on your map each one affects." },
+      {
+        property: "og:description",
+        content:
+          "Where the way you work today tends to collide with how your chosen ERP works, tied to the step on your map each one affects.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -134,7 +138,7 @@ function GotchasPage() {
             )}
             {working && <Working text="Checking your steps against common trouble spots…" />}
 
-            <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="space-y-4">
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
