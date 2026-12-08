@@ -11,6 +11,7 @@ import {
 } from "./session";
 import { fingerprint, type Version } from "./versions";
 import { sheetsToText } from "./workbook";
+import { aiFetch } from "@/lib/allowance";
 
 /**
  * Drives the mapping calls from the browser: one quick outline, then one map
@@ -42,7 +43,7 @@ export async function streamJson(
   onText: (text: string) => void,
   onThinking?: () => void,
 ): Promise<string> {
-  const res = await fetch("/api/import-map", {
+  const res = await aiFetch("/api/import-map", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(req),
@@ -420,7 +421,7 @@ export type OrgGuess = {
 /** Asks for a first guess at industry, size, type and location from the organisation's name. */
 export async function lookupOrg(organisation: string): Promise<OrgGuess> {
   const s = getSession();
-  const res = await fetch("/api/import-map", {
+  const res = await aiFetch("/api/import-map", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

@@ -72,6 +72,10 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Please describe the change you are scoping.", { status: 400 });
         }
 
+        const { spendAllowance } = await import("@/lib/allowance.server");
+        const allowed = await spendAllowance(request, "chat");
+        if (!allowed.ok) return allowed.response;
+
         const context = await retrieve(parsed.data.question);
 
         const lovable = createOpenAI({

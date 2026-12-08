@@ -369,6 +369,9 @@ async function handle(request: Request): Promise<Response> {
   if (mode === "map" && !proc) {
     return Response.json({ message: "Pick a process to map." }, { status: 400 });
   }
+  const { spendAllowance } = await import("@/lib/allowance.server");
+  const allowed = await spendAllowance(request, mode);
+  if (!allowed.ok) return allowed.response;
 
   const about = describeContext(context, files);
   // The notes block is identical across the outline call and every map

@@ -115,6 +115,9 @@ export const Route = createFileRoute("/api/read-file")({
           return Response.json({ message: "That file couldn't be sent for reading." }, { status: 400 });
         }
         const { purpose, fileName, parts } = parsed.data;
+        const { spendAllowance } = await import("@/lib/allowance.server");
+        const allowed = await spendAllowance(request, "read-file");
+        if (!allowed.ok) return allowed.response;
 
         const content: unknown[] = [];
         for (const p of parts) {

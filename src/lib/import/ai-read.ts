@@ -1,4 +1,5 @@
 import { parsePartialJson } from "./partial-json";
+import { aiFetch } from "@/lib/allowance";
 
 /**
  * Some sources can't be read as text in the browser: PDFs (including scans and
@@ -119,7 +120,7 @@ export async function readWithAi(
   if (size > MAX_REQUEST_CHARS) {
     throw new Error(`${fileName} is too big to read in one go. Split it, or save just the pages about the process.`);
   }
-  const res = await fetch("/api/read-file", {
+  const res = await aiFetch("/api/read-file", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ purpose, fileName, parts }),
