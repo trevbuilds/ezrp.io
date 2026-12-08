@@ -1,17 +1,93 @@
 import { Check, ChevronDown, Play, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Activity } from "@/components/Activity";
 import { Button } from "@/components/ui/button";
-import type { Kept } from "@/lib/import/versions";
+import { stopMaps } from "@/lib/import/run";
+import { useSession, type Session } from "@/lib/import/session";
+import { stopAll, type Kept } from "@/lib/import/versions";
 
 /**
  * What a page shows while an AI step runs, like a chat app: the working line
  * with a timer, a Stop button, and "What's happening" that opens into the
  * steps (sent, thinking, writing, with counts and the latest item as they
- * stream in). When the line scrolls off screen a compact copy stays pinned to
- * the bottom of the window, so Stop is always in reach.
+ * stream in). GeneratingBar, in the site shell, keeps a big Stop pinned to
+ * the bottom of every page whenever anything is generating.
  */
+
+/** The one Stop button: big, dark and obvious. */
+export function StopButton({
+  onClick,
+  className = "",
+}: {
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <Button
+      onClick={onClick}
+      className={`h-10 shrink-0 gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/85 ${className}`}
+      aria-label="Stop generating"
+    >
+      <Square className="size-3.5 fill-current" aria-hidden /> Stop
+    </Button>
+  );
+}
+
+/** What is generating right now, in plain words, and its progress so far. */
+function generating(s: Session): { what: string; phase?: Kept<unknown> } | null {
+  const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
+  if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
+  const steps: [Kept<unknown> | undefined, string][] = [
+    [s.scope, "Working out the scope"],
+    [s.gotchas, "Checking for gotchas"],
+    [s.connects, "Finding systems and integrations"],
+    [s.plan, "Building your plan"],
+    [s.benefits, "Tracing benefits"],
+    [s.lessons, "Looking for lessons"],
+    ...Object.entries(s.blueprints).map(
+      ([k, v]) => [v, `Drafting the ${k} blueprint`] as [Kept<unknown>, string],
+    ),
+  ];
+  for (const [p, what] of steps) if (p?.status === "working") return { what, phase: p };
+  return null;
+}
+
+/**
+ * Pinned to the bottom of every page while anything is generating: what it
+ * is, how long, how far, and a big Stop that ends all of it.
+ */
+export function GeneratingBar() {
+  const s = useSession();
+  const g = generating(s);
+  if (!g) return null;
+  const so = tally(g.phase?.data);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-50 flex justify-center px-3 lg:bottom-5 print:hidden">
+      <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-full border border-border bg-white/95 py-2 pl-4 pr-2 shadow-xl backdrop-blur">
+        <Activity
+          compact
+          text={g.what}
+          since={g.phase?.startedAt ?? null}
+          className="min-w-0 flex-1 whitespace-nowrap"
+        />
+        <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">
+          {so
+            ? `${g.what} · ${so}`
+            : g.phase?.stage === "thinking"
+              ? `${g.what} · thinking`
+              : g.what}
+        </span>
+        <StopButton
+          onClick={() => {
+            stopAll();
+            stopMaps();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** "41 tasks, 6 risks" from whatever lists the data holds so far. */
 function tally(data: unknown): string {
@@ -56,17 +132,6 @@ export function AiWorking({
   before?: string[];
 }) {
   const [open, setOpen] = useState(false);
-  const [offscreen, setOffscreen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setOffscreen(!e!.isIntersecting), {
-      threshold: 0,
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
 
   const stage = phase?.stage ?? "sending";
   const so = tally(phase?.data);
@@ -97,18 +162,11 @@ export function AiWorking({
     { label: "Saved as a new version (earlier ones stay under Versions)", state: "next" },
   ];
 
-  const stop = (
-    <Button size="sm" variant="outline" onClick={onStop} className="shrink-0 gap-1.5">
-      <Square className="size-3 fill-current" aria-hidden /> Stop
-    </Button>
-  );
+  const stop = <StopButton onClick={onStop} />;
 
   return (
     <>
-      <div
-        ref={box}
-        className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden"
-      >
+      <div className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <Activity
             text={so && stage === "writing" ? `${text} ${so} so far.` : text}
@@ -159,22 +217,6 @@ export function AiWorking({
           </ol>
         )}
       </div>
-      {offscreen && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-40 flex justify-center px-3 lg:bottom-4 print:hidden">
-          <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-full border border-border bg-white/95 py-2 pl-4 pr-2 shadow-lg backdrop-blur">
-            <Activity
-              compact
-              text={text}
-              since={phase?.startedAt ?? null}
-              className="min-w-0 flex-1"
-            />
-            <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-              {so ? `${so} so far` : stage === "thinking" ? "Thinking it through" : ""}
-            </span>
-            {stop}
-          </div>
-        </div>
-      )}
     </>
   );
 }
