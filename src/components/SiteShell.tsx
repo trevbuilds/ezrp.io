@@ -7,6 +7,7 @@ import { signOut, useAuth } from "@/lib/auth";
 import { useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { SignInButton } from "./SignInButton";
+import { LogoMark } from "./Logo";
 
 const library = [
   { to: "/guides", label: "Guides", note: "How each ERP process works, step by step" },
@@ -67,7 +68,7 @@ export function SiteShell({
       <main>{children}</main>
       <footer className="mt-16 border-t border-border">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>EZRP · ERP scoping and implementation, self-serve</span>
+          <span>Easy Resource Planning · ERP scoping and implementation, self-serve</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
             <Link to="/disclaimer" className="hover:text-foreground">
               Privacy
@@ -112,9 +113,12 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
       >
         <Link
           to="/"
-          className="flex items-baseline gap-2 font-display text-[25px] font-semibold tracking-[0.01em]"
+          aria-label="Easy Resource Planning, home"
+          className="flex items-center gap-[10px] font-sans text-[18px] font-semibold tracking-[-0.01em]"
         >
-          EZRP
+          <LogoMark className="h-[26px] w-[26px] shrink-0" />
+          <span className="hidden sm:inline">Easy Resource Planning</span>
+          <span className="sm:hidden">ezrp</span>
           <small
             className={`font-mono text-[10px] font-medium tracking-[0.14em] ${dark ? "text-[#f6f1ea]/60" : "text-muted-foreground"}`}
           >

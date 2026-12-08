@@ -49,6 +49,8 @@
 
 :root {
   --radius: 0.1875rem;
+  /* Logo finish square: the Clariti orange, same in both themes. */
+  --logo-accent: #ed6531;
   --font-display-family: "Playfair Display", ui-serif, Georgia, serif;
   --font-body-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
