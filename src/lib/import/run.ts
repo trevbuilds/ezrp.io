@@ -1,3 +1,4 @@
+import { getAuthState } from "@/lib/auth";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { Constraints } from "./phase2";
@@ -359,19 +360,32 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
  * coming back to the page never redraws (and pays for) what's already there.
  * Maps the new files touch show as out of date, to regenerate when you choose.
  */
+/** Maps a visitor who isn't signed in can draw: the server allows two a day. */
+export const SIGNED_OUT_MAPS = 2;
+
+/** How many more maps a signed-out visitor can draw in this session. */
+export function mapsLeftSignedOut(runs: MapRun[]): number {
+  const used = runs.filter((r) => r.status === "done" || r.status === "drawing").length;
+  return Math.max(0, SIGNED_OUT_MAPS - used);
+}
+
 export async function startMaps() {
   const { s, text, files } = notes();
   const procs = (s.outline?.processes ?? []).filter((p) => s.chosen.includes(p.id));
   const existing = s.runs;
   const find = (p: { id: string; name: string }) =>
     existing.find((r) => r.id === p.id) ?? existing.find((r) => norm(r.name) === norm(p.name));
-  const fresh: MapRun[] = [];
+  let fresh: MapRun[] = [];
   for (const p of procs) {
     const had = find(p);
     if (had && had.status === "done") continue;
     if (fresh.some((r) => r.id === p.id)) continue;
     fresh.push({ id: had?.id ?? p.id, name: p.name, covers: p.covers, status: "queued", map: {} });
   }
+  // Signed out, only queue what the daily allowance covers. The rest stay
+  // chosen but unmapped, and draw once the person signs in.
+  if (getAuthState().status !== "signed-in") fresh = fresh.slice(0, mapsLeftSignedOut(existing));
+  if (!fresh.length) return;
   setSession({
     runs: [
       ...existing.map((r) => fresh.find((f) => f.id === r.id) ?? r),
