@@ -1,3 +1,4 @@
+import { Activity } from "@/components/Activity";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -91,11 +92,7 @@ export function NextBanner({
 }
 
 export function Working({ text }: { text: string }) {
-  return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin text-primary" /> {text}
-    </p>
-  );
+  return <Activity text={text} />;
 }
 
 export function NeedsMaps() {
