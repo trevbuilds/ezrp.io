@@ -1,3 +1,5 @@
+import { OwnKeyForm } from "@/components/OwnKeyForm";
+import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
 import {
   Dialog,
@@ -16,6 +18,7 @@ const TITLES = {
   week_limit: "You've used this week's free credits",
   hour_limit: "Take a breather",
   no_credits: "You're out of credits",
+  busy: "Busy right now",
 } as const;
 
 /**
@@ -44,12 +47,18 @@ export function AllowancePrompt() {
         {!signedIn && (
           <div className="mt-1 space-y-2">
             <p className="text-sm text-muted-foreground">
-              A free account doubles your weekly credits, lets you map more processes, and saves
-              your work to your account.
+              A free account takes your map on to Scope, Plan, Deliver and Benefit, and saves your
+              work to your account.
             </p>
             <SignInButton className="w-full rounded-[7px] bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground hover:brightness-110">
               Sign in or create a free account
             </SignInButton>
+          </div>
+        )}
+        {signedIn && found && found.code !== "sign_in_required" && <RequestMoreUsage />}
+        {found && found.code !== "sign_in_required" && (
+          <div className="border-t border-border pt-3">
+            <OwnKeyForm onSaved={dismissAllowancePrompt} />
           </div>
         )}
       </DialogContent>

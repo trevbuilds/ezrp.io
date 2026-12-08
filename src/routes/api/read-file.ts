@@ -1,3 +1,4 @@
+import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -13,7 +14,6 @@ import { z } from "zod";
  * pages read so far can be kept.
  */
 
-const MODEL = "claude-sonnet-5-5";
 /** The AI service caps a request at 32 MB; this matches the browser-side cap in ai-read.ts. */
 const MAX_TOTAL_CHARS = 30_000_000;
 
@@ -95,10 +95,12 @@ export const Route = createFileRoute("/api/read-file")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env["ANTHROPIC_API_KEY"];
-        if (!key) {
+        if (!process.env["ANTHROPIC_API_KEY"] && !request.headers.get("x-ai-key")) {
           return Response.json(
-            { message: "Reading files isn't switched on yet: the AI key is missing from the site's settings." },
+            {
+              message:
+                "Reading files isn't switched on yet: the AI key is missing from the site's settings.",
+            },
             { status: 503 },
           );
         }
@@ -106,26 +108,40 @@ export const Route = createFileRoute("/api/read-file")({
         const length = Number(request.headers.get("content-length") ?? 0);
         if (length > MAX_TOTAL_CHARS + 100_000) {
           return Response.json(
-            { message: "That file is too big to read in one go. Split it, or save just the pages about the process." },
+            {
+              message:
+                "That file is too big to read in one go. Split it, or save just the pages about the process.",
+            },
             { status: 413 },
           );
         }
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) {
-          return Response.json({ message: "That file couldn't be sent for reading." }, { status: 400 });
+          return Response.json(
+            { message: "That file couldn't be sent for reading." },
+            { status: 400 },
+          );
         }
         const { purpose, fileName, parts } = parsed.data;
-        const { spendAllowance } = await import("@/lib/allowance.server");
+        const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
         const allowed = await spendAllowance(request, "read-file");
         if (!allowed.ok) return allowed.response;
+        const key = allowed.key ?? "";
+        const model = modelFor("read-file");
 
         const content: unknown[] = [];
         for (const p of parts) {
           if (p.note) content.push({ type: "text", text: p.note });
           content.push(
             p.mediaType === "application/pdf"
-              ? { type: "document", source: { type: "base64", media_type: p.mediaType, data: p.data } }
-              : { type: "image", source: { type: "base64", media_type: p.mediaType, data: p.data } },
+              ? {
+                  type: "document",
+                  source: { type: "base64", media_type: p.mediaType, data: p.data },
+                }
+              : {
+                  type: "image",
+                  source: { type: "base64", media_type: p.mediaType, data: p.data },
+                },
           );
         }
         content.push({
@@ -141,12 +157,15 @@ export const Route = createFileRoute("/api/read-file")({
             "anthropic-version": "2023-06-01",
           },
           body: JSON.stringify({
-            model: MODEL,
+            model,
             max_tokens: 32000,
             stream: true,
             system: SYSTEM,
             messages: [{ role: "user", content }],
-            output_config: { effort: "low", format: { type: "json_schema", schema: readJsonSchema } },
+            output_config: {
+              effort: "low",
+              format: { type: "json_schema", schema: readJsonSchema },
+            },
           }),
         });
 
@@ -155,7 +174,9 @@ export const Route = createFileRoute("/api/read-file")({
           console.error("read-file upstream error", upstream.status, detail.slice(0, 500));
           const message =
             upstream.status === 401
-              ? "The AI key was rejected. Check the site's settings."
+              ? allowed.ownKey
+                ? "Your own AI key was rejected. Check it, or remove it to use the free allowance."
+                : "The AI key was rejected. Check the site's settings."
               : upstream.status === 429 || upstream.status === 529
                 ? "Our AI is busy right now. Try again in a minute."
                 : upstream.status === 413 || /too (large|long)|maximum|pages/i.test(detail)
@@ -167,11 +188,13 @@ export const Route = createFileRoute("/api/read-file")({
         const encoder = new TextEncoder();
         const body = new ReadableStream<Uint8Array>({
           async start(controller) {
-            const send = (line: Line) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+            const send = (line: Line) =>
+              controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
             let pending = "";
             let lastFlush = 0;
             let lastBeat = 0;
             let stopReason: string | null = null;
+            let usage: Usage | null = null;
             const flush = (force = false) => {
               if (pending && (force || Date.now() - lastFlush > 150)) {
                 send({ type: "delta", text: pending });
@@ -199,12 +222,16 @@ export const Route = createFileRoute("/api/read-file")({
                   const e = JSON.parse(data) as {
                     type: string;
                     delta?: { type?: string; text?: string; stop_reason?: string };
+                    usage?: Usage;
+                    message?: { usage?: Usage };
                     error?: { message?: string };
                   };
+                  if (e.type === "message_start") usage = mergeUsage(usage, e.message?.usage);
                   if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
                     pending += e.delta.text ?? "";
                   } else if (e.type === "message_delta") {
                     stopReason = e.delta?.stop_reason ?? stopReason;
+                    usage = mergeUsage(usage, e.usage);
                   } else if (e.type === "error") {
                     throw new Error(e.error?.message ?? "The AI stopped with an error.");
                   }
@@ -221,15 +248,22 @@ export const Route = createFileRoute("/api/read-file")({
             } catch (err) {
               console.error("read-file failed", err);
               flush(true);
-              send({ type: "error", message: err instanceof Error ? err.message : "Something went wrong." });
+              send({
+                type: "error",
+                message: err instanceof Error ? err.message : "Something went wrong.",
+              });
             } finally {
               controller.close();
+              await recordSpend(allowed.meter, "read-file", costUsd(model, usage));
             }
           },
         });
 
         return new Response(body, {
-          headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" },
+          headers: {
+            "content-type": "application/x-ndjson; charset=utf-8",
+            "cache-control": "no-store",
+          },
         });
       },
     },

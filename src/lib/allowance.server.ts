@@ -10,16 +10,30 @@
  * - a per-hour burst cap, so doing a lot at once runs out sooner.
  *
  * Tiers:
- * - Guest (not signed in): one process end to end a week, and one map.
- * - Free account: about two processes end to end a week, saved to the account.
+ * - Guest (not signed in): maps one process (outline, map, a redraw, a file
+ *   read). Scope onwards asks for a free account.
+ * - Free account: one process end to end a week, saved to the account.
+ * - Owner (credit_balances.plan "owner"): no limits at all, never counted.
  * - Paid (credit_balances.plan other than "free"): no weekly limit, only a
  *   generous hourly cap. When PAYWALL_ENFORCED is "true", paid calls draw
  *   down the balance and stop at zero. Nothing is sold yet.
  *
  * Costs and limits live here and nowhere else. The counting is one database
- * function (spend_generation_v2), so two tabs can't race past a limit. If the
- * allowance can't be checked (database down), the call goes ahead: a visitor
- * is never blocked by our own outage.
+ * function (spend_generation_v2), so two tabs can't race past a limit.
+ *
+ * On top of every tier sits a site-wide budget in real dollars, so a viral
+ * day or a bot can't run up an open-ended bill. Each call's actual cost, from
+ * the tokens the AI reports, is recorded (recordSpend) as a usage_events row
+ * under subject "$u" (accounts) or "$g" (guests), in thousandths of a dollar.
+ * AI_DAILY_BUDGET_USD (default 5) caps all spend in any 24 hours and
+ * AI_GUEST_DAILY_BUDGET_USD (default 2) caps guests' share. Past either, new
+ * calls get "come back tomorrow". AI_PAUSED=true stops every call except the
+ * owner's. If the allowance can't be checked (database down), signed-in
+ * people go ahead and visitors without an account are turned away.
+ *
+ * Bring your own key: a visitor may send their own AI key (header x-ai-key,
+ * kept in their browser, never stored or logged here). Their calls run on it,
+ * skip every limit and cost the site nothing.
  *
  * Load inside a handler: `await import("@/lib/allowance.server")`.
  */
@@ -70,13 +84,32 @@ type Tier = {
 };
 
 /** One process end to end, with a few file reads or questions spare. */
-export const GUEST: Tier = { week: 16, hour: 16, kinds: { map: 2, outline: 2 } };
-/** About two processes end to end a week, at most one at a time. */
-export const FREE_ACCOUNT: Tier = { week: 32, hour: 16, kinds: {} };
+export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
+/** One process end to end a week (13), with one redraw or question spare. */
+export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
+
+/** What a visitor without an account can run. Everything else asks them to sign in. */
+const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "org", "read-file", "chat"]);
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
 
-export type Allowance = { ok: true; userId: string | null } | { ok: false; response: Response };
+/** Site-wide spend in any 24 hours, in US dollars, before new calls are turned away. */
+const DAILY_BUDGET = Number(process.env["AI_DAILY_BUDGET_USD"] ?? 5);
+/** Of that, what visitors without an account may use. */
+const GUEST_DAILY_BUDGET = Number(process.env["AI_GUEST_DAILY_BUDGET_USD"] ?? 2);
+
+/** Whose budget a call's cost is counted against: none for the owner or a visitor's own key. */
+export type Meter = "account" | "guest" | null;
+
+export type Allowance =
+  | { ok: true; userId: string | null; key: string | undefined; meter: Meter; ownKey: boolean }
+  | { ok: false; response: Response };
+
+/** A visitor's own AI key, if they sent one that looks right. Never logged. */
+function ownKeyFrom(request: Request): string | null {
+  const key = request.headers.get("x-ai-key")?.trim() ?? "";
+  return /^sk-ant-[A-Za-z0-9_-]{20,200}$/.test(key) ? key : null;
+}
 
 const deny = (status: number, code: string, message: string, resetsAt?: string | null) => ({
   ok: false as const,
@@ -117,6 +150,59 @@ async function visitorFrom(request: Request): Promise<string> {
   return `v:${hex.slice(0, 32)}`;
 }
 
+async function isOwner(userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  const { data } = await supabaseAdmin
+    .from("credit_balances" as never)
+    .select("plan")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return (data as { plan?: string } | null)?.plan === "owner";
+}
+
+let spendCache: { at: number; all: number; guests: number } | null = null;
+
+/** Dollars spent in the last 24 hours, site-wide and on guests. Cached for half a minute. */
+async function dailySpend(): Promise<{ all: number; guests: number }> {
+  if (spendCache && Date.now() - spendCache.at < 30_000) return spendCache;
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("usage_events" as never)
+    .select("subject, cost")
+    .in("subject", ["$u", "$g"])
+    .gte("at", since)
+    .limit(20000);
+  if (error) throw error;
+  let all = 0;
+  let guests = 0;
+  for (const row of (data ?? []) as { subject: string; cost: number }[]) {
+    all += row.cost / 1000;
+    if (row.subject === "$g") guests += row.cost / 1000;
+  }
+  spendCache = { at: Date.now(), all, guests };
+  return spendCache;
+}
+
+/** Record what a call really cost, against the site's daily budget. Never throws. */
+export async function recordSpend(meter: Meter, kind: string, usd: number): Promise<void> {
+  if (!meter || !(usd > 0)) return;
+  const milli = Math.max(1, Math.round(usd * 1000));
+  try {
+    await supabaseAdmin
+      .from("usage_events" as never)
+      .insert({ subject: meter === "guest" ? "$g" : "$u", kind, cost: milli } as never);
+    if (spendCache) {
+      spendCache.all += milli / 1000;
+      if (meter === "guest") spendCache.guests += milli / 1000;
+    }
+  } catch (error) {
+    console.error("couldn't record AI spend", error);
+  }
+}
+
+const BUSY =
+  "We've hit today's limit for free AI work. Anything you've made is still here. Please come back tomorrow, or use your own AI key to carry on now.";
+
 type SpendResult = {
   ok: boolean;
   reason?: "week_limit" | "hour_limit" | "kind_limit" | "no_credits";
@@ -130,12 +216,30 @@ type SpendResult = {
  */
 export async function spendAllowance(request: Request, kind: GenerationKind): Promise<Allowance> {
   const userId = await userFrom(request);
+  const siteKey = process.env["ANTHROPIC_API_KEY"];
+  const own = ownKeyFrom(request);
+  if (own) return { ok: true, userId, key: own, meter: null, ownKey: true };
+  const ok = (meter: Meter) => ({ ok: true as const, userId, key: siteKey, meter, ownKey: false });
+
   const cost = COSTS[kind];
-  if (cost === 0) return { ok: true, userId };
+  if (cost === 0) return ok(userId ? "account" : "guest");
+  if (!userId && !GUEST_KINDS.has(kind)) {
+    return deny(
+      401,
+      "sign_in_required",
+      "Your map is ready. Sign in (free) to take it on to Scope, Plan and the rest, and keep your work.",
+    );
+  }
 
   const tier = userId ? FREE_ACCOUNT : GUEST;
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
   try {
+    if (await isOwner(userId)) return ok(null);
+    if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
+    const spent = await dailySpend();
+    if (spent.all >= DAILY_BUDGET || (!userId && spent.guests >= GUEST_DAILY_BUDGET)) {
+      return deny(503, "busy", BUSY);
+    }
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation_v2" as never,
       {
@@ -152,7 +256,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     );
     if (error) throw error;
     const result = data as unknown as SpendResult | null;
-    if (!result || result.ok) return { ok: true, userId };
+    if (!result || result.ok) return ok(userId ? "account" : "guest");
     const when = result.resets_at ?? null;
 
     if (result.reason === "no_credits") {
@@ -170,27 +274,36 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
       return deny(
         429,
         "guest_map_limit",
-        "Free without an account covers one process end to end. Take this one on to Scope and Plan, or sign in (free) to map more.",
+        "Free without an account covers one map. Sign in (free) to map more and take it on to Scope and Plan.",
         when,
       );
+    }
+    if (userId && result.reason === "week_limit") {
+      // Credits granted on request (or, later, bought) carry on past the free week.
+      const { data: left } = await supabaseAdmin.rpc(
+        "use_bonus_credits" as never,
+        { p_user: userId, p_cost: cost, p_kind: kind } as never,
+      );
+      if (typeof left === "number" && left >= 0) return ok("account");
     }
     return userId
       ? deny(
           429,
           "week_limit",
-          "You've used this week's free credits. They top up again from {when}. Paid plans for more are on the way.",
+          "You've used this week's free credits. They top up again from {when}. Need more now? Ask below and we'll get back to you.",
           when,
         )
       : deny(
           429,
           "guest_week_limit",
-          "You've used this week's free credits. Sign in (free) to double them and keep your work, or come back from {when}.",
+          "You've used this week's free credits. Sign in (free) to take your map on to Scope and Plan, or come back from {when}.",
           when,
         );
   } catch (error) {
-    // Never block a visitor because the allowance itself is unavailable.
-    console.error("allowance check failed, letting the call through", error);
-    return { ok: true, userId };
+    // Signed-in people aren't blocked by our own outage; visitors without an
+    // account are, so an outage can't turn into unmetered spend.
+    console.error("allowance check failed", error);
+    return userId ? ok("account") : deny(503, "busy", BUSY);
   }
 }
 
