@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep accounts optional on public library routes; the existing external auth store owns the single identity-change subscriber and is initialised from the root so account state and saved work stay consistent.
+- Store editable account names in owner-only `public.profiles`, created by an Auth lifecycle trigger; profile fields must never convey permissions.
+- Use the generated Lovable broker wrapper for social sign-in and keep recovery at a public `/reset-password` page so returning email links can update passwords.

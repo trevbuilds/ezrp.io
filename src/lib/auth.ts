@@ -14,8 +14,8 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { createLovableAuth } from "@lovable.dev/cloud-auth-js";
-import type { Session } from "@supabase/supabase-js";
+import { lovable } from "@/integrations/lovable";
+import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -50,14 +50,14 @@ const notify = () => listeners.forEach((listener) => listener());
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
-function toState(session: Session | null): AuthState {
-  if (!session) return SIGNED_OUT;
-  const meta = session.user.user_metadata ?? {};
+function toState(user: User | null): AuthState {
+  if (!user) return SIGNED_OUT;
+  const meta = user.user_metadata ?? {};
   return {
     status: "signed-in",
-    userId: session.user.id,
-    email: session.user.email ?? null,
-    name: text(meta["full_name"]) ?? text(meta["name"]),
+    userId: user.id,
+    email: user.email ?? null,
+    name: text(meta["display_name"]) ?? text(meta["full_name"]) ?? text(meta["name"]),
   };
 }
 
@@ -116,23 +116,44 @@ function readRedirectError() {
   window.history.replaceState(window.history.state, "", clean);
 }
 
+let onIdentityChange: ((signedOut: boolean) => void) | null = null;
+let revision = 0;
+
+export async function refreshAuth() {
+  const current = ++revision;
+  const { data: { user } } = await supabase.auth.getUser();
+  let next = toState(user);
+  if (user) {
+    const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+    if (next.status === "signed-in" && data) next = { ...next, name: data.display_name || next.name };
+  }
+  if (current === revision) publish(next);
+}
+
+export function initialiseAuth(callback: (signedOut: boolean) => void) {
+  onIdentityChange = callback;
+  start();
+  return () => { onIdentityChange = null; };
+}
+
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   readRedirectError();
-  try {
-    // INITIAL_SESSION arrives here once the stored session has been read.
-    supabase.auth.onAuthStateChange((_event, session) => publish(toState(session)));
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => publish(toState(data.session)))
-      .catch(() => publish(SIGNED_OUT));
-  } catch (error) {
-    // The Supabase client throws when its environment is missing. The site has
-    // to keep working without accounts, so treat that as signed out.
-    console.error(error);
-    publish(SIGNED_OUT);
-  }
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") {
+      revision++;
+      publish(SIGNED_OUT);
+      onIdentityChange?.(true);
+      return;
+    }
+    if (event !== "SIGNED_IN" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
+    queueMicrotask(() => {
+      void refreshAuth().then(() => {
+        if (event !== "INITIAL_SESSION") onIdentityChange?.(false);
+      }).catch(() => publish(SIGNED_OUT));
+    });
+  });
 }
 
 function subscribe(listener: () => void) {
@@ -165,30 +186,18 @@ export function useAuthNotice(): AuthNotice | null {
 
 export const dismissAuthNotice = () => setNotice(null);
 
-const lovableAuth = createLovableAuth();
-
-/**
- * Start Google sign-in. Resolves once the popup has finished, or never in
- * practice when the page redirects away. Problems land in the notice rather
- * than being thrown, so a button can call this without a try/catch. `source`
- * names the button, so only that button shows the problem.
- */
-export async function signInWithGoogle(source: string): Promise<void> {
+export async function signInWithProvider(provider: "google" | "lovable", source: string): Promise<void> {
   setNotice(null);
-  // Come back to this page, not the home page. The hash is dropped because the
-  // broker uses it to return the session.
-  const { origin, pathname, search } = window.location;
-  const result = await lovableAuth.signInWithOAuth("google", {
-    redirect_uri: `${origin}${pathname}${search}`,
-  });
-  if (result.redirected) return;
-  if (result.error) {
-    setNotice(explain(result.error.message), source);
-    return;
+  try {
+    const { origin, pathname, search } = window.location;
+    const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${origin}${pathname}${search}` });
+    if (result.error) setNotice(explain(result.error.message), source);
+  } catch {
+    setNotice("Couldn't open sign-in. Try again.", source);
   }
-  const { error } = await supabase.auth.setSession(result.tokens);
-  if (error) setNotice(explain(error.message), source);
 }
+
+export const signInWithGoogle = (source: string) => signInWithProvider("google", source);
 
 /**
  * Email sign-in: send a one-time link to the address. Opening it signs the
@@ -224,6 +233,6 @@ export async function signInWithEmail(email: string): Promise<string | null> {
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) console.error(error);
-  // Signed out locally even if the server call failed.
+  if (error) throw error;
   publish(SIGNED_OUT);
 }

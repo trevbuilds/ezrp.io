@@ -1,4 +1,7 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { ProfileDialog } from "./ProfileDialog";
 import { ChevronDown, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -276,6 +279,10 @@ function useDismissableMenu() {
 function AccountMenu({ dark = false }: { dark?: boolean }) {
   const auth = useAuth();
   const { open, setOpen, ref } = useDismissableMenu();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+  const queryClient = useQueryClient();
+  const router = useRouter();
 
   if (auth.status === "loading") {
     return <span aria-hidden className="ml-1 inline-block h-8 w-16" />;
@@ -304,11 +311,16 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
 
   const onSignOut = async () => {
     setOpen(false);
+    await queryClient.cancelQueries();
+    queryClient.clear();
     // This device's copy goes with the session: the scope is safe in the
     // account, and the next person to use this browser should not inherit it.
     forgetScope();
     forgetProjectOnSignOut();
-    await signOut();
+    try {
+      await signOut();
+      await router.navigate({ to: "/", replace: true });
+    } catch { setSignOutError(true); }
   };
 
   return (
@@ -342,16 +354,19 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           >
             My work
           </Link>
-          <button
+          <Button variant="ghost" role="menuitem" className="w-full justify-start" onClick={() => { setOpen(false); setProfileOpen(true); }}>Your profile</Button>
+          <Button variant="ghost"
             type="button"
             role="menuitem"
             onClick={() => void onSignOut()}
             className="block w-full rounded px-2.5 py-1.5 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             Sign out
-          </button>
+          </Button>
         </div>
       )}
+      {signOutError && <p role="alert" className="text-xs text-destructive">Couldn’t sign out. Please try again.</p>}
+      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
     </div>
   );
 }
