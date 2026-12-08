@@ -177,7 +177,7 @@ function DesignPage() {
 
   return (
     <SiteShell>
-      <div className="ezd mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+      <div className="ezd ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -424,7 +424,7 @@ function Cell({
 }) {
   if (!value && !children) return <div className={`c pending ${cls}`} />;
   return (
-    <div className={`c ${cls}`}>
+    <div data-stream className={`c ${cls}`}>
       {children}
       <span
         contentEditable={editable}

@@ -640,6 +640,30 @@
   }
 }
 
+/*
+ * Generated pages draw in piece by piece: each row, card or list item fades
+ * up as it mounts, so a plan or scope streaming in builds visibly rather than
+ * appearing as a finished sheet. Items already on screen don't animate again.
+ */
+@keyframes ezrp-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ezrp-stream :is(tbody > tr, ul > li, ol > li, [data-stream]) {
+  animation: ezrp-in 0.32s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-stream :is(tbody > tr, ul > li, ol > li, [data-stream]) {
+    animation: none;
+  }
+}
+
 /* Activity: the logo's steps climb in turn, and the working word shimmers in. */
 @keyframes ezrp-step {
   0%,
