@@ -21,15 +21,23 @@
  * Costs and limits live here and nowhere else. The counting is one database
  * function (spend_generation_v2), so two tabs can't race past a limit.
  *
- * On top of every tier sits a site-wide budget in real dollars, so a viral
- * day or a bot can't run up an open-ended bill. Each call's actual cost, from
- * the tokens the AI reports, is recorded (recordSpend) as a usage_events row
- * under subject "$u" (accounts) or "$g" (guests), in thousandths of a dollar.
- * AI_DAILY_BUDGET_USD (default 5) caps all spend in any 24 hours and
- * AI_GUEST_DAILY_BUDGET_USD (default 2) caps guests' share. Past either, new
- * calls get "come back tomorrow". AI_PAUSED=true stops every call except the
- * owner's. If the allowance can't be checked (database down), signed-in
- * people go ahead and visitors without an account are turned away.
+ * On top of every tier sits a daily budget in real dollars, shared fairly.
+ * Each call's actual cost, from the tokens the AI reports, is recorded
+ * (recordSpend) as a usage_events row under subject "$:<person>", in
+ * thousandths of a dollar. Over any rolling 24 hours:
+ *
+ * - share: AI_DAILY_BUDGET_USD (default 5) divided by the number of people
+ *   who used the AI in that window, counting the one asking. Someone who has
+ *   spent their share sees "your free share refreshes from {when}"; nobody
+ *   else is affected, so there is no site-wide wall.
+ * - first map: anyone who hasn't spent FIRST_MAP_USD yet (about one outline
+ *   and one map) always gets it, so every new sign-up sees a real result.
+ * - ceiling: AI_DAILY_CEILING_USD (default 8) is a hard stop for everyone,
+ *   only reachable on a day with many newcomers' first maps.
+ *
+ * AI_PAUSED=true stops every call except the owner's. If the allowance can't
+ * be checked (database down), signed-in people go ahead and visitors without
+ * an account are turned away.
  *
  * Bring your own key: a visitor may send their own AI key (header x-ai-key,
  * kept in their browser, never stored or logged here). Their calls run on it,
@@ -95,11 +103,15 @@ export const PAID_HOURLY = 300;
 
 /** Site-wide spend in any 24 hours, in US dollars, before new calls are turned away. */
 const DAILY_BUDGET = Number(process.env["AI_DAILY_BUDGET_USD"] ?? 5);
-/** Of that, what visitors without an account may use. */
-const GUEST_DAILY_BUDGET = Number(process.env["AI_GUEST_DAILY_BUDGET_USD"] ?? 2);
+/** A hard stop for everyone, above the budget, so newcomers' first maps still fit. */
+const DAILY_CEILING = Number(process.env["AI_DAILY_CEILING_USD"] ?? 8);
+/** What a first outline and map cost, roughly: everyone gets that much whatever the share. */
+const FIRST_MAP_USD = 0.75;
 
-/** Whose budget a call's cost is counted against: none for the owner or a visitor's own key. */
-export type Meter = "account" | "guest" | null;
+/** Whose share a call's cost counts against ("$:<subject>"): none for the owner or an own key. */
+export type Meter = string | null;
+/** Spend that isn't one person's (the Library's checks): counted in the total, not as a person. */
+export const SITE_METER = "$:site";
 
 export type Allowance =
   | { ok: true; userId: string | null; key: string | undefined; meter: Meter; ownKey: boolean }
@@ -160,26 +172,47 @@ async function isOwner(userId: string | null): Promise<boolean> {
   return (data as { plan?: string } | null)?.plan === "owner";
 }
 
-let spendCache: { at: number; all: number; guests: number } | null = null;
+type Spend = {
+  at: number;
+  all: number;
+  /** Dollars per person, and when each person's oldest spend in the window was. */
+  people: Map<string, { usd: number; first: string }>;
+};
+/** Credits the owner granted (or, later, bought) carry someone past their daily share. */
+async function hasGrantedCredits(userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  const { data } = await supabaseAdmin
+    .from("credit_balances" as never)
+    .select("balance")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return ((data as { balance?: number } | null)?.balance ?? 0) > 0;
+}
 
-/** Dollars spent in the last 24 hours, site-wide and on guests. Cached for half a minute. */
-async function dailySpend(): Promise<{ all: number; guests: number }> {
+let spendCache: Spend | null = null;
+
+/** Dollars spent in the last 24 hours, in total and per person. Cached for half a minute. */
+async function dailySpend(): Promise<Spend> {
   if (spendCache && Date.now() - spendCache.at < 30_000) return spendCache;
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data, error } = await supabaseAdmin
     .from("usage_events" as never)
-    .select("subject, cost")
-    .in("subject", ["$u", "$g"])
+    .select("subject, cost, at")
+    .like("subject", "$:%")
     .gte("at", since)
-    .limit(20000);
+    .order("at", { ascending: true })
+    .limit(50000);
   if (error) throw error;
   let all = 0;
-  let guests = 0;
-  for (const row of (data ?? []) as { subject: string; cost: number }[]) {
+  const people = new Map<string, { usd: number; first: string }>();
+  for (const row of (data ?? []) as { subject: string; cost: number; at: string }[]) {
     all += row.cost / 1000;
-    if (row.subject === "$g") guests += row.cost / 1000;
+    if (row.subject === SITE_METER) continue;
+    const p = people.get(row.subject);
+    if (p) p.usd += row.cost / 1000;
+    else people.set(row.subject, { usd: row.cost / 1000, first: row.at });
   }
-  spendCache = { at: Date.now(), all, guests };
+  spendCache = { at: Date.now(), all, people };
   return spendCache;
 }
 
@@ -190,10 +223,14 @@ export async function recordSpend(meter: Meter, kind: string, usd: number): Prom
   try {
     await supabaseAdmin
       .from("usage_events" as never)
-      .insert({ subject: meter === "guest" ? "$g" : "$u", kind, cost: milli } as never);
+      .insert({ subject: meter, kind, cost: milli } as never);
     if (spendCache) {
       spendCache.all += milli / 1000;
-      if (meter === "guest") spendCache.guests += milli / 1000;
+      if (meter !== SITE_METER) {
+        const p = spendCache.people.get(meter);
+        if (p) p.usd += milli / 1000;
+        else spendCache.people.set(meter, { usd: milli / 1000, first: new Date().toISOString() });
+      }
     }
   } catch (error) {
     console.error("couldn't record AI spend", error);
@@ -201,7 +238,7 @@ export async function recordSpend(meter: Meter, kind: string, usd: number): Prom
 }
 
 const BUSY =
-  "We've hit today's limit for free AI work. Anything you've made is still here. Please come back tomorrow, or use your own AI key to carry on now.";
+  "Free AI work is very busy today. Anything you've made is saved here. Please come back tomorrow, or use your own AI key to carry on now.";
 
 type SpendResult = {
   ok: boolean;
@@ -221,8 +258,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
   if (own) return { ok: true, userId, key: own, meter: null, ownKey: true };
   const ok = (meter: Meter) => ({ ok: true as const, userId, key: siteKey, meter, ownKey: false });
 
+  const subject = userId ? `u:${userId}` : await visitorFrom(request);
+  const meter = `$:${subject}`;
   const cost = COSTS[kind];
-  if (cost === 0) return ok(userId ? "account" : "guest");
+  if (cost === 0) return ok(meter);
   if (!userId && !GUEST_KINDS.has(kind)) {
     return deny(
       401,
@@ -232,13 +271,30 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
   }
 
   const tier = userId ? FREE_ACCOUNT : GUEST;
-  const subject = userId ? `u:${userId}` : await visitorFrom(request);
   try {
     if (await isOwner(userId)) return ok(null);
     if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
     const spent = await dailySpend();
-    if (spent.all >= DAILY_BUDGET || (!userId && spent.guests >= GUEST_DAILY_BUDGET)) {
-      return deny(503, "busy", BUSY);
+    if (spent.all >= DAILY_CEILING) return deny(503, "busy", BUSY);
+    const mine = spent.people.get(meter);
+    const people = spent.people.size + (mine ? 0 : 1);
+    const share = DAILY_BUDGET / Math.max(1, people);
+    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map");
+    if (mine && mine.usd >= share && !firstMap && !(await hasGrantedCredits(userId))) {
+      const refresh = new Date(new Date(mine.first).getTime() + 24 * 3600_000).toISOString();
+      return userId
+        ? deny(
+            429,
+            "daily_share",
+            "You've used today's free share. Your work is saved, and your share refreshes from {when}. Need more now? Ask below.",
+            refresh,
+          )
+        : deny(
+            429,
+            "guest_daily_share",
+            "You've used today's free share. Sign up free to save your map, and carry on from {when}.",
+            refresh,
+          );
     }
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation_v2" as never,
@@ -256,7 +312,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     );
     if (error) throw error;
     const result = data as unknown as SpendResult | null;
-    if (!result || result.ok) return ok(userId ? "account" : "guest");
+    if (!result || result.ok) return ok(meter);
     const when = result.resets_at ?? null;
 
     if (result.reason === "no_credits") {
@@ -284,7 +340,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
         "use_bonus_credits" as never,
         { p_user: userId, p_cost: cost, p_kind: kind } as never,
       );
-      if (typeof left === "number" && left >= 0) return ok("account");
+      if (typeof left === "number" && left >= 0) return ok(meter);
     }
     return userId
       ? deny(
@@ -303,7 +359,7 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     // Signed-in people aren't blocked by our own outage; visitors without an
     // account are, so an outage can't turn into unmetered spend.
     console.error("allowance check failed", error);
-    return userId ? ok("account") : deny(503, "busy", BUSY);
+    return userId ? ok(meter) : deny(503, "busy", BUSY);
   }
 }
 
