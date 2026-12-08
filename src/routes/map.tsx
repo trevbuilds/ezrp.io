@@ -1228,19 +1228,26 @@ function Results({ s }: { s: Session }) {
               )}
             </div>
           ) : (
-            <div className="space-y-8">
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-8">
               {groups.map((g) => {
                 const ready = g.runs.filter((r) => r.status === "done");
                 if (!ready.length) return null;
+                // Each stream takes width for its own maps, so streams with one
+                // map sit side by side instead of leaving the screen empty.
+                const span = Math.min(3, ready.length);
                 return (
-                  <section key={g.stream}>
+                  <section
+                    key={g.stream}
+                    className="min-w-0"
+                    style={{ flex: `${span} 1 ${span * 26}rem` }}
+                  >
                     <h2 className="mb-3 flex items-baseline gap-3 font-display text-xl font-bold">
                       {g.stream}
                       <span className="font-sans text-sm font-normal text-muted-foreground">
                         {ready.length} map{ready.length === 1 ? "" : "s"}
                       </span>
                     </h2>
-                    <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
                       {ready.map((r) => (
                         <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
                       ))}

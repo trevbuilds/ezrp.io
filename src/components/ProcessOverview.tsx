@@ -56,13 +56,17 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
 
   return (
     <div>
-      <div className="[column-gap:0.75rem] [column-width:15rem]">
+      <div className="mb-3 flex flex-wrap items-start gap-3">
         {streams.map((v) => {
           const mapped = v.procs.filter((p) => runById.get(p.id)?.status === "done").length;
+          // Big streams take more width and lay their processes out in columns,
+          // so the overview spreads across a wide screen instead of growing tall.
+          const span = Math.min(3, Math.max(1, Math.ceil(v.procs.length / 4)));
           return (
             <section
               key={v.name}
-              className="mb-3 break-inside-avoid rounded-lg border border-[#d9e4f5] bg-[#f5f8fd] p-2"
+              style={{ flex: `${span} 1 ${span * 15}rem` }}
+              className="min-w-0 rounded-lg border border-[#d9e4f5] bg-[#f5f8fd] p-2"
             >
               <header className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
                 <h4 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#33415c]">
@@ -72,7 +76,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                   {mapped} of {v.procs.length} mapped
                 </span>
               </header>
-              <ul className="space-y-1">
+              <ul className="[column-gap:0.25rem] [column-width:14rem]">
                 {v.procs.map((p) => {
                   const run = runById.get(p.id);
                   const status = run?.status ?? "none";
@@ -101,7 +105,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                         ? "animate-pulse bg-primary"
                         : "border border-[#b0b0b0] bg-white";
                   return (
-                    <li key={p.id}>
+                    <li key={p.id} className="mb-1 break-inside-avoid">
                       <button
                         type="button"
                         onMouseEnter={() => setHover(p.id)}
