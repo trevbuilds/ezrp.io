@@ -59,19 +59,51 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
       rawLinks.map((l) => [streamOf.get(l.from)!, streamOf.get(l.to)!]),
     );
 
-    // Every arrow that isn't a short hop to the next stream (or down to the
-    // next box) runs in a channel under the stream names, so no wire crosses
-    // a box.
-    const colOf = new Map(procs.map((p) => [p.id, streams.indexOf(streamOf.get(p.id)!)]));
-    const rowOf = new Map<string, number>();
-    {
-      const seen = new Map<number, number>();
-      for (const p of procs) {
-        const c = colOf.get(p.id)!;
-        rowOf.set(p.id, seen.get(c) ?? 0);
-        seen.set(c, (seen.get(c) ?? 0) + 1);
+    // A stream with many processes wraps into extra columns, so one busy
+    // stream doesn't make every column tall. Every arrow that isn't a short
+    // hop to the next column (or down to the next box) runs in a channel
+    // under the stream names, so no wire crosses a box.
+    const perStream = new Map<string, number>();
+    for (const p of procs)
+      perStream.set(streamOf.get(p.id)!, (perStream.get(streamOf.get(p.id)!) ?? 0) + 1);
+    // Rows per column: whichever gives a shape closest to a wide panel.
+    const tallest = Math.max(1, ...perStream.values());
+    let maxRows = tallest;
+    let bestScore = Infinity;
+    for (let r = tallest; r >= 2; r--) {
+      const cols = streams.reduce((n, v) => n + Math.ceil((perStream.get(v) ?? 0) / r), 0);
+      const score = Math.abs((cols * (W + COL_GAP)) / (r * (H + ROW_GAP) + HEAD) - 2.6);
+      if (score < bestScore) {
+        bestScore = score;
+        maxRows = r;
       }
     }
+    const startCol = new Map<string, number>();
+    const spanOf = new Map<string, number>();
+    let nextCol = 0;
+    for (const v of streams) {
+      const span = Math.max(1, Math.ceil((perStream.get(v) ?? 0) / maxRows));
+      startCol.set(v, nextCol);
+      spanOf.set(v, span);
+      nextCol += span;
+    }
+    const colOf = new Map<string, number>();
+    const rowOf = new Map<string, number>();
+    {
+      const seen = new Map<string, number>();
+      for (const p of procs) {
+        const v = streamOf.get(p.id)!;
+        const i = seen.get(v) ?? 0;
+        seen.set(v, i + 1);
+        colOf.set(p.id, startCol.get(v)! + Math.floor(i / maxRows));
+        rowOf.set(p.id, i % maxRows);
+      }
+    }
+    const columns = streams.map((v) => ({
+      name: v,
+      start: startCol.get(v)!,
+      span: spanOf.get(v)!,
+    }));
     const isChannel = (l: { from: string; to: string }) => {
       const ca = colOf.get(l.from)!;
       const cb = colOf.get(l.to)!;
@@ -94,7 +126,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
     });
     const height = Math.max(top + H, ...[...colY.values()].map((y) => y - ROW_GAP)) + PAD;
     // Extra room on the right for labels on arrows that loop back within the last stream.
-    const width = PAD * 2 + streams.length * (W + COL_GAP) - COL_GAP + 150;
+    const width = PAD * 2 + nextCol * (W + COL_GAP) - COL_GAP + 150;
     const at = new Map(boxes.map((b) => [b.p.id, b]));
 
     const entered = new Map<string, number>();
@@ -157,7 +189,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
       }
       return { ...l, label, full: l.label, pts, labelAt, anchor };
     });
-    return { streams, boxes, links, width, height };
+    return { columns, boxes, links, width, height };
   }, [outline]);
 
   const runById = new Map(runs.map((r) => [r.id, r]));
@@ -185,29 +217,33 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             <path d="M0 0.8 L10 5 L0 9.2 Z" fill={C.wire} />
           </marker>
         </defs>
-        {layout.streams.map((v, i) => (
-          <g key={v}>
-            <rect
-              x={PAD + i * (W + COL_GAP) - 8}
-              y={4}
-              width={W + 16}
-              height={layout.height - 8}
-              rx={10}
-              fill={C.col}
-              stroke={C.colLine}
-            />
-            <text
-              x={PAD + i * (W + COL_GAP) + W / 2}
-              y={19}
-              textAnchor="middle"
-              fontSize={12}
-              fontWeight={700}
-              fill={C.head}
-            >
-              {v.toUpperCase()}
-            </text>
-          </g>
-        ))}
+        {layout.columns.map((c) => {
+          const x = PAD + c.start * (W + COL_GAP);
+          const w = c.span * W + (c.span - 1) * COL_GAP;
+          return (
+            <g key={c.name}>
+              <rect
+                x={x - 8}
+                y={4}
+                width={w + 16}
+                height={layout.height - 8}
+                rx={10}
+                fill={C.col}
+                stroke={C.colLine}
+              />
+              <text
+                x={x + w / 2}
+                y={19}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={700}
+                fill={C.head}
+              >
+                {c.name.toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
         {layout.links.map((l) => (
           <path
             key={`${l.from}>${l.to}`}

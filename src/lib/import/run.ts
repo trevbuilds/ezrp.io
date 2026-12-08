@@ -37,7 +37,12 @@ export async function streamJson(
   });
   if (!res.ok || !res.body) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? `Mapping failed (error ${res.status}).`);
+    throw new Error(
+      body?.message ??
+        (res.status >= 500
+          ? `The site couldn't finish that request (error ${res.status}). Try again in a moment.`
+          : `That request failed (error ${res.status}).`),
+    );
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -83,11 +88,13 @@ export function startOutline(): Promise<void> {
   })
     .then((t) => {
       const outline = JSON.parse(t) as Outline;
-      const firstGood = outline.processes.filter((p) => p.enough).slice(0, 3);
+      // Everything the notes cover is drawn by default: thin ones come back
+      // with their gaps marked rather than being left off.
+      const all = outline.processes.filter((p) => p?.id);
       setSession((cur) => ({
         outline,
         outlineStatus: "done",
-        chosen: cur.chosen.length ? cur.chosen : firstGood.map((p) => p.id),
+        chosen: cur.chosen.length ? cur.chosen : all.map((p) => p.id),
       }));
     })
     .catch((err: unknown) => {
@@ -122,7 +129,13 @@ const emit = (f: Omit<Finding, "at">) => {
   for (const l of findingListeners) l({ ...f, at: Date.now() });
 };
 
-async function drawOne(run: MapRun, text: string, files: string[]) {
+class EmptyMap extends Error {
+  constructor() {
+    super("No steps came back for this process. Try it again.");
+  }
+}
+
+async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
   const s = getSession();
   updateRun(run.id, { status: "drawing", map: {} });
   const seenLanes = new Set<string>();
@@ -171,9 +184,15 @@ async function drawOne(run: MapRun, text: string, files: string[]) {
       },
     );
     const map = JSON.parse(final) as PartialMap;
+    if (!map.steps?.length) throw new EmptyMap();
     updateRun(run.id, { status: "done", map });
     emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
   } catch (err) {
+    // An empty map is never a result: draw it once more before giving up.
+    if (err instanceof EmptyMap && attempt === 0) {
+      updateRun(run.id, { map: {} as PartialMap });
+      return drawOne(run, text, files, 1);
+    }
     const message = err instanceof Error ? err.message : "Something went wrong.";
     updateRun(run.id, { status: "error", error: message });
     emit({ run: run.name, kind: "error", text: `Couldn't finish “${run.name}”: ${message}` });
