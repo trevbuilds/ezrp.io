@@ -10,12 +10,13 @@ import type { MapRun } from "@/lib/import/session";
  * the moment the notes are read, and each box fills in as its map is drawn.
  */
 
-const W = 228;
-const H = 78;
-const COL_GAP = 176;
-const ROW_GAP = 44;
-const HEAD = 34;
-const PAD = 14;
+const W = 230;
+const H = 64;
+const COL_GAP = 156;
+const ROW_GAP = 24;
+const HEAD = 28;
+const PAD = 10;
+const MAX_LABEL = 24;
 
 const C = {
   ink: "#1a1a1a",
@@ -41,82 +42,117 @@ type Props = {
 export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
   const layout = useMemo(() => {
     const procs = (outline.processes ?? []).filter((p) => p?.id && p.name);
-    const streams: string[] = [];
+    const firstSeen: string[] = [];
     for (const p of procs) {
       const v = p.valueStream || "Other";
-      if (!streams.includes(v)) streams.push(v);
+      if (!firstSeen.includes(v)) firstSeen.push(v);
     }
-    const rowsIn = new Map<string, number>();
-    const boxes = procs.map((p) => {
-      const v = p.valueStream || "Other";
-      const col = streams.indexOf(v);
-      const row = rowsIn.get(v) ?? 0;
-      rowsIn.set(v, row + 1);
-      return { p, col, row, x: PAD + col * (W + COL_GAP), y: HEAD + PAD + row * (H + ROW_GAP) };
-    });
-    const maxRows = Math.max(1, ...rowsIn.values());
-    const height = HEAD + PAD * 2 + maxRows * (H + ROW_GAP) - ROW_GAP;
-    const width = PAD * 2 + streams.length * (W + COL_GAP) - COL_GAP;
-    const at = new Map(boxes.map((b) => [b.p.id, b]));
-    const valid = (outline.links ?? []).filter(
-      (l) => l && at.has(l.from) && at.has(l.to) && l.from !== l.to,
+    const streamOf = new Map(procs.map((p) => [p.id, p.valueStream || "Other"]));
+    const rawLinks = (outline.links ?? []).filter(
+      (l) => l && streamOf.has(l.from) && streamOf.has(l.to) && l.from !== l.to,
     );
-    // Spread the arrows that enter a box down its side, and the vertical runs
-    // in each gap, so no two wires share a line.
+    const streams = bestOrder(
+      firstSeen,
+      rawLinks.map((l) => [streamOf.get(l.from)!, streamOf.get(l.to)!]),
+    );
+
+    // Every arrow that isn't a short hop to the next stream (or down to the
+    // next box) runs in a channel under the stream names, so no wire crosses
+    // a box.
+    const colOf = new Map(procs.map((p) => [p.id, streams.indexOf(streamOf.get(p.id)!)]));
+    const rowOf = new Map<string, number>();
+    {
+      const seen = new Map<number, number>();
+      for (const p of procs) {
+        const c = colOf.get(p.id)!;
+        rowOf.set(p.id, seen.get(c) ?? 0);
+        seen.set(c, (seen.get(c) ?? 0) + 1);
+      }
+    }
+    const isChannel = (l: { from: string; to: string }) => {
+      const ca = colOf.get(l.from)!;
+      const cb = colOf.get(l.to)!;
+      return cb !== ca && cb !== ca + 1;
+    };
+    const channelCount = rawLinks.filter(isChannel).length;
+    const top = HEAD + (channelCount ? 10 + channelCount * 6 : 6);
+
+    // Boxes grow to fit the arrows coming into them, so their labels never stack.
     const incoming = new Map<string, number>();
-    for (const l of valid) incoming.set(l.to, (incoming.get(l.to) ?? 0) + 1);
+    for (const l of rawLinks) incoming.set(l.to, (incoming.get(l.to) ?? 0) + 1);
+    const hOf = (id: string) => Math.max(H, ((incoming.get(id) ?? 0) + 1) * 20);
+    const colY = new Map<number, number>();
+    const boxes = procs.map((p) => {
+      const col = colOf.get(p.id)!;
+      const y = colY.get(col) ?? top;
+      const h = hOf(p.id);
+      colY.set(col, y + h + ROW_GAP);
+      return { p, col, row: rowOf.get(p.id)!, h, x: PAD + col * (W + COL_GAP), y };
+    });
+    const height = Math.max(top + H, ...[...colY.values()].map((y) => y - ROW_GAP)) + PAD;
+    // Extra room on the right for labels on arrows that loop back within the last stream.
+    const width = PAD * 2 + streams.length * (W + COL_GAP) - COL_GAP + 150;
+    const at = new Map(boxes.map((b) => [b.p.id, b]));
+
     const entered = new Map<string, number>();
-    const gapUse = new Map<number, number>();
-    const links = valid.map((l) => {
+    const track = new Map<string, number>();
+    const nextTrack = (key: string) => {
+      const n = track.get(key) ?? 0;
+      track.set(key, n + 1);
+      return Math.min(n, 6);
+    };
+    let lane = 0;
+    const links = rawLinks.map((l) => {
       const a = at.get(l.from)!;
       const b = at.get(l.to)!;
       const k = entered.get(l.to) ?? 0;
       entered.set(l.to, k + 1);
       const m = incoming.get(l.to)!;
-      const ey = b.y + (H * (k + 1)) / (m + 1);
+      const ey = b.y + (b.h * (k + 1)) / (m + 1);
+      const label = l.label.length > MAX_LABEL ? `${l.label.slice(0, MAX_LABEL - 1)}…` : l.label;
+      const ay = a.y + a.h / 2;
       let pts: Point[];
-      let labelAt: Point;
+      let labelAt: Point = [b.x - 6, ey - 9];
       let anchor: "end" | "start" | "middle" = "end";
-      if (b.col > a.col) {
-        const n = gapUse.get(a.col) ?? 0;
-        gapUse.set(a.col, n + 1);
-        const mx = a.x + W + 18 + Math.min(n, 3) * 12;
+      if (b.col === a.col + 1) {
+        const mx = a.x + W + 14 + nextTrack(`gap${a.col}`) * 8;
         pts = [
-          [a.x + W, a.y + H / 2],
-          [mx, a.y + H / 2],
+          [a.x + W, ay],
+          [mx, ay],
           [mx, ey],
           [b.x, ey],
         ];
-        labelAt = [b.x - 8, ey - 9];
-      } else if (b.col === a.col && b.row === a.row + 1) {
+      } else if (b.col === a.col && b.y > a.y && b.row === a.row + 1) {
         pts = [
-          [a.x + W / 2, a.y + H],
+          [a.x + W / 2, a.y + a.h],
           [b.x + W / 2, b.y],
         ];
-        labelAt = [a.x + W / 2 + 8, a.y + H + ROW_GAP / 2 + 4];
-        anchor = "start";
+        labelAt = [a.x + W / 2, a.y + a.h + ROW_GAP / 2];
+        anchor = "middle";
       } else if (b.col === a.col) {
-        const gx = a.x + W + 14;
+        const gx = a.x + W + 10 + nextTrack(`gap${a.col}`) * 8;
         pts = [
-          [a.x + W, a.y + H / 2],
-          [gx, a.y + H / 2],
+          [a.x + W, ay],
+          [gx, ay],
           [gx, ey],
           [b.x + W, ey],
         ];
-        labelAt = [gx + 6, (a.y + ey) / 2];
+        labelAt = [gx + 6, (ay + ey) / 2];
         anchor = "start";
       } else {
-        const ly = height - 6;
+        const cy = HEAD + 8 + lane++ * 6;
+        const ox = a.x + W + 14 + nextTrack(`gap${a.col}`) * 8;
+        const ix = b.x - 14 - nextTrack(`gap${b.col - 1}`) * 8;
         pts = [
-          [a.x + W / 2, a.y + H],
-          [a.x + W / 2, ly],
-          [b.x + W / 2, ly],
-          [b.x + W / 2, b.y + H],
+          [a.x + W, ay],
+          [ox, ay],
+          [ox, cy],
+          [ix, cy],
+          [ix, ey],
+          [b.x, ey],
         ];
-        labelAt = [(a.x + b.x + W) / 2, ly - 9];
-        anchor = "middle";
       }
-      return { ...l, pts, labelAt, anchor };
+      return { ...l, label, full: l.label, pts, labelAt, anchor };
     });
     return { streams, boxes, links, width, height };
   }, [outline]);
@@ -160,7 +196,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             />
             <text
               x={PAD + i * (W + COL_GAP) + W / 2}
-              y={24}
+              y={19}
               textAnchor="middle"
               fontSize={12}
               fontWeight={700}
@@ -180,7 +216,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             markerEnd="url(#ezrp-ov-arrow)"
           />
         ))}
-        {layout.boxes.map(({ p, x, y }) => {
+        {layout.boxes.map(({ p, x, y, h }) => {
           const run = runById.get(p.id);
           const status = run?.status ?? "none";
           const c = run ? counts(run.map) : null;
@@ -214,7 +250,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                 x={x}
                 y={y}
                 width={W}
-                height={H}
+                height={h}
                 rx={10}
                 fill={fill}
                 stroke={stroke}
@@ -230,19 +266,25 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                   />
                 )}
               </rect>
-              {wrapTwo(p.name).map((t, i) => (
+              <title>{p.name}</title>
+              {twoLines(p.name).map((t, i) => (
                 <text
                   key={i}
                   x={x + 14}
-                  y={y + 24 + i * 16}
-                  fontSize={13.5}
+                  y={y + 21 + i * 16}
+                  fontSize={13}
                   fontWeight={700}
                   fill={C.ink}
                 >
                   {t}
                 </text>
               ))}
-              <text x={x + 14} y={y + H - 12} fontSize={11.5} fill={C.muted}>
+              <text
+                x={x + 14}
+                y={y + (twoLines(p.name).length > 1 ? 55 : 39)}
+                fontSize={11.5}
+                fill={C.muted}
+              >
                 {sub}
               </text>
             </g>
@@ -259,6 +301,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                 : l.labelAt[0] - w / 2;
           return (
             <g key={`l${l.from}>${l.to}`}>
+              <title>{l.full}</title>
               <rect
                 x={x0}
                 y={l.labelAt[1] - 9}
@@ -286,20 +329,47 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
   );
 }
 
-function wrapTwo(text: string): string[] {
+/** Splits a process name over at most two lines of about 29 characters. */
+function twoLines(text: string, max = 29): string[] {
+  if (text.length <= max) return [text];
   const words = text.split(/\s+/);
-  const lines: string[] = [""];
-  for (const w of words) {
-    const cur = lines[lines.length - 1]!;
-    if (cur && `${cur} ${w}`.length > 27) {
-      if (lines.length === 2) {
-        lines[1] = `${lines[1]!.replace(/\s*\S*$/, "")}…`;
-        return lines;
+  let first = "";
+  while (words.length && `${first} ${words[0]}`.trim().length <= max)
+    first = `${first} ${words.shift()}`.trim();
+  if (!first) first = words.shift() ?? "";
+  let rest = words.join(" ");
+  if (rest.length > max) rest = `${rest.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+  return rest ? [first, rest] : [first];
+}
+
+/**
+ * The left-to-right order of the value streams that sends the most
+ * hand-offs forward, so few arrows have to run back. Brute force: there are
+ * rarely more than six streams.
+ */
+function bestOrder(streams: string[], edges: [string, string][]): string[] {
+  if (streams.length > 7 || !edges.length) return streams;
+  let best = streams;
+  let bestCost = Infinity;
+  const permute = (rest: string[], acc: string[]) => {
+    if (!rest.length) {
+      const pos = new Map(acc.map((s, i) => [s, i]));
+      let cost = 0;
+      for (const [a, b] of edges) {
+        const d = pos.get(b)! - pos.get(a)!;
+        cost += d < 0 ? 10 + -d : d;
       }
-      lines.push(w);
-    } else lines[lines.length - 1] = cur ? `${cur} ${w}` : w;
-  }
-  return lines;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = acc;
+      }
+      return;
+    }
+    for (let i = 0; i < rest.length; i++)
+      permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, rest[i]!]);
+  };
+  permute(streams, []);
+  return best;
 }
 
 /** Roles that turn up in more than one map: where the processes share people. */

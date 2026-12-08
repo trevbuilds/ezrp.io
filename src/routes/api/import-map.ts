@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
+import { allCountries, allIndustries, allOrgTypes, allSizes } from "@/content/context";
+import { jurisdictions } from "@/content/jurisdictions";
 import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
  * Reads the text of a client's notes and returns either
  *
  * - mode "outline": which processes the notes cover (fast, low effort), or
- * - mode "map": one current-state map for one process.
+ * - mode "map": one current-state map for one process, or
+ * - mode "org": a first guess at industry, size, type and location from an
+ *   organisation's name, so the intake fills itself in (plain JSON, not streamed).
  *
  * Nothing is stored: the request carries the cell text and the answers to the
  * intake questions; the response carries the JSON as it is written.
@@ -39,9 +43,9 @@ const Context = z
   .partial();
 
 const Body = z.object({
-  mode: z.enum(["outline", "map"]),
+  mode: z.enum(["outline", "map", "org"]),
   files: z.array(z.string().max(300)).max(20),
-  text: z.string().min(1).max(160_000),
+  text: z.string().max(160_000),
   context: Context.optional(),
   process: z
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
@@ -108,6 +112,37 @@ Around the diagram:
 - notCovered: what is out of scope or not in the notes.
 - openQuestions: what someone would need to ask to finish the map, one question each.`;
 
+const orgJsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["known", "name", "industry", "size", "orgType", "country", "states", "why"],
+  properties: {
+    known: { type: "boolean" },
+    name: { type: "string" },
+    industry: { type: "string", enum: [...allIndustries, ""] },
+    size: { type: "string", enum: [...allSizes, ""] },
+    orgType: { type: "string", enum: [...allOrgTypes, ""] },
+    country: { type: "string", enum: [...allCountries, ""] },
+    states: { type: "array", items: { type: "string", enum: jurisdictions.map((j) => j.code) } },
+    why: { type: "string" },
+  },
+} as const;
+
+const ORG_TASK = (
+  org: string,
+  files: string[],
+) => `Someone preparing for an ERP programme typed their organisation's name: "${org}".${
+  files.length ? ` Their files are called: ${files.join(", ")}.` : ""
+}
+
+Say what you know about this organisation so their intake form can fill itself in.
+- known: true only if you recognise this specific organisation. If the name is ambiguous, made up or you are unsure, false, and leave every other field empty.
+- name: its proper name as it is usually written, or "".
+- industry, size (people employed), orgType, country: the closest option, or "" when you don't know.
+- states: for an Australian organisation, the states and territories it operates in; otherwise empty.
+- why: one short line saying what it is ("Melbourne's eastern water retailer, owned by the Victorian Government"), or "".
+Never guess to fill a field.`;
+
 type Line =
   | { type: "delta"; text: string }
   | { type: "thinking" }
@@ -151,6 +186,13 @@ export const Route = createFileRoute("/api/import-map")({
           );
         }
         const { mode, files, text, context, process: proc } = parsed.data;
+        if (mode === "org") return lookupOrg(key, context?.organisation ?? "", files);
+        if (!text.trim()) {
+          return Response.json(
+            { message: "That request didn't include any notes." },
+            { status: 400 },
+          );
+        }
         if (mode === "map" && !proc) {
           return Response.json({ message: "Pick a process to map." }, { status: 400 });
         }
@@ -287,3 +329,33 @@ export const Route = createFileRoute("/api/import-map")({
     },
   },
 });
+
+/** A quick, non-streamed guess at the rest of the intake from the organisation's name. */
+async function lookupOrg(key: string, org: string, files: string[]): Promise<Response> {
+  if (org.trim().length < 3) return Response.json({ known: false });
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 1000,
+      messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
+      output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },
+    }),
+  });
+  if (!res.ok) {
+    console.error("org lookup error", res.status, (await res.text().catch(() => "")).slice(0, 300));
+    return Response.json({ known: false });
+  }
+  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const out = data.content?.find((c) => c.type === "text")?.text ?? "";
+  try {
+    return Response.json(JSON.parse(out), { headers: { "cache-control": "no-store" } });
+  } catch {
+    return Response.json({ known: false });
+  }
+}
