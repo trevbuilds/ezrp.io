@@ -22,6 +22,7 @@ import {
   setSession,
   settle,
   subscribeSession,
+  type ProjectMeta,
   type Session,
 } from "@/lib/import/session";
 
@@ -29,6 +30,8 @@ export type SavedProject = {
   id: string;
   name: string | null;
   data: Partial<Session>;
+  /** The person's own details, including whether it is archived. */
+  meta: ProjectMeta;
   createdAt: string;
   updatedAt: string;
 };
@@ -39,17 +42,22 @@ export const projectsKey = (userId: string) => ["saved-projects", userId] as con
 const table = () => (supabase as unknown as SupabaseClient).from("saved_projects");
 
 const COLUMNS = "id,name,data,created_at,updated_at";
-const LIST_COLUMNS = "id,name,created_at,updated_at";
+const LIST_COLUMNS = "id,name,created_at,updated_at,meta:data->project";
 
 function toProject(row: unknown): SavedProject {
   const value = row as Record<string, unknown> | null;
   if (!value || typeof value["id"] !== "string") throw new Error("Unexpected saved project row");
   const data =
     value["data"] && typeof value["data"] === "object" ? (value["data"] as Partial<Session>) : {};
+  const meta =
+    value["meta"] && typeof value["meta"] === "object"
+      ? (value["meta"] as ProjectMeta)
+      : (data.project ?? {});
   return {
     id: value["id"],
     name: typeof value["name"] === "string" ? value["name"] : null,
     data,
+    meta,
     createdAt: String(value["created_at"]),
     updatedAt: String(value["updated_at"]),
   };
@@ -86,6 +94,21 @@ export async function deleteProject(id: string): Promise<void> {
   if (link?.id === id) setLink(null);
 }
 
+/**
+ * Archive or bring back a project. The one open in this tab changes through
+ * the session (and saves as usual); any other is updated in place.
+ */
+export async function setArchived(id: string, archived: boolean): Promise<void> {
+  if (link?.id === id) {
+    setSession((s) => ({ project: { ...s.project, archived } }));
+    return;
+  }
+  const project = await fetchProject(id);
+  const data = { ...project.data, project: { ...project.data.project, archived } };
+  const { error } = await table().update({ data }).eq("id", id);
+  if (error) throw error;
+}
+
 // ---------------------------------------------------------------- titles
 
 /**
@@ -93,6 +116,8 @@ export async function deleteProject(id: string): Promise<void> {
  * every save and stored as the row's name, so the list needn't fetch the maps.
  */
 export function projectTitle(data: Partial<Session>): string {
+  const own = data.project?.name?.trim();
+  if (own) return own.length > 160 ? `${own.slice(0, 157)}…` : own;
   const org = data.intake?.organisation?.trim();
   const maps = (data.runs ?? []).filter((r) => r.status === "done").map((r) => r.name);
   const what =

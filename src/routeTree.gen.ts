@@ -21,6 +21,7 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PlanRouteImport } from './routes/plan'
+import { Route as ProjectRouteImport } from './routes/project'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
@@ -98,6 +99,11 @@ const McpRoute = McpRouteImport.update({
 const PlanRoute = PlanRouteImport.update({
   id: '/plan',
   path: '/plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectRoute = ProjectRouteImport.update({
+  id: '/project',
+  path: '/project',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -270,6 +278,7 @@ export interface FileRoutesById {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
   '/start': typeof StartRoute
@@ -304,6 +313,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/project'
     | '/reset-password'
     | '/scope'
     | '/start'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/project'
     | '/reset-password'
     | '/scope'
     | '/start'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/project'
     | '/reset-password'
     | '/scope'
     | '/start'
@@ -401,6 +413,7 @@ export interface RootRouteChildren {
   MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
   PlanRoute: typeof PlanRoute
+  ProjectRoute: typeof ProjectRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScopeRoute: typeof ScopeRoute
   StartRoute: typeof StartRoute
@@ -505,6 +518,13 @@ declare module '@tanstack/react-router' {
       path: '/plan'
       fullPath: '/plan'
       preLoaderRoute: typeof PlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/project': {
+      id: '/project'
+      path: '/project'
+      fullPath: '/project'
+      preLoaderRoute: typeof ProjectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -649,6 +669,7 @@ const rootRouteChildren: RootRouteChildren = {
   MapRoute: MapRoute,
   McpRoute: McpRoute,
   PlanRoute: PlanRoute,
+  ProjectRoute: ProjectRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ScopeRoute: ScopeRoute,
   StartRoute: StartRoute,

@@ -48,6 +48,16 @@ export type MapRun = {
   history?: Version<PartialMap>[];
 };
 
+/** What a person says about their project, beyond what the files say. */
+export type ProjectMeta = {
+  name?: string;
+  description?: string;
+  sponsor?: string;
+  phase?: string;
+  /** Archived projects drop out of the main list in My work but are kept. */
+  archived?: boolean;
+};
+
 export type Session = {
   workbooks: Workbook[];
   /** "file::sheet" keys left out by the person. */
@@ -71,6 +81,8 @@ export type Session = {
   zoom?: "big" | "close";
   /** Limits the plan has to respect. */
   constraints?: Constraints;
+  /** Name, description and other details the person gives their project. */
+  project?: ProjectMeta;
   plan: Phase<Plan>;
   tracker: Tracker;
   /** Systems, their disposition and the integrations between them. */
