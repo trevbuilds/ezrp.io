@@ -312,7 +312,7 @@ type Line =
   | { type: "delta"; text: string }
   | { type: "thinking" }
   | { type: "done"; stopReason: string | null; usage: unknown }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; code?: "too_long" };
 
 function describeContext(c: z.infer<typeof Context> | undefined, files: string[]): string {
   const lines: string[] = [];
@@ -456,7 +456,9 @@ async function handle(request: Request): Promise<Response> {
     },
     body: JSON.stringify({
       model,
-      max_tokens: mode === "outline" ? 10000 : 24000,
+      // Generous ceilings: thinking and the answer share this budget, and a big
+      // plan (60+ tasks with risks) ran out at 24k. Spend is capped elsewhere.
+      max_tokens: mode === "outline" ? 16000 : 64000,
       stream: true,
       system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
@@ -539,7 +541,9 @@ async function handle(request: Request): Promise<Response> {
         flush(true);
         if (stopReason === "refusal") throw new Error("We couldn't map this file.");
         if (stopReason === "max_tokens") {
-          throw new Error("This map came out too large. Try fewer files or a narrower process.");
+          // Keep what was written: the client saves the part that came through.
+          send({ type: "error", code: "too_long", message: TOO_LONG[mode] ?? TOO_LONG["other"]! });
+          return;
         }
         send({ type: "done", stopReason, usage });
       } catch (err) {
@@ -563,6 +567,12 @@ async function handle(request: Request): Promise<Response> {
     },
   });
 }
+
+const TOO_LONG: Record<string, string> = {
+  map: "This map came out too large. Try fewer files or a narrower process.",
+  outline: "Your notes cover more than we could list in one go. Try fewer files.",
+  other: "This ran long, so the last part was cut off. What came through is kept.",
+};
 
 /** A quick, non-streamed guess at the rest of the intake from the organisation's name. */
 async function lookupOrg(

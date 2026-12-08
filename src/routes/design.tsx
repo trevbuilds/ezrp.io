@@ -9,7 +9,6 @@ import {
   PageHead,
   stepIndex,
   StepChips,
-  Working,
 } from "@/components/delivery";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
@@ -41,6 +40,8 @@ import { useLens, toggleLens } from "@/lib/import/lens";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
+import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { stopGenerating } from "@/lib/import/versions";
 
 import "@/components/service-design.css";
 
@@ -86,7 +87,7 @@ function DesignPage() {
 
   useEffect(() => {
     if (!done.length) return;
-    if (s.connects.status === "idle") void startConnects();
+    if (s.connects.status === "idle" && !s.connects.stopped) void startConnects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -98,7 +99,7 @@ function DesignPage() {
   useEffect(() => {
     if (!stream || big) return;
     const bp = s.blueprints[stream];
-    if (!bp || bp.status === "idle") void startBlueprint(stream);
+    if (!bp || (bp.status === "idle" && !bp.stopped)) void startBlueprint(stream);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream, big]);
 
@@ -240,6 +241,7 @@ function DesignPage() {
                         inputs={bp.inputs}
                         now={inputsNow("blueprint", stream)}
                         error={bp.error}
+                        cut={bp.cut}
                         onRegenerate={() => void startBlueprint(stream)}
                         onRestore={(i) => restoreBlueprint(stream, i)}
                         onStamp={(n) => stampBlueprint(stream, n)}
@@ -254,7 +256,18 @@ function DesignPage() {
                   />
                 )}
                 {bp?.status === "working" && (
-                  <Working text={`Drafting the future-state blueprint for ${stream}…`} />
+                  <AiWorking
+                    text={`Drafting the future-state blueprint for ${stream}…`}
+                    phase={bp}
+                    onStop={() => stopGenerating("blueprint", stream)}
+                    reads={`The ${stream} maps and scope`}
+                  />
+                )}
+                {bp?.status === "idle" && bp.stopped && (
+                  <GenerateCard
+                    what="this blueprint"
+                    onGenerate={() => void startBlueprint(stream)}
+                  />
                 )}
                 {bp?.data && <BasisBanner stream={stream} basis={bp.data.basis} />}
                 {bp?.data && (
@@ -298,6 +311,7 @@ function DesignPage() {
                       inputs={s.connects.inputs}
                       now={inputsNow("connects")}
                       error={s.connects.error}
+                      cut={s.connects.cut}
                       onRegenerate={() => void startConnects()}
                       onRestore={(i) => restorePhase("connects", i)}
                       onStamp={(n) => stampPhase("connects", n)}
@@ -311,7 +325,15 @@ function DesignPage() {
                   />
                 )}
                 {s.connects.status === "working" && (
-                  <Working text="Finding every system on your maps and how each one connects…" />
+                  <AiWorking
+                    text="Finding every system on your maps and how each one connects…"
+                    phase={s.connects}
+                    onStop={() => stopGenerating("connects")}
+                    reads={`${done.length} maps and the scope`}
+                  />
+                )}
+                {s.connects.status === "idle" && s.connects.stopped && (
+                  <GenerateCard what="the systems view" onGenerate={() => void startConnects()} />
                 )}
                 {(systems.length > 0 || s.connects.status === "working") && (
                   <ContextDiagram

@@ -10,7 +10,6 @@ import {
   NextBanner,
   PageHead,
   Panel,
-  Working,
   WorkstreamMatrix,
 } from "@/components/delivery";
 import { SiteShell } from "@/components/SiteShell";
@@ -32,10 +31,12 @@ import {
   toIso,
   type PlanTask,
 } from "@/lib/import/phase2";
-import { setSession, useSession } from "@/lib/import/session";
+import { getSession, setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
+import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { stopAll } from "@/lib/import/versions";
 
 export const Route = createFileRoute("/plan")({
   head: () => ({
@@ -68,12 +69,21 @@ const KIND: Record<PlanTask["kind"], string> = {
 function PlanPage() {
   const s = useSession();
   const done = s.runs.filter((r) => r.status === "done");
-  const working = s.plan.status === "working" || s.scope.status === "working";
+  const working =
+    s.plan.status === "working" || s.scope.status === "working" || s.connects.status === "working";
   const plan = cleanPlan(s.plan.data);
   const [open, setOpen] = useState<number[]>([1, 2]);
 
   useEffect(() => {
-    if (s.plan.status === "idle" && done.length) void buildPlan();
+    // Read the live session: on a fresh page load the first render is the empty
+    // server copy, which would make this think there are no maps.
+    const cur = getSession();
+    if (
+      cur.plan.status === "idle" &&
+      !cur.plan.stopped &&
+      cur.runs.some((r) => r.status === "done")
+    )
+      void buildPlan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,6 +154,7 @@ function PlanPage() {
                 inputs={s.plan.inputs}
                 now={working ? null : inputsNow("plan")}
                 error={s.plan.status === "done" ? s.plan.error : undefined}
+                cut={s.plan.cut}
                 working={working}
                 onRegenerate={() => void buildPlan()}
                 onRestore={(i) => restorePhase("plan", i)}
@@ -175,9 +186,34 @@ function PlanPage() {
         )}
         <ConstraintsPanel shaped={plan?.shaped ?? []} />
 
-        {s.scope.status === "working" && <Working text="Working out the scope first…" />}
+        {s.scope.status === "working" && (
+          <AiWorking
+            text="Working out the scope first…"
+            phase={s.scope}
+            onStop={stopAll}
+            reads={`${done.length} maps`}
+          />
+        )}
+        {s.connects.status === "working" && s.scope.status !== "working" && (
+          <AiWorking
+            text="Finding the integrations and system decisions first…"
+            phase={s.connects}
+            onStop={stopAll}
+            reads={`${done.length} maps and ${s.scope.data?.lines?.length ?? 0} scope lines`}
+            before={["Scope worked out"]}
+          />
+        )}
         {s.plan.status === "working" && (
-          <Working text={`Building your plan… ${plan?.tasks.length ?? 0} tasks so far`} />
+          <AiWorking
+            text="Building your plan…"
+            phase={s.plan}
+            onStop={stopAll}
+            reads={`${done.length} maps, ${s.scope.data?.lines?.length ?? 0} scope lines, ${gotchaCount} gotchas and ${s.connects.data?.integrations?.length ?? 0} integrations`}
+            before={["Scope worked out", "Integrations found"]}
+          />
+        )}
+        {s.plan.status === "idle" && s.plan.stopped && !working && (
+          <GenerateCard what="the plan" onGenerate={() => void buildPlan()} />
         )}
 
         {plan && plan.tasks.length > 0 && (

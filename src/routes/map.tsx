@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { openProject } from "@/lib/saved-projects";
 import { doSteer, mapNames, readSteer, type Steer } from "@/lib/import/steer";
-import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, Square, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CurrentStateMap } from "@/components/CurrentStateMap";
@@ -37,6 +37,7 @@ import {
   SIGNED_OUT_MAPS,
   startMaps,
   startOutline,
+  stopMaps,
   type Finding,
   type OrgGuess,
 } from "@/lib/import/run";
@@ -1290,9 +1291,19 @@ function Results({ s }: { s: Session }) {
             <div
               className={`flex flex-col rounded-xl border border-border bg-surface p-3 ${running ? "min-h-48 flex-1" : "shrink-0"}`}
             >
-              <p className="flex shrink-0 items-center gap-2 text-sm font-medium">
+              <div className="flex shrink-0 items-start justify-between gap-2 text-sm font-medium">
                 {running ? <Activity text={QUIRKS[quirk]} since={s.startedAt} /> : "What we found"}
-              </p>
+                {running && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={stopMaps}
+                    className="shrink-0 gap-1.5"
+                  >
+                    <Square className="size-3 fill-current" aria-hidden /> Stop
+                  </Button>
+                )}
+              </div>
               <ul
                 className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "min-h-0 flex-1" : "max-h-24"}`}
               >

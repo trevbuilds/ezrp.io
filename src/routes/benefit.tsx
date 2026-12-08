@@ -2,14 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import {
-  ErrorNote,
-  NeedsMaps,
-  PageHead,
-  stepIndex,
-  StepChips,
-  Working,
-} from "@/components/delivery";
+import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +30,8 @@ import { downloadXlsx } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
 import { ShareLessons } from "@/components/ShareLessons";
 import { Versions } from "@/components/Versions";
+import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { stopGenerating } from "@/lib/import/versions";
 import { benefitsInputsNow } from "@/lib/import/benefits";
 import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
 
@@ -90,7 +85,7 @@ function BenefitPage() {
   const sel = benefits.find((b) => b.id === picked) ?? benefits[0];
 
   useEffect(() => {
-    if (s.benefits.status === "idle" && done.length) void startBenefits();
+    if (s.benefits.status === "idle" && !s.benefits.stopped && done.length) void startBenefits();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -166,7 +161,17 @@ function BenefitPage() {
                 onRetry={() => void startBenefits()}
               />
             )}
-            {working && <Working text="Tracing benefits from the pain points on your maps…" />}
+            {working && (
+              <AiWorking
+                text="Tracing benefits from the pain points on your maps…"
+                phase={s.benefits}
+                onStop={() => stopGenerating("benefits")}
+                reads={`${done.length} maps, the scope and the plan`}
+              />
+            )}
+            {s.benefits.status === "idle" && s.benefits.stopped && (
+              <GenerateCard what="the benefits" onGenerate={() => void startBenefits()} />
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label="Benefits tracked" value={`${benefits.length}`}>
@@ -205,6 +210,7 @@ function BenefitPage() {
                     inputs={s.benefits.inputs}
                     now={working ? null : benefitsInputsNow()}
                     error={s.benefits.status === "done" ? s.benefits.error : undefined}
+                    cut={s.benefits.cut}
                     working={working}
                     onRegenerate={() => void startBenefits()}
                     onRestore={(i) => restorePhase("benefits", i)}

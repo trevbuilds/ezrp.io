@@ -1,14 +1,7 @@
 import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import {
-  ErrorNote,
-  NextBanner,
-  PageHead,
-  stepIndex,
-  StepChips,
-  Working,
-} from "@/components/delivery";
+import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
@@ -26,6 +19,8 @@ import {
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
+import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { stopGenerating } from "@/lib/import/versions";
 
 /**
  * Scope from the maps: every scope line exists because of a step, a pain
@@ -52,7 +47,7 @@ export function MapsScope() {
   const working = s.scope.status === "working";
 
   useEffect(() => {
-    if (s.scope.status === "idle" && done.length) void startScope();
+    if (s.scope.status === "idle" && !s.scope.stopped && done.length) void startScope();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -183,7 +178,17 @@ export function MapsScope() {
           onRetry={() => void startScope()}
         />
       )}
-      {working && <Working text="Reading your maps and working out what they pull into scope…" />}
+      {working && (
+        <AiWorking
+          text="Reading your maps and working out what they pull into scope…"
+          phase={s.scope}
+          onStop={() => stopGenerating("scope")}
+          reads={`${done.length} maps`}
+        />
+      )}
+      {s.scope.status === "idle" && s.scope.stopped && (
+        <GenerateCard what="the scope" onGenerate={() => void startScope()} />
+      )}
 
       {(modules.length > 0 || working) && (
         <ScopeWeb
@@ -216,6 +221,7 @@ export function MapsScope() {
                 inputs={s.scope.inputs}
                 now={working ? null : inputsNow("scope")}
                 error={s.scope.status === "done" ? s.scope.error : undefined}
+                cut={s.scope.cut}
                 working={working}
                 onRegenerate={() => void startScope()}
                 onRestore={(i) => restorePhase("scope", i)}
