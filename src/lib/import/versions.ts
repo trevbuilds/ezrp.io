@@ -256,12 +256,11 @@ export async function generate<T, R = T>(opts: {
       ctl.signal,
     );
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
-    void import("@/lib/notifications-ready").then(({ reportReady }) =>
-      reportReady("draft_ready", `Your ${draftLabel} draft is ready`, {
-        body: "Open it to review, or regenerate if the maps have moved on.",
-        href: draftHref,
-      }),
-    );
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+      const notice = withProjectContext(s, `${label} draft ready`);
+      reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+    });
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
@@ -281,12 +280,15 @@ export async function generate<T, R = T>(opts: {
       const partial = parsePartialJson<R>(err.text);
       if (partial) {
         finished({ data: parse(partial), status: "done", cut: err.message });
-        void import("@/lib/notifications-ready").then(({ reportReady }) =>
-          reportReady("draft_ready", `Your ${draftLabel} draft is ready`, {
-            body: "Part of the draft came through before the length limit. Open it to review.",
-            href: draftHref,
-          }),
-        );
+        void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+          const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+          const notice = withProjectContext(
+            s,
+            `${label} draft ready`,
+            "Part of the draft came through before the length limit",
+          );
+          reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+        });
         return;
       }
     }
