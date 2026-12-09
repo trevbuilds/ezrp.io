@@ -10,6 +10,7 @@ import type {
   Phase,
   Plan,
   Scope,
+  ScopeNoteEntry,
   Tracker,
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
@@ -114,6 +115,11 @@ export type Session = {
   project?: ProjectMeta;
   plan: Phase<Plan>;
   tracker: Tracker;
+  /**
+   * Durable fit-gap Actions / Comments log for the active scenario (newest
+   * first). Survives beyond the short Versions history stack.
+   */
+  scopeNotes?: ScopeNoteEntry[];
   /** Systems, their disposition and the integrations between them. */
   connects: Phase<Connects>;
   /** Future-state service blueprints, by value stream. */
