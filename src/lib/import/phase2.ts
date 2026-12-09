@@ -9,7 +9,15 @@
 import { drawable, numberSteps, type PartialMap } from "./process-map";
 import { flowOrder } from "./swimlane-layout";
 import { getSession, setSession, type MapRun, type Session } from "./session";
-import { fingerprint, generate, restoreVersion, stopEpoch, type Kept } from "./versions";
+import {
+  fingerprint,
+  generate,
+  KEEP,
+  restoreVersion,
+  stopEpoch,
+  type Kept,
+  type Version,
+} from "./versions";
 
 // ---------------------------------------------------------------- shapes
 
@@ -29,7 +37,12 @@ export type ScopeLine = {
   map: string;
   steps: string[];
   fit: Fit;
+  /** First-pass AI suggestion for what to do about the line. */
   todo: string;
+  /** Practitioner action for this line — edited in the fit-and-gap table. */
+  actions?: string;
+  /** Free-text notes kept with the line. */
+  comments?: string;
 };
 export type ScopeModule = { id: string; name: string; why: string };
 export type Outside = { name: string; kind: "stays" | "undecided"; note: string };
@@ -466,12 +479,15 @@ const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Nu
 function digestScope(scope: Scope): string {
   const mods = new Map(scope.modules.map((m) => [m.id, m.name]));
   return scope.lines
-    .map(
-      (l) =>
-        `- [${l.id}] ${mods.get(l.module) ?? l.module}: ${l.text} — ${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")}${
-          l.todo ? `; ${l.todo}` : ""
-        }`,
-    )
+    .map((l) => {
+      const action = (l.actions ?? "").trim() || l.todo;
+      const bits = [
+        `map "${l.map}" ${l.steps.join(", ")}`,
+        action ? `action: ${action}` : "",
+        (l.comments ?? "").trim() ? `comment: ${l.comments!.trim()}` : "",
+      ].filter(Boolean);
+      return `- [${l.id}] ${mods.get(l.module) ?? l.module}: ${l.text} — ${fitLabel[l.fit] ?? l.fit}; ${bits.join("; ")}`;
+    })
     .join("\n");
 }
 
@@ -534,8 +550,34 @@ export function inputsNow(
   return fingerprint(mode, text, s.intake, stream);
 }
 
+/** Keep practitioner Actions / Comments across a scope regenerate when the line id still matches. */
+function carryScopeNotes(prev: Scope | null | undefined, next: Scope): Scope {
+  if (!prev?.lines?.length) return next;
+  const prior = new Map(prev.lines.map((l) => [l.id, l]));
+  return {
+    ...next,
+    lines: (next.lines ?? []).map((l) => {
+      if (!l?.id) return l;
+      const old = prior.get(l.id);
+      if (!old) return l;
+      return {
+        ...l,
+        ...(old.actions ? { actions: old.actions } : {}),
+        ...(old.comments ? { comments: old.comments } : {}),
+      };
+    }),
+  };
+}
+
 export function startScope() {
-  return runPhase<Scope>("scope", inputText.scope(getSession()));
+  const prev = getSession().scope.data;
+  return generate<Scope>({
+    mode: "scope",
+    text: inputText.scope(getSession()),
+    get: () => getSession().scope,
+    set: (p) => setSession({ scope: p }),
+    parse: (raw) => carryScopeNotes(prev, raw as Scope),
+  });
 }
 
 export function startGotchas() {
@@ -806,6 +848,76 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 // ---------------------------------------------------------------- versions
 
 type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons";
+
+export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
+
+/** Snapshot the current scope onto history (newest first), same stack as Versions. */
+export function pushScopeSnapshot(phase: Phase<Scope>, note?: string): Version<Scope>[] {
+  const old = phase.history ?? [];
+  if (phase.status !== "done" || !phase.data) return old;
+  return [
+    {
+      at: phase.madeAt ?? new Date().toISOString(),
+      data: phase.data,
+      ...(phase.inputs ? { inputs: phase.inputs } : {}),
+      ...(phase.basis ? { basis: phase.basis } : {}),
+      ...(note ? { note } : {}),
+    },
+    ...old,
+  ].slice(0, KEEP);
+}
+
+/**
+ * In-place edit on a scope line (fit, actions, comments). Snapshots the
+ * previous scope onto Versions history so undo / restore still works, and
+ * persists with the session → saved project / active scenario.
+ */
+export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
+  setSession((cur) => {
+    const phase = cur.scope;
+    if (!phase.data || phase.status !== "done") return {};
+    const line = phase.data.lines.find((l) => l.id === id);
+    if (!line) return {};
+
+    const next: ScopeLine = { ...line };
+    if (patch.fit !== undefined) next.fit = patch.fit;
+    if (patch.actions !== undefined) {
+      const v = patch.actions.trim();
+      if (v) next.actions = v;
+      else delete next.actions;
+    }
+    if (patch.comments !== undefined) {
+      const v = patch.comments.trim();
+      if (v) next.comments = v;
+      else delete next.comments;
+    }
+
+    const sameFit = next.fit === line.fit;
+    const sameActions = (next.actions ?? "") === (line.actions ?? "");
+    const sameComments = (next.comments ?? "") === (line.comments ?? "");
+    if (sameFit && sameActions && sameComments) return {};
+
+    const label =
+      note ??
+      (patch.fit !== undefined && !sameFit
+        ? `Fit → ${fitLabel[next.fit]}`
+        : patch.actions !== undefined && !sameActions
+          ? "Updated actions"
+          : "Updated comments");
+
+    return {
+      scope: {
+        ...phase,
+        data: {
+          ...phase.data,
+          lines: phase.data.lines.map((l) => (l.id === id ? next : l)),
+        },
+        history: pushScopeSnapshot(phase, label),
+        madeAt: new Date().toISOString(),
+      },
+    };
+  });
+}
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {

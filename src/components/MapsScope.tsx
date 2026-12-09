@@ -7,6 +7,7 @@ import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
 import {
+  editScopeLine,
   fitLabel,
   FITS,
   inputsNow,
@@ -17,7 +18,7 @@ import {
   type Scope,
   type ScopeLine,
 } from "@/lib/import/phase2";
-import { setSession, useSession } from "@/lib/import/session";
+import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -75,21 +76,6 @@ export function MapsScope() {
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
 
-  const setFit = (id: string, fit: Fit) =>
-    setSession((cur) =>
-      cur.scope.data
-        ? {
-            scope: {
-              ...cur.scope,
-              data: {
-                ...cur.scope.data,
-                lines: cur.scope.data.lines.map((l) => (l.id === id ? { ...l, fit } : l)),
-              },
-            },
-          }
-        : {},
-    );
-
   const exportScope = () => {
     if (!scope) return;
     const modName = new Map(modules.map((m) => [m.id, m.name]));
@@ -97,7 +83,7 @@ export function MapsScope() {
     downloadXlsx(`${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-scope.xlsx`, [
       {
         name: "Scope lines",
-        widths: [8, 22, 60, 36, 14, 20, 50],
+        widths: [8, 22, 60, 36, 14, 20, 50, 40, 40],
         rows: [
           [
             "ID",
@@ -107,6 +93,8 @@ export function MapsScope() {
             "Steps",
             "First-pass fit",
             "What to do",
+            "Actions",
+            "Comments",
           ],
           ...lines.map((l) => [
             l.id,
@@ -116,6 +104,8 @@ export function MapsScope() {
             (l.steps ?? []).join(", "),
             fitLabel[l.fit] ?? l.fit,
             l.todo ?? "",
+            l.actions ?? "",
+            l.comments ?? "",
           ]),
         ],
       },
@@ -235,13 +225,15 @@ export function MapsScope() {
             </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-border bg-white text-[#1a1a1a]">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[1100px] text-sm">
               <thead className="bg-[#f6f1ea] text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
                 <tr>
                   <th className="px-4 py-3 font-normal">Scope line</th>
                   <th className="px-3 py-3 font-normal">Comes from</th>
                   <th className="px-3 py-3 font-normal">First-pass fit</th>
                   <th className="px-4 py-3 font-normal">What to do about it</th>
+                  <th className="px-4 py-3 font-normal">Actions</th>
+                  <th className="px-4 py-3 font-normal">Comments</th>
                 </tr>
               </thead>
               <tbody>
@@ -253,7 +245,6 @@ export function MapsScope() {
                       l={l}
                       info={info.get(l.map)}
                       mapName={done.find((r) => r.id === l.map)?.name}
-                      onFit={setFit}
                     />
                   ))}
               </tbody>
@@ -261,7 +252,8 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Change any line, then confirm with your implementer.
+            Edit Actions and Comments on any line — they stay with this scenario and project, and
+            earlier versions keep the previous wording.
           </p>
         </section>
       )}
@@ -290,12 +282,10 @@ function LineRow({
   l,
   info,
   mapName,
-  onFit,
 }: {
   l: ScopeLine;
   info: Parameters<typeof StepChips>[0]["info"];
   mapName?: string | undefined;
-  onFit: (id: string, fit: Fit) => void;
 }) {
   return (
     <tr className="border-t border-[#eef0f4] align-top">
@@ -307,7 +297,7 @@ function LineRow({
       <td className="px-3 py-3">
         <select
           value={l.fit}
-          onChange={(e) => onFit(l.id, e.target.value as Fit)}
+          onChange={(e) => editScopeLine(l.id, { fit: e.target.value as Fit })}
           className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-xs font-medium ${FIT_PILL[l.fit] ?? ""}`}
           aria-label="First-pass fit"
         >
@@ -318,8 +308,73 @@ function LineRow({
           ))}
         </select>
       </td>
-      <td className="px-4 py-3 text-[#4a4a4a]">{l.todo}</td>
+      <td className="px-4 py-3 text-[#4a4a4a]">{l.todo || "—"}</td>
+      <td className="px-4 py-3">
+        <LineField
+          id={`${l.id}-actions`}
+          label={`Actions for ${l.text}`}
+          value={l.actions ?? ""}
+          placeholder="What you will do about this line"
+          onSave={(v) => editScopeLine(l.id, { actions: v })}
+        />
+      </td>
+      <td className="px-4 py-3">
+        <LineField
+          id={`${l.id}-comments`}
+          label={`Comments for ${l.text}`}
+          value={l.comments ?? ""}
+          placeholder="Notes, owners, open questions"
+          onSave={(v) => editScopeLine(l.id, { comments: v })}
+        />
+      </td>
     </tr>
+  );
+}
+
+/** Editable cell that commits on blur / Enter, kept in session + Versions history. */
+function LineField({
+  id,
+  label,
+  value,
+  placeholder,
+  onSave,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  onSave: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    if (draft.trim() === value.trim()) {
+      setDraft(value);
+      return;
+    }
+    onSave(draft);
+  };
+
+  return (
+    <textarea
+      id={id}
+      aria-label={label}
+      value={draft}
+      rows={2}
+      placeholder={placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+      className="w-full min-w-[10rem] resize-y rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm text-[#1a1a1a] outline-none placeholder:text-[#9a9a9a] hover:border-border focus:border-border focus:bg-white"
+    />
   );
 }
 
