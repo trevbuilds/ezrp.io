@@ -134,7 +134,7 @@ export function MapsScope() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ScenarioBar />
       <PageHead
         title="What your maps pull into scope"
@@ -229,12 +229,12 @@ export function MapsScope() {
             <table className="w-full min-w-[1100px] text-sm">
               <thead className="bg-[#f6f1ea] text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
                 <tr>
-                  <th className="px-4 py-3 font-normal">Scope line</th>
-                  <th className="px-3 py-3 font-normal">Comes from</th>
-                  <th className="px-3 py-3 font-normal">First-pass fit</th>
-                  <th className="px-4 py-3 font-normal">What to do about it</th>
-                  <th className="px-4 py-3 font-normal">Actions</th>
-                  <th className="px-4 py-3 font-normal">Comments</th>
+                  <th className="px-3 py-2 font-normal">Scope line</th>
+                  <th className="px-3 py-2 font-normal">Comes from</th>
+                  <th className="px-3 py-2 font-normal">First-pass fit</th>
+                  <th className="px-3 py-2 font-normal">What to do about it</th>
+                  <th className="px-3 py-2 font-normal">Actions</th>
+                  <th className="px-3 py-2 font-normal">Comments</th>
                 </tr>
               </thead>
               <tbody>
@@ -290,8 +290,8 @@ function LineRow({
 }) {
   return (
     <tr className="border-t border-[#eef0f4] align-top">
-      <td className="px-4 py-3">{l.text}</td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2">{l.text}</td>
+      <td className="px-3 py-2">
         <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
         {mapName && l.map ? (
           <Link
@@ -305,7 +305,7 @@ function LineRow({
           <span className="mt-1 block text-[11px] text-muted-foreground">{mapName}</span>
         ) : null}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2">
         <select
           value={l.fit}
           onChange={(e) => editScopeLine(l.id, { fit: e.target.value as Fit })}
@@ -319,8 +319,8 @@ function LineRow({
           ))}
         </select>
       </td>
-      <td className="px-4 py-3 text-[#4a4a4a]">{l.todo || "—"}</td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-2 text-[#4a4a4a]">{l.todo || "—"}</td>
+      <td className="px-3 py-2">
         <LineField
           id={`${l.id}-actions`}
           label={`Actions for ${l.text}`}
@@ -329,7 +329,7 @@ function LineRow({
           onSave={(v) => editScopeLine(l.id, { actions: v })}
         />
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-2">
         <LineField
           id={`${l.id}-comments`}
           label={`Comments for ${l.text}`}
@@ -462,7 +462,7 @@ function ScopeWeb({
   return (
     <div
       ref={box}
-      className="relative grid gap-x-40 gap-y-4 rounded-xl border border-border bg-white p-6 text-[#1a1a1a] lg:grid-cols-2"
+      className="relative grid gap-x-10 gap-y-3 rounded-xl border border-border bg-white p-3 text-[#1a1a1a] lg:grid-cols-2 xl:gap-x-16 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
     >
       <svg
         className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"
@@ -523,7 +523,7 @@ function ScopeWeb({
                   if (el) right.current.set(m.id, el);
                 }}
                 onClick={() => onModule(m.id)}
-                className={`grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_minmax(8rem,14rem)] sm:gap-4 rounded-lg border px-4 py-3 text-left transition ${
+                className={`grid w-full grid-cols-1 items-center gap-2 rounded-lg border px-3 py-2 text-left transition sm:grid-cols-[1fr_minmax(8rem,14rem)] sm:gap-4 ${
                   lit
                     ? "border-primary bg-primary/5"
                     : "border-border bg-white hover:border-primary/50"

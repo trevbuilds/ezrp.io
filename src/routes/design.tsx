@@ -200,8 +200,10 @@ function DesignPage() {
   };
 
   return (
-    <SiteShell>
-      <div className="ezd ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezd ezrp-stream px-4 ${done.length ? "w-full max-w-none py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -226,10 +228,10 @@ function DesignPage() {
                 </>
               }
             />
-            <div className="mt-5 space-y-5">
+            <div className="mt-3 space-y-3">
               <ScenarioBar />
             </div>
-            <div className="h-5" />
+            <div className="h-3" />
             <ScopeTabs on={on} zoom={on === "bp"} />
 
             {/* ---------------------------------------------------------- blueprint */}
@@ -422,7 +424,7 @@ function DesignPage() {
             )}
 
             {s.connects.status === "done" && (
-              <div className="mt-10">
+              <div className="mt-6">
                 <NextBanner
                   title="Next: the plan"
                   sub="Every integration, decision and moment that matters becomes a task, a test or a risk across the five gates."

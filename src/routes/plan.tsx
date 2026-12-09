@@ -136,8 +136,8 @@ function PlanPage() {
     );
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide>
+      <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
         <PageHead
           eyebrow="Plan"
           title={`${name}: the plan`}
@@ -255,8 +255,8 @@ function PlanPage() {
           <>
             <GateStepper plan={plan} tracker={s.tracker} dates={gates} />
 
-            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-              <div className="space-y-6">
+            <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_18rem]">
+              <div className="space-y-3">
                 <Panel title="Workstreams by gate" aside="tasks done of total">
                   <WorkstreamMatrix plan={plan} tracker={s.tracker} />
                 </Panel>
@@ -278,7 +278,7 @@ function PlanPage() {
                             cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n],
                           )
                         }
-                        className="flex w-full flex-wrap items-baseline gap-x-3 px-5 py-4 text-left"
+                        className="flex w-full flex-wrap items-baseline gap-x-3 px-4 py-3 text-left"
                       >
                         <ChevronDown
                           className={`size-4 self-center text-muted-foreground transition ${isOpen ? "rotate-180" : ""}`}
@@ -608,16 +608,16 @@ function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: st
       className="group rounded-xl border border-border bg-white text-[#1a1a1a]"
       open={filled === 0 || undefined}
     >
-      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-4">
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
         <ChevronDown className="size-4 self-center transition group-open:rotate-180" />
-        <span className="font-display text-xl font-bold">Constraints</span>
+        <span className="font-display text-lg font-bold">Constraints</span>
         <span className="text-sm text-muted-foreground">
           {filled
             ? `${filled} set · the plan's dates, sequence and risks respect them`
             : "Fixed dates, blackout periods, people, budget. Add what applies, then regenerate."}
         </span>
       </summary>
-      <div className="grid gap-4 border-t border-[#eef0f4] px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-3 border-t border-[#eef0f4] px-4 py-3 md:grid-cols-2 xl:grid-cols-3">
         <label className="block text-sm">
           <span className="font-medium">Fixed go-live date</span>
           <span className="block text-xs text-muted-foreground">
@@ -644,7 +644,7 @@ function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: st
         ))}
       </div>
       {shaped.length > 0 && (
-        <div className="border-t border-[#eef0f4] px-5 py-4 text-sm">
+        <div className="border-t border-[#eef0f4] px-4 py-3 text-sm">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
             How they shaped this plan
           </p>

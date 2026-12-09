@@ -110,8 +110,10 @@ function BenefitPage() {
     );
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -175,7 +177,7 @@ function BenefitPage() {
               <GenerateCard what="the benefits" onGenerate={() => void startBenefits()} />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label="Benefits tracked" value={`${benefits.length}`}>
                 From {pains} pain point{pains === 1 ? "" : "s"} and {gaps} gap
                 {gaps === 1 ? "" : "s"}
@@ -194,9 +196,9 @@ function BenefitPage() {
             </div>
 
             {benefits.length > 0 && (
-              <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-semibold">
+              <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-base font-semibold">
                     Benefits register{" "}
                     <span className="text-sm font-normal text-muted-foreground">
                       baseline from your maps · owners are roles until you name people · pick a row
@@ -354,15 +356,15 @@ function BenefitPage() {
             )}
 
             {benefits.length > 0 && (
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-                <div className="space-y-6">
+              <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="space-y-3">
                   <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
                   {sel && (
                     <BenefitDetail key={sel.id} b={sel} t={track[sel.id]} nowMonth={nowMonth} />
                   )}
                 </div>
                 <aside className="space-y-4">
-                  <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+                  <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
                     <h2 className="text-lg font-semibold">
                       Needs attention{" "}
                       <span className="text-sm font-normal text-muted-foreground">
@@ -464,7 +466,7 @@ function Tile({
 }) {
   const pct = of ? (100 * Number(value)) / of : 0;
   return (
-    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <div className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
       <p className="mt-1 font-display text-3xl">
         {value}
@@ -528,7 +530,7 @@ function PainToPayoff({
   const node = "rounded-[9px] border px-3 py-2 text-[13px]";
   const tag = "block font-mono text-[10.5px] opacity-70";
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         From pain to payoff{" "}
         <span className="text-sm font-normal text-muted-foreground">
@@ -682,7 +684,7 @@ function BenefitDetail({
   );
 
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         <span
           contentEditable
@@ -837,7 +839,7 @@ function ReviewRhythm({ nowMonth }: { nowMonth: number }) {
     },
   ];
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         Review rhythm{" "}
         <span className="text-sm font-normal text-muted-foreground">

@@ -151,7 +151,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
     >
       <div
         className={`mx-auto flex flex-wrap items-center gap-x-9 gap-y-2 px-5 py-2 ${
-          wide ? "min-h-[60px] max-w-[2200px] md:px-8" : "min-h-[68px] max-w-[1344px] md:px-12"
+          wide ? "min-h-[60px] max-w-none md:px-6" : "min-h-[68px] max-w-[1344px] md:px-12"
         }`}
       >
         <Link
@@ -491,7 +491,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
     <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
         className={`mx-auto flex items-center gap-2.5 px-5 py-1.5 text-[13px] ${
-          wide ? "max-w-[2200px] md:px-8" : "max-w-[1344px] md:px-12"
+          wide ? "max-w-none md:px-6" : "max-w-[1344px] md:px-12"
         }`}
       >
         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />

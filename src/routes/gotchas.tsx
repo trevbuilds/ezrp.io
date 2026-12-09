@@ -110,8 +110,10 @@ function GotchasPage() {
   for (const g of gotchas) byMap.set(g.map, (byMap.get(g.map) ?? 0) + 1);
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -159,7 +161,7 @@ function GotchasPage() {
 
             <ScopeTabs on="gotchas" />
 
-            <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-5 py-3 text-sm">
+            <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
               configuration will do. Check it against the source named on the card, and with your
               implementer. Leave out any that don&rsquo;t apply.
@@ -183,15 +185,15 @@ function GotchasPage() {
               <GenerateCard what="the gotchas" onGenerate={() => void startGotchas()} />
             )}
 
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-              <div className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_16rem]">
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
                   return (
                     <article
                       data-stream
                       key={g.id}
-                      className={`grid gap-5 rounded-xl border border-border bg-white p-5 text-[#1a1a1a] md:grid-cols-[1fr_15rem] ${
+                      className={`grid gap-3 rounded-xl border border-border bg-white p-3.5 text-[#1a1a1a] md:grid-cols-[1fr_11rem] ${
                         out ? "opacity-55" : ""
                       }`}
                     >
@@ -299,7 +301,7 @@ function GotchasPage() {
               </div>
 
               <aside className="space-y-4 lg:sticky lg:top-24">
-                <div className="rounded-xl border border-border bg-white p-5 text-sm text-[#1a1a1a]">
+                <div className="rounded-xl border border-border bg-white p-4 text-sm text-[#1a1a1a]">
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
                     Where they land
                   </p>
