@@ -33,6 +33,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
+import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminModelsRouteImport } from './routes/admin.models'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -178,6 +179,11 @@ const AdminActivityRoute = AdminActivityRouteImport.update({
 const AdminHarvestRoute = AdminHarvestRouteImport.update({
   id: '/harvest',
   path: '/harvest',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLiveRoute = AdminLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminModelsRoute = AdminModelsRouteImport.update({
@@ -331,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
@@ -381,6 +388,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
@@ -484,6 +493,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/api/chat'
@@ -583,6 +594,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
@@ -823,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHarvestRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/live': {
+      id: '/admin/live'
+      path: '/live'
+      fullPath: '/admin/live'
+      preLoaderRoute: typeof AdminLiveRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/models': {
       id: '/admin/models'
       path: '/models'
@@ -1032,6 +1051,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
   AdminHarvestRoute: typeof AdminHarvestRoute
+  AdminLiveRoute: typeof AdminLiveRoute
   AdminModelsRoute: typeof AdminModelsRoute
   AdminUsageRoute: typeof AdminUsageRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
@@ -1041,6 +1061,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
   AdminHarvestRoute: AdminHarvestRoute,
+  AdminLiveRoute: AdminLiveRoute,
   AdminModelsRoute: AdminModelsRoute,
   AdminUsageRoute: AdminUsageRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,

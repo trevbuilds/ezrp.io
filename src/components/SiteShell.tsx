@@ -802,6 +802,7 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
 
 const adminPages: { to: string; label: string }[] = [
   { to: "/admin", label: "Overview" },
+  { to: "/admin/live", label: "Live log" },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
   { to: "/admin/usage", label: "Requests" },

@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 
 import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
+import { logEvent } from "@/lib/activity-log.server";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -770,7 +771,10 @@ async function queueItem(input: {
 export async function runHarvest(opts?: {
   pack?: HarvestPackId;
   limit?: number;
+  /** Client-chosen id so the page can poll this run's progress. */
+  runId?: string;
 }): Promise<HarvestRunSummary> {
+  const run = opts?.runId ?? "";
   const budget = await harvestBudget();
   const summary: HarvestRunSummary = {
     fetched: 0,
@@ -793,6 +797,13 @@ export async function runHarvest(opts?: {
   const seeds = (await listSeeds()).filter((s) => s.enabled);
   const scoped = opts?.pack ? seeds.filter((s) => s.pack === opts.pack) : seeds;
   const limit = Math.min(opts?.limit ?? MAX_PAGES_PER_RUN, MAX_PAGES_PER_RUN);
+  await logEvent("harvest", `Harvest started: ${scoped.length} seeds${opts?.pack ? ` (${opts.pack})` : ""}`, {
+    run,
+    step: "start",
+    seeds: scoped.length,
+    spent: budget.spentUsd,
+    cap: budget.capUsd,
+  });
 
   const work: { pack: HarvestPackId; seedId: string; url: string }[] = [];
   let queryResolves = 0;
@@ -813,6 +824,7 @@ export async function runHarvest(opts?: {
       break;
     }
     queryResolves += 1;
+    await logEvent("harvest", `Searching: ${seed.label}`, { run, step: "resolve", label: seed.label });
     const { urls } = await resolveQueryUrls(seed.value, liveBudget);
     for (const url of urls) {
       if (work.length >= limit) break;
@@ -821,6 +833,22 @@ export async function runHarvest(opts?: {
     if (!urls.length) summary.skipped.push(`No allowed URLs for query: ${seed.label}`);
   }
 
+  await logEvent("harvest", `Fetching ${work.length} pages`, { run, step: "plan", total: work.length });
+  let done = 0;
+  const pageLog = async (job: { url: string }, outcome: string) => {
+    done += 1;
+    const b = await harvestBudget();
+    await logEvent("harvest", `${outcome}: ${job.url}`, {
+      run,
+      step: "page",
+      done,
+      total: work.length,
+      url: job.url,
+      outcome,
+      spent: b.spentUsd,
+      cap: b.capUsd,
+    });
+  };
   for (const job of work) {
     const liveBudget = await harvestBudget();
     summary.budget = liveBudget;
@@ -841,10 +869,12 @@ export async function runHarvest(opts?: {
 
     if (page.status === "paywall") {
       summary.paywalled += 1;
+      await pageLog(job, "paywalled");
       continue;
     }
     if (page.status !== "ok") {
       summary.errors += 1;
+      await pageLog(job, `error (${page.error ?? page.status})`);
       continue;
     }
 
@@ -856,16 +886,19 @@ export async function runHarvest(opts?: {
     const alreadyQueued = (count ?? 0) > 0;
     if (alreadyQueued && !recorded.changed && !recorded.isFirst) {
       summary.skipped.push(`Unchanged: ${page.url}`);
+      await pageLog(job, "unchanged");
       continue;
     }
     if (alreadyQueued && !recorded.changed) {
       summary.skipped.push(`Already classified: ${page.url}`);
+      await pageLog(job, "already classified");
       continue;
     }
 
     const classified = await classifyPage(job.pack, page, liveBudget);
     if (!classified) {
       summary.skipped.push(`Classify skipped: ${page.url}`);
+      await pageLog(job, "classify skipped");
       continue;
     }
     summary.classified += 1;
@@ -878,9 +911,15 @@ export async function runHarvest(opts?: {
     });
     if (outcome === "queued") summary.queued += 1;
     if (outcome === "updated") summary.updated += 1;
+    await pageLog(job, outcome === "deduped" ? "already queued" : `${outcome} for review`);
   }
 
   summary.budget = await harvestBudget();
+  await logEvent(
+    "harvest",
+    `Harvest finished: ${summary.queued} queued, ${summary.paywalled} paywalled, ${summary.errors} errors`,
+    { run, step: "done", ...summary, skipped: undefined, budget: undefined, spent: summary.budget.spentUsd, cap: summary.budget.capUsd },
+  );
   if (summary.queued > 0) {
     const { notifyAdmins } = await import("@/lib/notifications.server");
     const n = summary.queued;
@@ -1144,6 +1183,11 @@ export async function addWebResults(input: {
     if (r === "queued") out.queued += 1;
     else out.deduped += 1;
   }
+  await logEvent(
+    "harvest",
+    `Web search adds: ${out.queued} queued, ${out.deduped} duplicate, ${out.paywalled} paywalled, ${out.failed.length} failed`,
+    { step: "web_add", queued: out.queued },
+  );
   if (out.queued > 0) {
     const { notifyAdmins } = await import("@/lib/notifications.server");
     const n = out.queued;
