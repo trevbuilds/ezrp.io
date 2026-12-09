@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Download, Printer } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import {
   GateStepper,
@@ -17,12 +17,14 @@ import {
   RisksPanel,
   SectionAnchor,
   briefCounts,
+  type SectionId,
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
 import { Button } from "@/components/ui/button";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   cleanPlan,
   currentGate,
@@ -38,6 +40,12 @@ import {
   toIso,
 } from "@/lib/import/phase2";
 import {
+  optPlanSection,
+  optSearchStr,
+  withSearch,
+} from "@/lib/import/programme-url";
+import { focusSearchTarget } from "@/lib/import/search-focus";
+import {
   cleanBrief,
   fmtAud,
   resourceTotals,
@@ -48,15 +56,28 @@ import {
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 
-type DeliverSearch = { task?: string };
+type DeliverSearch = {
+  scenario?: string | undefined;
+  section?: SectionId | undefined;
+  task?: string | undefined;
+  decision?: string | undefined;
+  risk?: string | undefined;
+};
 
 export const Route = createFileRoute("/deliver")({
   validateSearch: (search: Record<string, unknown>): DeliverSearch => {
-    const task =
-      typeof search["task"] === "string" && search["task"].trim()
-        ? search["task"].trim()
-        : undefined;
-    return { ...(task ? { task } : {}) };
+    const scenario = optSearchStr(search, "scenario");
+    const section = optPlanSection(search);
+    const task = optSearchStr(search, "task");
+    const decision = optSearchStr(search, "decision");
+    const risk = optSearchStr(search, "risk");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(section ? { section } : {}),
+      ...(task ? { task } : {}),
+      ...(decision ? { decision } : {}),
+      ...(risk ? { risk } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -85,8 +106,47 @@ function DeliverPage() {
   const s = useSession();
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const plan = cleanPlan(s.plan.data);
+
+  const patchSearch = (patch: Record<string, string | undefined | null>) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            section: prev.section,
+            task: prev.task,
+            decision: prev.decision,
+            risk: prev.risk,
+          },
+          patch,
+        ),
+      resetScroll: false,
+    });
+  };
+
+  useEffect(() => {
+    if (!search.decision) return;
+    focusSearchTarget(`decision:${search.decision}`);
+  }, [search.decision, plan]);
+
+  useEffect(() => {
+    if (!search.risk) return;
+    focusSearchTarget(`risk:${search.risk}`);
+  }, [search.risk, plan]);
+
+  useEffect(() => {
+    if (!search.section) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(search.section!)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [search.section, plan]);
   const from = new Date(s.startedAt ?? Date.now());
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -232,7 +292,10 @@ function DeliverPage() {
           </Kpi>
         </div>
 
-        <PlanSectionShell>
+        <PlanSectionShell
+          {...(search.section ? { section: search.section } : {})}
+          onSection={(id) => patchSearch({ section: id })}
+        >
           <SectionAnchor
             id="milestones"
             title="Milestones"
@@ -259,7 +322,19 @@ function DeliverPage() {
           </SectionAnchor>
 
           <SectionAnchor id="decisions" title="Decisions" aside={`${allDecisions.length}`}>
-            <DecisionsPanel decisions={allDecisions} tracker={tr} track />
+            <DecisionsPanel
+              decisions={allDecisions}
+              tracker={tr}
+              track
+              focus={search.decision}
+              onFocus={(id) =>
+                patchSearch({
+                  decision: id ?? null,
+                  section: "decisions",
+                  task: null,
+                })
+              }
+            />
           </SectionAnchor>
 
           <SectionAnchor
@@ -337,10 +412,10 @@ function DeliverPage() {
               focus={search.task}
               linkPath="/deliver"
               onFocusChange={(id) =>
-                void navigate({
-                  search: id ? { task: id } : {},
-                  replace: true,
-                  resetScroll: false,
+                patchSearch({
+                  task: id ?? null,
+                  section: "tasks",
+                  decision: null,
                 })
               }
             />

@@ -173,7 +173,11 @@ export function ProgrammeTasks({
 
   const copyLink = async (t: PlanTask) => {
     const key = taskKey(plan, t.id);
-    const url = `${window.location.origin}${linkPath}?task=${encodeURIComponent(key)}`;
+    const params = new URLSearchParams();
+    if (s.activeScenarioId) params.set("scenario", s.activeScenarioId);
+    params.set("section", "tasks");
+    params.set("task", key);
+    const url = `${window.location.origin}${linkPath}?${params.toString()}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);

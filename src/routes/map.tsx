@@ -59,15 +59,29 @@ import {
   type Session,
 } from "@/lib/import/session";
 import { describeSheet, makeCellLookup, sheetsToText, type Workbook } from "@/lib/import/workbook";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { withSearch } from "@/lib/import/programme-url";
 
-type MapSearch = { map?: string | undefined; step?: string | undefined };
+type MapSearch = {
+  scenario?: string | undefined;
+  map?: string | undefined;
+  step?: string | undefined;
+};
 
 export const Route = createFileRoute("/map")({
   validateSearch: (search: Record<string, unknown>): MapSearch => {
+    const scenario =
+      typeof search["scenario"] === "string" && search["scenario"].trim()
+        ? search["scenario"].trim()
+        : undefined;
     const map = typeof search["map"] === "string" && search["map"] ? search["map"] : undefined;
     const step =
       typeof search["step"] === "string" && search["step"] ? search["step"].trim() : undefined;
-    return { ...(map ? { map } : {}), ...(step ? { step } : {}) };
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(map ? { map } : {}),
+      ...(step ? { step } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -1064,7 +1078,19 @@ function useRailFit() {
 function Results({ s }: { s: Session }) {
   const navigate = useNavigate({ from: Route.fullPath });
   const focus = Route.useSearch();
-  const [view, setView] = useState<string | null>(focus.map ?? null);
+  useProgrammeScenario(focus.scenario);
+  // Open map is URL-backed (`?map=` / `?step=`) so back/forward and share work.
+  const view = focus.map && s.runs.some((r) => r.id === focus.map) ? focus.map : null;
+  const setView = (id: string | null) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          { scenario: prev.scenario, map: prev.map, step: prev.step },
+          id ? { map: id, step: null } : { map: null, step: null },
+        ),
+      resetScroll: false,
+    });
+  };
   const [adding, setAdding] = useState(false);
   // The overview folds away when a map is opened, to give the map the room.
   const [ovOpen, setOvOpen] = useState(true);
@@ -1077,12 +1103,6 @@ function Results({ s }: { s: Session }) {
   const picked = useMemo(() => pickedSheets(s), [s.workbooks, s.excluded]);
   const lookup = useMemo(() => makeCellLookup(picked), [picked]);
   const { rows } = useMemo(() => sheetsToText(picked), [picked]);
-
-  // Deep-link from Step/G tags on design, gotchas, scope, benefits.
-  useEffect(() => {
-    if (!focus.map) return;
-    if (s.runs.some((r) => r.id === focus.map)) setView(focus.map);
-  }, [focus.map, s.runs]);
 
   useEffect(() => {
     const off = onFinding((f) => setFeed((cur) => [f, ...cur].slice(0, 80)));
@@ -1411,8 +1431,20 @@ function Results({ s }: { s: Session }) {
                       shown.status === "done" && focus.map === shown.id ? (focus.step ?? null) : null
                     }
                     onFocusHandled={() => {
-                      if (!focus.step && !focus.map) return;
-                      void navigate({ search: {}, replace: true });
+                      if (!focus.step) return;
+                      void navigate({
+                        search: (prev) =>
+                          withSearch(
+                            {
+                              scenario: prev.scenario,
+                              map: prev.map,
+                              step: prev.step,
+                            },
+                            { step: null },
+                          ),
+                        replace: true,
+                        resetScroll: false,
+                      });
                     }}
                     {...(shown.status === "done" ? { runId: shown.id } : {})}
                   />

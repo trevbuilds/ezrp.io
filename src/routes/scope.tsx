@@ -8,10 +8,12 @@ import { programmes } from "@/content/programmes";
 import { computeScope, parsePicks, serialisePicks } from "@/content/scope";
 import type { DataFlow } from "@/content/integrations";
 import { ScopeSaveStatus } from "@/components/ScopeSaveStatus";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import { useScopeSync } from "@/hooks/use-scope";
 import { useSession } from "@/lib/import/session";
 
 type ScopeSearch = {
+  scenario?: string | undefined;
   pick?: string | undefined;
   /** Selected module on the maps-driven Scope web. */
   mod?: string | undefined;
@@ -23,6 +25,10 @@ type ScopeSearch = {
 
 export const Route = createFileRoute("/scope")({
   validateSearch: (search: Record<string, unknown>): ScopeSearch => {
+    const scenario =
+      typeof search["scenario"] === "string" && search["scenario"].trim()
+        ? search["scenario"].trim()
+        : undefined;
     const pick =
       typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined;
     const mod = typeof search["mod"] === "string" && search["mod"] ? search["mod"] : undefined;
@@ -31,6 +37,7 @@ export const Route = createFileRoute("/scope")({
     const line =
       typeof search["line"] === "string" && search["line"] ? search["line"] : undefined;
     return {
+      ...(scenario ? { scenario } : {}),
       ...(pick ? { pick } : {}),
       ...(mod ? { mod } : {}),
       ...(peek ? { peek } : {}),
@@ -61,6 +68,7 @@ export const Route = createFileRoute("/scope")({
 /** With maps in this tab, scope comes from them; otherwise from library picks. */
 function ScopePage() {
   const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const s = useSession();
   if (!search.pick && s.runs.some((r) => r.status === "done"))
     return (

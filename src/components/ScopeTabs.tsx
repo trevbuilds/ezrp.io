@@ -68,7 +68,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         </Link>
       );
     return (
-      <Link key={id} to="/design" hash={id} className={cls}>
+      <Link key={id} to="/design" search={{ tab: id }} className={cls}>
         {inner}
       </Link>
     );

@@ -10,6 +10,7 @@ import { Check, CopyPlus, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useScenarioSearchNavigate } from "@/hooks/use-programme-scenario";
 import {
   activeScenario,
   createScenario,
@@ -22,6 +23,7 @@ import { useSession } from "@/lib/import/session";
 /** Compact chips for the header project bar — sit next to the project name. */
 export function ScenarioPicker() {
   const s = useSession();
+  const selectScenario = useScenarioSearchNavigate();
   const scenarios = s.scenarios ?? [];
   const active = activeScenario(s);
   if (!scenarios.length && !s.runs.some((r) => r.status === "done")) return null;
@@ -38,7 +40,7 @@ export function ScenarioPicker() {
           <button
             key={sc.id}
             type="button"
-            onClick={() => switchScenario(sc.id)}
+            onClick={() => selectScenario(sc.id)}
             className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
               on
                 ? "bg-[#1a1a1a] text-white"
