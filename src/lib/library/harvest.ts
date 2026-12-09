@@ -105,7 +105,25 @@ const BOILERPLATE: RegExp[] = [
   /(share via|copy markdown|print)\b/gi,
   /(sign in|log in|subscribe|newsletter)\b(?= [A-Z])/g,
   /©\s?\d{4}[^.]*\./g,
+  /(your privacy choices|consumer health privacy|terms of use|trademarks|manage cookies|previous versions|contribute|sitemap|microsoft store|contact us|careers|about us)\b/gi,
+  /\[\[followed\]\][\s\S]*?\[\[\/followed\]\]/g,
+  /https?:\/\/\S+/g,
 ];
+
+const FOLLOWED_RE = /\[\[followed\]\]\n([\s\S]*?)\n\[\[\/followed\]\]/;
+
+/** Pages that were followed from the landing page, parsed from the stored text. */
+export function followedPages(raw: string): { url: string; title: string }[] {
+  const m = raw.match(FOLLOWED_RE);
+  if (!m?.[1]) return [];
+  return m[1]
+    .split("\n")
+    .map((line) => {
+      const [url, ...rest] = line.split(" | ");
+      return { url: (url ?? "").trim(), title: rest.join(" | ").trim() };
+    })
+    .filter((f) => f.url.startsWith("http"));
+}
 
 /**
  * Turn a stored page dump into collected context: boilerplate removed, split into

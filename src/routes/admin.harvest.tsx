@@ -6,7 +6,7 @@ import { HarvestWebSearch } from "@/components/HarvestWebSearch";
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
-import { collectContext } from "@/lib/library/harvest";
+import { collectContext, followedPages } from "@/lib/library/harvest";
 import type { HarvestProgress } from "@/lib/library/harvest.functions";
 import type {
   HarvestBudget,
@@ -452,6 +452,28 @@ function HarvestAdminPage() {
                                         ) : null}
                                         {viewingVersion.raw_text ? (
                                           <div>
+                                            {followedPages(viewingVersion.raw_text).length ? (
+                                              <details className="mb-2" open>
+                                                <summary className="cursor-pointer text-xs text-muted-foreground">
+                                                  {followedPages(viewingVersion.raw_text).length} pages
+                                                  followed from this page
+                                                </summary>
+                                                <ul className="mt-1 space-y-0.5 text-xs">
+                                                  {followedPages(viewingVersion.raw_text).map((f) => (
+                                                    <li key={f.url} className="break-all">
+                                                      <a
+                                                        href={f.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="text-primary underline-offset-2 hover:underline"
+                                                      >
+                                                        {f.title || f.url}
+                                                      </a>
+                                                    </li>
+                                                  ))}
+                                                </ul>
+                                              </details>
+                                            ) : null}
                                             <p className="label-xs">Collected context</p>
                                             <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
                                               {collectContext(viewingVersion.raw_text).map(
@@ -646,6 +668,11 @@ function HarvestAdminPage() {
                 {selected.classifier_note ? (
                   <div>
                     <p className="label-xs">Classifier note</p>
+                    {selected.classifier_note.startsWith("[AI knowledge") ? (
+                      <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                        Includes AI knowledge · date-sensitive · verify against the cited page
+                      </span>
+                    ) : null}
                     <p className="mt-1 text-sm">{selected.classifier_note}</p>
                   </div>
                 ) : null}
