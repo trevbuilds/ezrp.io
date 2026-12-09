@@ -45,6 +45,7 @@ import {
 const SECTIONS = [
   { id: "milestones", label: "Milestones" },
   { id: "workstreams", label: "Workstreams" },
+  { id: "analysis", label: "Analysis" },
   { id: "decisions", label: "Decisions" },
   { id: "dependencies", label: "Dependencies" },
   { id: "risks", label: "Risks" },
@@ -181,6 +182,8 @@ export function SectionAnchor({
 const HINTS: Record<BriefKey, string> = {
   milestones: "Gate outcomes and checkpoints for this scenario",
   dependencies: "What must land before other work can move",
+  analysis:
+    "BA initiation, planning and elicitation: workshops, RACI, personas, requirements, change impact",
   cutover: "Go-live weekend, go/no-go, stakeholder and hypercare comms",
 };
 
@@ -538,9 +541,11 @@ export function briefCounts(brief: PlanBrief) {
   return {
     milestones: brief.milestones.length,
     dependencies: brief.dependencies.length,
+    analysis: brief.analysis.length,
     cutover: brief.cutover.length,
     cutoverOpen: brief.cutover.filter((x) => !x.done).length,
     milestonesOpen: brief.milestones.filter((x) => !x.done).length,
+    analysisOpen: brief.analysis.filter((x) => !x.done).length,
     dependenciesOpen: brief.dependencies.filter(
       (x) => !x.done && x.status !== "Addressed",
     ).length,

@@ -41,6 +41,7 @@ import {
   cleanBrief,
   fmtAud,
   resourceTotals,
+  suggestAnalysisFromMaps,
   suggestCutoverFromPlan,
   suggestDependenciesFromPlan,
   suggestMilestonesFromGates,
@@ -256,6 +257,25 @@ function DeliverPage() {
             <Panel>
               <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
             </Panel>
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="analysis"
+            title="Analysis & elicitation"
+            aside={
+              counts.analysis
+                ? `${counts.analysisOpen} open · ${counts.analysis}`
+                : "Workshops, RACI, personas, requirements"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="analysis"
+              lines={brief.analysis}
+              track
+              onSuggest={suggestAnalysisFromMaps}
+              suggestLabel="Suggest from maps"
+              empty="Add BA initiation, planning and elicitation lines, or suggest from map layers."
+            />
           </SectionAnchor>
 
           <SectionAnchor id="decisions" title="Decisions" aside={`${allDecisions.length}`}>

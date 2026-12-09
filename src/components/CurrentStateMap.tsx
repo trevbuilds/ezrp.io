@@ -12,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { MapLayers } from "@/components/MapLayers";
 import { pinChatTarget } from "@/components/StepChat";
 import { MapLegend, Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,9 @@ import type { Version } from "@/lib/import/versions";
 /**
  * One current-state map laid out as a document, in the shape of the maps Trev
  * draws for clients: a provenance header that says it is a draft for
- * revalidation, three framing cards, the swimlane, then the narrative.
+ * revalidation, three framing cards, the process swimlanes, BA elicitation
+ * layers (stakeholders, personas, change, workshops, requirements), then the
+ * narrative.
  *
  * Finished maps are editable in place via a popover anchored beside the
  * clicked step or list card: gaps, pains, open questions and assumptions,
@@ -377,6 +380,8 @@ export function CurrentStateMap({
         )}
       </div>
 
+      <MapLayers map={map} live={!!live} />
+
       <div className="mt-3 gap-x-10 xl:columns-2">
         {(gaps.length > 0 || canEdit) && (
           <Section title="Gaps to validate" count={gaps.length} open>
@@ -555,37 +560,6 @@ export function CurrentStateMap({
                 )}
               </div>
             )}
-          </Section>
-        )}
-
-        {map.changeImpact && (
-          <Section title="What a new ERP changes here">
-            <p className="text-sm leading-relaxed text-[#4a4a4a]">{map.changeImpact}</p>
-          </Section>
-        )}
-
-        {!!map.whoIsInvolved?.length && (
-          <Section title="Who is involved" count={map.whoIsInvolved.length}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase tracking-wide text-[#6b6b6b]">
-                  <tr>
-                    <th className="py-2 pr-4">Role</th>
-                    <th className="py-2 pr-4">Where</th>
-                    <th className="py-2">What they do here</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {map.whoIsInvolved.map((w, i) => (
-                    <tr key={i} className="border-t border-[#e3e8f0] align-top">
-                      <td className="py-2 pr-4 font-medium">{w?.role}</td>
-                      <td className="py-2 pr-4 text-[#4a4a4a]">{w?.where}</td>
-                      <td className="py-2 text-[#4a4a4a]">{w?.does}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </Section>
         )}
 

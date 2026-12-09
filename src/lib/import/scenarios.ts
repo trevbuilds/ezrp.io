@@ -31,6 +31,13 @@ import {
   type Scope,
   type Tracker,
 } from "./phase2";
+import {
+  asImpacts,
+  asPersonas,
+  asRequirements,
+  asStakeholders,
+  asWorkshops,
+} from "./process-map";
 import { getSession, setSession, type DecisionChoice, type Session } from "./session";
 
 export type { BriefKey, BriefLine, DepStatus, PlanBrief } from "./brief";
@@ -190,6 +197,7 @@ function slimScenario(sc: Scenario): Scenario {
     brief: {
       milestones: (sc.brief?.milestones ?? []).map((x) => ({ ...x })),
       dependencies: (sc.brief?.dependencies ?? []).map((x) => ({ ...x })),
+      analysis: (sc.brief?.analysis ?? []).map((x) => ({ ...x })),
       cutover: (sc.brief?.cutover ?? []).map((x) => ({ ...x })),
     },
     leftOut: [...(sc.leftOut ?? [])],
@@ -684,6 +692,69 @@ export function suggestCutoverFromPlan(plan?: Plan | null) {
       })),
     },
   });
+}
+
+/**
+ * Seed the Analysis brief from map BA layers: workshops, RACI/stakeholders,
+ * personas, requirements and change-impact follow-ups.
+ */
+export function suggestAnalysisFromMaps() {
+  const s = getSession();
+  const brief = cleanBrief(s.brief);
+  if (brief.analysis.length) return;
+  const lines: BriefLine[] = [];
+  const push = (text: string, note: string, owner?: string) => {
+    if (!text.trim()) return;
+    lines.push({
+      id: newBriefId("an"),
+      text: text.trim(),
+      note,
+      ...(owner?.trim() ? { owner: owner.trim() } : {}),
+    });
+  };
+
+  for (const run of s.runs ?? []) {
+    if (run.status !== "done") continue;
+    const label = run.map.name ?? run.name;
+    for (const w of asWorkshops(run.map)) {
+      push(
+        `${w.name}: ${w.purpose || "Run elicitation workshop"}`,
+        `${label} · ${w.phase || "workshop"}`,
+        "Business analyst",
+      );
+    }
+    for (const st of asStakeholders(run.map).filter((x) => x.raci === "A" || x.impact === "high")) {
+      push(
+        `Confirm RACI and impact with ${st.name}`,
+        `${label} · stakeholder`,
+        "Business analyst",
+      );
+    }
+    for (const p of asPersonas(run.map)) {
+      push(`Validate persona "${p.name}" with ${p.represents || p.role || "SMEs"}`, `${label} · persona`);
+    }
+    for (const r of asRequirements(run.map).filter((x) => x.status !== "confirmed")) {
+      push(r.text, `${label} · requirement · ${r.status || "draft"}`, "Business analyst");
+    }
+    for (const i of asImpacts(run.map).filter((x) => x.id !== "impact-summary")) {
+      push(
+        `Agree change impact for ${i.who}${i.tomorrow ? `: ${i.tomorrow}` : ""}`,
+        `${label} · change impact`,
+        "Change lead",
+      );
+    }
+  }
+
+  // Programme-level BA initiation / planning lines when maps had little detail.
+  if (!lines.length) {
+    push("Agree the business analysis plan for this programme", "Initiation", "Business analyst");
+    push("Confirm stakeholder RACI from the current-state maps", "Planning", "Business analyst");
+    push("Schedule elicitation workshops per value stream", "Elicitation", "Business analyst");
+    push("Capture draft requirements and assumptions from the maps", "Elicitation", "Business analyst");
+    push("Draft change impact assessment by role from the maps", "Planning", "Change lead");
+  }
+
+  setSession({ brief: { ...brief, analysis: lines.slice(0, 20) } });
 }
 
 /** Integration and data tasks that often block other work. */
