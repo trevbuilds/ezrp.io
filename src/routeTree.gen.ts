@@ -52,6 +52,8 @@ import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
+import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin.users.$userId.index'
+import { Route as AdminUsersUserIdProjectsProjectIdRouteImport } from './routes/admin.users.$userId.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -269,6 +271,17 @@ const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   path: '/build/template/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsersUserIdRoute,
+} as any)
+const AdminUsersUserIdProjectsProjectIdRoute =
+  AdminUsersUserIdProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AdminUsersUserIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -311,9 +324,11 @@ export interface FileRoutesByFullPath {
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -354,9 +369,10 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -400,9 +416,11 @@ export interface FileRoutesById {
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -450,6 +468,8 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -490,9 +510,10 @@ export interface FileRouteTypes {
     | '/guides'
     | '/locales'
     | '/programmes'
-    | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users'
+    | '/admin/users/$userId'
+    | '/admin/users/$userId/projects/$projectId'
   id:
     | '__root__'
     | '/'
@@ -538,6 +559,8 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -883,16 +906,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuildTemplateSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/$userId/': {
+      id: '/admin/users/$userId/'
+      path: '/'
+      fullPath: '/admin/users/$userId/'
+      preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
+    '/admin/users/$userId/projects/$projectId': {
+      id: '/admin/users/$userId/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/admin/users/$userId/projects/$projectId'
+      preLoaderRoute: typeof AdminUsersUserIdProjectsProjectIdRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
   }
 }
 
+interface AdminUsersUserIdRouteChildren {
+  AdminUsersUserIdIndexRoute: typeof AdminUsersUserIdIndexRoute
+  AdminUsersUserIdProjectsProjectIdRoute: typeof AdminUsersUserIdProjectsProjectIdRoute
+}
+
+const AdminUsersUserIdRouteChildren: AdminUsersUserIdRouteChildren = {
+  AdminUsersUserIdIndexRoute: AdminUsersUserIdIndexRoute,
+  AdminUsersUserIdProjectsProjectIdRoute:
+    AdminUsersUserIdProjectsProjectIdRoute,
+}
+
+const AdminUsersUserIdRouteWithChildren =
+  AdminUsersUserIdRoute._addFileChildren(AdminUsersUserIdRouteChildren)
+
 interface AdminUsersRouteChildren {
-  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRouteWithChildren
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
 }
 
 const AdminUsersRouteChildren: AdminUsersRouteChildren = {
-  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRouteWithChildren,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
 }
 
