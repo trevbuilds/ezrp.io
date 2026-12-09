@@ -6,6 +6,7 @@ import { HarvestWebSearch } from "@/components/HarvestWebSearch";
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
+import { collectContext } from "@/lib/library/harvest";
 import type {
   HarvestBudget,
   HarvestItemRow,
@@ -415,10 +416,20 @@ function HarvestAdminPage() {
                                         ) : null}
                                         {viewingVersion.raw_text ? (
                                           <div>
-                                            <p className="label-xs">Collected text</p>
-                                            <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-white p-3 text-xs leading-relaxed text-muted-foreground">
-                                              {viewingVersion.raw_text}
-                                            </pre>
+                                            <p className="label-xs">Collected context</p>
+                                            <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
+                                              {collectContext(viewingVersion.raw_text).map((pt, i) => (
+                                                <li key={i}>{pt}</li>
+                                              ))}
+                                            </ul>
+                                            <details className="mt-2">
+                                              <summary className="cursor-pointer text-xs text-muted-foreground">
+                                                Show raw page text
+                                              </summary>
+                                              <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-white p-3 text-xs leading-relaxed text-muted-foreground">
+                                                {viewingVersion.raw_text}
+                                              </pre>
+                                            </details>
                                           </div>
                                         ) : (
                                           <p className="text-sm text-muted-foreground">

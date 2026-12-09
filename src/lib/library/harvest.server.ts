@@ -67,10 +67,12 @@ function sha256(text: string): string {
 function stripHtml(html: string): { title: string; text: string } {
   const title =
     html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g, " ").trim() ?? "";
-  const noScript = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ");
+  // Prefer the main article; drop page furniture before flattening to text.
+  const main =
+    html.match(/<main[\s\S]*?<\/main>/i)?.[0] ?? html.match(/<article[\s\S]*?<\/article>/i)?.[0] ?? html;
+  const noScript = main
+    .replace(/<(script|style|noscript|nav|header|footer|aside|form|svg|button|select)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|br)>|<br\s*\/?>/gi, ". ");
   const text = noScript
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
