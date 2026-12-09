@@ -28,6 +28,7 @@ import {
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
 import { setSession, useSession } from "@/lib/import/session";
+import { PrintBrand } from "@/components/PrintBrand";
 import { ChatPanel } from "./ChatPanel";
 import { GeneratingBar } from "./AiWorking";
 import { SignInButton } from "./SignInButton";
@@ -89,8 +90,10 @@ export function SiteShell({
       ) : (
         <Header wide={wide} />
       )}
+      <PrintBrand />
       <main>{children}</main>
-      <footer className="mt-16 border-t border-border">
+      <PrintBrand end />
+      <footer className="mt-16 border-t border-border print:hidden">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
           <span>Easy Resource Planning · ERP scoping and implementation, self-serve</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
@@ -109,8 +112,10 @@ export function SiteShell({
           </div>
         </div>
       </footer>
-      <ChatPanel />
-      <GeneratingBar />
+      <div className="print:hidden">
+        <ChatPanel />
+        <GeneratingBar />
+      </div>
     </div>
   );
 }
@@ -122,7 +127,7 @@ export function SiteShell({
 function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean }) {
   return (
     <header
-      className={`z-40 border-b ${
+      className={`z-40 border-b print:hidden ${
         dark
           ? "relative border-white/12 bg-transparent"
           : "sticky top-0 border-border bg-background/90 backdrop-blur"

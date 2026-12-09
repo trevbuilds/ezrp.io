@@ -17,7 +17,7 @@ import {
   type ScopeLine,
 } from "@/lib/import/phase2";
 import { setSession, useSession } from "@/lib/import/session";
-import { downloadXlsx } from "@/lib/xlsx-write";
+import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopGenerating } from "@/lib/import/versions";
@@ -93,52 +93,97 @@ export function MapsScope() {
     if (!scope) return;
     const modName = new Map(modules.map((m) => [m.id, m.name]));
     const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
-    downloadXlsx(`${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-scope.xlsx`, [
-      {
-        name: "Scope lines",
-        widths: [8, 22, 60, 36, 14, 20, 50],
-        rows: [
-          [
-            "ID",
-            "Module",
-            "Scope line",
-            "Comes from (map)",
-            "Steps",
-            "First-pass fit",
-            "What to do",
+    const org = s.intake.organisation || "";
+    downloadXlsx(
+      `${exportStem(org, "scope")}.xlsx`,
+      [
+        {
+          name: "Scope lines",
+          about: "Every line in scope, the map step it came from and a first-pass fit",
+          columns: [
+            [
+              "ID",
+              "Reference for the scope line. Quote it in workshops, the plan and change requests.",
+            ],
+            ["Module", "The ERP module the line sits in."],
+            ["Scope line", "What the new system or process has to do."],
+            ["Comes from (map)", "The current-state map that put this line in scope."],
+            ["Steps", "Step numbers on that map. Open the map to see the evidence."],
+            [
+              "First-pass fit",
+              "Fits as standard, Needs configuring, Gap, or Validate first. A first view to test with the vendor, not a verdict.",
+            ],
+            ["What to do", "The next action to settle the line."],
           ],
-          ...lines.map((l) => [
-            l.id,
-            modName.get(l.module) ?? l.module,
-            l.text,
-            mapName.get(l.map) ?? l.map,
-            (l.steps ?? []).join(", "),
-            fitLabel[l.fit] ?? l.fit,
-            l.todo ?? "",
-          ]),
-        ],
-      },
+          widths: [8, 22, 60, 36, 14, 20, 50],
+          rows: [
+            [
+              "ID",
+              "Module",
+              "Scope line",
+              "Comes from (map)",
+              "Steps",
+              "First-pass fit",
+              "What to do",
+            ],
+            ...lines.map((l) => [
+              l.id,
+              modName.get(l.module) ?? l.module,
+              l.text,
+              mapName.get(l.map) ?? l.map,
+              (l.steps ?? []).join(", "),
+              fitLabel[l.fit] ?? l.fit,
+              l.todo ?? "",
+            ]),
+          ],
+        },
+        {
+          name: "Modules",
+          about: "The modules in scope, why each is in and how many lines it holds",
+          widths: [26, 60, 12],
+          rows: [
+            ["Module", "Why it's in", "Scope lines"],
+            ...modules.map((m) => [m.name, m.why, lines.filter((l) => l.module === m.id).length]),
+          ],
+        },
+        {
+          name: "Outside the programme",
+          about: "Areas that stay as they are or are still to be decided",
+          widths: [26, 14, 60],
+          rows: [
+            ["Area", "Status", "Note"],
+            ...(scope.outside ?? []).map((o) => [
+              o.name,
+              o.kind === "stays" ? "Stays as it is" : "Not decided",
+              o.note,
+            ]),
+          ],
+        },
+      ],
       {
-        name: "Modules",
-        widths: [26, 60, 12],
-        rows: [
-          ["Module", "Why it's in", "Scope lines"],
-          ...modules.map((m) => [m.name, m.why, lines.filter((l) => l.module === m.id).length]),
+        title: "Scope pack",
+        project: org,
+        summary: `What your current-state maps pull into scope for the new ERP${vendor ? ` (${vendor})` : ""}. Every scope line traces back to a step, a pain point or a gap on one of your ${done.length} maps, with a first-pass view of how well a standard system fits it. Use it to brief vendors, run fit-gap workshops and agree the scope baseline.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+        stats: [
+          ["Scope lines", lines.length],
+          ["Modules", modules.length],
+          ...tally.map(({ f, n }): [string, number] => [fitLabel[f], n]),
+          ["Maps it is built from", done.length],
+        ],
+        howTo: [
+          "Start with Modules to see the shape of the scope, then filter Scope lines by module.",
+          "Walk each line with the people who own the process. Check the map steps it cites still hold.",
+          "Take the Gap and Validate first lines to the vendor first: they carry the most risk and cost.",
+          "Settle each line's fit and next action, then agree the scope with your sponsor. That becomes your scope baseline.",
+          "After the baseline, change scope through a change request rather than by editing this file, so the plan and costs move with it.",
+        ],
+        notes: [
+          "First-pass fit is a starting view from general ERP knowledge, not a vendor's answer. Confirm it in demos or fit-gap workshops.",
+          "Outside the programme lists what stays as it is or is still to be decided. Undecided areas are scope risk until someone decides them.",
+          "IDs stay the same when you export again, so you can compare versions line by line.",
         ],
       },
-      {
-        name: "Outside the programme",
-        widths: [26, 14, 60],
-        rows: [
-          ["Area", "Status", "Note"],
-          ...(scope.outside ?? []).map((o) => [
-            o.name,
-            o.kind === "stays" ? "Stays as it is" : "Not decided",
-            o.note,
-          ]),
-        ],
-      },
-    ]);
+    );
   };
 
   return (

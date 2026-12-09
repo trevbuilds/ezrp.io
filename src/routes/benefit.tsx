@@ -11,6 +11,7 @@ import {
   BENEFIT_STATUSES,
   derivedStatus,
   baselineOf,
+  benefitReadme,
   benefitSheets,
   editBenefit,
   expected,
@@ -26,7 +27,7 @@ import {
   type BenefitTrack,
 } from "@/lib/import/benefits";
 import { useSession } from "@/lib/import/session";
-import { downloadXlsx } from "@/lib/xlsx-write";
+import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
 import { ShareLessons } from "@/components/ShareLessons";
 import { Versions } from "@/components/Versions";
@@ -104,8 +105,9 @@ function BenefitPage() {
   const exportRegister = () =>
     data &&
     downloadXlsx(
-      `${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-benefits.xlsx`,
+      `${exportStem(s.intake.organisation || "", "benefits")}.xlsx`,
       benefitSheets({ ...data, benefits }, track),
+      benefitReadme({ ...data, benefits }, track, s.intake.organisation || ""),
     );
 
   return (

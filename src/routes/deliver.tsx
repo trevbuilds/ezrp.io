@@ -22,6 +22,7 @@ import {
   fmtShort,
   GATES,
   gateDates,
+  planReadme,
   planSheets,
   projectOf,
   roleOf,
@@ -35,7 +36,7 @@ import {
   type TaskStatus,
 } from "@/lib/import/phase2";
 import { useSession } from "@/lib/import/session";
-import { downloadXlsx } from "@/lib/xlsx-write";
+import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 
 export const Route = createFileRoute("/deliver")({
   head: () => ({
@@ -142,8 +143,9 @@ function DeliverPage() {
                 variant="outline"
                 onClick={() =>
                   downloadXlsx(
-                    `${name.replace(/\W+/g, "-")}-tracker.xlsx`,
+                    `${exportStem(s.intake.organisation || name, "tracker")}.xlsx`,
                     planSheets(plan, tr, gates, due),
+                    planReadme(plan, tr, gates, s.intake.organisation || name, "tracker"),
                   )
                 }
               >

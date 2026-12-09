@@ -1,0 +1,224 @@
+/**
+ * Branded exports for one current-state map: the swimlane framed with the
+ * ezrp logo, title and provenance (SVG and PNG), the steps as a workbook with
+ * a README sheet, and a zipped map pack with a README.md that says what each
+ * file is and how to use it.
+ */
+
+import { BRAND, LOCKUP_SVG_INNER } from "@/lib/brand-assets";
+import { counts, type PartialMap, type Step } from "@/lib/import/process-map";
+import {
+  exportStem,
+  longDate,
+  readmeMarkdown,
+  xlsxBlob,
+  type Readme,
+  type SheetOut,
+} from "@/lib/xlsx-write";
+import { downloadBlob, zipBlob } from "@/lib/zip-write";
+
+export type MapExport = {
+  svg: SVGSVGElement;
+  map: PartialMap;
+  order: Step[];
+  nums: Map<string, string>;
+  organisation: string;
+  files: string[];
+  preparedAt: string;
+};
+
+const FONT = "'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif";
+
+const xml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "map";
+
+export const mapBase = (m: MapExport) =>
+  exportStem(m.organisation, `map-${slug(m.map.name ?? "map")}`);
+
+const stats = (m: MapExport) => {
+  const c = counts(m.map);
+  return { ...c, lanes: c.roles };
+};
+
+/** The swimlane inside a branded frame: logo, title, provenance, footer. */
+export function brandedSvg(m: MapExport): { text: string; w: number; h: number } {
+  const inner = m.svg.cloneNode(true) as SVGSVGElement;
+  inner.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const mw = m.svg.width.baseVal.value;
+  const mh = m.svg.height.baseVal.value;
+  const pad = 32;
+  const w = Math.max(mw + pad * 2, 760);
+  const head = 150;
+  const foot = 56;
+  const h = head + mh + foot;
+  inner.setAttribute("x", String(pad));
+  inner.setAttribute("y", String(head));
+  inner.removeAttribute("style");
+  const c = stats(m);
+  const name = m.map.name ?? "Current-state map";
+  const kicker = [
+    m.organisation ? `${m.organisation} ERP programme` : "ERP programme",
+    "Current-state process map",
+    m.map.valueStream,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+  const facts = `As at ${longDate(new Date(m.preparedAt))}  ·  ${c.steps} steps, ${c.pains} pain points, ${c.gaps} gaps  ·  Draft for revalidation`;
+  const scale = 0.5;
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${xml(FONT)}"><title>${xml(name)}</title><rect width="${w}" height="${h}" fill="#ffffff"/><g transform="translate(${pad} 24) scale(${scale})">${LOCKUP_SVG_INNER}</g><text x="${w - pad}" y="44" text-anchor="end" font-size="12" fill="${BRAND.muted}">${xml(kicker)}</text><text x="${pad}" y="96" font-size="26" font-weight="700" fill="${BRAND.ink}">${xml(name)}</text><text x="${pad}" y="120" font-size="12.5" fill="${BRAND.muted}">${xml(facts)}</text><rect x="${pad}" y="132" width="${w - pad * 2}" height="3" fill="${BRAND.accent}"/>${new XMLSerializer().serializeToString(inner)}<line x1="${pad}" y1="${h - foot + 16}" x2="${w - pad}" y2="${h - foot + 16}" stroke="${BRAND.line}"/><text x="${pad}" y="${h - 18}" font-size="11.5" fill="${BRAND.muted}">Made with ${BRAND.site} · ${BRAND.name}</text><text x="${w - pad}" y="${h - 18}" text-anchor="end" font-size="11.5" fill="${BRAND.muted}">A draft from your notes: check it with the people in each lane before design.</text></svg>`;
+  return { text, w, h };
+}
+
+export function brandedPng(m: MapExport, scale = 2): Promise<Blob> {
+  const { text, w, h } = brandedSvg(m);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG failed"))), "image/png");
+    };
+    img.onerror = () => reject(new Error("PNG failed"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+  });
+}
+
+const HEAD = [
+  "#",
+  "Lane",
+  "Kind",
+  "Step",
+  "Detail",
+  "Done by",
+  "System",
+  "Pain point",
+  "Severity",
+  "Sources",
+];
+
+function stepRows(m: MapExport): (string | number)[][] {
+  const lanes = new Map((m.map.lanes ?? []).map((l) => [l.id, l.name]));
+  return m.order.map((s) => [
+    m.nums.get(s.id) ?? "",
+    lanes.get(s.lane) ?? s.lane,
+    s.kind,
+    s.title,
+    s.detail ?? "",
+    s.doneBy ?? "",
+    s.tag ?? "",
+    s.pain ?? "",
+    s.severity ?? "",
+    (s.sources ?? []).join(" "),
+  ]);
+}
+
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+export const stepsCsv = (m: MapExport) =>
+  [HEAD, ...stepRows(m)].map((r) => r.map((v) => csvCell(String(v ?? ""))).join(",")).join("\n");
+
+function mapReadme(m: MapExport): Readme {
+  const c = stats(m);
+  const name = m.map.name ?? "Current-state map";
+  return {
+    title: `Current-state map: ${name}`,
+    project: m.organisation,
+    summary: `${m.map.whatThisIs ? `${m.map.whatThisIs} ` : ""}This is how the process works today, drawn from ${m.files.length ? m.files.join(", ") : "your notes"}. It shows who does each step, in which system, where it hurts and where the notes are silent (gaps). It is a draft for revalidation, not a requirement.`,
+    stats: [
+      ["Steps", c.steps],
+      ["Lanes (who is involved)", c.lanes],
+      ["Pain points", c.pains],
+      ["Gaps to fill", c.gaps],
+      ["As at", longDate(new Date(m.preparedAt))],
+    ],
+    howTo: [
+      "Walk the map with the people in each lane. Correct anything that is wrong in ezrp, then export again.",
+      "Fill the gaps: each one is a question the notes did not answer.",
+      "Rank the pain points by severity. They become the case for change and the benefits you will measure.",
+      "Use the step numbers when you talk about the process: scope lines, the plan and benefits all cite them.",
+      "Drop the PNG or SVG into slides or a workshop board. The SVG stays sharp at any size and can be edited in most drawing tools.",
+    ],
+    notes: [
+      "Sources points to the sheet and cell in your files that each step came from.",
+      "Nothing is invented: when the notes don't say, the map shows a gap rather than a guess.",
+    ],
+  };
+}
+
+const stepsSheet = (m: MapExport): SheetOut => ({
+  name: "Steps",
+  about: "Every step in flow order, with its lane, system, pain point and source",
+  widths: [7, 22, 10, 40, 50, 22, 18, 44, 10, 24],
+  columns: [
+    ["#", "Step number, the same as on the map."],
+    ["Lane", "Who does the step: a role, team or outside party."],
+    ["Kind", "Step, decision, start, end, or gap (the notes don't say)."],
+    ["Done by", "The named role or person, where the notes give one."],
+    ["System", "The system or tool used for the step."],
+    ["Pain point", "What goes wrong at this step today. Severity is high, medium or low."],
+    ["Sources", "Sheet and cell references in your files."],
+  ],
+  rows: [HEAD, ...stepRows(m)],
+});
+
+export const stepsXlsx = (m: MapExport) => xlsxBlob([stepsSheet(m)], mapReadme(m));
+
+export async function downloadMapPng(m: MapExport) {
+  downloadBlob(`${mapBase(m)}.png`, await brandedPng(m));
+}
+
+export function downloadMapSvg(m: MapExport) {
+  downloadBlob(`${mapBase(m)}.svg`, new Blob([brandedSvg(m).text], { type: "image/svg+xml" }));
+}
+
+export function downloadMapXlsx(m: MapExport) {
+  downloadBlob(`${mapBase(m)}-steps.xlsx`, stepsXlsx(m));
+}
+
+/** Everything for one map in a zip, with a README.md that explains each file. */
+export async function downloadMapPack(m: MapExport) {
+  const base = mapBase(m);
+  const png = new Uint8Array(await (await brandedPng(m)).arrayBuffer());
+  const xlsx = new Uint8Array(await stepsXlsx(m).arrayBuffer());
+  const files: [string, string][] = [
+    [`${base}.png`, "The map as a picture, ready for slides, documents and email."],
+    [`${base}.svg`, "The map as a vector drawing: sharp at any size, editable in drawing tools."],
+    [`${base}-steps.xlsx`, "Every step as a table, with a README sheet and a column guide."],
+    [`${base}-steps.csv`, "The same steps as plain CSV, for importing into other tools."],
+    [`${base}.json`, "The full map data, for loading into other tools."],
+  ];
+  const readme = readmeMarkdown(mapReadme(m), files);
+  downloadBlob(
+    `${base}.zip`,
+    zipBlob([
+      [`${base}/README.md`, readme],
+      [`${base}/${base}.png`, png],
+      [`${base}/${base}.svg`, brandedSvg(m).text],
+      [`${base}/${base}-steps.xlsx`, xlsx],
+      [`${base}/${base}-steps.csv`, stepsCsv(m)],
+      [`${base}/${base}.json`, JSON.stringify(m.map, null, 2)],
+    ]),
+  );
+}
+
+export function downloadMapCsv(m: MapExport) {
+  downloadBlob(`${mapBase(m)}-steps.csv`, new Blob([stepsCsv(m)], { type: "text/csv" }));
+}
+
+export function downloadMapJson(m: MapExport) {
+  downloadBlob(
+    `${mapBase(m)}.json`,
+    new Blob([JSON.stringify(m.map, null, 2)], { type: "application/json" }),
+  );
+}
