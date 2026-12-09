@@ -3,7 +3,14 @@ import { forwardRef, useEffect, useMemo, useState } from "react";
 import { useWidth } from "@/hooks/use-width";
 
 import type { Flow, Lane, Step } from "@/lib/import/process-map";
-import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlane-layout";
+import {
+  L,
+  layoutMap,
+  roundedPath,
+  wrap,
+  wrapClamp,
+  type PlacedStep,
+} from "@/lib/import/swimlane-layout";
 
 /**
  * A current-state swimlane in the palette of Trev's client maps in Miro:
@@ -13,6 +20,8 @@ import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlan
  * screen is exactly what downloads, and it opens the same in PowerPoint,
  * Visio or a browser.
  */
+
+export { wrap } from "@/lib/import/swimlane-layout";
 
 export const MAP_COLOURS = {
   ink: "#1a1a1a",
@@ -44,24 +53,6 @@ export const MAP_COLOURS = {
 } as const;
 const C = MAP_COLOURS;
 const FONT = "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
-
-/** Breaks text into at most `max` lines of roughly `width` characters, with an ellipsis if cut. */
-export function wrap(text: string, width: number, max: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    if (line && `${line} ${w}`.length > width) {
-      lines.push(line);
-      line = w;
-    } else line = line ? `${line} ${w}` : w;
-  }
-  if (line) lines.push(line);
-  if (lines.length <= max) return lines;
-  const kept = lines.slice(0, max);
-  kept[max - 1] = `${kept[max - 1]!.replace(/\s*\S*$/, "")}…`;
-  return kept;
-}
 
 type Props = {
   lanes: Lane[];
@@ -149,7 +140,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
               fill={C.laneHead}
               stroke={C.laneHeadLine}
             />
-            {wrap(lane.name, chars, 1).map((t) => (
+            {wrapClamp(lane.name, chars, 1).map((t) => (
               <text
                 key={t}
                 x={lane.x + lw / 2}
@@ -164,7 +155,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
             ))}
             {lane.sub && (
               <text x={lane.x + lw / 2} y={45} textAnchor="middle" fontSize={12} fill={C.sub}>
-                {wrap(lane.sub, Math.round(lw / 7.4), 1)[0]}
+                {wrapClamp(lane.sub, Math.round(lw / 7.4), 1)[0]}
               </text>
             )}
           </g>
@@ -208,7 +199,9 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         )}
 
         {Array.from({ length: pendingRows }, (_, i) => {
-          const y = L.headH + L.pad + (lastRow + i) * L.rowH;
+          const last = layout.steps[layout.steps.length - 1];
+          const baseY = last ? last.cy + last.h / 2 + L.rowGap : L.headH + L.pad;
+          const y = baseY + i * L.rowH;
           const x = (layout.lanes[(lastRow + i) % Math.max(1, layout.lanes.length)]?.x ?? 0) + 32;
           return (
             <rect
@@ -274,7 +267,7 @@ function StepShape({
   const focus = active ? { filter: "drop-shadow(0 0 0 #c2581f)" } : undefined;
 
   if (s.kind === "decision") {
-    const lines = wrap(title, 17, 3);
+    const lines = wrap(title, 17);
     return (
       <g {...common} style={{ ...common.style, ...focus }}>
         <title>{tooltip(s)}</title>
@@ -318,8 +311,10 @@ function StepShape({
     : isGap
       ? s.detail || "Gap: not in the notes"
       : s.detail;
-  const titleLines = wrap(title, 24, detail ? 2 : 3);
-  const block = titleLines.length * 15 + (detail ? 14 : 0);
+  const detailText = detail ? (gapClosed ? `Closed · ${detail}` : detail) : "";
+  const titleLines = wrap(title, 24);
+  const detailLines = detailText ? wrap(detailText, 32) : [];
+  const block = titleLines.length * 15 + (detailLines.length ? 2 + detailLines.length * 14 : 0);
   const y0 = s.cy - block / 2 + 11;
 
   return (
@@ -349,18 +344,19 @@ function StepShape({
           {t}
         </text>
       ))}
-      {detail && (
+      {detailLines.map((t, i) => (
         <text
+          key={`d${i}`}
           x={s.cx}
-          y={y0 + titleLines.length * 15 + 1}
+          y={y0 + titleLines.length * 15 + 2 + i * 14}
           textAnchor="middle"
           fontSize={11.5}
           fontWeight={isGap ? 600 : 400}
           fill={gapClosed ? C.gapClosedText : isGap ? C.gapText : C.muted}
         >
-          {wrap(gapClosed ? `Closed · ${detail}` : detail, 32, 1)[0]}
+          {t}
         </text>
-      )}
+      ))}
       {s.tag && s.doneBy && <Pill x={x - 9} y={y - 11} text={s.tag} kind={s.doneBy} />}
     </g>
   );
