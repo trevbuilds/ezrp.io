@@ -9,6 +9,7 @@ import { Check, Copy, Link2, MessageSquare, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Panel, priorityCls, statusCls } from "@/components/delivery";
+import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -384,24 +385,26 @@ function TaskTable({
                   </button>
                 </td>
                 <td className="px-3 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(t)}
-                    className="text-left font-medium hover:underline"
-                  >
-                    {t.title}
-                  </button>
-                  {t.kind !== "task" && (
-                    <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
-                      {t.kind === "decision" ? "Decision" : "Test"}
+                  <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(t)}
+                      className="text-left font-medium hover:underline"
+                    >
+                      {t.title}
+                    </button>
+                    {t.kind !== "task" && (
+                      <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
+                        {t.kind === "decision" ? "Decision" : "Test"}
+                      </span>
+                    )}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {t.workstream}
+                      {t.from ? ` · ${t.from}` : ""}
+                      {" · "}
+                      {projectOf(t, runs)}
                     </span>
-                  )}
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {t.workstream}
-                    {t.from ? ` · ${t.from}` : ""}
-                    {" · "}
-                    {projectOf(t, runs)}
-                  </span>
+                  </Commentable>
                 </td>
                 {showGate && <td className="px-2 py-2.5 text-[#4a4a4a]">{t.gate}</td>}
                 <td className="px-2 py-2">
@@ -515,9 +518,11 @@ function Board({
                           {pri}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm font-medium leading-snug tracking-[-0.01em]">
-                        {t.title}
-                      </p>
+                      <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
+                        <p className="mt-1 text-sm font-medium leading-snug tracking-[-0.01em]">
+                          {t.title}
+                        </p>
+                      </Commentable>
                       <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                         <span>G{t.gate}</span>
                         <span>{projectOf(t, runs)}</span>

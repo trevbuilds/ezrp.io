@@ -746,13 +746,20 @@
 /*
  * Lean PDF / print: strip interactive chrome (handled with print:hidden on
  * nav, sidebars, buttons and status bars) and keep a tight document layout.
- * Branding, company, project and sources come from PrintMasthead.
+ * Branding, company, project and sources come from PrintMasthead — except the
+ * Deliver status pack, which brands each landscape slide itself.
  */
-@media print {
-  @page {
-    margin: 12mm;
-  }
+@page {
+  margin: 12mm;
+}
 
+/* Named landscape pages for the PPM status slide pack (Chromium / Safari). */
+@page status-slide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
   html,
   body {
     background: #fff !important;
@@ -800,5 +807,33 @@
   .overflow-y-auto,
   .overflow-auto {
     overflow: visible !important;
+  }
+
+  /* Status slide pack: one landscape slide per page, Ezrp chrome on the slide. */
+  body:has(.status-report-deck) .print-doc-masthead {
+    display: none !important;
+  }
+
+  .status-report-deck {
+    display: block !important;
+  }
+
+  .status-deck-slide {
+    page: status-slide;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 170mm;
+    height: 170mm;
+    padding: 8mm 10mm;
+    border: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    break-inside: avoid;
+    page-break-after: always;
+  }
+
+  .status-deck-slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 }

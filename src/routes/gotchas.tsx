@@ -12,6 +12,7 @@ import {
 } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
+import { Commentable } from "@/components/StepChat";
 import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -190,12 +191,16 @@ function GotchasPage() {
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
                   return (
+                    <Commentable
+                      key={g.id}
+                      kind="gotcha"
+                      id={g.id}
+                      label={g.title}
+                      className={out ? "opacity-55" : ""}
+                    >
                     <article
                       data-stream
-                      key={g.id}
-                      className={`grid gap-3 rounded-xl border border-border bg-white p-3.5 text-[#1a1a1a] md:grid-cols-[1fr_11rem] ${
-                        out ? "opacity-55" : ""
-                      }`}
+                      className="grid gap-3 rounded-xl border border-border bg-white p-3.5 pr-10 text-[#1a1a1a] md:grid-cols-[1fr_11rem]"
                     >
                       <div>
                         {g.kind && (
@@ -296,6 +301,7 @@ function GotchasPage() {
                         )}
                       </div>
                     </article>
+                    </Commentable>
                   );
                 })}
               </div>

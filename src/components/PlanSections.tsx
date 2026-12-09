@@ -8,6 +8,7 @@ import { Check, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Panel, levelCls, statusCls } from "@/components/delivery";
+import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
 import type { BriefKey, BriefLine, PlanBrief } from "@/lib/import/brief";
 import {
@@ -250,12 +251,14 @@ export function DecisionsPanel({
               }`}
             >
               <div className="min-w-0 flex-1">
-                <p className={`font-medium ${done ? "line-through" : ""}`}>{t.title}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Gate {t.gate} · {t.workstream}
-                  {t.owner ? ` · ${t.owner}` : ""}
-                  {t.from ? ` · from ${t.from}` : ""}
-                </p>
+                <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
+                  <p className={`font-medium ${done ? "line-through" : ""}`}>{t.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Gate {t.gate} · {t.workstream}
+                    {t.owner ? ` · ${t.owner}` : ""}
+                    {t.from ? ` · from ${t.from}` : ""}
+                  </p>
+                </Commentable>
               </div>
               {track ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -316,42 +319,44 @@ export function RisksPanel({
               key={r.id}
               className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
-                >
-                  {r.level}
-                </span>
-                {track && (
-                  <button
-                    type="button"
-                    onClick={() => setRisk(r.id, { closed: !closed })}
-                    className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
+              <Commentable kind="risk" id={r.id} label={r.title} className="pr-8">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
                   >
-                    {closed ? "Reopen" : "Close"}
-                  </button>
+                    {r.level}
+                  </span>
+                  {track && (
+                    <button
+                      type="button"
+                      onClick={() => setRisk(r.id, { closed: !closed })}
+                      className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
+                    >
+                      {closed ? "Reopen" : "Close"}
+                    </button>
+                  )}
+                </div>
+                <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
+                  {r.id} {r.title}
+                </p>
+                {track ? (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                    Owner:
+                    <input
+                      value={tracker.risks[r.id]?.who ?? ""}
+                      onChange={(e) => setRisk(r.id, { who: e.target.value })}
+                      placeholder={r.owner ? `${r.owner} (name)` : "No owner yet"}
+                      className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border"
+                    />
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {r.owner} · from {r.from}
+                  </p>
                 )}
-              </div>
-              <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
-                {r.id} {r.title}
-              </p>
-              {track ? (
-                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  Owner:
-                  <input
-                    value={tracker.risks[r.id]?.who ?? ""}
-                    onChange={(e) => setRisk(r.id, { who: e.target.value })}
-                    placeholder={r.owner ? `${r.owner} (name)` : "No owner yet"}
-                    className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border"
-                  />
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {r.owner} · from {r.from}
-                </p>
-              )}
-              {r.mitigation && <p className="mt-1 text-xs text-[#4a4a4a]">{r.mitigation}</p>}
-              {track && <p className="text-xs text-muted-foreground">from {r.from}</p>}
+                {r.mitigation && <p className="mt-1 text-xs text-[#4a4a4a]">{r.mitigation}</p>}
+                {track && <p className="text-xs text-muted-foreground">from {r.from}</p>}
+              </Commentable>
             </li>
           );
         })}

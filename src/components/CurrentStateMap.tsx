@@ -12,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { pinChatTarget } from "@/components/StepChat";
 import { MapLegend, Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1222,6 +1223,21 @@ function StepEditor({
                 Saved
               </span>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                pinChatTarget({
+                  kind: "map_step",
+                  id: step.id,
+                  label: step.title || `Step ${num}`,
+                });
+                onClose();
+              }}
+            >
+              Comment in chat
+            </Button>
           </div>
           <HistoryBlock
             runId={runId}

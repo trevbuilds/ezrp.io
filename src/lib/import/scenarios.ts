@@ -31,7 +31,7 @@ import {
   type Scope,
   type Tracker,
 } from "./phase2";
-import { getSession, setSession, type Session } from "./session";
+import { getSession, setSession, type DecisionChoice, type Session } from "./session";
 
 export type { BriefKey, BriefLine, PlanBrief } from "./brief";
 export { cleanBrief, emptyBrief } from "./brief";
@@ -61,7 +61,11 @@ export type Scenario = {
   scope: Phase<Scope>;
   gotchas: Phase<Gotchas>;
   leftOut: string[];
+  /** Module ids left out of this scenario's programme. */
+  modulesOut: string[];
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
+  /** Design decision choices for this future. */
+  decisionChoice?: DecisionChoice;
   constraints?: Constraints;
   plan: Phase<Plan>;
   tracker: Tracker;
@@ -104,12 +108,18 @@ export function newResourceId(): string {
 
 type ScenarioFields = Omit<Scenario, "id" | "name" | "note">;
 
+function deepClone<T>(v: T): T {
+  if (typeof structuredClone === "function") return structuredClone(v);
+  return JSON.parse(JSON.stringify(v)) as T;
+}
+
 /** Fields that belong to a scenario (not the shared current-state baseline). */
 export function scenarioProjection(s: Session): ScenarioFields {
   const out: ScenarioFields = {
     scope: s.scope,
     gotchas: s.gotchas,
     leftOut: s.leftOut ?? [],
+    modulesOut: s.modulesOut ?? [],
     plan: s.plan,
     tracker: s.tracker ?? { tasks: {}, risks: {} },
     connects: s.connects,
@@ -120,6 +130,7 @@ export function scenarioProjection(s: Session): ScenarioFields {
     brief: cleanBrief(s.brief),
   };
   if (s.gotchaAs) out.gotchaAs = s.gotchaAs;
+  if (s.decisionChoice) out.decisionChoice = s.decisionChoice;
   if (s.constraints) out.constraints = s.constraints;
   return out;
 }
@@ -129,6 +140,7 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     scope: sc.scope,
     gotchas: sc.gotchas,
     leftOut: sc.leftOut ?? [],
+    modulesOut: sc.modulesOut ?? [],
     plan: sc.plan,
     tracker: sc.tracker ?? { tasks: {}, risks: {} },
     connects: sc.connects,
@@ -138,8 +150,10 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     resources: sc.resources ?? [],
     brief: cleanBrief(sc.brief),
   };
-  if (sc.gotchaAs) out.gotchaAs = sc.gotchaAs;
-  if (sc.constraints) out.constraints = sc.constraints;
+  // Always overwrite optional maps so the previous scenario's choices don't leak.
+  out.gotchaAs = sc.gotchaAs ? { ...sc.gotchaAs } : {};
+  out.decisionChoice = sc.decisionChoice ? { ...sc.decisionChoice } : {};
+  out.constraints = sc.constraints ? { ...sc.constraints } : {};
   return out;
 }
 
@@ -150,18 +164,19 @@ function nextDefaultName(existing: Scenario[]): string {
   return `Scenario ${n}`;
 }
 
-/** Drop version history when cloning so storage stays lean. */
+/** Drop version history when cloning so storage stays lean; deep-copy data. */
 function slimPhase<T>(p: Phase<T> | undefined): Phase<T> {
   if (!p) return idle();
-  const { history: _h, error: _e, stopped: _s, cut: _c, ...rest } = p;
+  const { history: _h, error: _e, stopped: _s, cut: _c, data, ...rest } = p;
   return {
     ...rest,
-    status: p.data ? "done" : p.status === "working" ? "idle" : p.status,
+    data: data == null ? null : deepClone(data),
+    status: data ? "done" : p.status === "working" ? "idle" : p.status,
   };
 }
 
 function slimScenario(sc: Scenario): Scenario {
-  return {
+  const next: Scenario = {
     ...sc,
     scope: slimPhase(sc.scope),
     gotchas: slimPhase(sc.gotchas),
@@ -178,8 +193,7 @@ function slimScenario(sc: Scenario): Scenario {
       cutover: (sc.brief?.cutover ?? []).map((x) => ({ ...x })),
     },
     leftOut: [...(sc.leftOut ?? [])],
-    ...(sc.gotchaAs ? { gotchaAs: { ...sc.gotchaAs } } : {}),
-    ...(sc.constraints ? { constraints: { ...sc.constraints } } : {}),
+    modulesOut: [...(sc.modulesOut ?? [])],
     tracker: {
       tasks: Object.fromEntries(
         Object.entries(sc.tracker?.tasks ?? {}).map(([k, v]) => [
@@ -194,6 +208,13 @@ function slimScenario(sc: Scenario): Scenario {
     },
     benefitTrack: { ...(sc.benefitTrack ?? {}) },
   };
+  if (sc.gotchaAs) next.gotchaAs = { ...sc.gotchaAs };
+  else delete next.gotchaAs;
+  if (sc.decisionChoice) next.decisionChoice = deepClone(sc.decisionChoice);
+  else delete next.decisionChoice;
+  if (sc.constraints) next.constraints = deepClone(sc.constraints);
+  else delete next.constraints;
+  return next;
 }
 
 function seedFromProjection(s: Session, id: string, name: string): Scenario {
@@ -240,6 +261,7 @@ export function ensureScenarios(s: Session): Session {
       resources: sc.resources ?? [],
       brief: cleanBrief(sc.brief ?? emptyBrief()),
       leftOut: sc.leftOut ?? [],
+      modulesOut: sc.modulesOut ?? [],
       tracker: sc.tracker ?? { tasks: {}, risks: {} },
       benefitTrack: sc.benefitTrack ?? {},
       blueprints: sc.blueprints ?? {},
@@ -249,6 +271,7 @@ export function ensureScenarios(s: Session): Session {
       resources: active.resources ?? [],
       brief: cleanBrief(active.brief ?? emptyBrief()),
       leftOut: active.leftOut ?? [],
+      modulesOut: active.modulesOut ?? [],
       tracker: active.tracker ?? { tasks: {}, risks: {} },
       benefitTrack: active.benefitTrack ?? {},
       blueprints: active.blueprints ?? {},
@@ -256,11 +279,13 @@ export function ensureScenarios(s: Session): Session {
   };
 }
 
-const SCENARIO_KEYS: (keyof Scenario | "resources" | "brief")[] = [
+const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief")[] = [
   "scope",
   "gotchas",
   "leftOut",
+  "modulesOut",
   "gotchaAs",
+  "decisionChoice",
   "constraints",
   "plan",
   "tracker",
@@ -304,16 +329,21 @@ export function activeScenario(s: Session): Scenario | null {
 
 // ---------------------------------------------------------------- actions
 
-/** Clone the active future into a new named scenario and switch to it. */
-export function createScenario(name?: string, note?: string) {
+/**
+ * Clone a future into a new named scenario and switch to it.
+ * Defaults to cloning the active scenario; pass `fromId` to clone another.
+ */
+export function createScenario(name?: string, note?: string, fromId?: string) {
   setSession((s) => {
     const cur = writeActiveIntoList(ensureScenarios(s));
     const id = newScenarioId();
-    const from = activeScenario(cur)!;
+    const from =
+      (fromId ? cur.scenarios!.find((x) => x.id === fromId) : null) ?? activeScenario(cur)!;
     const cloneBase: Scenario = {
       ...from,
       id,
       name: (name ?? "").trim() || nextDefaultName(cur.scenarios!),
+      modulesOut: [...(from.modulesOut ?? [])],
     };
     if (note?.trim()) cloneBase.note = note.trim();
     else delete cloneBase.note;
@@ -323,6 +353,18 @@ export function createScenario(name?: string, note?: string) {
       scenarios,
       activeScenarioId: id,
       ...projectScenario(clone),
+    };
+  });
+}
+
+/** Leave a module out of the active scenario, or put it back in. */
+export function toggleModuleOut(moduleId: string) {
+  const id = moduleId.trim();
+  if (!id) return;
+  setSession((s) => {
+    const out = s.modulesOut ?? [];
+    return {
+      modulesOut: out.includes(id) ? out.filter((x) => x !== id) : [...out, id],
     };
   });
 }
@@ -489,6 +531,9 @@ function openDesignCount(blueprints: Record<string, Phase<Blueprint>>): number {
 export function scenarioTotals(sc: Scenario): ScenarioTotals {
   const plan = cleanPlan(sc.plan.data);
   const res = resourceTotals(sc.resources);
+  const out = new Set(sc.modulesOut ?? []);
+  const modules = (sc.scope.data?.modules ?? []).filter((m) => m?.id && !out.has(m.id));
+  const scopeLines = (sc.scope.data?.lines ?? []).filter((l) => l?.module && !out.has(l.module));
   return {
     id: sc.id,
     name: sc.name,
@@ -496,8 +541,8 @@ export function scenarioTotals(sc: Scenario): ScenarioTotals {
     tasks: plan?.tasks.length ?? 0,
     decisions: plan?.tasks.filter((t) => t.kind === "decision").length ?? 0,
     risks: plan?.risks.length ?? 0,
-    scopeLines: sc.scope.data?.lines?.length ?? 0,
-    modules: sc.scope.data?.modules?.length ?? 0,
+    scopeLines: scopeLines.length,
+    modules: modules.length,
     integrations: sc.connects.data?.integrations?.length ?? 0,
     openDesign: openDesignCount(sc.blueprints ?? {}),
     effortDays: res.days,

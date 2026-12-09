@@ -1,11 +1,11 @@
 /**
- * "Did we miss anything?" understands instructions as well as facts. The
- * message goes to /api/steer, which proposes an action; nothing changes until
- * the person says "Do it", and everything taken out can be put back.
+ * The Map step's changes: take sources or maps out, split them into a project
+ * of their own, or redraw. The chat (step-chat.ts) reads the message through
+ * /api/steer; nothing changes until the person says "Do it", and everything
+ * taken out can be put back.
  */
-import { aiFetch } from "@/lib/allowance";
 import { getAuthState } from "@/lib/auth";
-import { projectTitle, splitProject } from "@/lib/saved-projects";
+import { splitProject } from "@/lib/saved-projects";
 import { redrawMaps, removeMaps, removeSource } from "./run";
 import { getSession } from "./session";
 
@@ -18,48 +18,6 @@ export type Steer = {
   /** The maps' names when it was proposed, as they leave the session once done. */
   labels?: string[];
 };
-
-const from = (ref: string) => ref.split("!")[0]?.trim() ?? "";
-
-/** Works out what the message asks for. Falls back to keeping it as a note. */
-export async function readSteer(message: string): Promise<Steer> {
-  const s = getSession();
-  const maps = s.runs
-    .filter((r) => r.status === "done")
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      valueStream: r.map.valueStream ?? "",
-      sources: [...new Set((r.map.steps ?? []).flatMap((st) => (st?.sources ?? []).map(from)))]
-        .filter(Boolean)
-        .slice(0, 30),
-    }));
-  const sources = [
-    ...new Set(s.workbooks.flatMap((w) => [w.fileName, ...w.sheets.map((sh) => sh.name)])),
-  ].slice(0, 60);
-  const res = await aiFetch("/api/steer", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      message,
-      organisation: s.intake.organisation || undefined,
-      project: projectTitle(s),
-      sources,
-      maps,
-    }),
-  });
-  const body = (await res.json().catch(() => null)) as
-    (Partial<Steer> & { message?: string }) | null;
-  if (!res.ok || !body?.action) throw new Error(body?.message ?? "Couldn't read that just now.");
-  return {
-    action: body.action,
-    sources: body.sources ?? [],
-    maps: body.maps ?? [],
-    newProject: body.newProject ?? "",
-    reply: body.reply ?? "",
-    labels: mapNames(body.maps ?? []),
-  };
-}
 
 /** Names of the maps a proposal touches, for the confirm card. */
 export function mapNames(ids: string[]): string[] {

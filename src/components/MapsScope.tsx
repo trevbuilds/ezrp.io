@@ -1,12 +1,14 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { Commentable } from "@/components/StepChat";
 import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   editScopeLine,
   fitLabel,
@@ -19,11 +21,14 @@ import {
   type Scope,
   type ScopeLine,
 } from "@/lib/import/phase2";
+import { activeScenario, toggleModuleOut } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopGenerating } from "@/lib/import/versions";
+
+type ScopePeek = "lines" | "maps";
 
 /**
  * Scope from the maps: every scope line exists because of a step, a pain
@@ -56,26 +61,71 @@ export function MapsScope() {
 
   const lens = useLens();
   const lensKey = lens.picked.join("|");
-  const lines = useMemo(
+  const modulesOut = s.modulesOut ?? [];
+  const outSet = useMemo(() => new Set(modulesOut), [modulesOut]);
+  const scenarioName = activeScenario(s)?.name;
+  const allLines = useMemo(
     () => (scope?.lines ?? []).filter((l) => l?.id && l.text && l.module && lens.inLens(l.map)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, lensKey, s.runs],
   );
-  const modules = useMemo(
+  const lines = useMemo(
+    () => allLines.filter((l) => !outSet.has(l.module)),
+    [allLines, outSet],
+  );
+  const allModules = useMemo(
     () =>
       (scope?.modules ?? []).filter(
-        (m) => m?.id && m.name && (lens.all || lines.some((l) => l.module === m.id)),
+        (m) => m?.id && m.name && (lens.all || allLines.some((l) => l.module === m.id)),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scope, lines],
+    [scope, allLines],
   );
-  const [picked, setPicked] = useState<string | null>(null);
+  const modules = useMemo(
+    () => allModules.filter((m) => !outSet.has(m.id)),
+    [allModules, outSet],
+  );
+  const search = useSearch({ from: "/scope" });
+  const navigate = useNavigate({ from: "/scope" });
   const [hoverMap, setHoverMap] = useState<string | null>(null);
+  const picked =
+    (search.mod && modules.some((m) => m.id === search.mod) ? search.mod : null) ??
+    modules[0]?.id ??
+    null;
+  const peek: ScopePeek | null =
+    search.peek && search.mod && search.mod === picked ? search.peek : null;
   const module = modules.find((m) => m.id === picked) ?? modules[0];
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const tally = FITS.map((f) => ({ f, n: lines.filter((l) => l.fit === f).length }));
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
+
+  /** Module + peek live in the address bar so back/forward opens and closes peeks. */
+  const setSelection = (mod: string | null, nextPeek?: ScopePeek | null) => {
+    void navigate({
+      search: (prev) => {
+        const out: { pick?: string; mod?: string; peek?: ScopePeek } = {};
+        if (prev.pick) out.pick = prev.pick;
+        if (mod) out.mod = mod;
+        if (mod && nextPeek) out.peek = nextPeek;
+        return out;
+      },
+      resetScroll: false,
+    });
+  };
+  /** Drop a peek only when that kind is still the one in the URL (avoids races when switching). */
+  const clearPeek = (kind: ScopePeek) => {
+    void navigate({
+      search: (prev) => {
+        if (prev.peek !== kind) return prev;
+        const out: { pick?: string; mod?: string; peek?: ScopePeek } = {};
+        if (prev.pick) out.pick = prev.pick;
+        if (prev.mod) out.mod = prev.mod;
+        return out;
+      },
+      resetScroll: false,
+    });
+  };
 
   const exportScope = () => {
     if (!scope) return;
@@ -183,14 +233,19 @@ export function MapsScope() {
         <GenerateCard what="the scope" onGenerate={() => void startScope()} />
       )}
 
-      {(modules.length > 0 || working) && (
+      {(allModules.length > 0 || working) && (
         <ScopeWeb
-          scope={scope ? { ...scope, modules } : scope}
-          lines={lines}
+          scope={scope ? { ...scope, modules: allModules } : scope}
+          lines={allLines}
+          modulesOut={modulesOut}
           picked={module?.id ?? null}
+          peek={peek}
           hoverMap={hoverMap}
-          onModule={setPicked}
+          onModule={(id) => setSelection(id, null)}
+          onPeek={(id, kind) => setSelection(id, kind)}
+          onClosePeek={clearPeek}
           onHoverMap={setHoverMap}
+          onToggleModule={toggleModuleOut}
         />
       )}
 
@@ -200,7 +255,8 @@ export function MapsScope() {
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h2 className="font-display text-2xl font-bold">{module.name}: fit and gap</h2>
               <p className="text-sm text-muted-foreground">
-                {lines.filter((l) => l.module === module.id).length} scope lines. {module.why}
+                {lines.filter((l) => l.module === module.id).length} scope lines
+                {scenarioName ? ` · editing ${scenarioName}` : ""}. {module.why}
                 {vendor ? ` Target system: ${vendor}.` : ""}
               </p>
             </div>
@@ -253,8 +309,10 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Edit Actions and Comments on any line — they stay with this scenario and project, and
-            earlier versions keep the previous wording.
+            Change fit, Actions and Comments on any line
+            {scenarioName ? ` — they stay with “${scenarioName}”` : " — they stay with this scenario"}
+            , and earlier versions keep the previous wording. Leave a module out above to drop it
+            from this scenario only.
           </p>
         </section>
       )}
@@ -290,7 +348,11 @@ function LineRow({
 }) {
   return (
     <tr className="border-t border-[#eef0f4] align-top">
-      <td className="px-3 py-2">{l.text}</td>
+      <td className="px-3 py-2">
+        <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
+          {l.text}
+        </Commentable>
+      </td>
       <td className="px-3 py-2">
         <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
         {mapName && l.map ? (
@@ -393,22 +455,34 @@ function LineField({
 function ScopeWeb({
   scope,
   lines,
+  modulesOut,
   picked,
+  peek,
   hoverMap,
   onModule,
+  onPeek,
+  onClosePeek,
   onHoverMap,
+  onToggleModule,
 }: {
   scope: Partial<Scope> | null;
   lines: ScopeLine[];
+  modulesOut: string[];
   picked: string | null;
+  peek: ScopePeek | null;
   hoverMap: string | null;
   onModule: (id: string) => void;
+  onPeek: (id: string, kind: ScopePeek) => void;
+  onClosePeek: (kind: ScopePeek) => void;
   onHoverMap: (id: string | null) => void;
+  onToggleModule: (id: string) => void;
 }) {
   const s = useSession();
   const lens = useLens();
   const done = s.runs.filter((r) => r.status === "done" && lens.inLens(r.id));
   const modules = (scope?.modules ?? []).filter((m) => m?.id && m.name);
+  const outSet = useMemo(() => new Set(modulesOut), [modulesOut]);
+  const inLines = useMemo(() => lines.filter((l) => !outSet.has(l.module)), [lines, outSet]);
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(new Map<string, HTMLElement>());
   const right = useRef(new Map<string, HTMLElement>());
@@ -417,7 +491,7 @@ function ScopeWeb({
   const pairs = useMemo(() => {
     const seen = new Set<string>();
     const out: { map: string; mod: string }[] = [];
-    for (const l of lines) {
+    for (const l of inLines) {
       const k = `${l.map}>${l.module}`;
       if (!seen.has(k)) {
         seen.add(k);
@@ -425,7 +499,7 @@ function ScopeWeb({
       }
     }
     return out;
-  }, [lines]);
+  }, [inLines]);
 
   useLayoutEffect(() => {
     const draw = () => {
@@ -458,6 +532,7 @@ function ScopeWeb({
   }
   const hot = (p: { map: string; mod: string }) =>
     p.map === hoverMap || (!hoverMap && p.mod === picked);
+  const mapName = (id: string) => done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
 
   return (
     <div
@@ -508,49 +583,139 @@ function ScopeWeb({
       </div>
       <div className="relative">
         <p className="label-xs">
-          {modules.length} modules in scope · {lines.length} scope lines
+          {modules.filter((m) => !outSet.has(m.id)).length} modules in this scenario ·{" "}
+          {inLines.length} scope lines
+          {modulesOut.length > 0 ? ` · ${modulesOut.length} left out` : ""}
         </p>
         <div className="mt-3 space-y-2">
           {modules.map((m) => {
+            const leftOut = outSet.has(m.id);
             const ls = lines.filter((l) => l.module === m.id);
-            const maps = new Set(ls.map((l) => l.map)).size;
-            const lit = picked === m.id || pairs.some((p) => p.mod === m.id && p.map === hoverMap);
+            const mapIds = [...new Set(ls.map((l) => l.map).filter(Boolean))];
+            const lit =
+              !leftOut &&
+              (picked === m.id || pairs.some((p) => p.mod === m.id && p.map === hoverMap));
             return (
-              <button
-                type="button"
+              <div
                 key={m.id}
                 ref={(el) => {
                   if (el) right.current.set(m.id, el);
                 }}
-                onClick={() => onModule(m.id)}
-                className={`grid w-full grid-cols-1 items-center gap-2 rounded-lg border px-3 py-2 text-left transition sm:grid-cols-[1fr_minmax(8rem,14rem)] sm:gap-4 ${
-                  lit
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-white hover:border-primary/50"
+                className={`grid w-full grid-cols-1 items-center gap-2 rounded-lg border px-3 py-2 sm:grid-cols-[1fr_minmax(8rem,14rem)_auto] sm:gap-4 ${
+                  leftOut
+                    ? "border-dashed border-border/80 bg-[#f8f9fb] opacity-80"
+                    : lit
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-white"
                 }`}
               >
-                <span>
-                  <span className="block font-medium">{m.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {ls.length} scope line{ls.length === 1 ? "" : "s"} · pulled in by {maps} map
-                    {maps === 1 ? "" : "s"}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!leftOut) onModule(m.id);
+                  }}
+                  disabled={leftOut}
+                  className="text-left disabled:cursor-default"
+                >
+                  <span
+                    className={`block font-medium ${leftOut ? "text-muted-foreground line-through" : ""}`}
+                  >
+                    {m.name}
                   </span>
-                </span>
+                  <span className="text-xs text-muted-foreground">
+                    {leftOut ? (
+                      "Left out of this scenario"
+                    ) : (
+                      <>
+                        <ModulePeek
+                          kind="lines"
+                          open={picked === m.id && peek === "lines"}
+                          count={ls.length}
+                          label={`${ls.length} scope line${ls.length === 1 ? "" : "s"}`}
+                          title={`Scope lines in ${m.name}`}
+                          onOpen={() => onPeek(m.id, "lines")}
+                          onClose={() => onClosePeek("lines")}
+                        >
+                          <ul className="space-y-2">
+                            {ls.map((l) => (
+                              <li key={l.id} className="flex gap-2 text-sm leading-snug">
+                                <span
+                                  className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${FIT_PILL[l.fit] ?? ""}`}
+                                >
+                                  {fitLabel[l.fit] ?? l.fit}
+                                </span>
+                                <span>{l.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </ModulePeek>
+                        <span aria-hidden> · </span>
+                        <ModulePeek
+                          kind="maps"
+                          open={picked === m.id && peek === "maps"}
+                          count={mapIds.length}
+                          label={`pulled in by ${mapIds.length} map${mapIds.length === 1 ? "" : "s"}`}
+                          title={`Maps that pull ${m.name} in`}
+                          onOpen={() => onPeek(m.id, "maps")}
+                          onClose={() => onClosePeek("maps")}
+                        >
+                          <ul className="space-y-2">
+                            {mapIds.map((id) => {
+                              const n = ls.filter((l) => l.map === id).length;
+                              return (
+                                <li
+                                  key={id}
+                                  className="flex items-baseline justify-between gap-3 text-sm"
+                                >
+                                  <Link
+                                    to="/map"
+                                    search={{ map: id }}
+                                    className="text-[#3f5d8c] underline-offset-2 hover:underline"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    {mapName(id)}
+                                  </Link>
+                                  <span className="shrink-0 text-xs text-muted-foreground">
+                                    {n} line{n === 1 ? "" : "s"}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </ModulePeek>
+                      </>
+                    )}
+                  </span>
+                </button>
                 <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
-                  {FITS.map((f) => {
-                    const n = ls.filter((l) => l.fit === f).length;
-                    return (
-                      <span
-                        key={f}
-                        style={{
-                          width: `${ls.length ? (100 * n) / ls.length : 0}%`,
-                          background: FIT_COLOUR[f],
-                        }}
-                      />
-                    );
-                  })}
+                  {!leftOut &&
+                    FITS.map((f) => {
+                      const n = ls.filter((l) => l.fit === f).length;
+                      return (
+                        <span
+                          key={f}
+                          style={{
+                            width: `${ls.length ? (100 * n) / ls.length : 0}%`,
+                            background: FIT_COLOUR[f],
+                          }}
+                        />
+                      );
+                    })}
                 </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleModule(m.id)}
+                  className="justify-self-start rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-[#3a3a3a] hover:bg-[#f4f5f7] sm:justify-self-end"
+                  aria-pressed={!leftOut}
+                  aria-label={
+                    leftOut
+                      ? `Include ${m.name} in this scenario`
+                      : `Leave ${m.name} out of this scenario`
+                  }
+                >
+                  {leftOut ? "Include" : "Leave out"}
+                </button>
+              </div>
             );
           })}
         </div>
@@ -574,5 +739,61 @@ function ScopeWeb({
         </div>
       )}
     </div>
+  );
+}
+
+/** Clickable count that peeks the lines or maps behind a module card. */
+function ModulePeek({
+  kind,
+  open,
+  count,
+  label,
+  title,
+  onOpen,
+  onClose,
+  children,
+}: {
+  kind: ScopePeek;
+  open: boolean;
+  count: number;
+  label: string;
+  title: string;
+  onOpen: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen();
+        else onClose();
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={count === 0}
+          aria-label={title}
+          aria-expanded={open}
+          data-peek={kind}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-sm underline decoration-transparent underline-offset-2 transition hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:no-underline"
+        >
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[min(22rem,calc(100vw-2rem))] p-3"
+        onClick={(e) => e.stopPropagation()}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <p className="mb-2 font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
+          {title}
+        </p>
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }

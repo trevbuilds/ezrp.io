@@ -500,9 +500,13 @@ export function digestMaps(runs: MapRun[]): string {
 }
 const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Number(n) || 0);
 
-function digestScope(scope: Scope): string {
-  const mods = new Map(scope.modules.map((m) => [m.id, m.name]));
+function digestScope(scope: Scope, modulesOut: string[] = []): string {
+  const left = new Set(modulesOut);
+  const mods = new Map(
+    scope.modules.filter((m) => m?.id && !left.has(m.id)).map((m) => [m.id, m.name]),
+  );
   return scope.lines
+    .filter((l) => l?.module && !left.has(l.module))
     .map((l) => {
       const action = (l.actions ?? "").trim() || l.todo;
       const bits = [
@@ -543,11 +547,11 @@ function runPhase<T>(key: PhaseKey, text: string) {
 export const inputText = {
   scope: (s: Session) => digestMaps(s.runs),
   gotchas: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   connects: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   plan: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(none)"}\n\n# Gotchas to carry into the plan\n${
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
@@ -556,7 +560,10 @@ export const inputText = {
     const scope = s.scope.data;
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
     const scopeText = scope
-      ? digestScope({ ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) })
+      ? digestScope(
+          { ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) },
+          s.modulesOut,
+        )
       : "(not worked out yet)";
     return `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
       s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
