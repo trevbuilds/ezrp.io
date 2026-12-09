@@ -28,6 +28,10 @@ export type StepEditFields = {
   detail: string;
   pain?: string;
   severity?: Step["severity"];
+  /** Future-state strategies / options for an existing pain. */
+  strategies?: string;
+  /** Future-state resolution / how an existing note is addressed. */
+  resolution?: string;
 };
 
 export type PainEditFields = {
@@ -169,6 +173,8 @@ function applyEditOnto(match: Step, edit: Step): Step {
     detail: edit.detail,
     pain: edit.pain,
     severity: edit.severity,
+    strategies: edit.strategies,
+    resolution: edit.resolution,
     kind: edit.kind,
     edited: true,
     wasTitle: edit.wasTitle ?? match.title,
@@ -301,6 +307,8 @@ function withEditMeta(step: Step, fields: StepEditFields): Step {
     detail: fields.detail.trim(),
     pain: (fields.pain ?? step.pain ?? "").trim(),
     severity: fields.severity ?? step.severity ?? "",
+    strategies: (fields.strategies ?? step.strategies ?? "").trim(),
+    resolution: (fields.resolution ?? step.resolution ?? "").trim(),
     edited: true,
     wasTitle: step.wasTitle ?? step.title,
   };
@@ -363,6 +371,8 @@ export function closeGap(runId: string, stepId: string, fields?: StepEditFields)
       detail: (fields?.detail ?? step.detail).trim() || "Validated — not needed",
       pain: fields?.pain ?? step.pain,
       severity: fields?.severity ?? step.severity,
+      strategies: fields?.strategies ?? step.strategies ?? "",
+      resolution: fields?.resolution ?? step.resolution ?? "",
     }),
     kind: "gap",
     closed: true,
@@ -378,6 +388,8 @@ export function reopenGap(runId: string, stepId: string, fields?: StepEditFields
       detail: (fields?.detail ?? "Gap: still open").trim() || "Gap: still open",
       pain: fields?.pain ?? step.pain,
       severity: fields?.severity ?? step.severity,
+      strategies: fields?.strategies ?? step.strategies ?? "",
+      resolution: fields?.resolution ?? step.resolution ?? "",
     }),
     kind: "gap",
     closed: false,

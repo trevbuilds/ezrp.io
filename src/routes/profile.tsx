@@ -209,15 +209,43 @@ function DefaultsPanel() {
     >
       <fieldset disabled={!loaded} className="space-y-4">
         <div>
+          <p className="text-sm font-medium">Your experience with ERP programmes</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Shapes the short “Best for you” / “Recommended” hint on the model picker.
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {(
+              [
+                { id: "beginner" as const, label: "Getting started" },
+                { id: "experienced" as const, label: "Experienced" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => set({ expertise: opt.id })}
+                className={`rounded-full border px-3 py-1 text-sm transition ${
+                  prefs.expertise === opt.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border hover:border-primary/60"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
           <p className="text-sm font-medium">AI model</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Auto balances cost and quality. Zippy is fast, Keen is the everyday pick, Forge is the
-            heavy hitter.
+            Auto routes by job. Zippy is quick, Sharp covers most programme work, Atlas takes hard
+            edge cases, Vista holds long reads and multi-doc synthesis.
           </p>
           <div className="mt-2">
             <ModelPicker
               value={(prefs.aiModel ?? "auto") as ModelChoice}
               onChange={(aiModel) => set({ aiModel })}
+              expertise={prefs.expertise ?? "beginner"}
               disabled={!loaded}
             />
           </div>
