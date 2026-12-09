@@ -362,12 +362,26 @@ async function upsertPage(row: Omit<PageRow, "id" | "fetched_at"> & { fetched_at
   return data as unknown as PageRow;
 }
 
-async function fetchPublicPage(url: string): Promise<PageRow> {
+function isPublicHttpUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const h = u.hostname.toLowerCase();
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(":")) return false;
+    return h.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+async function fetchPublicPage(url: string, opts?: { allowOffList?: boolean }): Promise<PageRow> {
   const cached = await getCachedPage(url);
   if (cached) return cached;
 
   const url_hash = sha256(url);
-  if (!hostAllowed(url)) {
+  const allowed = opts?.allowOffList ? isPublicHttpUrl(url) : hostAllowed(url);
+  if (!allowed) {
     return upsertPage({
       url,
       url_hash,
@@ -376,7 +390,7 @@ async function fetchPublicPage(url: string): Promise<PageRow> {
       content_hash: "",
       status: "skipped",
       http_status: null,
-      error: "Host not on the allowed publisher list.",
+      error: opts?.allowOffList ? "Not a public web address." : "Host not on the allowed publisher list.",
     });
   }
 
@@ -554,6 +568,32 @@ function slotCatalogue(pack: HarvestPackId): { slug: string; topic: string; defN
     .filter((g) => (g.module ? bandOfModule(g.module) === band : false))
     .slice(0, 80)
     .map((g) => ({ slug: g.slug, topic: g.topic, defNull: g.definition == null }));
+}
+
+/**
+ * Pick the pack a page belongs to from its topic: score each pack by how many of
+ * its guide topics (and its label) show up in the text. No extra AI call.
+ * Falls back to "other" when nothing matches.
+ */
+export function inferPack(text: string): HarvestPackId {
+  const hay = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  let best: HarvestPackId = "other";
+  let bestScore = 0;
+  for (const pack of harvestPacks) {
+    if (pack.id === "other") continue;
+    let score = 0;
+    for (const g of slotCatalogue(pack.id)) {
+      const t = ` ${g.topic.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+      if (t.trim().length >= 3 && hay.includes(t)) score += t.trim().length;
+    }
+    const label = ` ${pack.label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+    if (label.trim().length >= 3 && hay.includes(label)) score += label.trim().length;
+    if (score > bestScore) {
+      bestScore = score;
+      best = pack.id;
+    }
+  }
+  return best;
 }
 
 async function classifyPage(
@@ -957,4 +997,163 @@ export async function reviewItem(input: {
     .single();
   if (error) throw new Error(error.message);
   return data as unknown as HarvestItemRow;
+}
+
+
+/* ---------- Ad-hoc web search (admin types a query, picks results, adds to queue) ---------- */
+
+export type HarvestSearchResult = {
+  url: string;
+  title: string;
+  summary: string;
+  host: string;
+  /** True when the host is on the curated publisher list. */
+  onList: boolean;
+};
+
+/** One model pass with web search. Returns results only; nothing is stored or queued. */
+export async function searchWeb(
+  query: string,
+  /** Library chat: spend is billed to the visitor's allowance meter, not the harvest budget. */
+  user?: { key: string | undefined; meter: string | null },
+): Promise<{
+  results: HarvestSearchResult[];
+  budget: HarvestBudget;
+}> {
+  const budget = await harvestBudget();
+  if (!user && budget.remainingUsd < 0.03) {
+    throw new Error("Weekly harvest budget is spent. Raise HARVEST_WEEKLY_BUDGET_USD to search.");
+  }
+  const key = user ? user.key : process.env["ANTHROPIC_API_KEY"];
+  if (!key) throw new Error("AI search isn't configured.");
+
+  const model = await resolveModel("harvest");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1500,
+      messages: [
+        {
+          role: "user",
+          content: `Search the public web for: ${query}
+
+Context: this feeds a library of ERP implementation practice (finance, payroll, supply chain, Australian compliance). Prefer standards bodies, regulators, vendor documentation and reputable practitioner write-ups that are free to read.
+
+Return only JSON inside <result></result>:
+{"results":[{"url":"https://…","title":"…","summary":"one sentence on what the page covers, grounded in the search result"}]}
+At most 8 results. Only URLs that appeared in the search results. Do not invent anything.`,
+        },
+      ],
+      tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }],
+    }),
+  });
+  if (!res.ok) {
+    console.error("harvest search error", res.status, (await res.text()).slice(0, 300));
+    throw new Error("Search failed. Try again in a moment.");
+  }
+  const data = (await res.json()) as {
+    usage?: Usage;
+    content?: {
+      type: string;
+      text?: string;
+      content?: { url?: string; title?: string }[];
+    }[];
+  };
+  const usd = costUsd(model, data.usage ?? null);
+  if (user) await recordSpend(user.meter, "chat", usd, { model, usage: data.usage ?? null });
+  else await recordSpend(SITE_METER, "harvest", usd, { model, usage: data.usage ?? null });
+
+  // URLs that really came back from the search tool (guards against invented links).
+  const real = new Map<string, string>();
+  for (const b of data.content ?? []) {
+    if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+      for (const r of b.content) if (r.url) real.set(r.url, r.title ?? "");
+    }
+  }
+  const text = (data.content ?? []).map((b) => b.text ?? "").join("");
+  const json =
+    text.match(/<result>([\s\S]*?)<\/result>/)?.[1] ?? text.match(/\{[\s\S]*\}/)?.[0] ?? "";
+  const out: HarvestSearchResult[] = [];
+  const seen = new Set<string>();
+  const push = (url: string, title: string, summary: string) => {
+    if (seen.has(url) || !isPublicHttpUrl(url)) return;
+    seen.add(url);
+    out.push({
+      url,
+      title: (title || url).slice(0, 200),
+      summary: summary.slice(0, 400),
+      host: new URL(url).hostname.replace(/^www\./, ""),
+      onList: hostAllowed(url),
+    });
+  };
+  try {
+    const parsed = JSON.parse(json) as {
+      results?: { url?: string; title?: string; summary?: string }[];
+    };
+    for (const r of parsed.results ?? []) {
+      if (r.url && (real.size === 0 || real.has(r.url))) {
+        push(r.url, r.title || real.get(r.url) || "", r.summary ?? "");
+      }
+    }
+  } catch {
+    /* fall back to raw tool results */
+  }
+  if (!out.length) for (const [u, t] of real) push(u, t, "");
+  return { results: out.slice(0, 8), budget: await harvestBudget() };
+}
+
+/** Fetch picked search results, classify them, and put them in the review queue. Nothing is published. */
+export async function addWebResults(input: {
+  /** "auto" picks a pack per page from its topic. */
+  pack: HarvestPackId | "auto";
+  /** The search words, used with the page title when picking a pack. */
+  query?: string;
+  urls: string[];
+}): Promise<{ queued: number; deduped: number; paywalled: number; failed: string[]; budget: HarvestBudget }> {
+  const out = { queued: 0, deduped: 0, paywalled: 0, failed: [] as string[] };
+  for (const url of [...new Set(input.urls)].slice(0, 8)) {
+    const budget = await harvestBudget();
+    if (budget.remainingUsd <= 0) {
+      out.failed.push(`${url} (weekly budget spent)`);
+      continue;
+    }
+    const page = await fetchPublicPage(url, { allowOffList: true });
+    if (page.status === "paywall") {
+      out.paywalled += 1;
+      continue;
+    }
+    if (page.status !== "ok") {
+      out.failed.push(`${url} (${page.error ?? page.status})`);
+      continue;
+    }
+    const pack = input.pack === "auto" ? inferPack(`${input.query ?? ""} ${page.title}`) : input.pack;
+    const classified = await classifyPage(pack, page, budget);
+    if (!classified) {
+      out.failed.push(`${url} (couldn't classify)`);
+      continue;
+    }
+    const r = await queueItem({ pack, seedId: null, page, classified: classified.result });
+    if (r === "queued") out.queued += 1;
+    else out.deduped += 1;
+  }
+  if (out.queued > 0) {
+    const { notifyAdmins } = await import("@/lib/notifications.server");
+    const n = out.queued;
+    void notifyAdmins(
+      "harvest_pending",
+      n === 1 ? "1 harvest item is waiting for review" : `${n} harvest items are waiting for review`,
+      {
+        body: "Added from a web search. Open the harvest queue to accept or reject.",
+        href: "/admin/harvest",
+        meta: { queued: n, pack: input.pack === "auto" ? null : input.pack },
+      },
+    );
+  }
+  return { ...out, budget: await harvestBudget() };
 }

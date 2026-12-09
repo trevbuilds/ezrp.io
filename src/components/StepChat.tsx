@@ -128,7 +128,20 @@ export type ChatLine = {
   settled?: "done" | "cancelled";
   /** A project to open, after maps were moved into it. */
   openId?: string;
+  /** Web findings from the Library chat, waiting for a pick and a yes. */
+  findings?: Findings;
 };
+
+export type Findings = {
+  query: string;
+  results: { url: string; title: string; summary: string; host: string; onList: boolean }[];
+  picked: string[];
+  settled?: "done" | "cancelled";
+};
+
+/** "can we get X into this?", "add Altus PPM", "search the web for…" */
+const WEB_ADD_INTENT =
+  /\b(add|include|bring|pull|put|get)\b[\s\S]{0,80}\b(into|to|in|on)\b[\s\S]{0,20}\b(this|the library|library|here|ezrp)\b|^\s*(add|include)\b|\b(search|look|find|google)\b[\s\S]{0,30}\b(web|online|internet)\b|\b(go|can you)\s+(find|search|look)\b/i;
 
 // ---------------------------------------------------------------- one conversation per step
 
@@ -312,16 +325,27 @@ export function StepChatBody({
     return `About ${kindLabel} "${focused.label}" (${focused.kind}:${focused.id}): ${message}`;
   };
 
+  const pathname = useLocation({ select: (l: { pathname: string }) => l.pathname });
+
   const askLibrary = async (question: string) => {
-    add({ from: "you", text: question }, { from: "us", text: "" });
-    const replace = (t: string) =>
+    add({ from: "you", text: question });
+    // The reply bubble only appears once there is text, so the working state
+    // (Activity) shows until then instead of an empty bubble.
+    let started = false;
+    const replace = (t: string) => {
+      if (!started) {
+        started = true;
+        add({ from: "us", text: t });
+        return;
+      }
       setLines(step, (cur) => [...cur.slice(0, -1), { from: "us", text: t }]);
+    };
     setThinking(true);
     try {
       const res = await aiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, screen: pathname }),
       });
       if (!res.ok || !res.body) {
         const raw = await res.text().catch(() => "Request failed");
@@ -335,11 +359,12 @@ export function StepChatBody({
       }
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let acc = "";
-      setThinking(false);
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         acc += value;
+        if (!acc.trim()) continue;
+        setThinking(false);
         replace(acc);
       }
       if (!acc.trim())
@@ -352,6 +377,113 @@ export function StepChatBody({
       );
     } finally {
       setThinking(false);
+    }
+  };
+
+  const findOnWeb = async (question: string) => {
+    add({ from: "you", text: question }, { from: "us", text: "Looking on the web for that…" });
+    const replace = (line: ChatLine) => setLines(step, (cur) => [...cur.slice(0, -1), line]);
+    setThinking(true);
+    try {
+      const res = await aiFetch("/api/library-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: question.slice(0, 300) }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        results?: Findings["results"];
+      };
+      if (!res.ok) throw new Error(body.message ?? "Search failed");
+      const results = body.results ?? [];
+      if (!results.length) {
+        replace({
+          from: "us",
+          text: "I couldn't find anything usable on the web for that. Try naming the product or topic more specifically.",
+        });
+        return;
+      }
+      replace({
+        from: "us",
+        text: "Here is what I found. Tick the pages worth adding. Nothing goes into the library until you say Do it, and anything added is checked before it is published.",
+        findings: { query: question, results, picked: [] },
+      });
+    } catch (error) {
+      replace({
+        from: "us",
+        text: `That didn't go through: ${error instanceof Error ? error.message : "unknown error"}`,
+      });
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const togglePick = (index: number, url: string) =>
+    setLines(step, (cur) =>
+      cur.map((l, i) => {
+        if (i !== index || !l.findings || l.findings.settled) return l;
+        const has = l.findings.picked.includes(url);
+        const picked = has
+          ? l.findings.picked.filter((u) => u !== url)
+          : [...l.findings.picked, url].slice(0, 4);
+        return { ...l, findings: { ...l.findings, picked } };
+      }),
+    );
+
+  const decideFindings = async (index: number, go: boolean) => {
+    const f = linesOf(step)[index]?.findings;
+    if (!f || f.settled) return;
+    if (go && !userId) {
+      add({ from: "us", text: "Sign in first (top right) and then press Do it again. Suggestions are tied to an account." });
+      return;
+    }
+    setLines(step, (cur) =>
+      cur.map((l, i) =>
+        i === index && l.findings
+          ? { ...l, findings: { ...l.findings, settled: go ? "done" : "cancelled" } }
+          : l,
+      ),
+    );
+    if (!go) {
+      add({ from: "us", text: "Left the library as it was." });
+      return;
+    }
+    try {
+      const res = await aiFetch("/api/library-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: f.query.slice(0, 300), add: f.picked }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        queued?: number;
+        deduped?: number;
+        paywalled?: number;
+        failed?: string[];
+      };
+      if (!res.ok) throw new Error(body.message ?? "Request failed");
+      const bits = [
+        body.queued ? `${body.queued} added for review` : null,
+        body.deduped ? `${body.deduped} already suggested` : null,
+        body.paywalled ? `${body.paywalled} skipped (behind a paywall)` : null,
+        body.failed?.length ? `${body.failed.length} couldn't be read` : null,
+      ].filter(Boolean);
+      add({
+        from: "us",
+        text: `${bits.join(", ") || "Nothing was added"}. They appear in the library once reviewed, each with its source.`,
+      });
+    } catch (err) {
+      setLines(step, (cur) =>
+        cur.map((l, i) =>
+          i === index && l.findings
+            ? { ...l, findings: { query: l.findings.query, results: l.findings.results, picked: l.findings.picked } }
+            : l,
+        ),
+      );
+      add({
+        from: "us",
+        text: `That didn't work: ${err instanceof Error ? err.message : String(err)}. Nothing was added.`,
+      });
     }
   };
 
@@ -368,7 +500,7 @@ export function StepChatBody({
     }
     if (step === "library") {
       clearChatPin();
-      return askLibrary(message);
+      return WEB_ADD_INTENT.test(typed) ? findOnWeb(message) : askLibrary(message);
     }
     add({
       from: "you",
@@ -473,6 +605,61 @@ export function StepChatBody({
                   >
                     Cancel
                   </Button>
+                </span>
+              )}
+              {l.findings && (
+                <span className="mt-2 block space-y-2">
+                  {l.findings.results.map((r) => (
+                    <label
+                      key={r.url}
+                      className="flex cursor-pointer items-start gap-2 rounded-md border border-border bg-white p-2"
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 shrink-0"
+                        checked={l.findings!.picked.includes(r.url)}
+                        disabled={!!l.findings!.settled}
+                        onChange={() => togglePick(i, r.url)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-medium">{r.title}</span>
+                        {r.summary && (
+                          <span className="block text-muted-foreground">{r.summary}</span>
+                        )}
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="block break-all text-xs text-primary underline-offset-2 hover:underline"
+                        >
+                          {r.host}
+                          {r.onList ? "" : " (unverified source)"}
+                        </a>
+                      </span>
+                    </label>
+                  ))}
+                  {!l.findings.settled && (
+                    <span className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={l.findings.picked.length === 0}
+                        onClick={() => void decideFindings(i, true)}
+                      >
+                        Do it
+                        {l.findings.picked.length ? ` (add ${l.findings.picked.length})` : ""}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void decideFindings(i, false)}
+                      >
+                        Cancel
+                      </Button>
+                    </span>
+                  )}
                 </span>
               )}
               {l.openId && (

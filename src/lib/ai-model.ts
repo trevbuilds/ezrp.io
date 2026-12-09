@@ -172,7 +172,7 @@ const envNumber = (name: string): number | undefined => {
  *   Vista  — multi-doc, read-file, lessons (long reads / synthesis / big context)
  */
 export function autoModelFor(mode: string): AvailableModel {
-  if (mode === "harvest" || mode === "org" || mode === "chat") return HAIKU;
+  if (mode === "harvest" || mode === "org") return HAIKU;
   if (mode === "gotchas" || mode === "gap-close") return OPUS;
   if (mode === "multi-doc" || mode === "read-file" || mode === "lessons") return FABLE;
   // Maps, outlines, plans and the rest of the journey stay on Sharp.
@@ -379,6 +379,8 @@ async function loadUserModelChoice(userId: string): Promise<ModelChoice | null> 
     const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
     if (error || !data.user) return null;
     const raw = (data.user.user_metadata?.["ezrp_prefs"] ?? {}) as { aiModel?: string };
+    // Haiku is retired as a user pick: a saved Zippy choice runs on Sharp.
+    if (raw.aiModel === HAIKU) return SONNET;
     if (typeof raw.aiModel === "string" && isModelChoice(raw.aiModel)) return raw.aiModel;
     return null;
   } catch {

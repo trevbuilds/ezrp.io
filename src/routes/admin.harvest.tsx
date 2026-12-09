@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { HarvestWebSearch } from "@/components/HarvestWebSearch";
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
@@ -214,49 +215,35 @@ function HarvestAdminPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-medium">Web harvest (public sources)</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Public vendor, government and standards pages only · ops budget · stage citations ·
-            never fills null wiki defs. Never user project data — opt-in learning is the{" "}
-            <Link
-              to="/library/review"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Library review
-            </Link>{" "}
-            queue.
+      <section className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="font-display text-xl font-medium">Web harvest</h2>
+        {budget ? (
+          <p className="text-sm">
+            <span className="font-medium">
+              {formatAdminMoney(budget.spentUsd)} / {formatAdminMoney(budget.capUsd)}
+            </span>{" "}
+            <span className="text-muted-foreground">
+              this week ({formatAdminMoney(budget.remainingUsd)} left)
+            </span>
           </p>
-          {budget ? (
-            <p className="mt-2 text-sm">
-              Week{" "}
-              <span className="font-medium">
-                {formatAdminMoney(budget.spentUsd)} / {formatAdminMoney(budget.capUsd)}
-              </span>{" "}
-              <span className="text-muted-foreground">
-                ({formatAdminMoney(budget.remainingUsd)} left)
-              </span>
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground" htmlFor="harvest-pack">
+        ) : null}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="harvest-pack">
             Pack
-            <select
-              id="harvest-pack"
-              className="mt-1 block min-w-[12rem] rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground"
-              value={packFilter}
-              onChange={(e) => setPackFilter(e.target.value as HarvestPackId | "all")}
-            >
-              <option value="all">All packs</option>
-              {harvestPacks.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
           </label>
+          <select
+            id="harvest-pack"
+            className="min-w-[10rem] rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground"
+            value={packFilter}
+            onChange={(e) => setPackFilter(e.target.value as HarvestPackId | "all")}
+          >
+            <option value="all">All packs</option>
+            {harvestPacks.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
           <Button type="button" onClick={() => void runHarvest()} disabled={running}>
             {running
               ? "Harvesting…"
@@ -264,14 +251,30 @@ function HarvestAdminPage() {
                 ? "Run harvest (all packs)"
                 : `Run harvest (${packFilter})`}
           </Button>
-          <p className="basis-full text-xs text-muted-foreground sm:basis-auto">
-            Walks every enabled seed for the filter. Weekly A$ budget still stops the run when
-            spent.
-          </p>
         </div>
+        <details className="basis-full text-sm text-muted-foreground">
+          <summary className="cursor-pointer text-xs">How this works</summary>
+          <p className="mt-1">
+            Public vendor, government and standards pages only. Citations are staged for review and
+            null wiki definitions are never filled. Never user project data; opt-in learning is the{" "}
+            <Link
+              to="/library/review"
+              className="font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Library review
+            </Link>{" "}
+            queue. Run walks every enabled seed for the filter; the weekly budget stops it when spent.
+          </p>
+        </details>
         {error ? <p className="basis-full text-sm text-destructive">{error}</p> : null}
         {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
       </section>
+
+      <HarvestWebSearch
+        defaultPack={packFilter}
+        onBudget={setBudget}
+        onAdded={() => loadQueue(status)}
+      />
 
       <section>
         <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>

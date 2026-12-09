@@ -38,6 +38,7 @@ import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-search'
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
 import { Route as ApiSteerRouteImport } from './routes/api/steer'
@@ -204,6 +205,11 @@ const ApiImportMapRoute = ApiImportMapRouteImport.update({
   path: '/api/import-map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLibrarySearchRoute = ApiLibrarySearchRouteImport.update({
+  id: '/api/library-search',
+  path: '/api/library-search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPurgeRoute = ApiPurgeRouteImport.update({
   id: '/api/purge',
   path: '/api/purge',
@@ -330,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -428,6 +436,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -480,6 +489,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -528,6 +538,7 @@ export interface FileRouteTypes {
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -577,6 +588,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -623,6 +635,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiLibrarySearchRoute: typeof ApiLibrarySearchRoute
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
   ApiSteerRoute: typeof ApiSteerRoute
@@ -845,6 +858,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImportMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/library-search': {
+      id: '/api/library-search'
+      path: '/api/library-search'
+      fullPath: '/api/library-search'
+      preLoaderRoute: typeof ApiLibrarySearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/purge': {
       id: '/api/purge'
       path: '/api/purge'
@@ -1054,6 +1074,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiLibrarySearchRoute: ApiLibrarySearchRoute,
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
   ApiSteerRoute: ApiSteerRoute,

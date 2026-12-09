@@ -127,3 +127,33 @@ export const reviewHarvestItem = createServerFn({ method: "POST" })
     const row = await reviewItem(payload);
     return { row };
   });
+
+export const searchHarvestWeb = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ query: z.string().trim().min(3).max(300) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { searchWeb } = await import("./harvest.server");
+    return searchWeb(data.query);
+  });
+
+export const addHarvestWebResults = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        pack: z.union([Pack, z.literal("auto")]),
+        query: z.string().max(300).optional(),
+        urls: z.array(z.string().url().max(2000)).min(1).max(8),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { addWebResults } = await import("./harvest.server");
+    return addWebResults({
+      pack: data.pack as HarvestPackId | "auto",
+      ...(data.query ? { query: data.query } : {}),
+      urls: data.urls,
+    });
+  });
