@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
+import type { ChangeControl } from "./change";
 import type {
   Blueprint,
   Connects,
@@ -109,6 +110,8 @@ export type Session = {
   lessonsLeftOut?: string[];
   /** What was sent to the Library, and what became of each lesson. */
   lessonsShared?: SharedRecord;
+  /** Baselines of scope and plan, and the change requests raised against them. */
+  change?: ChangeControl;
 };
 
 export const emptyIntake: Intake = {

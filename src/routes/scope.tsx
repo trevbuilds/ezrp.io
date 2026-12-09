@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { MapsScope } from "@/components/MapsScope";
+import { ScopeStatement } from "@/components/ScopeStatement";
 import { SiteShell } from "@/components/SiteShell";
 import { guideBySlug } from "@/content/guides";
 import { moduleLabel } from "@/content/labels";
@@ -11,11 +12,12 @@ import { ScopeSaveStatus } from "@/components/ScopeSaveStatus";
 import { useScopeSync } from "@/hooks/use-scope";
 import { useSession } from "@/lib/import/session";
 
-type ScopeSearch = { pick?: string | undefined };
+type ScopeSearch = { pick?: string | undefined; view?: "fit" | undefined };
 
 export const Route = createFileRoute("/scope")({
   validateSearch: (search: Record<string, unknown>): ScopeSearch => ({
     pick: typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined,
+    view: search["view"] === "fit" ? "fit" : undefined,
   }),
   head: () => ({
     meta: [
@@ -38,7 +40,11 @@ export const Route = createFileRoute("/scope")({
   component: ScopePage,
 });
 
-/** With maps in this tab, scope comes from them; otherwise from library picks. */
+/**
+ * With maps in this tab, scope comes from them: the scope statement first
+ * (what Scope produces and what's in and out), fit and gap at ?view=fit.
+ * Otherwise scope comes from library picks.
+ */
 function ScopePage() {
   const search = Route.useSearch();
   const s = useSession();
@@ -46,7 +52,7 @@ function ScopePage() {
     return (
       <SiteShell>
         <div className="ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
-          <MapsScope />
+          {search.view === "fit" ? <MapsScope /> : <ScopeStatement />}
         </div>
       </SiteShell>
     );

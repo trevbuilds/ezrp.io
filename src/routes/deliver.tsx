@@ -12,6 +12,7 @@ import {
   statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ChangeBar } from "@/components/ChangeControl";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -155,6 +156,7 @@ function DeliverPage() {
             </>
           }
         />
+        <ChangeBar area="deliver" />
 
         <GateStepper plan={plan} tracker={tr} dates={gates} here={here} />
 

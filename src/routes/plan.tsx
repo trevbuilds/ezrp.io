@@ -12,6 +12,7 @@ import {
   Panel,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ChangeBar } from "@/components/ChangeControl";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -177,6 +178,7 @@ function PlanPage() {
             </>
           }
         />
+        <ChangeBar area="plan" />
 
         {s.plan.status === "error" && (
           <ErrorNote
