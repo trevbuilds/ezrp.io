@@ -33,8 +33,8 @@ import {
 } from "./phase2";
 import { getSession, setSession, type DecisionChoice, type Session } from "./session";
 
-export type { BriefKey, BriefLine, PlanBrief } from "./brief";
-export { cleanBrief, emptyBrief } from "./brief";
+export type { BriefKey, BriefLine, DepStatus, PlanBrief } from "./brief";
+export { DEP_STATUSES, cleanBrief, emptyBrief } from "./brief";
 
 // ---------------------------------------------------------------- shapes
 
@@ -578,6 +578,8 @@ export function addBriefLine(key: BriefKey, seed?: Partial<BriefLine>) {
       ...(seed?.due?.trim() ? { due: seed.due.trim() } : {}),
       ...(seed?.note?.trim() ? { note: seed.note.trim() } : {}),
       ...(seed?.done ? { done: true } : {}),
+      ...(seed?.status ? { status: seed.status } : key === "dependencies" ? { status: "Open" } : {}),
+      ...(seed?.taskId?.trim() ? { taskId: seed.taskId.trim() } : {}),
     };
     return { brief: { ...brief, [key]: [...brief[key], line] } };
   });
@@ -595,7 +597,12 @@ export function setBriefLine(key: BriefKey, id: string, patch: Partial<BriefLine
           if (patch.owner !== undefined && !patch.owner.trim()) delete next.owner;
           if (patch.due !== undefined && !patch.due.trim()) delete next.due;
           if (patch.note !== undefined && !patch.note.trim()) delete next.note;
+          if (patch.taskId !== undefined && !patch.taskId.trim()) delete next.taskId;
+          if (patch.status === "Addressed") next.done = true;
+          else if (patch.status) delete next.done;
           if (patch.done === false) delete next.done;
+          if (patch.done === true && key === "dependencies" && !patch.status)
+            next.status = "Addressed";
           return next;
         }),
       },
@@ -701,6 +708,8 @@ export function suggestDependenciesFromPlan(plan?: Plan | null) {
         text: t.title,
         ...(t.owner ? { owner: t.owner } : {}),
         note: `${t.workstream} · gate ${t.gate}`,
+        status: "Open" as const,
+        taskId: t.id,
       })),
     },
   });
