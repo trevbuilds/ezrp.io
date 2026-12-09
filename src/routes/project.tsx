@@ -144,6 +144,15 @@ function ProjectPage() {
       to: "/design",
     },
     { label: "Plan tasks", value: `${s.plan.data?.tasks?.length ?? 0}`, to: "/plan" },
+    {
+      label: "Scenarios",
+      value: `${Math.max(s.scenarios?.length ?? 0, 1)}${
+        (s.scenarios?.length ?? 0) > 1
+          ? ` · ${(s.scenarios ?? []).find((x) => x.id === s.activeScenarioId)?.name ?? "active"}`
+          : ""
+      }`,
+      to: "/plan",
+    },
     { label: "Benefits", value: `${s.benefits.data?.benefits?.length ?? 0}`, to: "/benefit" },
   ];
 
