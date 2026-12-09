@@ -181,7 +181,15 @@ function slimScenario(sc: Scenario): Scenario {
     ...(sc.gotchaAs ? { gotchaAs: { ...sc.gotchaAs } } : {}),
     ...(sc.constraints ? { constraints: { ...sc.constraints } } : {}),
     tracker: {
-      tasks: { ...(sc.tracker?.tasks ?? {}) },
+      tasks: Object.fromEntries(
+        Object.entries(sc.tracker?.tasks ?? {}).map(([k, v]) => [
+          k,
+          {
+            ...v,
+            ...(v.comments ? { comments: v.comments.map((c) => ({ ...c })) } : {}),
+          },
+        ]),
+      ),
       risks: { ...(sc.tracker?.risks ?? {}) },
     },
     benefitTrack: { ...(sc.benefitTrack ?? {}) },
