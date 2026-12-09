@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import type { UsageRequestRow } from "@/lib/usage-requests.functions";
@@ -106,7 +106,16 @@ function RequestCard({ row, onDone }: { row: UsageRequestRow; onDone: () => void
   };
   return (
     <li className="rounded-xl border border-border bg-white p-4">
-      <p className="text-sm font-semibold">{row.email ?? "Unknown email"}</p>
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm font-semibold">{row.email ?? "Unknown email"}</p>
+        <Link
+          to="/admin/users/$userId"
+          params={{ userId: row.user_id }}
+          className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline"
+        >
+          Open user
+        </Link>
+      </div>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {new Date(row.created_at).toLocaleString("en-AU")}
         {row.status !== "pending" &&

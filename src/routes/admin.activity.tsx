@@ -127,6 +127,13 @@ function AdminActivityPage() {
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Filtered to one user.</span>
           <Link
+            to="/admin/users/$userId"
+            params={{ userId: search.user }}
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Open their detail
+          </Link>
+          <Link
             to="/admin/activity"
             search={{
               ...(search.kind ? { kind: search.kind } : {}),
@@ -179,13 +186,22 @@ function AdminActivityPage() {
                   {formatAdminWhen(row.at)}
                 </time>
                 {row.userId && (
-                  <Link
-                    to="/admin/activity"
-                    search={{ user: row.userId }}
-                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    Their feed
-                  </Link>
+                  <>
+                    <Link
+                      to="/admin/users/$userId"
+                      params={{ userId: row.userId }}
+                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Profile
+                    </Link>
+                    <Link
+                      to="/admin/activity"
+                      search={{ user: row.userId }}
+                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Their feed
+                    </Link>
+                  </>
                 )}
               </div>
             </div>
