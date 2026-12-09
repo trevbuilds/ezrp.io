@@ -666,3 +666,93 @@ export const getAdminSavedProject = createServerFn({ method: "GET" })
       dataJson: JSON.stringify(row.data ?? null),
     };
   });
+
+/**
+ * Grant credits and/or bypass the weekly free allowance without a usage_request.
+ * Plan "allowed" skips the free-tier week cap (hourly burst still applies).
+ * Never changes an "owner" plan.
+ */
+export const grantAdminUsage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        credits: z.number().int().min(1).max(1000).optional(),
+        allowanceBypass: z.boolean().optional(),
+      })
+      .refine((v) => v.credits != null || v.allowanceBypass != null, {
+        message: "Choose credits and/or an allowance bypass.",
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = data.userId;
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (userError || !user) throw new Error("Couldn't find that user.");
+
+    // Ensure a balance row exists before plan updates.
+    const { error: ensureError } = await supabaseAdmin
+      .from("credit_balances" as never)
+      .upsert({ user_id: userId } as never, { onConflict: "user_id", ignoreDuplicates: true });
+    if (ensureError) throw new Error("Couldn't open that person's credit balance.");
+
+    const { data: existing } = await supabaseAdmin
+      .from("credit_balances" as never)
+      .select("plan, balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const current = existing as { plan?: string; balance?: number } | null;
+    if (current?.plan === "owner") {
+      return { balance: current.balance ?? 0, plan: "owner" as const };
+    }
+
+    let balance = current?.balance ?? 0;
+    let plan = current?.plan ?? "free";
+
+    if (data.credits != null) {
+      const { data: granted, error: grantError } = await supabaseAdmin.rpc(
+        "grant_credits" as never,
+        { p_user: userId, p_credits: data.credits } as never,
+      );
+      if (grantError) throw new Error("Couldn't grant those credits. Try again.");
+      if (typeof granted === "number") balance = granted;
+    }
+
+    if (data.allowanceBypass != null) {
+      const nextPlan = data.allowanceBypass ? "allowed" : "free";
+      const { data: updated, error: planError } = await supabaseAdmin
+        .from("credit_balances" as never)
+        .update({ plan: nextPlan, updated_at: new Date().toISOString() } as never)
+        .eq("user_id", userId)
+        .neq("plan", "owner")
+        .select("plan, balance")
+        .maybeSingle();
+      if (planError) throw new Error("Couldn't update the allowance bypass.");
+      const row = updated as { plan?: string; balance?: number } | null;
+      if (row) {
+        plan = row.plan ?? nextPlan;
+        if (typeof row.balance === "number") balance = row.balance;
+      } else {
+        plan = nextPlan;
+      }
+    }
+
+    // Re-read so the UI sees the post-grant truth.
+    const { data: final } = await supabaseAdmin
+      .from("credit_balances" as never)
+      .select("plan, balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const done = final as { plan?: string; balance?: number } | null;
+    return {
+      balance: done?.balance ?? balance,
+      plan: done?.plan ?? plan,
+    };
+  });
