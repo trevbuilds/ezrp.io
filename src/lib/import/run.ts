@@ -71,7 +71,7 @@ const STALL_MS = 120_000;
 export async function streamJson(
   req: Req,
   onText: (text: string) => void,
-  onThinking?: () => void,
+  onThinking?: (text?: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
   const own = new AbortController();
@@ -135,7 +135,7 @@ export async function streamJson(
         if (msg.type === "delta") {
           text += msg.text ?? "";
           onText(text);
-        } else if (msg.type === "thinking") onThinking?.();
+        } else if (msg.type === "thinking") onThinking?.(msg.text);
         else if (msg.type === "error") {
           if (msg.code === "too_long")
             throw new TooLongError(msg.message ?? "This ran long and was cut off.", text);

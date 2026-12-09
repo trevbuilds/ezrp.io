@@ -109,6 +109,8 @@ export type Kept<T> = {
   /** While working: when it started (ISO) and what it is doing. */
   startedAt?: string;
   stage?: Stage;
+  /** While working: the latest of what the AI says it is thinking through. */
+  thoughts?: string;
   /** Stopped by the person before anything was made: don't start again by itself. */
   stopped?: boolean;
   /** The answer ran out of room and was cut off; what came through is kept. */
@@ -203,7 +205,16 @@ export async function generate<T, R = T>(opts: {
   const startedAt = new Date().toISOString();
   let stage: Stage = "sending";
   let data: T | null = null;
-  const show = () => opts.set({ data, status: "working", history, startedAt, stage });
+  let thoughts = "";
+  const show = () =>
+    opts.set({
+      data,
+      status: "working",
+      history,
+      startedAt,
+      stage,
+      ...(thoughts ? { thoughts } : {}),
+    });
   show();
   const finished = (p: Kept<T>) =>
     opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
@@ -248,9 +259,11 @@ export async function generate<T, R = T>(opts: {
         if (partial) data = parse(partial);
         show();
       },
-      () => {
-        if (stage !== "sending") return;
-        stage = "thinking";
+      (text) => {
+        // Keep the tail: enough to read what it is on now, without growing for ever.
+        if (text) thoughts = (thoughts + text).slice(-1500);
+        if (stage === "writing" && !text) return;
+        if (stage === "sending") stage = "thinking";
         show();
       },
       ctl.signal,

@@ -15,7 +15,7 @@ import { stopAll, type Kept } from "@/lib/import/versions";
  * the bottom of every page whenever anything is generating.
  */
 
-/** The one Stop button: big, dark and obvious. */
+/** The one Stop button: big, orange and obvious. It lives only in the pinned bar. */
 export function StopButton({
   onClick,
   className = "",
@@ -26,12 +26,18 @@ export function StopButton({
   return (
     <Button
       onClick={onClick}
-      className={`h-10 shrink-0 gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/85 ${className}`}
+      className={`h-10 shrink-0 gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 ${className}`}
       aria-label="Stop generating"
     >
       <Square className="size-3.5 fill-current" aria-hidden /> Stop
     </Button>
   );
+}
+
+/** The last full sentence of the AI's thinking, for a one-line glimpse. */
+function lastThought(t: string | undefined): string | undefined {
+  const parts = (t ?? "").split(/(?<=[.!?])\s+/).filter((x) => x.trim().length > 8);
+  return parts.length ? parts[parts.length - 1]!.trim() : undefined;
 }
 
 /** What is generating right now, in plain words, and its progress so far. */
@@ -75,7 +81,7 @@ export function GeneratingBar() {
           {so
             ? `${g.what} · ${so}`
             : g.phase?.stage === "thinking"
-              ? `${g.what} · thinking`
+              ? (lastThought(g.phase.thoughts) ?? `${g.what} · thinking`)
               : g.what}
         </span>
         <StopButton
@@ -112,12 +118,29 @@ function latest(data: unknown): string {
   return out;
 }
 
-type Step = { label: string; state: "done" | "now" | "next"; detail?: string | undefined };
+type Step = {
+  label: string;
+  state: "done" | "now" | "next";
+  detail?: string | undefined;
+  /** What the AI says it is thinking through, shown as it streams. */
+  thoughts?: string | undefined;
+};
+
+/** The tail of the AI's thinking, from a sentence start where possible. */
+function thoughtTail(t: string | undefined): string {
+  if (!t) return "";
+  const tail = t.slice(-700);
+  if (tail.length < t.length) {
+    const cut = tail.search(/[.!?\n]\s+\S/);
+    if (cut >= 0 && cut < 200) return `…${tail.slice(cut + 1).trimStart()}`;
+    return `…${tail}`;
+  }
+  return tail;
+}
 
 export function AiWorking({
   text,
   phase,
-  onStop,
   reads,
   before = [],
 }: {
@@ -125,13 +148,15 @@ export function AiWorking({
   text: string;
   /** The step under way, for its timer, stage and what it has written. */
   phase?: Kept<unknown> | undefined;
-  onStop: () => void;
+  /** Kept for callers; Stop itself now lives only in the pinned GeneratingBar. */
+  onStop?: () => void;
   /** What was sent to the AI ("4 maps, 23 scope lines, 7 gotchas"). */
   reads?: string | undefined;
   /** Steps that ran before this one in the same chain, already finished. */
   before?: string[];
 }) {
-  const [open, setOpen] = useState(false);
+  // Open by default: people want to see what it is working through.
+  const [open, setOpen] = useState(true);
 
   const stage = phase?.stage ?? "sending";
   const so = tally(phase?.data);
@@ -147,9 +172,10 @@ export function AiWorking({
       label: "Thinking it through",
       state: stage === "thinking" ? "now" : stage === "writing" ? "done" : "next",
       detail:
-        stage === "thinking"
+        stage === "thinking" && !phase?.thoughts
           ? "Reading everything before it writes. On big projects this can take a minute or two."
           : undefined,
+      thoughts: thoughtTail(phase?.thoughts),
     },
     {
       label: "Writing",
@@ -162,8 +188,6 @@ export function AiWorking({
     { label: "Saved as a new version (earlier ones stay under Versions)", state: "next" },
   ];
 
-  const stop = <StopButton onClick={onStop} />;
-
   return (
     <>
       <div className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden">
@@ -171,7 +195,7 @@ export function AiWorking({
           <Activity
             text={so && stage === "writing" ? `${text} ${so} so far.` : text}
             since={phase?.startedAt ?? null}
-            className="min-w-0 flex-1"
+            className="min-w-[14rem] flex-1"
           />
           <div className="flex items-center gap-2">
             <button
@@ -186,7 +210,6 @@ export function AiWorking({
                 aria-hidden
               />
             </button>
-            {stop}
           </div>
         </div>
         {open && (
@@ -210,6 +233,16 @@ export function AiWorking({
                   </span>
                   {st.detail && (
                     <span className="block break-words text-muted-foreground">{st.detail}</span>
+                  )}
+                  {st.thoughts && (
+                    <span
+                      className={`mt-1 flex max-h-40 flex-col-reverse overflow-y-auto whitespace-pre-line break-words rounded-md border-l-2 border-[var(--logo-accent)] bg-muted/40 px-3 py-2 text-[12.5px] leading-relaxed text-muted-foreground ${
+                        st.state === "now" ? "" : "opacity-70"
+                      }`}
+                      aria-live="polite"
+                    >
+                      <span>{st.thoughts}</span>
+                    </span>
                   )}
                 </span>
               </li>

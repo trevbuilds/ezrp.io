@@ -13,7 +13,6 @@ import { useAuth } from "@/lib/auth";
 import { Versions } from "@/components/Versions";
 import { Swimlane } from "@/components/Swimlane";
 import { Button } from "@/components/ui/button";
-import { StopButton } from "@/components/AiWorking";
 import {
   allCountries,
   allIndustries,
@@ -43,7 +42,6 @@ import {
   SIGNED_OUT_MAPS,
   startMaps,
   startOutline,
-  stopMaps,
   type Finding,
   type OrgGuess,
 } from "@/lib/import/run";
@@ -1339,7 +1337,6 @@ function Results({ s }: { s: Session }) {
             >
               <div className="flex shrink-0 items-start justify-between gap-2 text-sm font-medium">
                 {running ? <Activity text={QUIRKS[quirk]} since={s.startedAt} /> : "What we found"}
-                {running && <StopButton onClick={stopMaps} />}
               </div>
               <ul
                 className={`mt-2 space-y-1.5 overflow-y-auto text-xs ${running ? "min-h-0 flex-1" : "max-h-24"}`}

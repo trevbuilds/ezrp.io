@@ -39,7 +39,8 @@ import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
  *
  * The response is newline-delimited JSON:
  *   {type:"delta", text}      raw JSON text as it streams (the client parses it partially)
- *   {type:"thinking"}         heartbeat while the model is reasoning
+ *   {type:"thinking", text?}  while the model reasons: a heartbeat, and the
+ *                             summary of what it is thinking through, as it grows
  *   {type:"done", stopReason} the end
  *   {type:"error", message}
  */
@@ -325,7 +326,7 @@ const BENEFITS_TASK = `Write the benefits register: what this programme is for, 
 
 type Line =
   | { type: "delta"; text: string }
-  | { type: "thinking" }
+  | { type: "thinking"; text?: string }
   | { type: "done"; stopReason: string | null; usage: unknown }
   | { type: "error"; message: string; code?: "too_long" };
 
@@ -508,6 +509,8 @@ async function handle(request: Request): Promise<Response> {
       // plan (60+ tasks with risks) ran out at 24k. Spend is capped elsewhere.
       max_tokens: mode === "outline" ? 16000 : 64000,
       stream: true,
+      // Summarised thinking streams, so the page can show what it is working through.
+      thinking: { type: "adaptive", display: "summarized" },
       system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
       output_config: {
@@ -536,11 +539,18 @@ async function handle(request: Request): Promise<Response> {
     async start(controller) {
       const send = (line: Line) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
       let pending = "";
+      let thought = "";
+      let lastThought = 0;
       let lastFlush = 0;
       let lastBeat = 0;
       let stopReason: string | null = null;
       let usage: Usage | null = null;
       const flush = (force = false) => {
+        if (thought && (force || Date.now() - lastThought > 250)) {
+          send({ type: "thinking", text: thought });
+          thought = "";
+          lastThought = lastBeat = Date.now();
+        }
         if (pending && (force || Date.now() - lastFlush > 120)) {
           send({ type: "delta", text: pending });
           pending = "";
@@ -566,7 +576,7 @@ async function handle(request: Request): Promise<Response> {
             if (!data) continue;
             const e = JSON.parse(data) as {
               type: string;
-              delta?: { type?: string; text?: string; stop_reason?: string };
+              delta?: { type?: string; text?: string; thinking?: string; stop_reason?: string };
               usage?: Usage;
               message?: { usage?: Usage };
               error?: { message?: string };
@@ -574,6 +584,8 @@ async function handle(request: Request): Promise<Response> {
             if (e.type === "message_start") usage = mergeUsage(usage, e.message?.usage);
             if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
               pending += e.delta.text ?? "";
+            } else if (e.type === "content_block_delta" && e.delta?.type === "thinking_delta") {
+              thought += e.delta.thinking ?? "";
             } else if (e.type === "message_delta") {
               stopReason = e.delta?.stop_reason ?? stopReason;
               usage = mergeUsage(usage, e.usage);
