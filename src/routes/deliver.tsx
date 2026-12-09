@@ -4,7 +4,6 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import {
   GateStepper,
-  levelCls,
   NeedsMaps,
   NextBanner,
   PageHead,
@@ -12,6 +11,14 @@ import {
   statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import {
+  BriefLinesPanel,
+  DecisionsPanel,
+  RisksPanel,
+  SectionAnchor,
+  SectionNav,
+  briefCounts,
+} from "@/components/PlanSections";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -28,13 +35,20 @@ import {
   roleOf,
   ROLES,
   type Plan,
-  setRisk,
   setTask,
   statusOf,
   TASK_STATUSES,
   toIso,
   type TaskStatus,
 } from "@/lib/import/phase2";
+import {
+  cleanBrief,
+  fmtAud,
+  resourceTotals,
+  suggestCutoverFromPlan,
+  suggestDependenciesFromPlan,
+  suggestMilestonesFromGates,
+} from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 
@@ -117,11 +131,15 @@ function DeliverPage() {
   const openRisks = plan.risks.filter((r) => !tr.risks[r.id]?.closed);
   const high = openRisks.filter((r) => r.level === "high").length;
   const noOwner = openRisks.filter((r) => !tr.risks[r.id]?.who?.trim()).length;
+  const allDecisions = plan.tasks.filter((t) => t.kind === "decision");
   const decisions = gateTasks.filter((t) => t.kind === "decision" && statusOf(tr, t.id) !== "Done");
   const overdue = decisions.filter((t) => {
     const d = dueOf(t.id);
     return d && d < toIso(new Date());
   }).length;
+  const brief = cleanBrief(s.brief);
+  const counts = briefCounts(brief);
+  const res = resourceTotals(s.resources);
 
   return (
     <SiteShell wide>
@@ -183,56 +201,107 @@ function DeliverPage() {
           </Kpi>
         </div>
 
-        <Panel title="Workstreams by gate" aside="tasks done of total">
-          <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
-        </Panel>
+        <SectionNav />
 
-        <div className="grid grid-cols-1 items-start gap-3 print:block 2xl:grid-cols-[minmax(0,1fr)_18rem]">
-          <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
+        <div className="space-y-8">
+          <SectionAnchor
+            id="milestones"
+            title="Milestones"
+            aside={
+              counts.milestones
+                ? `${counts.milestonesOpen} open · ${counts.milestones}`
+                : "Gate outcomes for this scenario"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="milestones"
+              lines={brief.milestones}
+              track
+              onSuggest={suggestMilestonesFromGates}
+              suggestLabel="Suggest from gates"
+              empty="Add milestones, or suggest from the five gates."
+            />
+          </SectionAnchor>
 
-          <aside className="space-y-4 print:mt-6 xl:sticky xl:top-24">
-            <Panel title="Risks" aside={`${openRisks.length} open`}>
-              <ul className="space-y-3 text-sm">
-                {plan.risks.map((r) => {
-                  const closed = !!tr.risks[r.id]?.closed;
-                  return (
-                    <li
-                      key={r.id}
-                      className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
-                        >
-                          {r.level}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setRisk(r.id, { closed: !closed })}
-                          className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
-                        >
-                          {closed ? "Reopen" : "Close"}
-                        </button>
-                      </div>
-                      <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
-                        {r.id} {r.title}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        Owner:
-                        <input
-                          value={tr.risks[r.id]?.who ?? ""}
-                          onChange={(e) => setRisk(r.id, { who: e.target.value })}
-                          placeholder={r.owner ? `${r.owner} (name)` : "No owner yet"}
-                          className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border"
-                        />
-                      </p>
-                      <p className="text-xs text-muted-foreground">from {r.from}</p>
-                    </li>
-                  );
-                })}
-              </ul>
+          <SectionAnchor id="workstreams" title="Workstreams" aside="tasks done of total">
+            <Panel>
+              <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
             </Panel>
-          </aside>
+          </SectionAnchor>
+
+          <SectionAnchor id="decisions" title="Decisions" aside={`${allDecisions.length}`}>
+            <DecisionsPanel decisions={allDecisions} tracker={tr} track />
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="dependencies"
+            title="Dependencies"
+            aside={
+              counts.dependencies
+                ? `${counts.dependenciesOpen} open · ${counts.dependencies}`
+                : "What must land first"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="dependencies"
+              lines={brief.dependencies}
+              track
+              onSuggest={() => suggestDependenciesFromPlan(plan)}
+              suggestLabel="Suggest from plan"
+              empty="Add dependencies, or pull likely blockers from Data and Integrations."
+            />
+          </SectionAnchor>
+
+          <SectionAnchor id="risks" title="Risks" aside={`${openRisks.length} open`}>
+            <RisksPanel plan={plan} tracker={tr} track />
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="resources"
+            title="Resources & cost"
+            aside={
+              res.roles
+                ? `${res.roles} roles · ${res.days} days · ${fmtAud(res.cost)}`
+                : "Edit on Plan for this scenario"
+            }
+          >
+            <Panel>
+              {res.roles === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No resource lines on this scenario yet. Add them on Plan — they stay with this
+                  future when you switch scenarios.
+                </p>
+              ) : (
+                <p className="text-sm text-[#4a4a4a]">
+                  {res.roles} roles · {res.days} person-days · {fmtAud(res.cost)} estimated. Totals
+                  differ per scenario.
+                </p>
+              )}
+            </Panel>
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="cutover"
+            title="Cutover & comms"
+            aside={
+              counts.cutover
+                ? `${counts.cutoverOpen} open · ${counts.cutover}`
+                : "Go-live weekend and stakeholder comms"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="cutover"
+              lines={brief.cutover}
+              track
+              onSuggest={() => suggestCutoverFromPlan(plan)}
+              suggestLabel="Suggest from plan"
+              empty="Add cutover and communications lines, or suggest from Cutover workstream tasks."
+            />
+          </SectionAnchor>
+
+          <SectionAnchor id="tasks" title="Tasks" aside={`${plan.tasks.length}`}>
+            <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
+          </SectionAnchor>
         </div>
 
         {plan.thread.steps.length > 0 && (

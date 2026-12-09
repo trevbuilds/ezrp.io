@@ -218,15 +218,15 @@ export function ScenarioBar({
             </Button>
           </div>
           <p className="basis-full text-xs text-muted-foreground">
-            Copies fit, module inclusion, gotchas, design, plan and cost from the chosen scenario.
-            Maps stay shared.
+            Copies fit, module inclusion, gotchas, design, plan, brief and cost from the chosen
+            scenario. Maps stay shared.
           </p>
         </form>
       )}
       <p className="basis-full text-xs text-muted-foreground">
         {active
-          ? `Scope fit, module inclusion, gotchas, design, plan and cost below are for “${active.name}”. Maps stay shared.`
-          : "Maps stay shared. Scope, design, plan and cost diverge per scenario."}
+          ? `Scope fit, module inclusion, gotchas, design, plan, brief and cost below are for “${active.name}”. Maps stay shared.`
+          : "Maps stay shared. Scope, design, plan, brief and cost diverge per scenario."}
       </p>
     </div>
   );

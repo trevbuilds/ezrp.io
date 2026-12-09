@@ -8,7 +8,19 @@
 
 import type { BenefitTrack, Benefits } from "./benefits";
 import {
+  cleanBrief,
+  emptyBrief,
+  newBriefId,
+  type BriefKey,
+  type BriefLine,
+  type PlanBrief,
+} from "./brief";
+import {
+  GATES,
   cleanPlan,
+  fmtMonth,
+  fmtShort,
+  gateDates,
   roleOf,
   type Blueprint,
   type Connects,
@@ -20,6 +32,9 @@ import {
   type Tracker,
 } from "./phase2";
 import { getSession, setSession, type DecisionChoice, type Session } from "./session";
+
+export type { BriefKey, BriefLine, PlanBrief } from "./brief";
+export { cleanBrief, emptyBrief } from "./brief";
 
 // ---------------------------------------------------------------- shapes
 
@@ -59,6 +74,8 @@ export type Scenario = {
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
   resources: ResourceLine[];
+  /** Milestones, dependencies, cutover/comms — lean lines beyond the task list. */
+  brief: PlanBrief;
 };
 
 export type ScenarioTotals = {
@@ -110,6 +127,7 @@ export function scenarioProjection(s: Session): ScenarioFields {
     benefits: s.benefits,
     benefitTrack: s.benefitTrack ?? {},
     resources: s.resources ?? [],
+    brief: cleanBrief(s.brief),
   };
   if (s.gotchaAs) out.gotchaAs = s.gotchaAs;
   if (s.decisionChoice) out.decisionChoice = s.decisionChoice;
@@ -130,6 +148,7 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     benefits: sc.benefits,
     benefitTrack: sc.benefitTrack ?? {},
     resources: sc.resources ?? [],
+    brief: cleanBrief(sc.brief),
   };
   // Always overwrite optional maps so the previous scenario's choices don't leak.
   out.gotchaAs = sc.gotchaAs ? { ...sc.gotchaAs } : {};
@@ -168,6 +187,11 @@ function slimScenario(sc: Scenario): Scenario {
       Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, slimPhase(v)]),
     ),
     resources: (sc.resources ?? []).map((r) => ({ ...r })),
+    brief: {
+      milestones: (sc.brief?.milestones ?? []).map((x) => ({ ...x })),
+      dependencies: (sc.brief?.dependencies ?? []).map((x) => ({ ...x })),
+      cutover: (sc.brief?.cutover ?? []).map((x) => ({ ...x })),
+    },
     leftOut: [...(sc.leftOut ?? [])],
     modulesOut: [...(sc.modulesOut ?? [])],
     tracker: {
@@ -191,6 +215,7 @@ function seedFromProjection(s: Session, id: string, name: string): Scenario {
     name,
     ...scenarioProjection(s),
     resources: s.resources ?? [],
+    brief: cleanBrief(s.brief),
   };
 }
 
@@ -202,10 +227,15 @@ export function ensureScenarios(s: Session): Session {
   const list = s.scenarios ?? [];
   if (!list.length) {
     const id = newScenarioId();
-    const base = seedFromProjection({ ...s, resources: s.resources ?? [] }, id, "Base case");
+    const base = seedFromProjection(
+      { ...s, resources: s.resources ?? [], brief: cleanBrief(s.brief) },
+      id,
+      "Base case",
+    );
     return {
       ...s,
       resources: base.resources,
+      brief: base.brief,
       scenarios: [base],
       activeScenarioId: id,
     };
@@ -221,6 +251,7 @@ export function ensureScenarios(s: Session): Session {
     scenarios: list.map((sc) => ({
       ...sc,
       resources: sc.resources ?? [],
+      brief: cleanBrief(sc.brief ?? emptyBrief()),
       leftOut: sc.leftOut ?? [],
       modulesOut: sc.modulesOut ?? [],
       tracker: sc.tracker ?? { tasks: {}, risks: {} },
@@ -230,6 +261,7 @@ export function ensureScenarios(s: Session): Session {
     ...projectScenario({
       ...active,
       resources: active.resources ?? [],
+      brief: cleanBrief(active.brief ?? emptyBrief()),
       leftOut: active.leftOut ?? [],
       modulesOut: active.modulesOut ?? [],
       tracker: active.tracker ?? { tasks: {}, risks: {} },
@@ -239,7 +271,7 @@ export function ensureScenarios(s: Session): Session {
   };
 }
 
-const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut")[] = [
+const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief")[] = [
   "scope",
   "gotchas",
   "leftOut",
@@ -254,6 +286,7 @@ const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modules
   "benefits",
   "benefitTrack",
   "resources",
+  "brief",
 ];
 
 /** After a top-level edit, write the active projection back into the list. */
@@ -523,4 +556,144 @@ export function compareScenarios(): ScenarioTotals[] {
   });
   const s = getSession();
   return (s.scenarios ?? []).map(scenarioTotals);
+}
+
+// ---------------------------------------------------------------- brief lines (milestones / deps / cutover)
+
+export function addBriefLine(key: BriefKey, seed?: Partial<BriefLine>) {
+  setSession((s) => {
+    const brief = cleanBrief(s.brief);
+    const line: BriefLine = {
+      id: newBriefId(key.slice(0, 2)),
+      text: seed?.text?.trim() || "",
+      ...(seed?.owner?.trim() ? { owner: seed.owner.trim() } : {}),
+      ...(seed?.due?.trim() ? { due: seed.due.trim() } : {}),
+      ...(seed?.note?.trim() ? { note: seed.note.trim() } : {}),
+      ...(seed?.done ? { done: true } : {}),
+    };
+    return { brief: { ...brief, [key]: [...brief[key], line] } };
+  });
+}
+
+export function setBriefLine(key: BriefKey, id: string, patch: Partial<BriefLine>) {
+  setSession((s) => {
+    const brief = cleanBrief(s.brief);
+    return {
+      brief: {
+        ...brief,
+        [key]: brief[key].map((row) => {
+          if (row.id !== id) return row;
+          const next: BriefLine = { ...row, ...patch, id };
+          if (patch.owner !== undefined && !patch.owner.trim()) delete next.owner;
+          if (patch.due !== undefined && !patch.due.trim()) delete next.due;
+          if (patch.note !== undefined && !patch.note.trim()) delete next.note;
+          if (patch.done === false) delete next.done;
+          return next;
+        }),
+      },
+    };
+  });
+}
+
+export function removeBriefLine(key: BriefKey, id: string) {
+  setSession((s) => {
+    const brief = cleanBrief(s.brief);
+    return { brief: { ...brief, [key]: brief[key].filter((r) => r.id !== id) } };
+  });
+}
+
+export function toggleBriefDone(key: BriefKey, id: string) {
+  setSession((s) => {
+    const brief = cleanBrief(s.brief);
+    return {
+      brief: {
+        ...brief,
+        [key]: brief[key].map((row) => {
+          if (row.id !== id) return row;
+          if (row.done) {
+            const next = { ...row };
+            delete next.done;
+            return next;
+          }
+          return { ...row, done: true };
+        }),
+      },
+    };
+  });
+}
+
+/** Gate dates as milestone lines when the brief has none yet. */
+export function suggestMilestonesFromGates() {
+  const s = getSession();
+  const brief = cleanBrief(s.brief);
+  if (brief.milestones.length) return;
+  const gates = gateDates(
+    s.intake.golive,
+    new Date(s.startedAt ?? Date.now()),
+    s.constraints?.date,
+  );
+  const lines: BriefLine[] = GATES.map((g, i) => {
+    const d = gates[i]!;
+    const due = i === 4 ? `By ${fmtMonth(d)}` : `${fmtShort(d)} ${d.getFullYear()}`;
+    return {
+      id: newBriefId("ms"),
+      text: `${i + 1}. ${g}`,
+      due,
+      note: "Gate",
+    };
+  });
+  setSession({ brief: { ...brief, milestones: lines } });
+}
+
+/** Cutover workstream tasks as a starting cutover/comms checklist. */
+export function suggestCutoverFromPlan(plan?: Plan | null) {
+  const s = getSession();
+  const brief = cleanBrief(s.brief);
+  if (brief.cutover.length) return;
+  const p = plan ?? cleanPlan(s.plan.data);
+  if (!p) return;
+  const cut = p.tasks.filter(
+    (t) =>
+      t.workstream === "Cutover" ||
+      /cutover|go.?live|comms|communicat|hypercare|go\/no-go/i.test(t.title),
+  );
+  if (!cut.length) return;
+  setSession({
+    brief: {
+      ...brief,
+      cutover: cut.slice(0, 12).map((t) => ({
+        id: newBriefId("co"),
+        text: t.title,
+        ...(t.owner ? { owner: t.owner } : {}),
+        note: t.workstream,
+      })),
+    },
+  });
+}
+
+/** Integration and data tasks that often block other work. */
+export function suggestDependenciesFromPlan(plan?: Plan | null) {
+  const s = getSession();
+  const brief = cleanBrief(s.brief);
+  if (brief.dependencies.length) return;
+  const p = plan ?? cleanPlan(s.plan.data);
+  if (!p) return;
+  const deps = p.tasks.filter(
+    (t) =>
+      t.workstream === "Integrations" ||
+      t.workstream === "Data" ||
+      /depend|block|before|prerequisite|must precede/i.test(t.title),
+  );
+  if (!deps.length) return;
+  setSession({
+    brief: {
+      ...brief,
+      dependencies: deps.slice(0, 10).map((t) => ({
+        id: newBriefId("dp"),
+        text: t.title,
+        ...(t.owner ? { owner: t.owner } : {}),
+        note: `${t.workstream} · gate ${t.gate}`,
+      })),
+    },
+  });
 }
