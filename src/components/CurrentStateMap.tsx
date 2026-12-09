@@ -81,6 +81,7 @@ export function CurrentStateMap({
   runId,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const impactRef = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [addingGap, setAddingGap] = useState(false);
   const [impact, setImpact] = useState<{ stepIds: string[]; areas: ImpactArea[] } | null>(null);
@@ -101,6 +102,11 @@ export function CurrentStateMap({
     setTitleDraft(map.name ?? "");
   }, [map.name]);
 
+  useEffect(() => {
+    if (!impact) return;
+    impactRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [impact]);
+
   const filesLine = files.length ? files.join(", ") : "your notes";
 
   const showImpact = (stepIds: string[]) => {
@@ -108,10 +114,8 @@ export function CurrentStateMap({
     // Defer so session state from the edit is visible to the impact helpers.
     queueMicrotask(() => {
       const areas = mapEditImpact(runId, stepIds);
-      if (!areas.length) {
-        setImpact(null);
-        return;
-      }
+      // Always surface the result — including an empty list so we can say
+      // "No downstream impact" instead of going silent after Save.
       setImpact({ stepIds, areas });
       setPicked(new Set(areas.filter((a) => a.stale).map((a) => a.key + (a.stream ?? ""))));
     });
@@ -158,20 +162,22 @@ export function CurrentStateMap({
         </p>
       </header>
 
-      {impact && impact.areas.length > 0 && (
-        <ImpactPreview
-          areas={impact.areas}
-          picked={picked}
-          setPicked={setPicked}
-          onConfirm={() => {
-            const chosen = impact.areas.filter((a) =>
-              picked.has(a.key + (a.stream ?? "")),
-            );
-            regenerateImpact(chosen);
-            setImpact(null);
-          }}
-          onDismiss={() => setImpact(null)}
-        />
+      {impact && (
+        <div ref={impactRef}>
+          <ImpactPreview
+            areas={impact.areas}
+            picked={picked}
+            setPicked={setPicked}
+            onConfirm={() => {
+              const chosen = impact.areas.filter((a) =>
+                picked.has(a.key + (a.stream ?? "")),
+              );
+              regenerateImpact(chosen);
+              setImpact(null);
+            }}
+            onDismiss={() => setImpact(null)}
+          />
+        </div>
       )}
 
       {/* ---------------------------------------------------------- framing, folded */}
@@ -424,9 +430,31 @@ function ImpactPreview({
   onDismiss: () => void;
 }) {
   const keyOf = (a: ImpactArea) => a.key + (a.stream ?? "");
+  if (!areas.length) {
+    return (
+      <div
+        role="status"
+        className="mt-4 rounded-lg border border-[#c6e6c8] bg-[#f3faf3] p-4 text-sm print:hidden"
+      >
+        <p className="font-semibold text-[#1a1a1a]">Saved</p>
+        <p className="mt-1 text-[#4a4a4a]">
+          No downstream impact. Nothing else on this project cites this change or needs
+          regenerating from the updated map.
+        </p>
+        <div className="mt-3">
+          <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden">
-      <p className="font-semibold text-[#1a1a1a]">How this edit flows on</p>
+    <div
+      role="status"
+      className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden"
+    >
+      <p className="font-semibold text-[#1a1a1a]">Saved — how this edit flows on</p>
       <p className="mt-1 text-[#4a4a4a]">
         Nothing regenerates until you confirm. Tick only the areas you want rebuilt from the
         updated map.
@@ -504,16 +532,39 @@ function StepSidePanel({
   const [pain, setPain] = useState(step.pain ?? "");
   const [severity, setSeverity] = useState<Step["severity"]>(step.severity ?? "");
   const [closing, setClosing] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
 
+  // Reset the form when a different step is opened. Do not clear the save
+  // flash when the same step's session copy updates after Save — that flash
+  // is the in-panel confirmation.
   useEffect(() => {
     setTitle(step.title);
     setDetail(step.detail);
     setPain(step.pain ?? "");
     setSeverity(step.severity ?? "");
     setClosing(false);
-  }, [step.id, step.title, step.detail, step.pain, step.severity, step.kind, step.closed]);
+    setSavedFlash(false);
+  }, [step.id]);
+
+  useEffect(() => {
+    setTitle(step.title);
+    setDetail(step.detail);
+    setPain(step.pain ?? "");
+    setSeverity(step.severity ?? "");
+  }, [step.title, step.detail, step.pain, step.severity, step.kind, step.closed]);
+
+  useEffect(() => {
+    if (!savedFlash) return;
+    const t = window.setTimeout(() => setSavedFlash(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [savedFlash]);
 
   const fields = () => ({ title, detail, pain, severity });
+
+  const markSaved = () => {
+    setSavedFlash(true);
+    onSaved(step.id);
+  };
 
   const save = () => {
     if (!runId || !title.trim()) return;
@@ -522,7 +573,7 @@ function StepSidePanel({
     } else {
       updateStep(runId, step.id, fields());
     }
-    onSaved(step.id);
+    markSaved();
   };
 
   return (
@@ -608,7 +659,7 @@ function StepSidePanel({
                 onClick={() => {
                   fillGap(runId, step.id, fields());
                   setClosing(false);
-                  onSaved(step.id);
+                  markSaved();
                 }}
               >
                 Turn into a step
@@ -621,7 +672,7 @@ function StepSidePanel({
                 onClick={() => {
                   closeGap(runId, step.id, fields());
                   setClosing(false);
-                  onSaved(step.id);
+                  markSaved();
                 }}
               >
                 Mark validated — not needed
@@ -653,7 +704,7 @@ function StepSidePanel({
                   variant="outline"
                   onClick={() => {
                     reopenGap(runId, step.id, fields());
-                    onSaved(step.id);
+                    markSaved();
                   }}
                 >
                   Reopen as gap
@@ -663,6 +714,11 @@ function StepSidePanel({
                 Cancel
               </Button>
             </div>
+          )}
+          {savedFlash && (
+            <p role="status" className="text-xs font-medium text-[#1a6b3a]">
+              Saved — check the impact note above the map.
+            </p>
           )}
           <p className="text-[11px] leading-snug text-[#6b6b6b]">
             Edits stay on the saved map. A redraw keeps them when the same step can be matched. After
