@@ -34,6 +34,82 @@ export type AdminActivityRow = {
   cost: number | null;
 };
 
+export type AdminLedgerRow = {
+  id: number;
+  kind: string;
+  cost: number;
+  charged: number;
+  balanceAfter: number | null;
+  createdAt: string;
+};
+
+export type AdminUsageEventRow = {
+  id: number;
+  kind: string;
+  label: string;
+  cost: number;
+  at: string;
+};
+
+export type AdminScopeArtifact = {
+  id: string;
+  name: string | null;
+  picks: string[];
+  pickTitles: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminProjectArtifact = {
+  id: string;
+  name: string | null;
+  createdAt: string;
+  updatedAt: string;
+  organisation: string | null;
+  role: string | null;
+  industry: string | null;
+  vendor: string | null;
+  description: string | null;
+  phase: string | null;
+  archived: boolean;
+  deletedAt: string | null;
+  outlineStatus: string | null;
+  mapCount: number;
+  mapsDone: number;
+  scopeStatus: string | null;
+  gotchasStatus: string | null;
+  planStatus: string | null;
+  connectsStatus: string | null;
+  benefitsStatus: string | null;
+  blueprintCount: number;
+  hasLessons: boolean;
+};
+
+export type AdminUsageRequestRow = {
+  id: string;
+  email: string | null;
+  reason: string;
+  status: "pending" | "approved" | "declined";
+  credits: number | null;
+  createdAt: string;
+  decidedAt: string | null;
+};
+
+export type AdminUserDetail = {
+  user: AdminUserRow & {
+    phone: string | null;
+    emailConfirmedAt: string | null;
+    bannedUntil: string | null;
+  };
+  balance: { plan: string; balance: number; updatedAt: string | null } | null;
+  ledger: AdminLedgerRow[];
+  usageEvents: AdminUsageEventRow[];
+  scopes: AdminScopeArtifact[];
+  projects: AdminProjectArtifact[];
+  requests: AdminUsageRequestRow[];
+  usageDaily: { day: string; used: number }[];
+};
+
 async function assertAdmin(claims: Record<string, unknown>) {
   const { requireAdmin } = await import("./admin.server");
   requireAdmin(claims);
@@ -330,4 +406,263 @@ export const listAdminActivity = createServerFn({ method: "GET" })
 
     filtered.sort((a, b) => b.at.localeCompare(a.at));
     return { rows: filtered.slice(0, limit) };
+  });
+
+function phaseStatus(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const status = (value as { status?: unknown }).status;
+  return typeof status === "string" ? status : null;
+}
+
+function summariseProject(data: unknown): Omit<
+  AdminProjectArtifact,
+  "id" | "name" | "createdAt" | "updatedAt"
+> {
+  const root = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+  const intake =
+    root["intake"] && typeof root["intake"] === "object"
+      ? (root["intake"] as Record<string, unknown>)
+      : {};
+  const meta =
+    root["project"] && typeof root["project"] === "object"
+      ? (root["project"] as Record<string, unknown>)
+      : {};
+  const runs = Array.isArray(root["runs"]) ? root["runs"] : [];
+  const blueprints =
+    root["blueprints"] && typeof root["blueprints"] === "object"
+      ? (root["blueprints"] as Record<string, unknown>)
+      : {};
+  const outline = root["outline"];
+  const outlineStatus =
+    outline && typeof outline === "object"
+      ? "done"
+      : typeof root["outlineStatus"] === "string"
+        ? root["outlineStatus"]
+        : null;
+  const lessons = root["lessons"];
+  return {
+    organisation: typeof intake["organisation"] === "string" ? intake["organisation"] : null,
+    role: typeof intake["role"] === "string" ? intake["role"] : null,
+    industry: typeof intake["industry"] === "string" ? intake["industry"] : null,
+    vendor: typeof intake["vendor"] === "string" ? intake["vendor"] : null,
+    description: typeof meta["description"] === "string" ? meta["description"] : null,
+    phase: typeof meta["phase"] === "string" ? meta["phase"] : null,
+    archived: meta["archived"] === true,
+    deletedAt: typeof meta["deletedAt"] === "string" ? meta["deletedAt"] : null,
+    outlineStatus,
+    mapCount: runs.length,
+    mapsDone: runs.filter(
+      (r) => r && typeof r === "object" && (r as { status?: string }).status === "done",
+    ).length,
+    scopeStatus: phaseStatus(root["scope"]),
+    gotchasStatus: phaseStatus(root["gotchas"]),
+    planStatus: phaseStatus(root["plan"]),
+    connectsStatus: phaseStatus(root["connects"]),
+    benefitsStatus: phaseStatus(root["benefits"]),
+    blueprintCount: Object.keys(blueprints).length,
+    hasLessons: Boolean(
+      lessons && typeof lessons === "object" && (lessons as { data?: unknown }).data,
+    ),
+  };
+}
+
+/** One person's full persisted trail: profile, usage, credits, requests, saved work. */
+export const getAdminUserDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<AdminUserDetail> => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { activityLabel } = await import("./admin.server");
+    const { guideBySlug } = await import("@/content/guides");
+    const userId = data.userId;
+    const subject = `u:${userId}`;
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (userError || !user) throw new Error("Couldn't find that user.");
+
+    const [
+      { data: profile },
+      { data: balance },
+      { data: ledger },
+      { data: events },
+      { data: scopes },
+      { data: projects },
+      { data: requests },
+      { data: daily },
+    ] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, display_name").eq("id", userId).maybeSingle(),
+      supabaseAdmin
+        .from("credit_balances" as never)
+        .select("user_id, plan, balance, updated_at")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("credit_ledger" as never)
+        .select("id, kind, cost, charged, balance_after, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(300),
+      supabaseAdmin
+        .from("usage_events" as never)
+        .select("id, kind, cost, at")
+        .eq("subject", subject)
+        .order("at", { ascending: false })
+        .limit(500),
+      supabaseAdmin
+        .from("saved_scopes")
+        .select("id, name, picks, created_at, updated_at")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(200),
+      supabaseAdmin
+        .from("saved_projects")
+        .select("id, name, data, created_at, updated_at")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("usage_requests" as never)
+        .select("id, email, reason, status, credits, created_at, decided_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("usage_daily" as never)
+        .select("day, used")
+        .eq("subject", subject)
+        .order("day", { ascending: false })
+        .limit(60),
+    ]);
+
+    const providers =
+      (user.app_metadata?.["providers"] as string[] | undefined) ??
+      (user.app_metadata?.["provider"] ? [String(user.app_metadata["provider"])] : []);
+    const bal = balance as { plan: string; balance: number; updated_at: string } | null;
+    const displayName =
+      profile?.display_name?.trim() ||
+      (user.user_metadata?.["full_name"] as string) ||
+      "";
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email ?? null,
+        displayName,
+        createdAt: user.created_at ?? null,
+        lastSignInAt: user.last_sign_in_at ?? null,
+        providers,
+        plan: bal?.plan ?? null,
+        credits: bal?.balance ?? null,
+        eventCount: ((events ?? []) as unknown[]).length,
+        phone: user.phone ?? null,
+        emailConfirmedAt: user.email_confirmed_at ?? null,
+        bannedUntil: (user as { banned_until?: string | null }).banned_until ?? null,
+      },
+      balance: bal
+        ? { plan: bal.plan, balance: bal.balance, updatedAt: bal.updated_at ?? null }
+        : null,
+      ledger: ((ledger ?? []) as {
+        id: number;
+        kind: string;
+        cost: number;
+        charged: number;
+        balance_after: number | null;
+        created_at: string;
+      }[]).map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        cost: row.cost,
+        charged: row.charged,
+        balanceAfter: row.balance_after,
+        createdAt: row.created_at,
+      })),
+      usageEvents: ((events ?? []) as { id: number; kind: string; cost: number; at: string }[]).map(
+        (row) => ({
+          id: row.id,
+          kind: row.kind,
+          label: activityLabel(row.kind),
+          cost: row.cost,
+          at: row.at,
+        }),
+      ),
+      scopes: ((scopes ?? []) as {
+        id: string;
+        name: string | null;
+        picks: string[];
+        created_at: string;
+        updated_at: string;
+      }[]).map((s) => ({
+        id: s.id,
+        name: s.name,
+        picks: s.picks,
+        pickTitles: s.picks.map((slug) => guideBySlug.get(slug)?.topic ?? slug),
+        createdAt: s.created_at,
+        updatedAt: s.updated_at,
+      })),
+      projects: ((projects ?? []) as {
+        id: string;
+        name: string | null;
+        data: unknown;
+        created_at: string;
+        updated_at: string;
+      }[]).map((p) => ({
+        id: p.id,
+        name: p.name,
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+        ...summariseProject(p.data),
+      })),
+      requests: ((requests ?? []) as {
+        id: string;
+        email: string | null;
+        reason: string;
+        status: "pending" | "approved" | "declined";
+        credits: number | null;
+        created_at: string;
+        decided_at: string | null;
+      }[]).map((r) => ({
+        id: r.id,
+        email: r.email,
+        reason: r.reason,
+        status: r.status,
+        credits: r.credits,
+        createdAt: r.created_at,
+        decidedAt: r.decided_at,
+      })),
+      usageDaily: ((daily ?? []) as { day: string; used: number }[]).map((d) => ({
+        day: d.day,
+        used: d.used,
+      })),
+    };
+  });
+
+/** Full saved project JSON for an admin inspecting one artefact. */
+export const getAdminSavedProject = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ userId: z.string().uuid(), projectId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("saved_projects")
+      .select("id, name, data, created_at, updated_at, user_id")
+      .eq("id", data.projectId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (error) throw new Error("Couldn't load that project.");
+    if (!row) throw new Error("Project not found for that user.");
+    // jsonb → JSON string so the server fn stays serialisable.
+    return {
+      id: row.id as string,
+      name: (row.name as string | null) ?? null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+      dataJson: JSON.stringify(row.data ?? null),
+    };
   });

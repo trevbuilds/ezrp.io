@@ -142,6 +142,7 @@ export function CurrentStateMap({
   runId,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const impactRef = useRef<HTMLDivElement>(null);
   const session = useSession();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [addingGap, setAddingGap] = useState(false);
@@ -167,16 +168,19 @@ export function CurrentStateMap({
     setTitleDraft(map.name ?? "");
   }, [map.name]);
 
+  useEffect(() => {
+    if (!impact) return;
+    impactRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [impact]);
+
   const filesLine = files.length ? files.join(", ") : "your notes";
 
   const showImpact = (stepIds: string[]) => {
     if (!runId) return;
     queueMicrotask(() => {
       const areas = mapEditImpact(runId, stepIds);
-      if (!areas.length) {
-        setImpact(null);
-        return;
-      }
+      // Always surface the result — including an empty list so we can say
+      // "No downstream impact" instead of going silent after Save.
       setImpact({ stepIds, areas });
       setPicked(new Set(areas.filter((a) => a.stale).map((a) => a.key + (a.stream ?? ""))));
     });
@@ -228,20 +232,22 @@ export function CurrentStateMap({
         </p>
       </header>
 
-      {impact && impact.areas.length > 0 && (
-        <ImpactPreview
-          areas={impact.areas}
-          picked={picked}
-          setPicked={setPicked}
-          onConfirm={() => {
-            const chosen = impact.areas.filter((a) =>
-              picked.has(a.key + (a.stream ?? "")),
-            );
-            regenerateImpact(chosen);
-            setImpact(null);
-          }}
-          onDismiss={() => setImpact(null)}
-        />
+      {impact && (
+        <div ref={impactRef}>
+          <ImpactPreview
+            areas={impact.areas}
+            picked={picked}
+            setPicked={setPicked}
+            onConfirm={() => {
+              const chosen = impact.areas.filter((a) =>
+                picked.has(a.key + (a.stream ?? "")),
+              );
+              regenerateImpact(chosen);
+              setImpact(null);
+            }}
+            onDismiss={() => setImpact(null)}
+          />
+        </div>
       )}
 
       <details className="group mt-4 rounded-lg bg-[#f3f3f3] text-sm leading-relaxed">
@@ -862,13 +868,30 @@ function StepEditor({
   const [detail, setDetail] = useState(step?.detail ?? "");
   const [pain, setPain] = useState(step?.pain ?? "");
   const [severity, setSeverity] = useState<Step["severity"]>(step?.severity ?? "");
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  // Reset the form when a different step is opened. Do not clear the save
+  // flash when the same step's session copy updates after Save.
+  useEffect(() => {
+    setTitle(step?.title ?? "");
+    setDetail(step?.detail ?? "");
+    setPain(step?.pain ?? "");
+    setSeverity(step?.severity ?? "");
+    setSavedFlash(false);
+  }, [step?.id]);
 
   useEffect(() => {
     setTitle(step?.title ?? "");
     setDetail(step?.detail ?? "");
     setPain(step?.pain ?? "");
     setSeverity(step?.severity ?? "");
-  }, [step?.id, step?.title, step?.detail, step?.pain, step?.severity, step?.kind, step?.closed]);
+  }, [step?.title, step?.detail, step?.pain, step?.severity, step?.kind, step?.closed]);
+
+  useEffect(() => {
+    if (!savedFlash) return;
+    const t = window.setTimeout(() => setSavedFlash(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [savedFlash]);
 
   if (!step) {
     return (
@@ -880,11 +903,15 @@ function StepEditor({
   }
 
   const fields = () => ({ title, detail, pain, severity });
+  const markSaved = () => {
+    setSavedFlash(true);
+    onSaved([step.id]);
+  };
   const save = () => {
     if (!runId || !title.trim()) return;
     if (step.filledFromGap && step.kind === "task") fillGap(runId, step.id, fields());
     else updateStep(runId, step.id, fields());
-    onSaved([step.id]);
+    markSaved();
   };
 
   return (
@@ -950,7 +977,7 @@ function StepEditor({
             </>
           )}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" onClick={save} disabled={!title.trim()}>
               Save
             </Button>
@@ -963,7 +990,7 @@ function StepEditor({
                   disabled={!title.trim()}
                   onClick={() => {
                     fillGap(runId, step.id, fields());
-                    onSaved([step.id]);
+                    markSaved();
                   }}
                 >
                   Turn into a step
@@ -974,7 +1001,7 @@ function StepEditor({
                   variant="outline"
                   onClick={() => {
                     closeGap(runId, step.id, fields());
-                    onSaved([step.id]);
+                    markSaved();
                   }}
                 >
                   Mark validated — not needed
@@ -988,11 +1015,16 @@ function StepEditor({
                 variant="outline"
                 onClick={() => {
                   reopenGap(runId, step.id, fields());
-                  onSaved([step.id]);
+                  markSaved();
                 }}
               >
                 Reopen as gap
               </Button>
+            )}
+            {savedFlash && (
+              <span role="status" className="text-xs font-medium text-[#3d5345]">
+                Saved
+              </span>
             )}
           </div>
           <HistoryBlock
@@ -1408,9 +1440,31 @@ function ImpactPreview({
   onDismiss: () => void;
 }) {
   const keyOf = (a: ImpactArea) => a.key + (a.stream ?? "");
+  if (!areas.length) {
+    return (
+      <div
+        role="status"
+        className="mt-4 rounded-lg border border-[#c6e6c8] bg-[#f3faf3] p-4 text-sm print:hidden"
+      >
+        <p className="font-semibold text-[#1a1a1a]">Saved</p>
+        <p className="mt-1 text-[#4a4a4a]">
+          No downstream impact. Nothing else on this project cites this change or needs
+          regenerating from the updated map.
+        </p>
+        <div className="mt-3">
+          <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden">
-      <p className="font-semibold text-[#1a1a1a]">How this edit flows on</p>
+    <div
+      role="status"
+      className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden"
+    >
+      <p className="font-semibold text-[#1a1a1a]">Saved — how this edit flows on</p>
       <p className="mt-1 text-[#4a4a4a]">
         Nothing regenerates until you confirm. Tick only the areas you want rebuilt from the
         updated map.
