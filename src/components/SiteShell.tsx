@@ -566,7 +566,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
               <Pencil className="size-3.5" />
             </button>
             <span className="hidden h-4 w-px shrink-0 bg-border sm:block" aria-hidden />
-            {/* Beside the project name; ScenarioBar also shows chips above exports. */}
+            {/* One scenario signal: chips + tools beside the project name, above exports. */}
             <ScenarioPicker className="min-w-0" />
           </div>
         )}

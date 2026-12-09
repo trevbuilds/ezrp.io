@@ -2,15 +2,15 @@
  * Switch, name and create future-state scenarios. Current-state maps stay
  * shared; this only changes which future (scope / design / plan / cost) is open.
  *
- * Scenario chips sit beside the Editing name in this bar, which itself sits
- * above page exports (PageHead actions). ProjectBar repeats the same chips
- * next to the active project name for global switching.
+ * One scenario signal lives next to the project name in ProjectBar (above page
+ * exports): chips plus rename / new / delete. No separate Editing banner.
  */
 
 import { Check, CopyPlus, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useScenarioSearchNavigate } from "@/hooks/use-programme-scenario";
 import {
   activeScenario,
@@ -20,70 +20,22 @@ import {
 } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 
-/** Compact chips — ProjectBar (beside project name) and ScenarioBar (above exports). */
+/** Compact chips + tools for the header project bar — beside the project name. */
 export function ScenarioPicker({ className = "" }: { className?: string }) {
   const s = useSession();
   const selectScenario = useScenarioSearchNavigate();
   const scenarios = s.scenarios ?? [];
   const active = activeScenario(s);
-  if (!scenarios.length && !s.runs.some((r) => r.status === "done")) return null;
-  if (!scenarios.length) return null;
-
-  return (
-    <div
-      className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}
-      role="group"
-      aria-label="Scenario"
-    >
-      <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:inline">
-        Scenario
-      </span>
-      {scenarios.map((sc) => {
-        const on = sc.id === active?.id;
-        return (
-          <button
-            key={sc.id}
-            type="button"
-            onClick={() => selectScenario(sc.id)}
-            className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
-              on
-                ? "bg-[#1a1a1a] text-white"
-                : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
-            }`}
-            title={sc.name}
-          >
-            {sc.name}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function ScenarioBar({
-  showCompare,
-  compareOpen,
-  onCompare,
-}: {
-  showCompare?: boolean;
-  /** When true, Compare is open — button becomes Hide. */
-  compareOpen?: boolean;
-  onCompare?: () => void;
-}) {
-  const s = useSession();
-  const scenarios = s.scenarios ?? [];
-  const active = activeScenario(s);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [cloneFrom, setCloneFrom] = useState("");
 
   useEffect(() => {
-    if (!editing) return;
-    const sc = scenarios.find((x) => x.id === editing);
-    setDraft(sc?.name ?? "");
-  }, [editing, scenarios]);
+    if (!renaming || !active) return;
+    setDraft(active.name);
+  }, [renaming, active]);
 
   useEffect(() => {
     if (!creating) return;
@@ -92,10 +44,11 @@ export function ScenarioBar({
   }, [creating, active?.id, scenarios]);
 
   if (!scenarios.length && !s.runs.some((r) => r.status === "done")) return null;
+  if (!scenarios.length) return null;
 
   const commitRename = () => {
-    if (editing) renameScenario(editing, draft);
-    setEditing(null);
+    if (active) renameScenario(active.id, draft);
+    setRenaming(false);
   };
 
   const commitCreate = () => {
@@ -107,24 +60,15 @@ export function ScenarioBar({
   const cloneLabel = scenarios.find((x) => x.id === cloneFrom)?.name ?? active?.name;
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-white px-4 py-2.5 text-sm text-[#1a1a1a]">
-      <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-        {active ? (
-          <p className="text-sm font-semibold tracking-[-0.01em]" aria-live="polite">
-            Editing: <span className="text-[#1a1a1a]">{active.name}</span>
-          </p>
-        ) : (
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
-            Scenario
-          </span>
-        )}
-        {/* Chips beside the name, in the bar above PageHead exports. */}
-        <ScenarioPicker />
-        <p className="basis-full text-xs text-muted-foreground sm:basis-auto">
-          Fit, modules, gotchas, design, plan, brief and cost for this future. Maps stay shared.
-        </p>
-      </div>
-      {editing && active && (
+    <div
+      className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}
+      role="group"
+      aria-label="Scenario"
+    >
+      <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:inline">
+        Scenario
+      </span>
+      {renaming && active ? (
         <form
           className="flex items-center gap-1"
           onSubmit={(e) => {
@@ -137,129 +81,137 @@ export function ScenarioBar({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitRename}
-            className="w-36 rounded-md border border-border px-2 py-1 text-sm"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setRenaming(false);
+            }}
+            className="h-6 w-32 rounded-md border border-border bg-white px-2 text-[12px] text-[#1a1a1a]"
             aria-label="Scenario name"
           />
-          <button type="submit" className="rounded p-1 text-muted-foreground hover:bg-[#f4f5f7]" aria-label="Save name">
+          <button
+            type="submit"
+            className="rounded p-0.5 text-muted-foreground hover:bg-white"
+            aria-label="Save name"
+          >
             <Check className="size-3.5" />
           </button>
         </form>
+      ) : (
+        scenarios.map((sc) => {
+          const on = sc.id === active?.id;
+          return (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => selectScenario(sc.id)}
+              className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
+                on
+                  ? "bg-[#1a1a1a] text-white"
+                  : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
+              }`}
+              title={sc.name}
+              aria-pressed={on}
+            >
+              {sc.name}
+            </button>
+          );
+        })
       )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {active && !editing && (
-          <Button
+      {active && !renaming && (
+        <button
+          type="button"
+          onClick={() => setRenaming(true)}
+          className="rounded p-0.5 text-muted-foreground hover:bg-white hover:text-foreground"
+          aria-label="Rename scenario"
+          title="Rename scenario"
+        >
+          <Pencil className="size-3.5" />
+        </button>
+      )}
+      <Popover open={creating} onOpenChange={setCreating}>
+        <PopoverTrigger asChild>
+          <button
             type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 px-2"
-            onClick={() => setEditing(active.id)}
-            aria-label="Rename scenario"
-          >
-            <Pencil className="size-3.5" />
-            Rename
-          </Button>
-        )}
-        {!creating ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8"
-            onClick={() => setCreating(true)}
+            className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#3a3a3a] hover:bg-[#f4f5f7]"
+            aria-label="New scenario"
+            title="New scenario"
           >
             <CopyPlus className="size-3.5" />
-            New scenario
-          </Button>
-        ) : null}
-        {showCompare && onCompare && scenarios.length > 1 && (
-          <Button
-            type="button"
-            size="sm"
-            variant={compareOpen ? "secondary" : "outline"}
-            className="h-8"
-            onClick={onCompare}
-            aria-expanded={compareOpen}
-          >
-            {compareOpen ? "Hide compare" : "Compare"}
-          </Button>
-        )}
-        {active && scenarios.length > 1 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 px-2 text-muted-foreground"
-            onClick={() => {
-              if (confirm(`Remove scenario “${active.name}”? Maps stay; this future is deleted.`))
-                deleteScenario(active.id);
+            <span className="hidden sm:inline">New</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 p-3">
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              commitCreate();
             }}
-            aria-label="Delete scenario"
           >
-            <Trash2 className="size-3.5" />
-          </Button>
-        )}
-      </div>
-      {creating && (
-        <form
-          className="flex basis-full flex-wrap items-end gap-3 rounded-lg border border-border/70 bg-[#f8f9fb] px-3 py-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            commitCreate();
-          }}
-        >
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Name
-            <input
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={scenarios.length <= 1 ? "Alternate" : "Scenario name"}
-              className="h-8 w-44 rounded-md border border-border bg-white px-2 text-sm text-[#1a1a1a]"
-              aria-label="New scenario name"
-            />
-          </label>
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Clone from
-            <select
-              value={cloneFrom}
-              onChange={(e) => setCloneFrom(e.target.value)}
-              className="h-8 min-w-[10rem] rounded-md border border-border bg-white px-2 text-sm text-[#1a1a1a]"
-              aria-label="Clone scenario from"
-              disabled={!scenarios.length}
-            >
-              {scenarios.length === 0 ? (
-                <option value="">Empty start</option>
-              ) : (
-                scenarios.map((sc) => (
+            <p className="text-sm font-medium text-[#1a1a1a]">New scenario</p>
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              Name
+              <input
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={scenarios.length <= 1 ? "Alternate" : "Scenario name"}
+                className="h-8 rounded-md border border-border bg-white px-2 text-sm text-[#1a1a1a]"
+                aria-label="New scenario name"
+              />
+            </label>
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              Clone from
+              <select
+                value={cloneFrom}
+                onChange={(e) => setCloneFrom(e.target.value)}
+                className="h-8 rounded-md border border-border bg-white px-2 text-sm text-[#1a1a1a]"
+                aria-label="Clone scenario from"
+                disabled={!scenarios.length}
+              >
+                {scenarios.map((sc) => (
                   <option key={sc.id} value={sc.id}>
                     {sc.name}
                     {sc.id === active?.id ? " (current)" : ""}
                   </option>
-                ))
-              )}
-            </select>
-          </label>
-          <div className="flex items-center gap-1.5">
-            <Button type="submit" size="sm" className="h-8">
-              <CopyPlus className="size-3.5" />
-              Create{cloneLabel ? ` from ${cloneLabel}` : ""}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-8 px-2"
-              onClick={() => setCreating(false)}
-              aria-label="Cancel new scenario"
-            >
-              <X className="size-3.5" />
-            </Button>
-          </div>
-          <p className="basis-full text-xs text-muted-foreground">
-            Copies fit, module inclusion, gotchas, design, plan, brief and cost from the chosen
-            scenario. Maps stay shared.
-          </p>
-        </form>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Copies fit, modules, gotchas, design, plan, brief and cost
+              {cloneLabel ? ` from ${cloneLabel}` : ""}. Maps stay shared.
+            </p>
+            <div className="flex items-center gap-1.5">
+              <Button type="submit" size="sm" className="h-8">
+                <CopyPlus className="size-3.5" />
+                Create
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2"
+                onClick={() => setCreating(false)}
+                aria-label="Cancel new scenario"
+              >
+                <X className="size-3.5" />
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+      {active && scenarios.length > 1 && (
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm(`Remove scenario “${active.name}”? Maps stay; this future is deleted.`))
+              deleteScenario(active.id);
+          }}
+          className="rounded p-0.5 text-muted-foreground hover:bg-white hover:text-foreground"
+          aria-label="Delete scenario"
+          title="Delete scenario"
+        >
+          <Trash2 className="size-3.5" />
+        </button>
       )}
     </div>
   );
