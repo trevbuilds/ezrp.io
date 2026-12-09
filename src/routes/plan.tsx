@@ -35,6 +35,7 @@ import {
   planSheets,
   restorePhase,
   stampPhase,
+  syncOutsideDecisions,
   toIso,
 } from "@/lib/import/phase2";
 import {
@@ -155,6 +156,8 @@ function PlanPage() {
       cur.runs.some((r) => r.status === "done")
     )
       void buildPlan();
+    else if (cur.plan.data && (cur.scope.data?.outside ?? []).some((o) => o?.name))
+      syncOutsideDecisions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
