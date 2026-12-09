@@ -75,14 +75,14 @@ export const Route = createFileRoute("/map")({
       {
         name: "description",
         content:
-          "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from.",
+          "Drop your workshop notes and get current-state swimlanes plus stakeholders, personas, change impact, workshops and requirements — every step traced to the notes.",
       },
       { property: "og:title", content: "Map your current state — EZRP" },
       { property: "og:type", content: "website" },
       {
         property: "og:description",
         content:
-          "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from.",
+          "Drop your workshop notes and get current-state swimlanes plus stakeholders, personas, change impact, workshops and requirements — every step traced to the notes.",
       },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -138,7 +138,8 @@ function Empty() {
       </h1>
       <p className="mt-4 max-w-2xl text-muted-foreground leading-relaxed">
         Drop in workshop notes or interview write-ups and we&rsquo;ll draw how the work happens
-        today, lane by lane, with the pain points and the gaps.
+        today — process swimlanes plus stakeholders, personas, change impact, workshops and
+        requirements — with the pain points and the gaps.
       </p>
       <div className="mt-6">
         <DropZone />
