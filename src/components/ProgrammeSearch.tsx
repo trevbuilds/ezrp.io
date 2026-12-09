@@ -108,9 +108,9 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
         }`}
       >
         <Search className="size-3.5 shrink-0 opacity-70" aria-hidden />
-        <span className="hidden sm:inline">Search</span>
+        <span className="hidden min-[1700px]:inline">Search</span>
         <kbd
-          className={`hidden font-mono text-[10px] tracking-wide sm:inline ${
+          className={`hidden font-mono text-[10px] tracking-wide min-[1700px]:inline ${
             dark ? "text-[#f6f1ea]/45" : "text-muted-foreground/80"
           }`}
         >

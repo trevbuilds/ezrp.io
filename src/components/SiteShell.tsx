@@ -173,7 +173,7 @@ function Header({
       }`}
     >
       <div
-        className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-2 xl:flex-nowrap xl:gap-x-9 ${
+        className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-2 lg:flex-nowrap lg:gap-x-8 ${
           wide ? "min-h-[60px] max-w-none md:px-6" : "min-h-[68px] max-w-[1760px] md:px-12"
         }`}
       >
@@ -195,7 +195,7 @@ function Header({
         <div className="order-last w-full lg:order-none lg:w-auto">
           <Journey dark={dark} />
         </div>
-        <div className="ml-auto flex items-center gap-3 text-[14.5px] sm:gap-4">
+        <div className="ml-auto flex shrink-0 items-center gap-3 text-[14.5px] sm:gap-4">
           <ProgrammeSearch dark={dark} />
           <LibraryMenu dark={dark} />
           <AdminNavLink dark={dark} />
@@ -245,7 +245,7 @@ function Journey({ dark }: { dark: boolean }) {
   ] as const;
   const fromMaps = s.runs.length > 0;
   return (
-    <nav aria-label="Main" className="flex items-center gap-1">
+    <nav aria-label="Main" className="flex items-center gap-1 lg:min-w-0">
       {steps.map((step, i) => (
         <span
           key={step.to}
@@ -267,7 +267,7 @@ function Journey({ dark }: { dark: boolean }) {
             }
             aria-label={step.label}
             className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] text-[14.5px] font-medium transition ${
-              step.on ? "pr-[14px]" : "pr-[9px] lg:pr-[14px]"
+              step.on ? "pr-[14px]" : "pr-[9px] min-[1700px]:pr-[14px]"
             } ${
               step.on
                 ? dark
@@ -286,7 +286,7 @@ function Journey({ dark }: { dark: boolean }) {
               {step.done && !step.on ? "✓" : step.n}
             </i>
             {/* Phones show every step's number and only the current step's name. */}
-            <span className={step.on ? "" : "hidden lg:inline"}>{step.label}</span>
+            <span className={step.on ? "" : "hidden min-[1700px]:inline"}>{step.label}</span>
             {step.to === "/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}
