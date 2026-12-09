@@ -897,16 +897,16 @@ function ContextDiagram({
             </div>
             <div className="lparts">
               {(l.parts ?? []).map((p) => {
+                const decide = /\(decide\)/i.test(p);
                 const bare = p.replace(/\s*\(decide\)/i, "").trim();
                 const sys = allSystems.find((x) => x.id === bare || x.id === p);
-                const decide = !sys && /\(decide\)/i.test(p);
                 const label = sys ? sys.name : bare === "erp" ? "ERP" : bare;
                 return (
                   <span
                     key={p}
                     className={decide ? "decide" : ""}
                     style={
-                      sys
+                      sys && !decide
                         ? {
                             borderColor: BORDER[sys.disposition],
                             background: compact ? FILL[sys.disposition] : undefined,
