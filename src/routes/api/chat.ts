@@ -8,7 +8,24 @@ import { guides } from "@/content/guides";
 
 const Body = z.object({
   question: z.string().min(1).max(2000),
+  /** The page the chat is open on, e.g. /admin/harvest. */
+  screen: z.string().max(200).optional(),
 });
+
+function screenNote(screen: string | undefined, admin: boolean) {
+  const path = (screen ?? "").split("?")[0] ?? "";
+  if (!path.startsWith("/")) return "";
+  const lines = [`SCREEN: the person has this chat open on ${path}.`];
+  if (admin) lines.push("ROLE: site admin (verified server-side).");
+  if (admin && path.startsWith("/admin/harvest")) {
+    lines.push(
+      "This is the Web harvest screen (packs, seed list, Add seed, review queue). Treat requests like 'can we get X in' or 'harvest X' as requests to add X to the library via harvest: say which pack it belongs under and propose the seed searches, to be added only after the admin confirms. Do not answer as a generic guide lookup and do not say the library cannot add it.",
+    );
+  } else if (admin && path.startsWith("/admin")) {
+    lines.push("This is an admin screen: answer in the context of site administration where relevant.");
+  }
+  return lines.join("\n");
+}
 
 function score(guideText: string, terms: string[]) {
   const haystack = guideText.toLowerCase();
@@ -77,6 +94,18 @@ export const Route = createFileRoute("/api/chat")({
         if (!allowed.ok) return allowed.response;
 
         const context = await retrieve(parsed.data.question);
+        let admin = false;
+        if (allowed.userId) {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { isAdminEmail } = await import("@/lib/admin.server");
+            const { data } = await supabaseAdmin.auth.admin.getUserById(allowed.userId);
+            admin = isAdminEmail(data.user?.email);
+          } catch {
+            /* not admin if we can't tell */
+          }
+        }
+        const screen = screenNote(parsed.data.screen, admin);
 
         const lovable = createOpenAI({
           baseURL: "https://ai.gateway.lovable.dev/v1",
@@ -102,7 +131,9 @@ export const Route = createFileRoute("/api/chat")({
             "When useful, nudge them toward the product path: /map to drop their own notes and get current-state maps, then Scope and Plan from those maps, and /locales for Australian federal vs state obligations.",
             "Keep answers short: a clarifying paragraph, a short list of relevant guides with paths, and one next-step suggestion.",
             "Always finish with a 'Sources:' line listing the guide titles and their /guides/<slug> paths you used.",
-            "If the records do not cover the change, say plainly that the library does not cover it yet, suggest the closest recorded topics, and remind them that Feedback → GitHub is the right place for corrections.",
+            "If the records do not cover the change, say plainly that the library does not cover it yet, suggest the closest recorded topics, and say that new topics are added to the library by researching them from published sources and confirming with the person first. Never send them to GitHub or Feedback.",
+            "",
+            screen,
             "",
             "GUIDE RECORDS:",
             context.length ? context.join("\n\n") : "(no matching records)",
