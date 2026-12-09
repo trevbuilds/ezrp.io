@@ -797,26 +797,65 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
   );
 }
 
-/** Top-level Admin entry — owners/admins only; never under Library. */
+const adminPages: { to: string; label: string }[] = [
+  { to: "/admin", label: "Overview" },
+  { to: "/admin/users", label: "Users" },
+  { to: "/admin/activity", label: "Activity" },
+  { to: "/admin/usage", label: "Requests" },
+  { to: "/admin/harvest", label: "Web harvest" },
+  { to: "/admin/models", label: "Models" },
+];
+
+/** Top-level Admin menu: owners/admins only; never under Library. */
 function AdminNavLink({ dark = false }: { dark?: boolean }) {
   const admin = useIsAdmin();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { open, setOpen, ref, pathname } = useDismissableMenu();
   if (!admin) return null;
   const here = pathname.startsWith("/admin");
   return (
-    <Link
-      to="/admin"
-      className={`py-1.5 text-[14.5px] font-medium transition ${
-        dark
-          ? here
-            ? "text-[#f6f1ea]"
-            : "text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
-          : here
-            ? "text-foreground"
-            : "text-foreground/85 hover:text-foreground"
-      }`}
-    >
-      Admin
-    </Link>
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`flex items-center gap-1.5 py-1.5 text-[14.5px] font-medium transition ${
+          dark
+            ? here
+              ? "text-[#f6f1ea]"
+              : "text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
+            : here
+              ? "text-foreground"
+              : "text-foreground/85 hover:text-foreground"
+        }`}
+      >
+        Admin
+        <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+        >
+          {adminPages.map((item) => {
+            const active =
+              item.to === "/admin"
+                ? pathname === "/admin" || pathname === "/admin/"
+                : pathname === item.to || pathname.startsWith(`${item.to}/`);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                role="menuitem"
+                className={`block rounded-lg px-3 py-2 text-[14px] font-medium transition hover:bg-muted ${
+                  active ? "bg-muted" : ""
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

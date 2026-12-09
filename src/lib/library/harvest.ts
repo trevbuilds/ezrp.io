@@ -85,3 +85,48 @@ export type HarvestRunSummary = {
   skipped: string[];
   budget: HarvestBudget;
 };
+
+/** Page furniture that is never practice content. Matched case-insensitively. */
+const BOILERPLATE: RegExp[] = [
+  /skip to (main )?content/gi,
+  /upgrade to microsoft edge[^.]*\./gi,
+  /take advantage of the latest features[^.]*\./gi,
+  /this browser is no longer supported\.?/gi,
+  /download microsoft edge/gi,
+  /more info about internet explorer and microsoft edge/gi,
+  /ask learn/gi,
+  /focus mode/gi,
+  /access to this page requires authorization[^.]*\./gi,
+  /you can try (signing in|changing directories)\.?/gi,
+  /in this article/gi,
+  /table of contents/gi,
+  /(was this page helpful\??|yes no|provide product feedback)/gi,
+  /(accept (all )?cookies|cookie (settings|preferences|policy)|we use cookies[^.]*\.)/gi,
+  /(share via|copy markdown|print)\b/gi,
+  /(sign in|log in|subscribe|newsletter)\b(?= [A-Z])/g,
+  /©\s?\d{4}[^.]*\./g,
+];
+
+/**
+ * Turn a stored page dump into collected context: boilerplate removed, split into
+ * short readable points. Deterministic, no AI. Raw text stays available separately.
+ */
+export function collectContext(raw: string, max = 40): string[] {
+  let text = raw;
+  for (const re of BOILERPLATE) text = text.replace(re, " ");
+  const parts = text
+    .split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .map((x) => x.replace(/\s+/g, " ").trim())
+    .filter((x) => x.length >= 40 && /[a-z]/.test(x))
+    .filter((x) => x.split(" ").length >= 6);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    const key = part.toLowerCase().slice(0, 80);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(part.length > 400 ? `${part.slice(0, 397)}…` : part);
+    if (out.length >= max) break;
+  }
+  return out;
+}
