@@ -2,15 +2,16 @@ import {
   AVAILABLE_MODELS,
   MODEL_BRANDS,
   recommendModel,
-  selectionWithUnderlying,
+  brandForModel,
   underlyingModelId,
+  HAIKU,
   type Expertise,
   type ModelChoice,
 } from "@/lib/ai-model";
 
 const OPTIONS: { id: ModelChoice; brand: string; blurb: string }[] = [
-  { id: "auto", brand: "Auto", blurb: "Routes Zippy / Sharp / Atlas / Vista by job" },
-  ...AVAILABLE_MODELS.map((id) => ({
+  { id: "auto", brand: "Auto", blurb: "Picks the right one for each job" },
+  ...AVAILABLE_MODELS.filter((id) => id !== HAIKU).map((id) => ({
     id,
     brand: MODEL_BRANDS[id].brand,
     blurb: MODEL_BRANDS[id].blurb,
@@ -44,7 +45,14 @@ export function ModelPicker({
   name?: string;
 }) {
   const tip = recommendModel({ expertise, task });
-  const selectedLabel = selectionWithUnderlying(value, task);
+  // Brand names only: vendor model ids never show to people.
+  const resolved = underlyingModelId(value, task);
+  const selectedLabel =
+    value === "auto"
+      ? resolved
+        ? `Auto → ${brandForModel(resolved)}`
+        : "Auto · picks per job"
+      : brandForModel(value);
 
   if (variant === "compact") {
     return (
@@ -127,13 +135,11 @@ export function ModelPicker({
                 ) : null}
               </span>
               <span className="mt-0.5 text-xs text-muted-foreground">{opt.blurb}</span>
-              <span className="mt-1 font-mono text-[10.5px] text-muted-foreground">
-                {opt.id === "auto"
-                  ? underlying
-                    ? `→ ${underlying}`
-                    : "resolves per job"
-                  : opt.id}
-              </span>
+              {opt.id === "auto" && underlying ? (
+                <span className="mt-1 text-[10.5px] text-muted-foreground">
+                  → {brandForModel(underlying)}
+                </span>
+              ) : null}
             </label>
           );
         })}

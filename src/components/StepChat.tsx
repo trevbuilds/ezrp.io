@@ -312,16 +312,27 @@ export function StepChatBody({
     return `About ${kindLabel} "${focused.label}" (${focused.kind}:${focused.id}): ${message}`;
   };
 
+  const pathname = useLocation({ select: (l: { pathname: string }) => l.pathname });
+
   const askLibrary = async (question: string) => {
-    add({ from: "you", text: question }, { from: "us", text: "" });
-    const replace = (t: string) =>
+    add({ from: "you", text: question });
+    // The reply bubble only appears once there is text, so the working state
+    // (Activity) shows until then instead of an empty bubble.
+    let started = false;
+    const replace = (t: string) => {
+      if (!started) {
+        started = true;
+        add({ from: "us", text: t });
+        return;
+      }
       setLines(step, (cur) => [...cur.slice(0, -1), { from: "us", text: t }]);
+    };
     setThinking(true);
     try {
       const res = await aiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, screen: pathname }),
       });
       if (!res.ok || !res.body) {
         const raw = await res.text().catch(() => "Request failed");
@@ -335,11 +346,12 @@ export function StepChatBody({
       }
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let acc = "";
-      setThinking(false);
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         acc += value;
+        if (!acc.trim()) continue;
+        setThinking(false);
         replace(acc);
       }
       if (!acc.trim())
