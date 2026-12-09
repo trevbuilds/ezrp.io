@@ -53,6 +53,26 @@ export type Scope = {
   outside: Outside[];
 };
 
+/** Stable plan-task id for a Scope "outside" system card. */
+export function outsideDecisionId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return `out-${slug || "item"}`;
+}
+
+export function outsideDecisionTitle(o: Pick<Outside, "name" | "kind">): string {
+  return o.kind === "stays"
+    ? `Keep ${o.name} outside the programme`
+    : `Decide whether ${o.name} stays outside the programme`;
+}
+
+export function isOutsideDecisionId(id: string): boolean {
+  return id.startsWith("out-");
+}
+
 export const GOTCHA_KINDS = ["decide", "pilot", "validate", "know"] as const;
 export type GotchaKind = (typeof GOTCHA_KINDS)[number];
 export const gotchaLabel: Record<GotchaKind, string> = {
@@ -632,8 +652,10 @@ export function startGotchas() {
   return runPhase<Gotchas>("gotchas", inputText.gotchas(getSession()));
 }
 
-export function startPlan() {
-  return runPhase<Plan>("plan", inputText.plan(getSession()));
+export async function startPlan() {
+  await runPhase<Plan>("plan", inputText.plan(getSession()));
+  // Outside system cards become Decisions rows after the plan lands.
+  if (getSession().plan.data) syncOutsideDecisions();
 }
 
 function digestDesign(s: Session): string {
@@ -839,11 +861,47 @@ export function setTask(id: string, patch: TaskTrack) {
     )
       next.decision = "Open";
     if (patch.choice !== undefined && !patch.choice.trim()) delete next.choice;
+
+    // Default choice when marking an outside decision Made.
+    if (
+      isOutsideDecisionId(id) &&
+      patch.decision === "Made" &&
+      !(next.choice?.trim())
+    ) {
+      next.choice = "Stays as it is";
+    }
+
+    // Scope outside cards follow Decisions Open/Made (not every choice keystroke).
+    let scope = cur.scope;
+    if (isOutsideDecisionId(id) && scope.data && patch.decision) {
+      const kind: Outside["kind"] = next.decision === "Made" ? "stays" : "undecided";
+      const outs = scope.data.outside ?? [];
+      const at = outs.findIndex((o) => o?.name && outsideDecisionId(o.name) === id);
+      if (at >= 0 && outs[at]!.kind !== kind) {
+        const curOut = outs[at]!;
+        const updated: Outside = { ...curOut, kind };
+        const label =
+          kind === "stays"
+            ? `Decision: ${curOut.name} stays as it is`
+            : `Reopened decision: ${curOut.name}`;
+        scope = {
+          ...scope,
+          data: {
+            ...scope.data,
+            outside: outs.map((o, i) => (i === at ? updated : o)),
+          },
+          history: pushScopeSnapshot(scope, label),
+          madeAt: new Date().toISOString(),
+        };
+      }
+    }
+
     return {
       tracker: {
         ...cur.tracker,
         tasks: { ...cur.tracker.tasks, [id]: next },
       },
+      ...(scope !== cur.scope ? { scope } : {}),
     };
   });
 }
@@ -1054,6 +1112,205 @@ export function pushScopeSnapshot(phase: Phase<Scope>, note?: string): Version<S
     },
     ...old,
   ].slice(0, KEEP);
+}
+
+/**
+ * Upsert Plan decision tasks for every Scope "outside" card, and align
+ * tracker Open/Made with stays vs undecided. Safe to call repeatedly.
+ * When no plan exists yet, only the tracker is primed so cards stay actionable.
+ */
+export function syncOutsideDecisions() {
+  setSession((cur) => {
+    const outs = (cur.scope.data?.outside ?? []).filter((o) => o?.name);
+    if (!outs.length) return {};
+
+    const planPhase = cur.plan;
+    const plan = planPhase.data ? cleanPlan(planPhase.data) : null;
+    const tasks = plan ? [...plan.tasks] : [];
+    const trackerTasks = { ...cur.tracker.tasks };
+    let tasksChanged = false;
+    let trackerChanged = false;
+
+    for (const o of outs) {
+      const id = outsideDecisionId(o.name);
+      const title = outsideDecisionTitle(o);
+      const from = `Scope · outside · ${o.name}`;
+      const task: PlanTask = {
+        id,
+        title,
+        workstream: "Process and design",
+        gate: 1,
+        owner: "Business owner",
+        kind: "decision",
+        from,
+        role: "Business owner",
+        project: "Programme",
+      };
+      if (plan) {
+        const existing = tasks.findIndex((t) => t.id === id);
+        if (existing < 0) {
+          tasks.push(task);
+          tasksChanged = true;
+        } else {
+          const prev = tasks[existing]!;
+          if (
+            prev.title !== task.title ||
+            prev.from !== task.from ||
+            prev.kind !== "decision"
+          ) {
+            tasks[existing] = { ...prev, ...task };
+            tasksChanged = true;
+          }
+        }
+      }
+
+      const prevTrack = trackerTasks[id] ?? {};
+      if (o.kind === "stays") {
+        const choice = prevTrack.choice?.trim() || o.note?.trim() || "Stays as it is";
+        if (
+          prevTrack.decision !== "Made" ||
+          prevTrack.status !== "Done" ||
+          (prevTrack.choice ?? "") !== choice
+        ) {
+          trackerTasks[id] = {
+            ...prevTrack,
+            decision: "Made",
+            status: "Done",
+            choice,
+          };
+          trackerChanged = true;
+        }
+      } else if (
+        !trackerTasks[id] ||
+        prevTrack.decision !== "Open" ||
+        prevTrack.status === "Done"
+      ) {
+        const next: TaskTrack = {
+          ...prevTrack,
+          decision: "Open",
+          status: prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
+        };
+        trackerTasks[id] = next;
+        trackerChanged = true;
+      }
+    }
+
+    if (!tasksChanged && !trackerChanged) return {};
+
+    return {
+      ...(plan && tasksChanged
+        ? {
+            plan: {
+              ...planPhase,
+              data: { ...plan, tasks },
+            },
+          }
+        : {}),
+      ...(trackerChanged
+        ? { tracker: { ...cur.tracker, tasks: trackerTasks } }
+        : {}),
+    };
+  });
+}
+
+export type OutsideEdit = Partial<Pick<Outside, "kind" | "note">>;
+
+/**
+ * Change an outside system card (stays / undecided / note). Snapshots scope
+ * history, then syncs the linked Plan decision (Open ↔ Made).
+ */
+export function editOutside(index: number, patch: OutsideEdit, historyNote?: string) {
+  setSession((cur) => {
+    const phase = cur.scope;
+    if (!phase.data || phase.status !== "done") return {};
+    const outs = phase.data.outside ?? [];
+    const curOut = outs[index];
+    if (!curOut?.name) return {};
+
+    const next: Outside = {
+      ...curOut,
+      ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
+      ...(patch.note !== undefined ? { note: patch.note } : {}),
+    };
+    if (next.kind === curOut.kind && next.note === curOut.note) return {};
+
+    const label =
+      historyNote ??
+      (patch.kind !== undefined && patch.kind !== curOut.kind
+        ? patch.kind === "stays"
+          ? `${curOut.name} → stays as it is`
+          : `Reopened: ${curOut.name}`
+        : `Updated note: ${curOut.name}`);
+
+    const id = outsideDecisionId(curOut.name);
+    const prevTrack = cur.tracker.tasks[id] ?? {};
+    const comments = [...(prevTrack.comments ?? [])];
+    if (curOut.kind !== next.kind || (curOut.note || "") !== (next.note || "")) {
+      comments.push({
+        id: newCommentId(),
+        at: new Date().toISOString(),
+        text:
+          curOut.kind === "stays"
+            ? `Was: stays as it is${curOut.note ? ` — ${curOut.note}` : ""}`
+            : `Was: not decided${curOut.note ? ` — ${curOut.note}` : ""}`,
+      });
+    }
+    const track: TaskTrack =
+      next.kind === "stays"
+        ? {
+            ...prevTrack,
+            decision: "Made",
+            status: "Done",
+            choice: next.note?.trim() || "Stays as it is",
+            comments,
+          }
+        : {
+            ...prevTrack,
+            decision: "Open",
+            status: prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
+            comments,
+          };
+
+    // Ensure the decision task exists on the plan when one is already built.
+    let plan = cur.plan;
+    if (plan.data) {
+      const clean = cleanPlan(plan.data);
+      if (clean) {
+        const task: PlanTask = {
+          id,
+          title: outsideDecisionTitle(next),
+          workstream: "Process and design",
+          gate: 1,
+          owner: "Business owner",
+          kind: "decision",
+          from: `Scope · outside · ${next.name}`,
+          role: "Business owner",
+          project: "Programme",
+        };
+        const i = clean.tasks.findIndex((t) => t.id === id);
+        const tasks =
+          i < 0 ? [...clean.tasks, task] : clean.tasks.map((t, j) => (j === i ? { ...t, ...task } : t));
+        plan = { ...plan, data: { ...clean, tasks } };
+      }
+    }
+
+    return {
+      scope: {
+        ...phase,
+        data: {
+          ...phase.data,
+          outside: outs.map((o, i) => (i === index ? next : o)),
+        },
+        history: pushScopeSnapshot(phase, label),
+        madeAt: new Date().toISOString(),
+      },
+      tracker: {
+        ...cur.tracker,
+        tasks: { ...cur.tracker.tasks, [id]: track },
+      },
+      ...(plan !== cur.plan ? { plan } : {}),
+    };
+  });
 }
 
 /**

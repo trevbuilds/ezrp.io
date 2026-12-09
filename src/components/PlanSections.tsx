@@ -387,6 +387,7 @@ export function DecisionsPanel({
           return (
             <li
               key={t.id}
+              data-search-id={`task:${t.id}`}
               className={`flex flex-wrap items-start gap-3 py-2.5 text-sm first:pt-0 last:pb-0 ${
                 made ? "opacity-55" : ""
               }`}
@@ -408,6 +409,27 @@ export function DecisionsPanel({
                     className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-[#4a4a4a] hover:border-border focus:border-border"
                     aria-label={`Choice for ${t.title}`}
                   />
+                )}
+                {(tracker.tasks[t.id]?.comments?.length ?? 0) > 0 && (
+                  <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+                    {[...(tracker.tasks[t.id]?.comments ?? [])]
+                      .slice(-3)
+                      .reverse()
+                      .map((c) => (
+                        <li key={c.id}>
+                          <span className="tabular-nums text-[#8a8a8a]">
+                            {new Date(c.at).toLocaleString("en-AU", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {" · "}
+                          {c.text}
+                        </li>
+                      ))}
+                  </ul>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">

@@ -8,16 +8,30 @@ import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  decisionStatusOf,
+  editOutside,
   editScopeLine,
   fitLabel,
   FITS,
   inputsNow,
+  outsideDecisionId,
   restorePhase,
   stampPhase,
   startScope,
+  syncOutsideDecisions,
   type Fit,
+  type Outside,
   type Scope,
   type ScopeLine,
 } from "@/lib/import/phase2";
@@ -59,6 +73,15 @@ export function MapsScope() {
     if (s.scope.status === "idle" && !s.scope.stopped && done.length) void startScope();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Outside system cards link into Plan Decisions (open / stay-as-is).
+  const outsideKey = (s.scope.data?.outside ?? [])
+    .filter((o) => o?.name)
+    .map((o) => `${o.name}:${o.kind}`)
+    .join("|");
+  useEffect(() => {
+    if (s.scope.status === "done" && outsideKey) syncOutsideDecisions();
+  }, [s.scope.status, outsideKey, s.plan.status]);
 
   const lens = useLens();
   const lensKey = lens.picked.join("|");
@@ -732,25 +755,184 @@ function ScopeWeb({
           })}
         </div>
       </div>
-      {(scope?.outside ?? []).filter((o) => o?.name).length > 0 && (
-        <div className="relative grid gap-3 md:grid-cols-3 lg:col-span-2">
-          {(scope?.outside ?? [])
-            .filter((o) => o?.name)
-            .map((o) => (
-              <div
-                key={o.name}
-                className="rounded-lg border border-dashed border-border p-4 text-sm"
-              >
-                <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
-                  {o.kind === "stays" ? "Stays as it is" : "Not decided"}
-                </p>
-                <p className="mt-1 font-semibold">{o.name}</p>
-                <p className="mt-0.5 text-muted-foreground">{o.note}</p>
-              </div>
-            ))}
-        </div>
-      )}
+      <OutsideCards outside={scope?.outside ?? []} />
     </div>
+  );
+}
+
+/** Outside-the-programme system cards → Decisions (open or stay-as-is, reopenable). */
+function OutsideCards({ outside }: { outside: Outside[] }) {
+  const s = useSession();
+  const items = outside
+    .map((o, index) => ({ o, index }))
+    .filter((x) => x.o?.name);
+  const [openAt, setOpenAt] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const open = openAt != null ? items.find((x) => x.index === openAt) : undefined;
+  const decisionId = open ? outsideDecisionId(open.o.name) : "";
+  const dec = decisionId ? decisionStatusOf(s.tracker, decisionId) : "Open";
+  const history = (s.tracker.tasks[decisionId]?.comments ?? []).slice().reverse();
+
+  if (!items.length) return null;
+
+  return (
+    <>
+      <div className="relative grid gap-3 md:grid-cols-3 lg:col-span-2">
+        {items.map(({ o, index }) => {
+          const id = outsideDecisionId(o.name);
+          const status = decisionStatusOf(s.tracker, id);
+          return (
+            <button
+              key={`${o.name}-${index}`}
+              type="button"
+              onClick={() => {
+                setOpenAt(index);
+                setNoteDraft(o.note ?? "");
+              }}
+              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.055_265)]/45 hover:bg-[#fafbfd] ${
+                status === "Made" ? "bg-[#f7faf8]" : "bg-white"
+              }`}
+              aria-label={`${o.name}: ${o.kind === "stays" ? "Stays as it is" : "Not decided"}. Open decision.`}
+            >
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                {o.kind === "stays" ? "Stays as it is" : "Not decided"}
+              </p>
+              <p className="mt-1 font-semibold">{o.name}</p>
+              <p className="mt-0.5 text-muted-foreground">{o.note}</p>
+              <p className="mt-2 text-[11px] font-medium text-[#3f5d8c]">
+                {o.kind === "undecided" ? "Open decision →" : "View / reopen decision →"}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      <Dialog
+        open={openAt != null}
+        onOpenChange={(next) => {
+          if (!next) setOpenAt(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {open && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-xl leading-snug">
+                  {open.o.name}
+                </DialogTitle>
+                <DialogDescription>
+                  {open.o.kind === "stays"
+                    ? "Decided: stays as it is. You can reopen or change the note; earlier wording is kept in history."
+                    : "Not decided yet — this is an open decision on the plan. Record that it stays, or leave it open."}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <label
+                    htmlFor="outside-note"
+                    className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground"
+                  >
+                    Note
+                  </label>
+                  <Textarea
+                    id="outside-note"
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder="Why it stays, the interface it keeps, or what still needs deciding"
+                    className="mt-1.5 min-h-[72px]"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Decision status:{" "}
+                  <span className="font-medium text-foreground">
+                    {dec === "Made" ? "Made · stays as it is" : "Open"}
+                  </span>
+                </p>
+                {history.length > 0 && (
+                  <div>
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                      History
+                    </p>
+                    <ul className="mt-1.5 max-h-32 space-y-1 overflow-y-auto text-xs text-muted-foreground">
+                      {history.map((c) => (
+                        <li key={c.id}>
+                          <span className="tabular-nums text-[#8a8a8a]">
+                            {new Date(c.at).toLocaleString("en-AU", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {" · "}
+                          {c.text}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <Link
+                  to="/plan"
+                  search={{ task: decisionId }}
+                  hash="decisions"
+                  className="inline-flex text-xs font-medium text-[#3f5d8c] underline-offset-2 hover:underline"
+                  onClick={() => setOpenAt(null)}
+                >
+                  Open in Decisions
+                </Link>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                {open.o.kind === "stays" ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        editOutside(open.index, { kind: "undecided", note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Reopen as not decided
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        editOutside(open.index, { note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Save note
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        editOutside(open.index, { note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Keep open
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        editOutside(open.index, { kind: "stays", note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Stays as it is
+                    </Button>
+                  </>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

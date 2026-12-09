@@ -26,6 +26,7 @@ import {
   buildPlan,
   cleanPlan,
   dueDates,
+  findTask,
   fmtMonth,
   CONSTRAINT_FIELDS,
   gateDates,
@@ -33,6 +34,7 @@ import {
   planSheets,
   restorePhase,
   stampPhase,
+  syncOutsideDecisions,
   toIso,
 } from "@/lib/import/phase2";
 import {
@@ -120,6 +122,8 @@ function PlanPage() {
       cur.runs.some((r) => r.status === "done")
     )
       void buildPlan();
+    else if (cur.plan.data && (cur.scope.data?.outside ?? []).some((o) => o?.name))
+      syncOutsideDecisions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -128,6 +132,15 @@ function PlanPage() {
     if (!search.risk) return;
     focusSearchTarget(`risk:${search.risk}`);
   }, [search.risk, plan]);
+
+  // Outside system cards and Decisions links: focus the decision row.
+  useEffect(() => {
+    if (!search.task || !plan) return;
+    const t = findTask(plan, search.task);
+    if (!t || t.kind !== "decision") return;
+    document.getElementById("decisions")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    focusSearchTarget(`task:${t.id}`);
+  }, [search.task, plan]);
 
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
