@@ -500,7 +500,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
   return (
     <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
-        className={`mx-auto flex items-center gap-2.5 px-5 py-1.5 text-[13px] ${
+        className={`mx-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-1.5 text-[13px] ${
           wide ? "max-w-none md:px-6" : "max-w-[1344px] md:px-12"
         }`}
       >
@@ -541,7 +541,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
             </button>
           </form>
         ) : (
-          <>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
             {user ? (
               <ProjectSwitcher userId={auth.userId} title={title} />
             ) : (
@@ -566,8 +566,9 @@ function ProjectBar({ wide }: { wide: boolean }) {
               <Pencil className="size-3.5" />
             </button>
             <span className="hidden h-4 w-px shrink-0 bg-border sm:block" aria-hidden />
-            <ScenarioPicker />
-          </>
+            {/* Beside the project name; ScenarioBar also shows chips above exports. */}
+            <ScenarioPicker className="min-w-0" />
+          </div>
         )}
         {!editing && s.project?.phase && (
           <span className="hidden shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground sm:inline">
