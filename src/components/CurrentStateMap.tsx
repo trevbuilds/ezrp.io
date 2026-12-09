@@ -316,8 +316,10 @@ export function CurrentStateMap({
           </Blurb>
           <Blurb title="How it was made">
             Read from {rows.toLocaleString("en-AU")} rows. Only what the notes say; anything they
-            don&rsquo;t is a gap. Click a step to edit it or see the cell it came from. A draft, not
-            a requirement: check it with the people in each lane before design.
+            don&rsquo;t is a gap. Click a step to edit it or see the cell it came from. Existing
+            notes and pains stay as the current-state baseline; record how they will be addressed
+            in the future state. A draft, not a requirement: check it with the people in each lane
+            before design.
           </Blurb>
         </div>
       </details>
@@ -918,6 +920,12 @@ function StepEditor({
   const [detail, setDetail] = useState(step?.detail ?? "");
   const [pain, setPain] = useState(step?.pain ?? "");
   const [severity, setSeverity] = useState<Step["severity"]>(step?.severity ?? "");
+  const [strategies, setStrategies] = useState(step?.strategies ?? "");
+  const [resolution, setResolution] = useState(step?.resolution ?? "");
+  /** Baseline exists when the step already had a note — edits capture resolution. */
+  const [hadDetail, setHadDetail] = useState(!!step?.detail?.trim());
+  /** Baseline exists when the step already had a pain — edits capture strategies. */
+  const [hadPain, setHadPain] = useState(!!step?.pain?.trim());
   const [savedFlash, setSavedFlash] = useState(false);
 
   // Reset the form when a different step is opened. Do not clear the save
@@ -927,6 +935,10 @@ function StepEditor({
     setDetail(step?.detail ?? "");
     setPain(step?.pain ?? "");
     setSeverity(step?.severity ?? "");
+    setStrategies(step?.strategies ?? "");
+    setResolution(step?.resolution ?? "");
+    setHadDetail(!!step?.detail?.trim());
+    setHadPain(!!step?.pain?.trim());
     setSavedFlash(false);
   }, [step?.id]);
 
@@ -935,7 +947,18 @@ function StepEditor({
     setDetail(step?.detail ?? "");
     setPain(step?.pain ?? "");
     setSeverity(step?.severity ?? "");
-  }, [step?.title, step?.detail, step?.pain, step?.severity, step?.kind, step?.closed]);
+    setStrategies(step?.strategies ?? "");
+    setResolution(step?.resolution ?? "");
+  }, [
+    step?.title,
+    step?.detail,
+    step?.pain,
+    step?.severity,
+    step?.strategies,
+    step?.resolution,
+    step?.kind,
+    step?.closed,
+  ]);
 
   useEffect(() => {
     if (!savedFlash) return;
@@ -952,7 +975,7 @@ function StepEditor({
     );
   }
 
-  const fields = () => ({ title, detail, pain, severity });
+  const fields = () => ({ title, detail, pain, severity, strategies, resolution });
   const markSaved = () => {
     setSavedFlash(true);
     onSaved([step.id]);
@@ -963,6 +986,10 @@ function StepEditor({
     else updateStep(runId, step.id, fields());
     markSaved();
   };
+
+  const lockNoteBaseline = step.kind !== "gap" && hadDetail;
+  const showNoteResolution = lockNoteBaseline || !!resolution.trim() || (step.kind === "gap" && hadDetail);
+  const showPainStrategies = hadPain || !!strategies.trim();
 
   return (
     <>
@@ -989,41 +1016,116 @@ function StepEditor({
               maxLength={120}
             />
           </label>
-          <label className="block text-xs text-[#6b6b6b]">
-            Note
-            <Textarea
-              className="mt-1 min-h-[72px]"
-              value={detail}
-              onChange={(e) => setDetail(e.target.value)}
-              maxLength={400}
-              placeholder="What happens here, or what is still unknown"
-            />
-          </label>
-          {step.kind !== "gap" && (
+
+          {lockNoteBaseline ? (
             <>
+              <div className="rounded-md border border-[#e3e8f0] bg-[#f8f9fb] p-2.5">
+                <p className="text-xs font-semibold text-[#6b6b6b]">Current note</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-[#4a4a4a]">
+                  {detail.trim() || "—"}
+                </p>
+              </div>
               <label className="block text-xs text-[#6b6b6b]">
-                Pain point
+                How this is addressed
                 <Textarea
-                  className="mt-1 min-h-[56px]"
-                  value={pain}
-                  onChange={(e) => setPain(e.target.value)}
-                  maxLength={300}
-                  placeholder="Leave blank if none"
+                  className="mt-1 min-h-[72px]"
+                  value={resolution}
+                  onChange={(e) => setResolution(e.target.value)}
+                  maxLength={400}
+                  placeholder="Future-state resolution, option, or change for this note"
                 />
               </label>
+            </>
+          ) : (
+            <>
               <label className="block text-xs text-[#6b6b6b]">
-                Severity
-                <select
-                  className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
-                  value={severity}
-                  onChange={(e) => setSeverity(e.target.value as Step["severity"])}
-                >
-                  <option value="">None</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
+                Note
+                <Textarea
+                  className="mt-1 min-h-[72px]"
+                  value={detail}
+                  onChange={(e) => setDetail(e.target.value)}
+                  maxLength={400}
+                  placeholder="What happens here, or what is still unknown"
+                />
               </label>
+              {showNoteResolution && (
+                <label className="block text-xs text-[#6b6b6b]">
+                  How this is addressed
+                  <Textarea
+                    className="mt-1 min-h-[64px]"
+                    value={resolution}
+                    onChange={(e) => setResolution(e.target.value)}
+                    maxLength={400}
+                    placeholder="Future-state resolution, option, or change for this note"
+                  />
+                </label>
+              )}
+            </>
+          )}
+
+          {step.kind !== "gap" && (
+            <>
+              {showPainStrategies ? (
+                <>
+                  <div className="rounded-md border border-[#ff6464]/40 bg-[#ffc6c6]/30 p-2.5">
+                    <p className="text-xs font-semibold text-[#6b6b6b]">
+                      Current pain{severity ? ` (${severity})` : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-[#4a4a4a] whitespace-pre-wrap">
+                      {pain.trim() || "—"}
+                    </p>
+                  </div>
+                  <label className="block text-xs text-[#6b6b6b]">
+                    Strategies / options
+                    <Textarea
+                      className="mt-1 min-h-[64px]"
+                      value={strategies}
+                      onChange={(e) => setStrategies(e.target.value)}
+                      maxLength={400}
+                      placeholder="Ways to handle this in the future state, options to test"
+                    />
+                  </label>
+                  <label className="block text-xs text-[#6b6b6b]">
+                    Severity
+                    <select
+                      className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
+                      value={severity}
+                      onChange={(e) => setSeverity(e.target.value as Step["severity"])}
+                    >
+                      <option value="">None</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="block text-xs text-[#6b6b6b]">
+                    Pain point
+                    <Textarea
+                      className="mt-1 min-h-[56px]"
+                      value={pain}
+                      onChange={(e) => setPain(e.target.value)}
+                      maxLength={300}
+                      placeholder="Leave blank if none"
+                    />
+                  </label>
+                  <label className="block text-xs text-[#6b6b6b]">
+                    Severity
+                    <select
+                      className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
+                      value={severity}
+                      onChange={(e) => setSeverity(e.target.value as Step["severity"])}
+                    >
+                      <option value="">None</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </label>
+                </>
+              )}
             </>
           )}
 
@@ -1090,9 +1192,19 @@ function StepEditor({
             {num}. {step.title}
           </p>
           {step.detail && <p className="text-[#4a4a4a]">{step.detail}</p>}
+          {step.resolution && (
+            <p className="text-xs text-[#4a4a4a]">
+              <b>How addressed:</b> {step.resolution}
+            </p>
+          )}
           {step.pain && (
             <p className="rounded border border-[#ff6464] bg-[#ffc6c6]/50 p-2 text-xs">
               <b>Pain point{step.severity ? ` (${step.severity})` : ""}:</b> {step.pain}
+            </p>
+          )}
+          {step.strategies && (
+            <p className="text-xs text-[#4a4a4a]">
+              <b>Strategies / options:</b> {step.strategies}
             </p>
           )}
         </div>

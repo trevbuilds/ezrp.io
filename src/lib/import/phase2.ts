@@ -440,6 +440,8 @@ export function digestMaps(runs: MapRun[]): string {
             `  ${s.kind === "gap" ? n : `Step ${n}`} [${lanes.get(s.lane) ?? s.lane}${s.tag ? `, ${s.tag}` : ""}] ${s.title}${
               s.detail && s.kind !== "gap" ? ` (${s.detail})` : ""
             }${s.pain ? ` PAIN: ${s.pain}` : ""}${
+              s.strategies ? ` STRATEGIES: ${s.strategies}` : ""
+            }${s.resolution ? ` RESOLUTION: ${s.resolution}` : ""}${
               s.kind === "gap"
                 ? s.closed
                   ? " GAP: closed (validated — not needed)"
@@ -450,7 +452,14 @@ export function digestMaps(runs: MapRun[]): string {
             }`,
         )
         .join("\n");
-      const wrong = (m.whereItGoesWrong ?? []).map((w) => `  - ${w.title}: ${w.text}`).join("\n");
+      const wrong = (m.whereItGoesWrong ?? [])
+        .map((w) => {
+          const extra = [w.strategies && `strategies: ${w.strategies}`, w.notes && `notes: ${w.notes}`]
+            .filter(Boolean)
+            .join("; ");
+          return `  - ${w.title}: ${w.text}${extra ? ` (${extra})` : ""}`;
+        })
+        .join("\n");
       return `## Map "${r.id}": ${m.name ?? r.name} (${m.valueStream ?? ""})\n${steps}${
         wrong ? `\n Where it goes wrong:\n${wrong}` : ""
       }${m.systems?.length ? `\n Systems today: ${m.systems.join(", ")}` : ""}`;
