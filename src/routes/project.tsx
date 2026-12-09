@@ -249,6 +249,24 @@ function ProjectPage() {
                     className={input}
                   />
                 </Field>
+                <div className="sm:col-span-2">
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
+                      checked={s.shareLessons === true}
+                      onChange={(e) => setSession({ shareLessons: e.target.checked })}
+                    />
+                    <span>
+                      <b className="font-medium">Help us learn from my data</b>
+                      <span className="mt-0.5 block text-muted-foreground">
+                        Opt in so anonymised lessons from this project can be reviewed for the
+                        Library. Your files and maps stay here; nothing is scraped without this
+                        tick. You can change it again on the benefit step before anything is sent.
+                      </span>
+                    </span>
+                  </label>
+                </div>
                 <Field label="Industry">
                   <input
                     value={s.intake.industry}

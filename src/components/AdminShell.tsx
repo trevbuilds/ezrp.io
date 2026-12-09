@@ -21,7 +21,7 @@ const NAV: {
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
   { to: "/admin/usage", label: "Requests" },
-  { to: "/admin/harvest", label: "Harvest" },
+  { to: "/admin/harvest", label: "Web harvest" },
   { to: "/admin/models", label: "Models" },
 ];
 

@@ -19,7 +19,11 @@ export type Prefs = {
   role: string;
   organisation: string;
   industry: string;
-  /** Share anonymised lessons from new projects (on by default). */
+  /**
+   * Opt-in default for new projects: help the Library learn from anonymised
+   * lessons. Off until the person ticks it — never scrape user work without
+   * consent. Per-project override lives on the session (`shareLessons`).
+   */
   shareLessons: boolean;
   /** Preferred Claude model: Auto, or a brand (Zippy / Keen / Forge). */
   aiModel: "auto" | "claude-haiku-5-5" | "claude-sonnet-5-5" | "claude-opus-5-5";
@@ -29,7 +33,7 @@ export const DEFAULT_PREFS: Prefs = {
   role: "",
   organisation: "",
   industry: "",
-  shareLessons: true,
+  shareLessons: false,
   aiModel: "auto",
 };
 
