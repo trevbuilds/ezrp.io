@@ -391,7 +391,7 @@ export function MapsScope() {
           </div>
           <div className="overflow-x-auto rounded-xl border border-border bg-white text-[#1a1a1a]">
             <table className="w-full min-w-[1100px] text-sm">
-              <thead className="bg-[#f6f1ea] text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+              <thead className="bg-muted text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
                 <tr>
                   <th className="px-3 py-2 font-normal">Scope line</th>
                   <th className="px-3 py-2 font-normal">Comes from</th>

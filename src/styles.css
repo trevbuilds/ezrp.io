@@ -923,3 +923,102 @@ html:has(.ezrp-portfolio) body {
     page-break-after: auto;
   }
 }
+
+/*
+ * Dark theme, completed. Components were written with fixed light hexes
+ * (white cards, cream bars, pastel chips, grey text). In dark mode those are
+ * remapped to the tokens above, so every page follows one palette. Elements
+ * that set an explicit `dark:` utility are left alone, and the signed-in
+ * home stays light as before. The swimlane SVG keeps its light hexes so
+ * exports are unchanged; on screen it is tone-mapped by a filter.
+ */
+:root {
+  --text-2: oklch(0.36 0.03 265);
+  --border-strong: oklch(0.8 0.01 265);
+  --tint-blue: oklch(0.95 0.03 255);
+  --tint-violet: oklch(0.93 0.04 290);
+  --tint-amber: oklch(0.95 0.07 95);
+  --tint-orange: oklch(0.96 0.03 55);
+  --tint-green: oklch(0.95 0.05 155);
+  --tint-red: oklch(0.93 0.05 25);
+  --ink-green: oklch(0.45 0.12 155);
+  --ink-amber: oklch(0.45 0.09 85);
+  --ink-red: oklch(0.5 0.2 27);
+  --ink-orange: oklch(0.52 0.15 45);
+  --ink-violet: oklch(0.38 0.14 290);
+}
+.dark {
+  --text-2: oklch(0.84 0.015 265);
+  --border-strong: oklch(0.42 0.04 266);
+  --tint-blue: oklch(0.27 0.06 262);
+  --tint-violet: oklch(0.28 0.07 292);
+  --tint-amber: oklch(0.31 0.06 85);
+  --tint-orange: oklch(0.29 0.06 50);
+  --tint-green: oklch(0.28 0.06 155);
+  --tint-red: oklch(0.29 0.08 25);
+  --ink-green: oklch(0.8 0.15 155);
+  --ink-amber: oklch(0.85 0.13 90);
+  --ink-red: oklch(0.8 0.14 25);
+  --ink-orange: oklch(0.8 0.14 50);
+  --ink-violet: oklch(0.82 0.1 290);
+}
+html.dark:not(:has(.ezrp-portfolio)) .ezrp-map-svg {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+html.dark:not(:has(.ezrp-portfolio)) .bg-white:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-white\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 70%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f7f8fa\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f4f5f7\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f8f9fb\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f1f1f1\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef1f8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef0f4\]:not([class*="dark:bg-"]) { background-color:var(--secondary); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e3e8f0\]:not([class*="dark:bg-"]) { background-color:var(--secondary); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f0f5fd\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e6eefc\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#c6dcff\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#dedaff\]:not([class*="dark:bg-"]) { background-color:var(--tint-violet); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff1c2\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff6b6\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff7e6\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff6b6\/60\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff5ed\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffe7d9\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fdf1ea\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e7f6ec\]:not([class*="dark:bg-"]) { background-color:var(--tint-green); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef3ef\]:not([class*="dark:bg-"]) { background-color:var(--tint-green); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#adf0c7\]:not([class*="dark:bg-"]) { background-color:var(--tint-green); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffe1e1\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffeaea\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\/60\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\/50\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1a1a1a\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1d1d1f\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3a3a3a\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#4a4a4a\]:not([class*="dark:text-"]) { color:var(--text-2); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#33415c\]:not([class*="dark:text-"]) { color:var(--text-2); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#5b6478\]:not([class*="dark:text-"]) { color:var(--text-2); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#6b6b6b\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#6e6e73\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#8a8a8a\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3f5d8c\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1f7a45\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#0c4a22\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3d5345\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#7a5a00\]:not([class*="dark:text-"]) { color:var(--ink-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#b42323\]:not([class*="dark:text-"]) { color:var(--ink-red); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#c2410c\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#b25a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2e2573\]:not([class*="dark:text-"]) { color:var(--ink-violet); }
+html.dark:not(:has(.ezrp-portfolio)) .text-black\/50 { color:color-mix(in oklab,var(--foreground) 50%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-black\/45 { color:color-mix(in oklab,var(--foreground) 45%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#eef0f4\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e8e8ed\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e3e8f0\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#d0d7e2\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#d2d2d7\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#b0b0b0\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#1a1a1a\]\/20 { border-color:color-mix(in oklab,var(--foreground) 20%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#1a1a1a\]\/30 { border-color:color-mix(in oklab,var(--foreground) 30%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .divide-\[\#eef0f4\] > :not(:last-child) { border-color:var(--border); }

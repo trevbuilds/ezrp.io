@@ -584,7 +584,7 @@ function RaiseForm({
         </div>
 
         <div className="space-y-3">
-          <div className="rounded-lg bg-[#f6f1ea] p-3 text-sm text-[#1a1a1a]">
+          <div className="rounded-lg bg-muted p-3 text-sm text-[#1a1a1a]">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
               Impact assessment: worked out
             </p>
@@ -756,7 +756,7 @@ function CrCard({ r }: { r: ChangeRequest }) {
         </div>
 
         <div className="min-w-0 space-y-3 text-sm">
-          <div className="rounded-lg bg-[#f6f1ea] p-3">
+          <div className="rounded-lg bg-muted p-3">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
               Impact assessment
             </p>

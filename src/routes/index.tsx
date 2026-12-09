@@ -253,7 +253,7 @@ function Home() {
             {stage === "map" && <SampleMapPreview />}
             {stage === "scope" && <ScopePreview />}
             {stage === "plan" && <PlanPreview />}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-white to-[62%]" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-card to-[62%]" />
             <span className="absolute bottom-4 left-6 right-6 z-[2] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
               <span>Sample: Northbank Water (fictional) · {PREVIEW[stage].caption}</span>
               <Link to={PREVIEW[stage].to} className="font-medium text-foreground underline">

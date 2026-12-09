@@ -1505,7 +1505,7 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
           <div className="pointer-events-none flex justify-center pt-3" style={{ zoom: 0.33 }}>
             <Swimlane lanes={lanes} steps={steps} flows={flows} />
           </div>
-          <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />
+          <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-card" />
         </button>
       )}
       <div className="p-6">
