@@ -2,8 +2,9 @@
  * Switch, name and create future-state scenarios. Current-state maps stay
  * shared; this only changes which future (scope / design / plan / cost) is open.
  *
- * Chips live next to the project name (ScenarioPicker in ProjectBar). This bar
- * keeps the Editing label and create/rename tools above page exports.
+ * Scenario chips sit beside the Editing name in this bar, which itself sits
+ * above page exports (PageHead actions). ProjectBar repeats the same chips
+ * next to the active project name for global switching.
  */
 
 import { Check, CopyPlus, Pencil, Trash2, X } from "lucide-react";
@@ -16,12 +17,11 @@ import {
   createScenario,
   deleteScenario,
   renameScenario,
-  switchScenario,
 } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 
-/** Compact chips for the header project bar — sit next to the project name. */
-export function ScenarioPicker() {
+/** Compact chips — ProjectBar (beside project name) and ScenarioBar (above exports). */
+export function ScenarioPicker({ className = "" }: { className?: string }) {
   const s = useSession();
   const selectScenario = useScenarioSearchNavigate();
   const scenarios = s.scenarios ?? [];
@@ -30,7 +30,11 @@ export function ScenarioPicker() {
   if (!scenarios.length) return null;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Scenario">
+    <div
+      className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}
+      role="group"
+      aria-label="Scenario"
+    >
       <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:inline">
         Scenario
       </span>
@@ -44,7 +48,7 @@ export function ScenarioPicker() {
             className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
               on
                 ? "bg-[#1a1a1a] text-white"
-                : "bg-white text-[#3a3a3a] hover:bg-[#f4f5f7]"
+                : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
             }`}
             title={sc.name}
           >
@@ -58,9 +62,12 @@ export function ScenarioPicker() {
 
 export function ScenarioBar({
   showCompare,
+  compareOpen,
   onCompare,
 }: {
   showCompare?: boolean;
+  /** When true, Compare is open — button becomes Hide. */
+  compareOpen?: boolean;
   onCompare?: () => void;
 }) {
   const s = useSession();
@@ -101,7 +108,7 @@ export function ScenarioBar({
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-white px-4 py-2.5 text-sm text-[#1a1a1a]">
-      <div className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         {active ? (
           <p className="text-sm font-semibold tracking-[-0.01em]" aria-live="polite">
             Editing: <span className="text-[#1a1a1a]">{active.name}</span>
@@ -111,7 +118,9 @@ export function ScenarioBar({
             Scenario
           </span>
         )}
-        <p className="text-xs text-muted-foreground">
+        {/* Chips beside the name, in the bar above PageHead exports. */}
+        <ScenarioPicker />
+        <p className="basis-full text-xs text-muted-foreground sm:basis-auto">
           Fit, modules, gotchas, design, plan, brief and cost for this future. Maps stay shared.
         </p>
       </div>
@@ -163,8 +172,15 @@ export function ScenarioBar({
           </Button>
         ) : null}
         {showCompare && onCompare && scenarios.length > 1 && (
-          <Button type="button" size="sm" variant="outline" className="h-8" onClick={onCompare}>
-            Compare
+          <Button
+            type="button"
+            size="sm"
+            variant={compareOpen ? "secondary" : "outline"}
+            className="h-8"
+            onClick={onCompare}
+            aria-expanded={compareOpen}
+          >
+            {compareOpen ? "Hide compare" : "Compare"}
           </Button>
         )}
         {active && scenarios.length > 1 && (
