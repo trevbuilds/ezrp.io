@@ -589,19 +589,23 @@ function ScopeWeb({
             <p className="mb-1.5 text-xs text-muted-foreground">{v}</p>
             <div className="space-y-2">
               {rs.map((r) => (
-                <div
+                <Link
                   key={r.id}
+                  to="/map"
+                  search={{ map: r.id }}
                   ref={(el) => {
                     if (el) left.current.set(r.id, el);
                   }}
                   onMouseEnter={() => onHoverMap(r.id)}
                   onMouseLeave={() => onHoverMap(null)}
-                  className={`rounded-md border px-3 py-2 text-sm transition ${
+                  onFocus={() => onHoverMap(r.id)}
+                  onBlur={() => onHoverMap(null)}
+                  className={`block rounded-md border px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     hoverMap === r.id ? "border-primary bg-primary/10" : "border-border bg-white"
                   }`}
                 >
                   {r.map.name ?? r.name}
-                </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -635,20 +639,20 @@ function ScopeWeb({
                       : "border-border bg-white"
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!leftOut) onModule(m.id);
-                  }}
-                  disabled={leftOut}
-                  className="text-left disabled:cursor-default"
-                >
-                  <span
-                    className={`block font-medium ${leftOut ? "text-muted-foreground line-through" : ""}`}
+                <div className="min-w-0 text-left">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!leftOut) onModule(m.id);
+                    }}
+                    disabled={leftOut}
+                    className={`block w-full text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default ${
+                      leftOut ? "text-muted-foreground line-through" : ""
+                    }`}
                   >
                     {m.name}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
+                  </button>
+                  <div className="text-xs text-muted-foreground">
                     {leftOut ? (
                       "Left out of this scenario"
                     ) : (
@@ -696,8 +700,7 @@ function ScopeWeb({
                                   <Link
                                     to="/map"
                                     search={{ map: id }}
-                                    className="text-[#3f5d8c] underline-offset-2 hover:underline"
-                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-[#3f5d8c] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   >
                                     {mapName(id)}
                                   </Link>
@@ -711,8 +714,8 @@ function ScopeWeb({
                         </ModulePeek>
                       </>
                     )}
-                  </span>
-                </button>
+                  </div>
+                </div>
                 <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
                   {!leftOut &&
                     FITS.map((f) => {
