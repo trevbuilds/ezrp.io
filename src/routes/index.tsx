@@ -77,7 +77,7 @@ function Home() {
             time="About 2 minutes"
             to="/map"
             title="See how things work today"
-            body="Swimlane maps of each process. Pain points and gaps are marked, and every step traces back to your notes."
+            body="Process swimlanes plus stakeholders, personas and change impact. Pain points and gaps are marked, and every step traces back to your notes."
           >
             <MiniLanes />
           </StepCard>
