@@ -31,6 +31,7 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
+import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -164,6 +165,11 @@ const AdminActivityRoute = AdminActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHarvestRoute = AdminHarvestRouteImport.update({
+  id: '/harvest',
+  path: '/harvest',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsageRoute = AdminUsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -336,6 +343,7 @@ export interface FileRoutesByTo {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -428,6 +437,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -472,6 +482,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -516,6 +527,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -736,6 +748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminActivityRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/harvest': {
+      id: '/admin/harvest'
+      path: '/harvest'
+      fullPath: '/admin/harvest'
+      preLoaderRoute: typeof AdminHarvestRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/usage': {
       id: '/admin/usage'
       path: '/usage'
@@ -902,6 +921,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
+  AdminHarvestRoute: typeof AdminHarvestRoute
   AdminUsageRoute: typeof AdminUsageRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
@@ -909,6 +929,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
+  AdminHarvestRoute: AdminHarvestRoute,
   AdminUsageRoute: AdminUsageRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,

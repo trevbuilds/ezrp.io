@@ -746,7 +746,7 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
             >
               <b className="block text-[14.5px] font-semibold">Admin</b>
               <span className="block text-[12.5px] text-muted-foreground">
-                Users, activity and usage requests
+                Users, activity, usage requests and harvest
               </span>
             </Link>
           )}

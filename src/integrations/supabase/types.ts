@@ -14,6 +14,150 @@ export type Database = {
   }
   public: {
     Tables: {
+      library_harvest_seeds: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          facet: string | null
+          id: string
+          kind: string
+          label: string
+          pack: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          facet?: string | null
+          id?: string
+          kind: string
+          label: string
+          pack: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          facet?: string | null
+          id?: string
+          kind?: string
+          label?: string
+          pack?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      library_harvest_pages: {
+        Row: {
+          content_hash: string
+          error: string | null
+          fetched_at: string
+          http_status: number | null
+          id: string
+          raw_text: string
+          status: string
+          title: string
+          url: string
+          url_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          raw_text?: string
+          status: string
+          title?: string
+          url: string
+          url_hash: string
+        }
+        Update: {
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          raw_text?: string
+          status?: string
+          title?: string
+          url?: string
+          url_hash?: string
+        }
+        Relationships: []
+      }
+      library_harvest_items: {
+        Row: {
+          citation_title: string
+          citation_url: string
+          classified_at: string | null
+          classifier_note: string
+          created_at: string
+          id: string
+          model_passes: number
+          pack: string
+          page_id: string
+          proposed_body: string
+          proposed_intro: string
+          proposed_slug: string | null
+          proposed_topic: string
+          reject_reason: string | null
+          reviewed_at: string | null
+          seed_id: string | null
+          source: string
+          status: string
+          updated_at: string
+          wiki_def_null: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          citation_title?: string
+          citation_url: string
+          classified_at?: string | null
+          classifier_note?: string
+          created_at?: string
+          id?: string
+          model_passes?: number
+          pack: string
+          page_id: string
+          proposed_body?: string
+          proposed_intro?: string
+          proposed_slug?: string | null
+          proposed_topic?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          seed_id?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          wiki_def_null?: boolean
+        }
+        Update: {
+          citation_title?: string
+          citation_url?: string
+          classified_at?: string | null
+          classifier_note?: string
+          created_at?: string
+          id?: string
+          model_passes?: number
+          pack?: string
+          page_id?: string
+          proposed_body?: string
+          proposed_intro?: string
+          proposed_slug?: string | null
+          proposed_topic?: string
+          reject_reason?: string | null
+          reviewed_at?: string | null
+          seed_id?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          wiki_def_null?: boolean
+        }
+        Relationships: []
+      }
       library_lessons: {
         Row: {
           au_only: boolean

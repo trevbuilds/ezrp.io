@@ -6,11 +6,16 @@ import { SiteShell } from "@/components/SiteShell";
 import { useIsAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 
-const NAV: { to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage"; label: string; exact?: boolean }[] = [
+const NAV: {
+  to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage" | "/admin/harvest";
+  label: string;
+  exact?: boolean;
+}[] = [
   { to: "/admin", label: "Overview", exact: true },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
   { to: "/admin/usage", label: "Usage requests" },
+  { to: "/admin/harvest", label: "Harvest" },
 ];
 
 /**

@@ -18,6 +18,8 @@ const env = (name: string) => {
 /** The model for one call, by the kind of work it does. */
 export function modelFor(mode: string): string {
   if (mode === "outline" || mode === "map") return env("AI_MODEL_MAP") ?? env("AI_MODEL") ?? SONNET;
+  // Harvest classify / query resolve: cheapest pass; one call max per page.
+  if (mode === "harvest") return env("AI_MODEL_HARVEST") ?? "claude-haiku-5-5";
   return env("AI_MODEL") ?? SONNET;
 }
 
