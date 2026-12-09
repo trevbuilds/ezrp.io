@@ -53,6 +53,61 @@ export type Scope = {
   outside: Outside[];
 };
 
+/** Append-only log of fit-gap Actions / Comments (and fit) edits. */
+export type ScopeNoteKind = "actions" | "comments" | "fit";
+export type ScopeNoteEntry = {
+  id: string;
+  at: string;
+  lineId: string;
+  lineText: string;
+  kind: ScopeNoteKind;
+  /** New wording (or fit label). */
+  text: string;
+  /** Previous wording, when there was one. */
+  prev?: string;
+};
+/** Cap for the durable actions+comments log (Versions history is much shorter). */
+export const SCOPE_NOTES_KEEP = 200;
+
+/** Stable plan-task id for a scope-line Action that feeds the actions register. */
+export function scopeActionTaskId(lineId: string): string {
+  return `sa-${lineId}`;
+}
+
+/** Recommended Actions wording: AI todo first, else a fit-based placeholder. */
+export function recommendActions(line: Pick<ScopeLine, "fit" | "todo" | "text">): string {
+  const todo = line.todo?.trim();
+  if (todo) return todo;
+  switch (line.fit) {
+    case "standard":
+      return `Confirm “${line.text}” runs as standard in the target system`;
+    case "configure":
+      return `Workshop and document the configuration rules for “${line.text}”`;
+    case "gap":
+      return `Decide buy / build / partner for “${line.text}”, with owner and date`;
+    case "validate":
+      return `Validate “${line.text}” with the process owner before design`;
+    default:
+      return "What you will do about this line";
+  }
+}
+
+/** Recommended Comments placeholder by fit. */
+export function recommendComments(line: Pick<ScopeLine, "fit">): string {
+  switch (line.fit) {
+    case "standard":
+      return "Owner who confirmed standard fit; any caveats";
+    case "configure":
+      return "Owner, rules to set, workshop or sandbox needed?";
+    case "gap":
+      return "Owner, workaround today, buy / build / partner leaning";
+    case "validate":
+      return "Who validates, by when, what evidence closes it";
+    default:
+      return "Notes, owners, open questions";
+  }
+}
+
 /** Stable plan-task id for a Scope "outside" system card. */
 export function outsideDecisionId(name: string): string {
   const slug = name
@@ -1161,6 +1216,112 @@ export function pushScopeSnapshot(phase: Phase<Scope>, note?: string): Version<S
   ].slice(0, KEEP);
 }
 
+function newScopeNoteId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function pushScopeNote(
+  log: ScopeNoteEntry[] | undefined,
+  entry: Omit<ScopeNoteEntry, "id" | "at"> & { id?: string; at?: string },
+): ScopeNoteEntry[] {
+  const next: ScopeNoteEntry = {
+    id: entry.id ?? newScopeNoteId(),
+    at: entry.at ?? new Date().toISOString(),
+    lineId: entry.lineId,
+    lineText: entry.lineText,
+    kind: entry.kind,
+    text: entry.text,
+    ...(entry.prev ? { prev: entry.prev } : {}),
+  };
+  return [next, ...(log ?? [])].slice(0, SCOPE_NOTES_KEEP);
+}
+
+/** Gate / kind for a scope-line Action that becomes a programme task. */
+function actionTaskShape(line: ScopeLine): Pick<PlanTask, "gate" | "kind" | "owner" | "role" | "workstream"> {
+  if (line.fit === "validate")
+    return {
+      gate: 1,
+      kind: "decision",
+      owner: "Business owner",
+      role: "Business owner",
+      workstream: "Process and design",
+    };
+  if (line.fit === "gap")
+    return {
+      gate: 2,
+      kind: "task",
+      owner: "Solution architect",
+      role: "Solution architect",
+      workstream: "Process and design",
+    };
+  if (line.fit === "configure")
+    return {
+      gate: 2,
+      kind: "task",
+      owner: "Functional consultant",
+      role: "Functional consultant",
+      workstream: "Process and design",
+    };
+  return {
+    gate: 2,
+    kind: "task",
+    owner: "Business analyst",
+    role: "Business analyst",
+    workstream: "Process and design",
+  };
+}
+
+/**
+ * Keep the programme actions register (plan.tasks) in step with fit-gap
+ * Actions. Stable id `sa-<lineId>` so regenerating the plan does not double up
+ * when the practitioner later re-saves; when Actions is cleared the linked
+ * task is removed. No-op when no plan exists yet (digest still carries Actions
+ * into the next plan generate).
+ */
+function syncScopeActionTask(
+  planPhase: Phase<Plan>,
+  line: ScopeLine,
+  actions: string | undefined,
+): Phase<Plan> | undefined {
+  const plan = cleanPlan(planPhase.data);
+  if (!plan) return undefined;
+  const taskId = scopeActionTaskId(line.id);
+  const others = plan.tasks.filter((t) => t.id !== taskId);
+  const body = (actions ?? "").trim();
+  if (!body) {
+    if (others.length === plan.tasks.length) return undefined;
+    return {
+      ...planPhase,
+      data: { ...plan, tasks: others },
+      madeAt: new Date().toISOString(),
+    };
+  }
+  const shape = actionTaskShape(line);
+  const title = body.length > 80 ? `${body.slice(0, 77)}…` : body;
+  const task: PlanTask = {
+    id: taskId,
+    title,
+    ...shape,
+    from: `Fit-gap · ${line.text}`,
+  };
+  const prev = plan.tasks.find((t) => t.id === taskId);
+  if (
+    prev &&
+    prev.title === task.title &&
+    prev.gate === task.gate &&
+    prev.kind === task.kind &&
+    prev.from === task.from
+  ) {
+    return undefined;
+  }
+  return {
+    ...planPhase,
+    data: { ...plan, tasks: [...others, task] },
+    madeAt: new Date().toISOString(),
+  };
+}
+
 /**
  * Upsert Plan decision tasks for every Scope "outside" card, and align
  * tracker Open/Made with stays vs undecided. Safe to call repeatedly.
@@ -1362,8 +1523,10 @@ export function editOutside(index: number, patch: OutsideEdit, historyNote?: str
 
 /**
  * In-place edit on a scope line (fit, actions, comments). Snapshots the
- * previous scope onto Versions history so undo / restore still works, and
- * persists with the session → saved project / active scenario.
+ * previous scope onto Versions history so undo / restore still works, appends
+ * to the durable actions+comments log, feeds Actions into the programme
+ * actions register when a plan exists, and persists with the session → saved
+ * project / active scenario.
  */
 export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
   setSession((cur) => {
@@ -1398,7 +1561,36 @@ export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
           ? "Updated actions"
           : "Updated comments");
 
-    return {
+    let scopeNotes = cur.scopeNotes ?? [];
+    if (!sameFit) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: line.text,
+        kind: "fit",
+        text: fitLabel[next.fit],
+        prev: fitLabel[line.fit],
+      });
+    }
+    if (!sameActions) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: next.text,
+        kind: "actions",
+        text: next.actions ?? "",
+        ...(line.actions ? { prev: line.actions } : {}),
+      });
+    }
+    if (!sameComments) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: next.text,
+        kind: "comments",
+        text: next.comments ?? "",
+        ...(line.comments ? { prev: line.comments } : {}),
+      });
+    }
+
+    const out: Partial<Session> = {
       scope: {
         ...phase,
         data: {
@@ -1408,7 +1600,38 @@ export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
         history: pushScopeSnapshot(phase, label),
         madeAt: new Date().toISOString(),
       },
+      scopeNotes,
     };
+
+    if (!sameActions || (!sameFit && next.actions)) {
+      const synced = syncScopeActionTask(cur.plan, next, next.actions);
+      if (synced) out.plan = synced;
+    }
+
+    // Comments on a line that already has an actions-register task land as a
+    // task comment so Plan/Deliver keep the conversation with the action.
+    if (!sameComments && (next.comments ?? "").trim()) {
+      const taskId = scopeActionTaskId(line.id);
+      const plan = cleanPlan((out.plan ?? cur.plan).data);
+      if (plan?.tasks.some((t) => t.id === taskId)) {
+        const prev = (out.tracker ?? cur.tracker).tasks[taskId] ?? cur.tracker.tasks[taskId] ?? {};
+        const comment: TaskComment = {
+          id: newCommentId(),
+          at: new Date().toISOString(),
+          text: next.comments!.trim(),
+        };
+        out.tracker = {
+          ...(out.tracker ?? cur.tracker),
+          tasks: {
+            ...(out.tracker ?? cur.tracker).tasks,
+            [taskId]: { ...prev, comments: [...(prev.comments ?? []), comment] },
+          },
+          risks: (out.tracker ?? cur.tracker).risks,
+        };
+      }
+    }
+
+    return out;
   });
 }
 

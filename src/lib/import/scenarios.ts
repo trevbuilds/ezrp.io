@@ -29,6 +29,7 @@ import {
   type Phase,
   type Plan,
   type Scope,
+  type ScopeNoteEntry,
   type Tracker,
 } from "./phase2";
 import {
@@ -76,6 +77,8 @@ export type Scenario = {
   constraints?: Constraints;
   plan: Phase<Plan>;
   tracker: Tracker;
+  /** Durable fit-gap Actions / Comments log for this future. */
+  scopeNotes?: ScopeNoteEntry[];
   connects: Phase<Connects>;
   blueprints: Record<string, Phase<Blueprint>>;
   benefits: Phase<Benefits>;
@@ -139,6 +142,7 @@ export function scenarioProjection(s: Session): ScenarioFields {
   if (s.gotchaAs) out.gotchaAs = s.gotchaAs;
   if (s.decisionChoice) out.decisionChoice = s.decisionChoice;
   if (s.constraints) out.constraints = s.constraints;
+  if (s.scopeNotes?.length) out.scopeNotes = s.scopeNotes;
   return out;
 }
 
@@ -161,6 +165,7 @@ export function projectScenario(sc: Scenario): Partial<Session> {
   out.gotchaAs = sc.gotchaAs ? { ...sc.gotchaAs } : {};
   out.decisionChoice = sc.decisionChoice ? { ...sc.decisionChoice } : {};
   out.constraints = sc.constraints ? { ...sc.constraints } : {};
+  out.scopeNotes = sc.scopeNotes?.length ? sc.scopeNotes.map((n) => ({ ...n })) : [];
   return out;
 }
 
@@ -222,6 +227,8 @@ function slimScenario(sc: Scenario): Scenario {
   else delete next.decisionChoice;
   if (sc.constraints) next.constraints = deepClone(sc.constraints);
   else delete next.constraints;
+  if (sc.scopeNotes?.length) next.scopeNotes = sc.scopeNotes.map((n) => ({ ...n }));
+  else delete next.scopeNotes;
   return next;
 }
 
@@ -287,7 +294,7 @@ export function ensureScenarios(s: Session): Session {
   };
 }
 
-const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief")[] = [
+const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief" | "scopeNotes")[] = [
   "scope",
   "gotchas",
   "leftOut",
@@ -297,6 +304,7 @@ const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modules
   "constraints",
   "plan",
   "tracker",
+  "scopeNotes",
   "connects",
   "blueprints",
   "benefits",

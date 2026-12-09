@@ -25,7 +25,10 @@ import {
   FITS,
   inputsNow,
   outsideDecisionId,
+  recommendActions,
+  recommendComments,
   restorePhase,
+  scopeActionTaskId,
   stampPhase,
   startScope,
   syncOutsideDecisions,
@@ -33,6 +36,7 @@ import {
   type Outside,
   type Scope,
   type ScopeLine,
+  type ScopeNoteEntry,
 } from "@/lib/import/phase2";
 import { toggleModuleOut } from "@/lib/import/scenarios";
 import { focusSearchTarget } from "@/lib/import/search-focus";
@@ -171,6 +175,8 @@ export function MapsScope() {
     focusSearchTarget(`scope:${search.line}`);
   }, [search.line, working, lines.length]);
 
+  const notesLog = s.scopeNotes ?? [];
+
   const exportScope = () => {
     if (!scope) return;
     const modName = new Map(modules.map((m) => [m.id, m.name]));
@@ -221,6 +227,20 @@ export function MapsScope() {
             o.name,
             o.kind === "stays" ? "Stays as it is" : "Not decided",
             o.note,
+          ]),
+        ],
+      },
+      {
+        name: "Actions and comments log",
+        widths: [22, 12, 40, 50, 40],
+        rows: [
+          ["When", "Kind", "Scope line", "Entry", "Previous"],
+          ...notesLog.map((n) => [
+            n.at,
+            n.kind,
+            n.lineText,
+            n.text,
+            n.prev ?? "",
           ]),
         ],
       },
@@ -351,10 +371,13 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Change fit, Actions and Comments on any line — they stay with this scenario, and
-            earlier versions keep the previous wording. Leave a module out above to drop it from
-            this scenario only.
+            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions when
+            it fits. Change fit, Actions and Comments on any line — they stay with this scenario.
+            Actions with text also land on the programme actions register (Plan / Deliver) when a
+            plan exists. Earlier versions keep the previous wording; the log below keeps every
+            Actions and Comments edit. Leave a module out above to drop it from this scenario only.
           </p>
+          {notesLog.length > 0 && <ScopeNotesLog notes={notesLog} />}
         </section>
       )}
 
@@ -387,6 +410,14 @@ function LineRow({
   info: Parameters<typeof StepChips>[0]["info"];
   mapName?: string | undefined;
 }) {
+  const s = useSession();
+  const actionHint = recommendActions(l);
+  const commentHint = recommendComments(l);
+  const canAccept = !(l.actions ?? "").trim() && !!actionHint.trim();
+  const registerId = scopeActionTaskId(l.id);
+  const onRegister = !!(l.actions ?? "").trim() &&
+    !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
+
   return (
     <tr
       data-search-id={`scope:${l.id}`}
@@ -431,20 +462,101 @@ function LineRow({
           id={`${l.id}-actions`}
           label={`Actions for ${l.text}`}
           value={l.actions ?? ""}
-          placeholder="What you will do about this line"
+          placeholder={actionHint}
           onSave={(v) => editScopeLine(l.id, { actions: v })}
         />
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {canAccept && (
+            <button
+              type="button"
+              onClick={() => editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")}
+              className="text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+            >
+              Use recommendation
+            </button>
+          )}
+          {onRegister && (
+            <Link
+              to="/plan"
+              search={{ task: registerId }}
+              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#3f5d8c] hover:underline"
+            >
+              On actions register
+            </Link>
+          )}
+        </div>
       </td>
       <td className="px-3 py-2">
         <LineField
           id={`${l.id}-comments`}
           label={`Comments for ${l.text}`}
           value={l.comments ?? ""}
-          placeholder="Notes, owners, open questions"
+          placeholder={commentHint}
           onSave={(v) => editScopeLine(l.id, { comments: v })}
         />
       </td>
     </tr>
+  );
+}
+
+function fmtNoteWhen(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-AU", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+const NOTE_KIND: Record<ScopeNoteEntry["kind"], string> = {
+  actions: "Action",
+  comments: "Comment",
+  fit: "Fit",
+};
+
+/** Durable Actions / Comments log for the active scenario. */
+function ScopeNotesLog({ notes }: { notes: ScopeNoteEntry[] }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        aria-expanded={open}
+      >
+        <span>
+          <span className="font-medium text-[#1a1a1a]">Actions and comments log</span>
+          <span className="ml-2 text-xs text-muted-foreground">
+            {notes.length} entr{notes.length === 1 ? "y" : "ies"} · kept with this scenario
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground">{open ? "Hide" : "Show"}</span>
+      </button>
+      {open && (
+        <ul className="max-h-72 divide-y divide-[#eef0f4] overflow-y-auto border-t border-border">
+          {notes.map((n) => (
+            <li key={n.id} className="px-4 py-2.5 text-sm">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="font-mono uppercase tracking-[0.08em]">{NOTE_KIND[n.kind]}</span>
+                <span>{fmtNoteWhen(n.at)}</span>
+                <span className="text-[#1a1a1a]">{n.lineText}</span>
+              </p>
+              <p className="mt-0.5 text-[#1a1a1a]">
+                {n.text.trim() ? n.text : <span className="text-muted-foreground">(cleared)</span>}
+              </p>
+              {n.prev?.trim() ? (
+                <p className="mt-0.5 text-xs text-muted-foreground line-through">{n.prev}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
