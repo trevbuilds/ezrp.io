@@ -6,10 +6,11 @@
 
 /*
  * EZRP design system — Clariti editorial.
- * Warm paper, deep ink navy and one orange accent, set in Playfair Display
- * and DM Sans (carried over from clariti.global). Light is the default;
- * `.dark` flips paper and ink. All colours are oklch tokens; components must
- * never hardcode colours.
+ * Warm paper, deep ink navy and one orange accent, set in IBM Plex Serif
+ * and DM Sans (body carried over from clariti.global; display swapped from
+ * Playfair Display to avoid the Claude-default editorial serif). Light is
+ * the default; `.dark` flips paper and ink. All colours are oklch tokens;
+ * components must never hardcode colours.
  */
 
 @theme inline {
@@ -51,7 +52,7 @@
   --radius: 0.1875rem;
   /* Logo finish square: the Clariti orange, same in both themes. */
   --logo-accent: #ed6531;
-  --font-display-family: "Playfair Display", ui-serif, Georgia, serif;
+  --font-display-family: "IBM Plex Serif", ui-serif, Georgia, serif;
   --font-body-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
 
