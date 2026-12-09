@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
 import type { HarvestBudget } from "@/lib/library/harvest";
+import { InfoTip } from "@/components/InfoTip";
 
 type Result = {
   url: string;
@@ -96,12 +97,14 @@ export function HarvestWebSearch({
 
   return (
     <section className="rounded-xl border border-border bg-white p-4">
-      <h3 className="font-display text-lg font-medium">Search the web</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Look something up, tick the pages worth keeping, then add them to the review queue.
-        Nothing reaches the Library until you accept it there. Each search uses the weekly AI
-        budget.
-      </p>
+      <h3 className="font-display text-lg font-medium">
+        Search the web
+        <InfoTip label="About web search" className="ml-1.5">
+          Look something up, tick the pages worth keeping, then add them to the review queue.
+          Nothing reaches the Library until you accept it there. Each search uses the weekly AI
+          budget.
+        </InfoTip>
+      </h3>
       <form
         className="mt-3 flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
@@ -129,7 +132,9 @@ export function HarvestWebSearch({
 
       {results ? (
         results.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">No usable results. Try different words.</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            No usable results. Try different words.
+          </p>
         ) : (
           <div className="mt-3 space-y-3">
             <ul className="space-y-2">
@@ -145,7 +150,9 @@ export function HarvestWebSearch({
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-medium">{r.title}</span>
                       {r.summary ? (
-                        <span className="mt-0.5 block text-sm text-muted-foreground">{r.summary}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">
+                          {r.summary}
+                        </span>
                       ) : null}
                       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <span className="break-all">{r.host}</span>
@@ -207,7 +214,11 @@ export function HarvestWebSearch({
                   </Button>
                 </div>
               ) : (
-                <Button type="button" disabled={picked.size === 0} onClick={() => setConfirming(true)}>
+                <Button
+                  type="button"
+                  disabled={picked.size === 0}
+                  onClick={() => setConfirming(true)}
+                >
                   Add selected{picked.size ? ` (${picked.size})` : ""}
                 </Button>
               )}

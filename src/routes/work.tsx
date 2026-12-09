@@ -23,6 +23,7 @@ import {
 } from "@/lib/saved-projects";
 import { deleteScope, type SavedScope } from "@/lib/saved-scopes";
 import { formatDay, purgeDate, RETENTION_DAYS } from "@/lib/account";
+import { InfoTip } from "@/components/InfoTip";
 
 export const Route = createFileRoute("/work")({
   head: () => ({
@@ -84,12 +85,14 @@ function WorkPage() {
 function SignedOut() {
   return (
     <>
-      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Keep your work</h1>
-      <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-        Sign in and your maps, scope, plan and delivery tracker are saved as you go, so you can pick
-        them up on any device. Nothing changes if you don&rsquo;t: mapping works the same signed
-        out, and your work stays in this tab until you close it.
-      </p>
+      <h1 className="mt-3 text-3xl font-bold md:text-4xl">
+        Keep your work
+        <InfoTip label="About saving" className="ml-2 -translate-y-1">
+          Sign in and your maps, scope, plan and delivery tracker are saved as you go, so you can
+          pick them up on any device. Nothing changes if you don&rsquo;t: mapping works the same
+          signed out, and your work stays in this tab until you close it.
+        </InfoTip>
+      </h1>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <SignInButton className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60">
           Sign in
@@ -118,10 +121,12 @@ function SavedScopes({ userId }: { userId: string }) {
 
   return (
     <>
-      <h2 className="mt-14 text-2xl font-bold md:text-3xl">Library scopes</h2>
-      <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-        Saved automatically as you build. Open one to carry on, or start a new scope.
-      </p>
+      <h2 className="mt-14 text-2xl font-bold md:text-3xl">
+        Library scopes
+        <InfoTip label="About library scopes" className="ml-2 -translate-y-0.5">
+          Saved automatically as you build. Open one to carry on, or start a new scope.
+        </InfoTip>
+      </h2>
       <div className="mt-5">
         <button
           type="button"
@@ -319,10 +324,12 @@ function SavedProjects({ userId }: { userId: string }) {
 
   return (
     <>
-      <h1 className="mt-3 text-3xl font-bold md:text-4xl">Your projects</h1>
-      <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-        Maps, scope, plan and delivery tracker, saved as you go. Open one to carry on.
-      </p>
+      <h1 className="mt-3 text-3xl font-bold md:text-4xl">
+        Your projects
+        <InfoTip label="About projects" className="ml-2 -translate-y-1">
+          Maps, scope, plan and delivery tracker, saved as you go. Open one to carry on.
+        </InfoTip>
+      </h1>
       <div className="mt-5">
         <button
           type="button"

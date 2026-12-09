@@ -13,6 +13,7 @@ import type {
   HarvestSeedRow,
   HarvestVersionRow,
 } from "@/lib/library/harvest";
+import { InfoTip } from "@/components/InfoTip";
 
 export const Route = createFileRoute("/admin/harvest")({
   head: () => ({
@@ -217,7 +218,21 @@ function HarvestAdminPage() {
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="font-display text-xl font-medium">Web harvest</h2>
+        <h2 className="font-display text-xl font-medium">
+          Web harvest
+          <InfoTip label="How this works" className="ml-1.5">
+            Public vendor, government and standards pages only. Citations are staged for review and
+            null wiki definitions are never filled. Never user project data; opt-in learning is the{" "}
+            <Link
+              to="/library/review"
+              className="font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Library review
+            </Link>{" "}
+            queue. Run walks every enabled seed for the filter; the weekly budget stops it when
+            spent.
+          </InfoTip>
+        </h2>
         {budget ? (
           <p className="text-sm">
             <span className="font-medium">
@@ -253,20 +268,7 @@ function HarvestAdminPage() {
                 : `Run harvest (${packFilter})`}
           </Button>
         </div>
-        <details className="basis-full text-sm text-muted-foreground">
-          <summary className="cursor-pointer text-xs">How this works</summary>
-          <p className="mt-1">
-            Public vendor, government and standards pages only. Citations are staged for review and
-            null wiki definitions are never filled. Never user project data; opt-in learning is the{" "}
-            <Link
-              to="/library/review"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Library review
-            </Link>{" "}
-            queue. Run walks every enabled seed for the filter; the weekly budget stops it when spent.
-          </p>
-        </details>
+
         {error ? <p className="basis-full text-sm text-destructive">{error}</p> : null}
         {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
       </section>
@@ -288,7 +290,10 @@ function HarvestAdminPage() {
             const open = openPacks[pack.id] ?? false;
             const harvested = items.filter((s) => s.version_count > 0).length;
             return (
-              <div key={pack.id} className="overflow-hidden rounded-xl border border-border bg-white">
+              <div
+                key={pack.id}
+                className="overflow-hidden rounded-xl border border-border bg-white"
+              >
                 <button
                   type="button"
                   onClick={() => togglePack(pack.id)}
@@ -373,7 +378,11 @@ function HarvestAdminPage() {
                                         >
                                           <span className="font-medium">
                                             v{v.version}
-                                            {v.changed ? " · update" : v.version === 1 ? " · first" : ""}
+                                            {v.changed
+                                              ? " · update"
+                                              : v.version === 1
+                                                ? " · first"
+                                                : ""}
                                           </span>
                                           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                                             {v.status} · {formatAdminWhen(v.fetched_at)}
@@ -418,9 +427,11 @@ function HarvestAdminPage() {
                                           <div>
                                             <p className="label-xs">Collected context</p>
                                             <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
-                                              {collectContext(viewingVersion.raw_text).map((pt, i) => (
-                                                <li key={i}>{pt}</li>
-                                              ))}
+                                              {collectContext(viewingVersion.raw_text).map(
+                                                (pt, i) => (
+                                                  <li key={i}>{pt}</li>
+                                                ),
+                                              )}
                                             </ul>
                                             <details className="mt-2">
                                               <summary className="cursor-pointer text-xs text-muted-foreground">
