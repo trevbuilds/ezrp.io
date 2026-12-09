@@ -149,40 +149,82 @@ export function stepIndex(runs: MapRun[]): Map<string, Map<string, StepInfo>> {
   return out;
 }
 
-/** "Steps 4, 5" chips: red where the step has a pain point, dashed for a gap. */
+const chipBase = "rounded border px-1.5 py-0.5 font-mono text-[11px]";
+const chipLink =
+  "cursor-pointer underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** "Steps 4, 5" chips: red where the step has a pain point, dashed for a gap.
+ *  When `mapId` is set, each tag opens that step or gap on the map. */
 export function StepChips({
   steps,
   info,
+  mapId,
 }: {
   steps: string[];
   info?: Map<string, StepInfo> | undefined;
+  /** Map run id — makes each Step/G tag navigate to that evidence. */
+  mapId?: string | undefined;
 }) {
   // The AI sometimes writes "Step 5" where the map numbers it "5".
   const clean = steps.map((s) => s.replace(/^steps?\s*/i, "").trim()).filter(Boolean);
   const gaps = clean.filter((s) => s.startsWith("G"));
   const plain = clean.filter((s) => !s.startsWith("G"));
   const pain = plain.some((s) => info?.get(s)?.pain);
+
+  const openStep = (num: string) =>
+    mapId ? ({ to: "/map" as const, search: { map: mapId, step: num } } as const) : null;
+
   return (
     <span className="inline-flex flex-wrap gap-1">
-      {plain.length > 0 && (
-        <span
-          title={plain.map((s) => `${s}. ${info?.get(s)?.title ?? ""}`).join("\n")}
-          className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${
-            pain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
-          }`}
-        >
-          {plain.length === 1 ? "Step" : "Steps"} {plain.join(", ")}
-        </span>
-      )}
-      {gaps.map((g) => (
-        <span
-          key={g}
-          title={info?.get(g)?.title}
-          className="rounded border border-dashed border-[#fe9f4d] bg-[#fff5ed] px-1.5 py-0.5 font-mono text-[11px]"
-        >
-          {g}
-        </span>
-      ))}
+      {mapId
+        ? plain.map((s) => {
+            const link = openStep(s)!;
+            const hasPain = !!info?.get(s)?.pain;
+            return (
+              <Link
+                key={s}
+                to={link.to}
+                search={link.search}
+                title={`${s}. ${info?.get(s)?.title ?? "Open on map"}`}
+                className={`${chipBase} ${chipLink} ${
+                  hasPain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
+                }`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                Step {s}
+              </Link>
+            );
+          })
+        : plain.length > 0 && (
+            <span
+              title={plain.map((s) => `${s}. ${info?.get(s)?.title ?? ""}`).join("\n")}
+              className={`${chipBase} ${
+                pain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
+              }`}
+            >
+              {plain.length === 1 ? "Step" : "Steps"} {plain.join(", ")}
+            </span>
+          )}
+      {gaps.map((g) => {
+        const link = openStep(g);
+        const cls = `${chipBase} border-dashed border-[#fe9f4d] bg-[#fff5ed]`;
+        return link ? (
+          <Link
+            key={g}
+            to={link.to}
+            search={link.search}
+            title={info?.get(g)?.title ?? "Open gap on map"}
+            className={`${cls} ${chipLink}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {g}
+          </Link>
+        ) : (
+          <span key={g} title={info?.get(g)?.title} className={cls}>
+            {g}
+          </span>
+        );
+      })}
     </span>
   );
 }

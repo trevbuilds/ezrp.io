@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -301,8 +302,18 @@ function LineRow({
     <tr className="border-t border-[#eef0f4] align-top">
       <td className="px-4 py-3">{l.text}</td>
       <td className="px-3 py-3">
-        <StepChips steps={l.steps ?? []} info={info} />
-        {mapName && <span className="mt-1 block text-[11px] text-muted-foreground">{mapName}</span>}
+        <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
+        {mapName && l.map ? (
+          <Link
+            to="/map"
+            search={{ map: l.map }}
+            className="mt-1 block text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+          >
+            {mapName}
+          </Link>
+        ) : mapName ? (
+          <span className="mt-1 block text-[11px] text-muted-foreground">{mapName}</span>
+        ) : null}
       </td>
       <td className="px-3 py-3">
         <select

@@ -50,7 +50,7 @@ import {
   type Step,
 } from "@/lib/import/process-map";
 import { useSession } from "@/lib/import/session";
-import { flowOrder } from "@/lib/import/swimlane-layout";
+import { flowOrder, layoutMap } from "@/lib/import/swimlane-layout";
 import type { Version } from "@/lib/import/versions";
 
 /**
@@ -75,6 +75,10 @@ type Props = {
   live?: boolean;
   /** Saved map run id — needed to persist edits into the session/project. */
   runId?: string;
+  /** Step or gap number from a deep-link (`4`, `G1`) — open and scroll to it. */
+  focusNum?: string | null;
+  /** Called once the deep-link focus has been applied (so the URL can clear). */
+  onFocusHandled?: () => void;
 };
 
 type AnchorRect = {
@@ -140,6 +144,8 @@ export function CurrentStateMap({
   lookup,
   live,
   runId,
+  focusNum = null,
+  onFocusHandled,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const impactRef = useRef<HTMLDivElement>(null);
@@ -172,6 +178,47 @@ export function CurrentStateMap({
     if (!impact) return;
     impactRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [impact]);
+
+  // Open and scroll to a step/gap referenced from design, gotchas, scope, etc.
+  useEffect(() => {
+    if (!focusNum || live) return;
+    const id = [...nums.entries()].find(([, n]) => n === focusNum)?.[0];
+    if (!id) {
+      onFocusHandled?.();
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const gapEl = document.querySelector<HTMLElement>(
+        `[data-step-num="${CSS.escape(focusNum)}"]`,
+      );
+      if (gapEl) {
+        setSelection({ type: "step", id, anchor: rectFromEl(gapEl) });
+        gapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        const placed = layoutMap(lanes, steps, flows, 0).steps.find((s) => s.id === id);
+        const svg = svgRef.current;
+        if (placed && svg) {
+          const box = {
+            x: placed.cx - placed.w / 2,
+            y: placed.cy - placed.h / 2,
+            w: placed.w,
+            h: placed.h,
+          };
+          setSelection({ type: "step", id, anchor: rectFromSvg(svg, box) });
+          svg.closest(".overflow-x-auto")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          setSelection({
+            type: "step",
+            id,
+            anchor: { top: 120, left: 80, bottom: 200, right: 280, width: 200, height: 80 },
+          });
+          svgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+      onFocusHandled?.();
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [focusNum, live, nums, lanes, steps, flows, onFocusHandled]);
 
   const filesLine = files.length ? files.join(", ") : "your notes";
   const stepRefs = useMemo(
@@ -343,6 +390,7 @@ export function CurrentStateMap({
                 <li key={g.id}>
                   <button
                     type="button"
+                    data-step-num={nums.get(g.id) ?? ""}
                     className={`w-full rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-left text-sm transition print:cursor-default ${
                       selection?.type === "step" && selection.id === g.id
                         ? "ring-2 ring-[#c2581f] print:ring-0"

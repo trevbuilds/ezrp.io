@@ -619,12 +619,16 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 14px;
+  width: 100%;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
+  font: inherit;
   font-size: 13.5px;
   line-height: 1.45;
+  color: inherit;
+  cursor: pointer;
 }
 .ezd .dec .dq small {
   display: block;

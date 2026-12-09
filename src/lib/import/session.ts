@@ -81,6 +81,11 @@ export type Session = {
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
+  /**
+   * Choices on future-state design recommendations, keyed by decisionKey(stream, decision).
+   * `accepted` keeps our recommendation; `alternative` stores their own wording in `note`.
+   */
+  decisionChoice?: Record<string, { status: "accepted" | "alternative"; note?: string }>;
   /** The person chose to carry on with files that don't look ERP related. */
   fitOk?: boolean;
   /** Sources taken out of the project, with when. What came only from them was removed from the maps. */
