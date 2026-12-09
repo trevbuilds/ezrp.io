@@ -583,13 +583,40 @@
   }
 }
 
-/* Navy hero with a faint grid, as in the v2 mock-ups. */
+/* Navy hero with a faint grid, as in the v2 mock-ups. Guest home only. */
 .ezrp-hero {
   background-color: oklch(0.19 0.055 265);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   background-size: 56px 56px;
+}
+
+/* Signed-in home: full white, including when the rest of the site is dark. */
+.ezrp-portfolio {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #1d1d1f;
+  --surface: #fff;
+  --surface-foreground: #1d1d1f;
+  --card: #fff;
+  --card-foreground: #1d1d1f;
+  --popover: #fff;
+  --popover-foreground: #1d1d1f;
+  --primary: oklch(0.57 0.17 40);
+  --primary-foreground: #fff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #f5f5f7;
+  --accent-foreground: #1d1d1f;
+  --border: #e8e8ed;
+  --grid: #e8e8ed;
+  --input: #d2d2d7;
+  --ring: oklch(0.67 0.18 40);
+  background-color: #fff;
+  color: #1d1d1f;
 }
 
 /* Live map drawing: boxes settle in, arrows draw along their path. */

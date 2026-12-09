@@ -1,11 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { DropZone } from "@/components/DropZone";
-import { Button } from "@/components/ui/button";
-import { getSession, type Session } from "@/lib/import/session";
+import { getSession } from "@/lib/import/session";
+import {
+  continuePath,
+  portfolioPath,
+  portfolioStage,
+  STAGES,
+  type PortfolioStage,
+} from "@/lib/portfolio-stage";
 import {
   listProjects,
   openProject,
@@ -19,28 +25,26 @@ const formatDate = (iso: string) =>
     new Date(iso),
   );
 
-/** Furthest stage with real work, so Continue lands where they left off. */
-export function continuePath(data: Partial<Session>): "/map" | "/scope" | "/plan" | "/deliver" | "/benefit" {
-  const maps = (data.runs ?? []).some((r) => r.status === "done");
-  if (!maps) return "/map";
-  if (data.benefits?.data || (data.benefitTrack && Object.keys(data.benefitTrack).length > 0)) {
-    return "/benefit";
-  }
-  const tracker = data.tracker;
-  if (
-    tracker &&
-    (Object.keys(tracker.tasks ?? {}).length > 0 || Object.keys(tracker.risks ?? {}).length > 0)
-  ) {
-    return "/deliver";
-  }
-  if (data.plan?.data) return "/plan";
-  if (data.scope?.data) return "/scope";
-  return "/map";
+function StageMark({ stage }: { stage: PortfolioStage }) {
+  const at = STAGES.indexOf(stage);
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <span className="text-[13px] font-medium text-[#1d1d1f]">{stage}</span>
+      <span className="inline-flex items-center gap-[3px]" aria-hidden>
+        {STAGES.map((name, i) => (
+          <i
+            key={name}
+            className={`size-[5px] rounded-full ${i <= at ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]"}`}
+          />
+        ))}
+      </span>
+    </span>
+  );
 }
 
 /**
- * Signed-in homepage hero: continue work, recent projects, new project,
- * and the same drop zone as marketing — Apple-clean, not a dashboard.
+ * Signed-in home: a white project portfolio. Guests never see this.
+ * Drop zone stays on the page, under the list, not in a dark hero.
  */
 export function LoggedInHome({
   userId,
@@ -56,9 +60,15 @@ export function LoggedInHome({
 }) {
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyMode, setBusyMode] = useState<"continue" | "open" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: projects, isPending, isError, refetch } = useQuery({
+  const {
+    data: projects,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: projectsKey(userId),
     queryFn: listProjects,
     staleTime: 15_000,
@@ -67,25 +77,26 @@ export function LoggedInHome({
 
   const list = previewProjects ?? projects;
   const active = (list ?? []).filter((p) => !p.meta.archived && !p.meta.deletedAt);
-  const recent = active.slice(0, 5);
-  const latest = recent[0] ?? null;
   const first = name?.trim().split(/\s+/)[0] ?? null;
 
-  const open = async (project: SavedProject) => {
+  const open = async (project: SavedProject, dest: "continue" | "open") => {
     if (previewProjects) {
-      void navigate({ to: "/map" });
+      const to = dest === "open" ? "/map" : portfolioPath(portfolioStage(project.data));
+      void navigate({ to });
       return;
     }
     setBusyId(project.id);
+    setBusyMode(dest);
     setError(null);
     try {
       await openProject(project.id);
-      const path = continuePath(getSession());
-      void navigate({ to: path });
+      const to = dest === "open" ? "/map" : continuePath(getSession());
+      void navigate({ to });
     } catch (err) {
       console.error(err);
       setError("Couldn’t open that project. Try again.");
       setBusyId(null);
+      setBusyMode(null);
     }
   };
 
@@ -96,165 +107,191 @@ export function LoggedInHome({
 
   if (deletionRequestedAt) {
     return (
-      <div className="px-5 pb-14 md:px-12 lg:pb-16">
-        <div className="mx-auto max-w-[720px] pt-12 text-center lg:pt-16">
-          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
-            Your work
-          </p>
-          <h1 className="mt-4 font-display text-[32px] font-semibold leading-[1.1] tracking-[-0.028em] md:text-[40px]">
+      <div className="px-5 pb-20 md:px-12">
+        <div className="mx-auto max-w-[640px] pt-16 text-center">
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#1d1d1f]">
             Projects are hidden while deletion is pending
           </h1>
-          <p className="mx-auto mt-4 max-w-[480px] text-[16px] leading-relaxed text-[#c9cee0]">
-            Restore your account in Your profile to see them again. You can still drop notes below —
-            nothing new is saved until the account is restored.
+          <p className="mx-auto mt-3 max-w-[460px] text-[15px] leading-relaxed text-[#6e6e73]">
+            Restore your account in Your profile to see them again. You can still drop notes below.
+            Nothing new is saved until the account is restored.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild className="rounded-[8px] px-4 py-2.5 text-[14px] font-semibold">
-              <Link to="/profile">Restore account</Link>
-            </Button>
+          <div className="mt-8">
+            <Link
+              to="/profile"
+              className="inline-flex rounded-full bg-[#1d1d1f] px-4 py-2 text-[14px] font-medium text-white hover:bg-black"
+            >
+              Restore account
+            </Link>
           </div>
-          <div className="mx-auto mt-12 max-w-[480px]">
-            <DropZone hero />
+          <div className="mx-auto mt-14 max-w-[560px] text-left">
+            <DropZone plain />
           </div>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="px-5 pb-14 md:px-12 lg:pb-16">
-      <div className="mx-auto max-w-[1248px] pt-10 lg:pt-14">
-        <div className="max-w-[640px] text-center lg:text-left">
-          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
-            Your work
-          </p>
-          <h1 className="mt-4 font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px]">
-            {first ? `Welcome back, ${first}` : "Welcome back"}
-          </h1>
-          <p className="mt-4 text-[17px] leading-relaxed text-[#c9cee0]">
-            Continue a project, start a new one, or drop workshop notes to map the change.
-          </p>
-        </div>
+  const count = active.length === 1 ? "1 open project" : `${active.length} open projects`;
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-          {latest && (
-            <Button
+  return (
+    <div className="px-5 pb-20 md:px-12">
+      <div className="mx-auto max-w-[1344px] pt-12 md:pt-16">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0">
+            <p className="text-[13px] text-[#6e6e73]">
+              {first ? `Welcome back, ${first}` : "Welcome back"}
+            </p>
+            <h1 className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.035em] text-[#1d1d1f] md:text-[34px]">
+              Projects
+            </h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#6e6e73]">
+              {isPending && !previewProjects
+                ? "Open programmes, and where each one sits."
+                : active.length === 0
+                  ? "Nothing open yet. Start a project, or drop notes below."
+                  : `${count}. Pick up where you left off.`}
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            {active.length > 0 && (
+              <Link
+                to="/work"
+                className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
+              >
+                My work
+              </Link>
+            )}
+            <button
               type="button"
-              onClick={() => void open(latest)}
-              disabled={busyId === latest.id}
-              className="rounded-[8px] px-4 py-2.5 text-[14px] font-semibold"
+              onClick={startNew}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
             >
-              {busyId === latest.id ? "Opening…" : `Continue · ${latest.name ?? "Untitled project"}`}
-              {busyId !== latest.id && <ArrowRight className="size-4" />}
-            </Button>
-          )}
-          <button
-            type="button"
-            onClick={startNew}
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/35 bg-transparent px-4 py-2.5 text-[14px] font-semibold text-[#f6f1ea] transition hover:border-white hover:bg-white/5"
-          >
-            <Plus className="size-4" />
-            New project
-          </button>
-          {active.length > 0 && (
-            <Link
-              to="/work"
-              className="text-[13px] font-medium text-[#c9cee0] underline-offset-4 transition hover:text-[#f6f1ea] hover:underline"
-            >
-              All projects
-            </Link>
-          )}
+              <Plus className="size-3.5" strokeWidth={2} />
+              New project
+            </button>
+          </div>
         </div>
 
         {error && (
-          <p role="alert" className="mt-4 text-center text-sm text-[#ffb4a8] lg:text-left">
+          <p role="alert" className="mt-6 text-[14px] text-[#b42323]">
             {error}
           </p>
         )}
 
-        <div className="mt-12 grid items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16">
-          <section aria-label="Recent projects" className="min-w-0">
-            <div className="mb-4 flex items-baseline justify-between gap-3">
-              <h2 className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#c9cee0]/75">
-                Recent projects
-              </h2>
-              {!isPending && active.length > recent.length && (
-                <Link
-                  to="/work"
-                  className="text-[12px] font-medium text-[#c9cee0] underline-offset-4 hover:text-[#f6f1ea] hover:underline"
-                >
-                  View all
-                </Link>
-              )}
-            </div>
+        <section aria-label="Open projects" className="mt-10">
+          {isPending && !previewProjects && (
+            <p className="border-t border-[#e8e8ed] py-8 text-[14px] text-[#6e6e73]">
+              Loading your projects…
+            </p>
+          )}
 
-            {isPending && !previewProjects && (
-              <p className="text-sm text-[#c9cee0]/80">Loading your projects…</p>
-            )}
+          {isError && !previewProjects && (
+            <p role="alert" className="border-t border-[#e8e8ed] py-8 text-[14px] text-[#6e6e73]">
+              <span className="text-[#b42323]">Couldn’t load your projects.</span>{" "}
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="text-[#1d1d1f] underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </p>
+          )}
 
-            {isError && !previewProjects && (
-              <p role="alert" className="text-sm text-[#c9cee0]">
-                <span className="text-[#ffb4a8]">Couldn’t load your projects.</span>{" "}
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  className="underline underline-offset-2 transition hover:text-[#f6f1ea]"
-                >
-                  Try again
-                </button>
+          {!isPending && !isError && active.length === 0 && (
+            <div className="border-t border-[#e8e8ed] py-10">
+              <p className="text-[17px] font-medium tracking-[-0.02em] text-[#1d1d1f]">
+                No open projects
               </p>
-            )}
+              <p className="mt-1.5 max-w-md text-[14px] leading-relaxed text-[#6e6e73]">
+                Drop notes below, or start a blank project and map as you go.
+              </p>
+            </div>
+          )}
 
-            {!isPending && !isError && recent.length === 0 && (
-              <div className="rounded-2xl border border-white/12 bg-white/[0.03] px-5 py-6">
-                <p className="font-display text-[18px] font-semibold tracking-[-0.02em] text-[#f6f1ea]">
-                  Nothing saved yet
-                </p>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-[#c9cee0]">
-                  Drop notes on the right, or start a blank project and map as you go.
-                </p>
+          {active.length > 0 && (
+            <div role="table" aria-label="Open projects" className="border-t border-[#e8e8ed]">
+              <div
+                role="row"
+                className="hidden border-b border-[#e8e8ed] py-2 text-[12px] text-[#6e6e73] md:grid md:grid-cols-[minmax(0,1.5fr)_11rem_9rem_9.5rem] md:gap-4"
+              >
+                <span role="columnheader">Project</span>
+                <span role="columnheader">Stage</span>
+                <span role="columnheader">Updated</span>
+                <span role="columnheader" className="text-right">
+                  <span className="sr-only">Actions</span>
+                </span>
               </div>
-            )}
-
-            {recent.length > 0 && (
-              <ul className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-white/[0.03]">
-                {recent.map((project) => {
-                  const current = busyId === project.id;
+              <div role="rowgroup">
+                {active.map((project) => {
+                  const title = project.name ?? "Untitled project";
+                  const stage = portfolioStage(project.data);
+                  const opening = busyId === project.id;
                   return (
-                    <li key={project.id}>
-                      <button
-                        type="button"
-                        onClick={() => void open(project)}
-                        disabled={busyId !== null}
-                        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-white/[0.05] disabled:opacity-60"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate font-display text-[16px] font-semibold tracking-[-0.015em] text-[#f6f1ea]">
-                            {project.name ?? "Untitled project"}
-                          </span>
-                          <span className="mt-1 block text-[12.5px] text-[#c9cee0]/85">
-                            Edited {formatDate(project.updatedAt)}
-                            {project.meta.phase ? ` · ${project.meta.phase}` : ""}
-                          </span>
+                    <div
+                      role="row"
+                      key={project.id}
+                      className="grid grid-cols-1 items-center gap-2 border-b border-[#e8e8ed] py-4 md:grid-cols-[minmax(0,1.5fr)_11rem_9rem_9.5rem] md:gap-4 md:py-3.5"
+                    >
+                      <span role="cell" className="min-w-0">
+                        <span className="block truncate text-[15px] font-medium tracking-[-0.015em] text-[#1d1d1f]">
+                          {title}
                         </span>
-                        <span className="shrink-0 text-[13px] font-medium text-[#ffb48f]">
-                          {current ? "Opening…" : "Open"}
+                        <span className="mt-1 block text-[13px] text-[#6e6e73] md:hidden">
+                          {stage} · Updated {formatDate(project.updatedAt)}
                         </span>
-                      </button>
-                    </li>
+                      </span>
+                      <span role="cell" className="hidden md:block">
+                        <StageMark stage={stage} />
+                      </span>
+                      <span role="cell" className="hidden text-[13px] text-[#6e6e73] md:block">
+                        {formatDate(project.updatedAt)}
+                      </span>
+                      <span role="cell" className="flex items-center gap-4 md:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void open(project, "continue")}
+                          disabled={busyId !== null}
+                          aria-label={`Continue ${title}, ${stage}`}
+                          className="text-[13px] font-medium text-[#1d1d1f] underline-offset-4 hover:underline disabled:opacity-40"
+                        >
+                          {opening && busyMode === "continue" ? "Opening…" : "Continue"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void open(project, "open")}
+                          disabled={busyId !== null}
+                          aria-label={`Open ${title}`}
+                          className="text-[13px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline disabled:opacity-40"
+                        >
+                          {opening && busyMode === "open" ? "Opening…" : "Open"}
+                        </button>
+                      </span>
+                    </div>
                   );
                 })}
-              </ul>
-            )}
-          </section>
+              </div>
+            </div>
+          )}
+        </section>
 
-          <div className="min-w-0">
-            <p className="mb-4 text-center text-[12px] font-medium uppercase tracking-[0.08em] text-[#c9cee0]/75 lg:text-left">
-              Drop new notes
-            </p>
-            <DropZone hero />
+        <section aria-label="Drop notes" className="mt-16 max-w-[640px]">
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            Drop notes
+          </h2>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-[#6e6e73]">
+            Workshop notes, transcripts, procedures or an existing map. Dropping files starts a
+            project.
+          </p>
+          <div className="mt-4">
+            <DropZone plain />
           </div>
-        </div>
+          <p className="mt-3 text-[12px] leading-relaxed text-[#6e6e73]">
+            Files are read in your browser. Text is sent to the model; PDFs and pictures are sent to
+            be read. The project is saved to your account.
+          </p>
+        </section>
       </div>
     </div>
   );

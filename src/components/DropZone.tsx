@@ -60,11 +60,14 @@ export function DropZone({
   compact = false,
   append = false,
   hero = false,
+  plain = false,
 }: {
   compact?: boolean;
   append?: boolean;
   /** The large version on the navy homepage hero. */
   hero?: boolean;
+  /** White, quieter target for the signed-in home. */
+  plain?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -332,7 +335,9 @@ export function DropZone({
         value={loadUi.percent}
         className={hero ? "bg-white/20 [&>div]:bg-[#ffb48f]" : undefined}
       />
-      <p className={`text-sm ${hero ? "text-[#e7e2d9]" : "text-muted-foreground"}`}>{loadUi.message}</p>
+      <p className={`text-sm ${hero ? "text-[#e7e2d9]" : "text-muted-foreground"}`}>
+        {loadUi.message}
+      </p>
       <div className="flex flex-wrap gap-2 pt-1">
         {loadUi.stage === "ocr" && (
           <>
@@ -433,9 +438,7 @@ export function DropZone({
           role="button"
           tabIndex={0}
           onClick={() => !busy && input.current?.click()}
-          onKeyDown={(e) =>
-            !busy && (e.key === "Enter" || e.key === " ") && input.current?.click()
-          }
+          onKeyDown={(e) => !busy && (e.key === "Enter" || e.key === " ") && input.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
             if (!busy) setOver(true);
@@ -544,8 +547,16 @@ export function DropZone({
           if (!busy) void load([...e.dataTransfer.files]);
         }}
         className={`grid cursor-pointer place-items-center rounded-xl border-2 border-dashed text-center transition ${
-          compact ? "px-4 py-5" : "px-6 py-12 md:py-14"
-        } ${over ? "border-primary bg-primary/5" : "border-border bg-surface hover:border-primary/60"}`}
+          compact ? "px-4 py-5" : plain ? "px-6 py-8" : "px-6 py-12 md:py-14"
+        } ${
+          over
+            ? plain
+              ? "border-[#1d1d1f] bg-[#f5f5f7]"
+              : "border-primary bg-primary/5"
+            : plain
+              ? "border-[#d2d2d7] bg-white hover:border-[#86868b]"
+              : "border-border bg-surface hover:border-primary/60"
+        }`}
       >
         {compact ? (
           <div className="flex w-full max-w-sm flex-col items-center">
@@ -559,7 +570,9 @@ export function DropZone({
           </div>
         ) : (
           <div className="flex w-full flex-col items-center">
-            <FileSpreadsheet className="mx-auto size-10 text-primary" />
+            <FileSpreadsheet
+              className={`mx-auto ${plain ? "size-8 text-[#1d1d1f]" : "size-10 text-primary"}`}
+            />
             <p className="mt-3 text-lg font-semibold">
               {busy ? "Reading your files…" : "Drop your files here"}
             </p>
