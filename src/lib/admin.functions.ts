@@ -973,7 +973,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       data: unknown;
       created_at: string;
       updated_at: string;
-    }[]) ?? [];
+    }[]);
     const runIndex = indexProjectRuns(projectRows);
     const projectSummaries = projectRows.map((p) => ({ id: p.id, name: p.name }));
 

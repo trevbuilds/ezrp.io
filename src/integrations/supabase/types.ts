@@ -14,77 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
-      library_harvest_seeds: {
+      credit_balances: {
         Row: {
-          created_at: string
-          enabled: boolean
-          facet: string | null
-          id: string
-          kind: string
-          label: string
-          pack: string
-          value: string
+          balance: number
+          plan: string
+          updated_at: string
+          user_id: string
         }
         ComputedFields: never
         Insert: {
-          created_at?: string
-          enabled?: boolean
-          facet?: string | null
-          id?: string
-          kind: string
-          label: string
-          pack: string
-          value: string
+          balance?: number
+          plan?: string
+          updated_at?: string
+          user_id: string
         }
         Update: {
-          created_at?: string
-          enabled?: boolean
-          facet?: string | null
-          id?: string
-          kind?: string
-          label?: string
-          pack?: string
-          value?: string
+          balance?: number
+          plan?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
-      library_harvest_pages: {
+      credit_ledger: {
         Row: {
-          content_hash: string
-          error: string | null
-          fetched_at: string
-          http_status: number | null
-          id: string
-          raw_text: string
-          status: string
-          title: string
-          url: string
-          url_hash: string
+          balance_after: number | null
+          charged: number
+          cost: number
+          created_at: string
+          id: number
+          kind: string
+          user_id: string
         }
         ComputedFields: never
         Insert: {
-          content_hash?: string
-          error?: string | null
-          fetched_at?: string
-          http_status?: number | null
-          id?: string
-          raw_text?: string
-          status: string
-          title?: string
-          url: string
-          url_hash: string
+          balance_after?: number | null
+          charged: number
+          cost: number
+          created_at?: string
+          id?: never
+          kind: string
+          user_id: string
         }
         Update: {
-          content_hash?: string
-          error?: string | null
-          fetched_at?: string
-          http_status?: number | null
-          id?: string
-          raw_text?: string
-          status?: string
-          title?: string
-          url?: string
-          url_hash?: string
+          balance_after?: number | null
+          charged?: number
+          cost?: number
+          created_at?: string
+          id?: never
+          kind?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -156,13 +135,102 @@ export type Database = {
           updated_at?: string
           wiki_def_null?: boolean
         }
+        Relationships: [
+          {
+            foreignKeyName: "library_harvest_items_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: true
+            referencedRelation: "library_harvest_pages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_harvest_items_seed_id_fkey"
+            columns: ["seed_id"]
+            isOneToOne: false
+            referencedRelation: "library_harvest_seeds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_harvest_pages: {
+        Row: {
+          content_hash: string
+          error: string | null
+          fetched_at: string
+          http_status: number | null
+          id: string
+          raw_text: string
+          status: string
+          title: string
+          url: string
+          url_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          raw_text?: string
+          status: string
+          title?: string
+          url: string
+          url_hash: string
+        }
+        Update: {
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          raw_text?: string
+          status?: string
+          title?: string
+          url?: string
+          url_hash?: string
+        }
+        Relationships: []
+      }
+      library_harvest_seeds: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          facet: string | null
+          id: string
+          kind: string
+          label: string
+          pack: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          facet?: string | null
+          id?: string
+          kind: string
+          label: string
+          pack: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          facet?: string | null
+          id?: string
+          kind?: string
+          label?: string
+          pack?: string
+          value?: string
+        }
         Relationships: []
       }
       library_lessons: {
         Row: {
           au_only: boolean
           body: string
-          checks: Json
+          checks: NonNullable<Json>
           created_at: string
           id: string
           kind: string
@@ -170,7 +238,7 @@ export type Database = {
           reject_reason: string | null
           reviewed_at: string | null
           sightings: number
-          sources: Json
+          sources: NonNullable<Json>
           status: string
           stream: string
           target_slug: string | null
@@ -181,7 +249,7 @@ export type Database = {
         Insert: {
           au_only?: boolean
           body: string
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           id?: string
           kind: string
@@ -189,7 +257,7 @@ export type Database = {
           reject_reason?: string | null
           reviewed_at?: string | null
           sightings?: number
-          sources?: Json
+          sources?: NonNullable<Json>
           status?: string
           stream?: string
           target_slug?: string | null
@@ -199,7 +267,7 @@ export type Database = {
         Update: {
           au_only?: boolean
           body?: string
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           id?: string
           kind?: string
@@ -207,7 +275,7 @@ export type Database = {
           reject_reason?: string | null
           reviewed_at?: string | null
           sightings?: number
-          sources?: Json
+          sources?: NonNullable<Json>
           status?: string
           stream?: string
           target_slug?: string | null
@@ -243,7 +311,7 @@ export type Database = {
           href: string | null
           id: string
           kind: string
-          meta: Json
+          meta: NonNullable<Json>
           read_at: string | null
           title: string
           user_id: string | null
@@ -256,7 +324,7 @@ export type Database = {
           href?: string | null
           id?: string
           kind: string
-          meta?: Json
+          meta?: NonNullable<Json>
           read_at?: string | null
           title: string
           user_id?: string | null
@@ -268,7 +336,7 @@ export type Database = {
           href?: string | null
           id?: string
           kind?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           read_at?: string | null
           title?: string
           user_id?: string | null
@@ -350,12 +418,156 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          credits: number
+          currency: string
+          pack: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          credits: number
+          currency: string
+          pack: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          credits?: number
+          currency?: string
+          pack?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      usage_daily: {
+        Row: {
+          day: string
+          subject: string
+          used: number
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          subject: string
+          used?: number
+        }
+        Update: {
+          day?: string
+          subject?: string
+          used?: number
+        }
+        Relationships: []
+      }
+      usage_events: {
+        Row: {
+          at: string
+          cost: number
+          id: number
+          kind: string
+          meta: Json | null
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          cost: number
+          id?: never
+          kind: string
+          meta?: Json | null
+          subject: string
+        }
+        Update: {
+          at?: string
+          cost?: number
+          id?: never
+          kind?: string
+          meta?: Json | null
+          subject?: string
+        }
+        Relationships: []
+      }
+      usage_requests: {
+        Row: {
+          created_at: string
+          credits: number | null
+          decided_at: string | null
+          email: string | null
+          id: string
+          reason: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credits?: number | null
+          decided_at?: string | null
+          email?: string | null
+          id?: string
+          reason: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number | null
+          decided_at?: string | null
+          email?: string | null
+          id?: string
+          reason?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      grant_credits: {
+        Args: { p_credits: number; p_user: string }
+        Returns: number
+      }
+      spend_generation: {
+        Args: {
+          p_cost: number
+          p_daily_limit: number
+          p_enforce_balance: boolean
+          p_kind: string
+          p_subject: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      spend_generation_v2: {
+        Args: {
+          p_cost: number
+          p_enforce_balance: boolean
+          p_hour_limit: number
+          p_kind: string
+          p_kind_week_limit: number
+          p_paid_hour_limit: number
+          p_subject: string
+          p_user: string
+          p_week_limit: number
+        }
+        Returns: Json
+      }
+      use_bonus_credits: {
+        Args: { p_cost: number; p_kind: string; p_user: string }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never
