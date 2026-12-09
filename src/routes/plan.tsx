@@ -153,6 +153,19 @@ function PlanPage() {
   return (
     <SiteShell wide>
       <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
+        <ScenarioBar
+          showCompare
+          onCompare={() => setCompare(compareScenarios())}
+        />
+
+        {compare && compare.length > 1 && (
+          <ScenarioCompare
+            rows={compare}
+            {...(s.activeScenarioId ? { activeId: s.activeScenarioId } : {})}
+            onClose={() => setCompare(null)}
+          />
+        )}
+
         <PageHead
           eyebrow="Plan"
           title={`${name}: the plan`}
@@ -210,19 +223,6 @@ function PlanPage() {
             </>
           }
         />
-
-        <ScenarioBar
-          showCompare
-          onCompare={() => setCompare(compareScenarios())}
-        />
-
-        {compare && compare.length > 1 && (
-          <ScenarioCompare
-            rows={compare}
-            {...(s.activeScenarioId ? { activeId: s.activeScenarioId } : {})}
-            onClose={() => setCompare(null)}
-          />
-        )}
 
         {s.plan.status === "error" && (
           <ErrorNote
