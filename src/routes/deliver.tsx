@@ -19,7 +19,6 @@ import {
   briefCounts,
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
-import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
 import { Button } from "@/components/ui/button";
@@ -176,7 +175,6 @@ function DeliverPage() {
     <SiteShell wide>
       {/* Interactive Deliver tracker — hidden when printing the status pack. */}
       <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6 print:hidden">
-        <ScenarioBar />
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}

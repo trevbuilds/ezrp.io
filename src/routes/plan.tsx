@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Download, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Columns2, Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -19,7 +19,6 @@ import {
   SectionAnchor,
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
-import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -145,8 +144,7 @@ function PlanPage() {
     (g) => !s.leftOut.includes(g.id),
   ).length;
   const name = plan?.name || s.scope.data?.title || "Your programme";
-  const scenarioName =
-    (s.scenarios ?? []).find((x) => x.id === s.activeScenarioId)?.name ?? "Base case";
+  const scenarioCount = s.scenarios?.length ?? 0;
 
   if (!done.length)
     return (
@@ -166,11 +164,6 @@ function PlanPage() {
   return (
     <SiteShell wide>
       <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
-        <ScenarioBar
-          showCompare
-          onCompare={() => setCompare(compareScenarios())}
-        />
-
         {compare && compare.length > 1 && (
           <ScenarioCompare
             rows={compare}
@@ -184,9 +177,8 @@ function PlanPage() {
           title={`${name}: the plan`}
           sub={
             <>
-              Scenario <span className="text-foreground">{scenarioName}</span> · built from{" "}
-              {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and {gotchaCount}{" "}
-              gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
+              Built from {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and{" "}
+              {gotchaCount} gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
               <select
                 value={s.intake.golive || "Not set yet"}
                 onChange={(e) =>
@@ -204,6 +196,15 @@ function PlanPage() {
           }
           actions={
             <>
+              {scenarioCount > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCompare(compareScenarios())}
+                >
+                  <Columns2 /> Compare
+                </Button>
+              )}
               <Versions
                 what="the plan"
                 madeAt={s.plan.madeAt}
