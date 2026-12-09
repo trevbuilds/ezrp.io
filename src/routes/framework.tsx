@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SiteShell } from "@/components/SiteShell";
 import { guides, pillars } from "@/content/guides";
+import { packs } from "@/content/packs";
+import { setStoredPack, useDomainPack, useDomainPackId } from "@/hooks/use-domain-pack";
 
 export const Route = createFileRoute("/framework")({
   head: () => ({
@@ -10,13 +13,13 @@ export const Route = createFileRoute("/framework")({
       {
         name: "description",
         content:
-          "Why change capacity is the real constraint in ERP delivery, and how the EZRP map, library and assistant work together.",
+          "Why change capacity is the real constraint in enterprise delivery, and how the EZRP map, library and assistant work together across finance, HCM and PPM.",
       },
       { property: "og:title", content: "The EZRP framework" },
       {
         property: "og:description",
         content:
-          "Change capacity as the constraint, the pillars that organise the work, and the loop that keeps delivery honest.",
+          "Change capacity as the constraint, the pillars that organise the work, and the loop that keeps delivery honest — ERP and beyond.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,19 +48,54 @@ const loop = [
 ];
 
 function Framework() {
+  const packId = useDomainPackId();
+  const pack = useDomainPack();
+
   return (
     <SiteShell>
       <article className="mx-auto max-w-3xl px-5 pb-16 pt-16">
-        <p className="label-xs">Framework</p>
+        <p className="label-xs">Framework · ERP and beyond</p>
         <h1 className="mt-4 text-3xl font-semibold leading-[1.08] tracking-[-0.028em] md:text-5xl">
           The constraint is change capacity, not software.
         </h1>
         <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
-          ERP programmes rarely fail on features. They fail because an organisation can only
-          absorb so much change at once — and nobody maps how much is being asked for. EZRP
-          makes that visible: the modules in play, the processes inside them, and the workflow
-          steps people will have to learn on Monday.
+          Programmes rarely fail on features. They fail because an organisation can only absorb so
+          much change at once — and nobody maps how much is being asked for. EZRP makes that
+          visible for finance, HCM, PPM and the wider operating model: the modules in play, the
+          processes inside them, and the workflow steps people will have to learn on Monday.
         </p>
+
+        <section className="mt-10">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="label-xs">Domain pack</p>
+            <DomainPackSwitch value={packId} onChange={(id) => setStoredPack(id)} />
+          </div>
+          <DomainPackIntro packId={packId} className="mt-3" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            Demo path:{" "}
+            <Link
+              to="/guides/$slug"
+              params={{ slug: pack.demo.slug }}
+              className="text-primary hover:underline"
+            >
+              {pack.demo.label}
+            </Link>
+            {pack.templates[0] ? (
+              <>
+                {" "}
+                · template{" "}
+                <Link
+                  to="/build/template/$slug"
+                  params={{ slug: pack.templates[0] }}
+                  className="text-primary hover:underline"
+                >
+                  {pack.templates[0]}
+                </Link>
+              </>
+            ) : null}
+            .
+          </p>
+        </section>
 
         <section className="mt-16">
           <h2 className="text-xl font-semibold tracking-[-0.02em]">
@@ -67,7 +105,7 @@ function Framework() {
             {[
               {
                 t: "Structure",
-                b: `${pillars.length} pillars organise ${guides.length} guides, from financial accounting to governance.`,
+                b: `${pillars.length} pillars organise ${guides.length} guides across ${packs.length} domain packs, from financial accounting to workforce and capital.`,
               },
               {
                 t: "Process",
@@ -75,7 +113,7 @@ function Framework() {
               },
               {
                 t: "Language",
-                b: "One shared vocabulary across finance, IT and the project team, so conversations start from the same map.",
+                b: "One shared vocabulary across finance, people, projects and IT, so conversations start from the same map.",
               },
             ].map((c) => (
               <div key={c.t} className="panel rounded-2xl p-5">
@@ -113,12 +151,21 @@ function Framework() {
             library, and points you toward Start, Scope, Build and Locales. It will not invent
             topics that are not recorded yet. Corrections belong in Feedback → GitHub.
           </p>
-          <Link
-            to="/guides"
-            className="mt-5 inline-block rounded-lg bg-primary px-4 py-2.5 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
-          >
-            Browse the library
-          </Link>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link
+              to="/start"
+              search={{ pack: packId === "finance" ? undefined : packId }}
+              className="inline-block rounded-lg bg-primary px-4 py-2.5 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
+            >
+              Start with {pack.label}
+            </Link>
+            <Link
+              to="/guides"
+              className="inline-block rounded-lg border border-border px-4 py-2.5 font-display text-sm font-semibold transition hover:border-primary"
+            >
+              Browse the library
+            </Link>
+          </div>
         </section>
       </article>
     </SiteShell>

@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, ChevronDown, Globe, Layers, Factory } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
+import { DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -14,16 +15,18 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { allCountries, allIndustries, dialUpFor } from "@/content/context";
 import { childrenOf, pillars } from "@/content/guides";
+import { moduleSetFor, resolvePack } from "@/content/packs";
 import { serialisePicks } from "@/content/scope";
+import { setStoredPack, useDomainPackId } from "@/hooks/use-domain-pack";
 
 /**
- * The homepage entry point: three questions that land on /start with the
+ * Entry point: domain pack + three questions that land on /start with the
  * answers already filled in.
  *
- * Nothing is asserted here. Industries and countries come from context.ts, the
- * areas are the same ERP modules the /start picker lists, and the sector's
- * dominant modules are read from its dial-up. The only thing this adds is the
- * order and the guide counts, so a visitor sees where the content is.
+ * Nothing is asserted here. Packs come from packs.ts, industries and countries
+ * from context.ts, the areas are the same modules the /start picker lists
+ * (filtered to the selected pack), and the sector's dominant modules are read
+ * from its dial-up.
  */
 
 const erpModules = pillars.filter((module) => module.domain && module.domain !== "Delivery");
@@ -32,6 +35,8 @@ type Option = { value: string; label: string; hint?: string | undefined };
 
 export function SolutionFinder() {
   const navigate = useNavigate();
+  const packId = useDomainPackId();
+  const pack = resolvePack(packId);
   const [industry, setIndustry] = useState<string>();
   const [area, setArea] = useState<string>();
   const [country, setCountry] = useState<string>();
@@ -42,7 +47,9 @@ export function SolutionFinder() {
   );
 
   const areaOptions = useMemo(() => {
-    const options = erpModules.map<Option & { first: boolean }>((module) => {
+    const focus = moduleSetFor(pack);
+    const inPack = erpModules.filter((module) => focus.has(module.slug));
+    const options = inPack.map<Option & { first: boolean }>((module) => {
       const count = childrenOf(module.slug).length;
       return {
         value: module.slug,
@@ -53,7 +60,7 @@ export function SolutionFinder() {
     });
     // Sector-dominant modules first, otherwise the model's own order.
     return [...options.filter((o) => o.first), ...options.filter((o) => !o.first)];
-  }, [dominant]);
+  }, [dominant, pack]);
 
   const industryOptions: Option[] = allIndustries.map((value) => ({ value, label: value }));
   const countryOptions: Option[] = allCountries.map((value) => ({ value, label: value }));
@@ -65,11 +72,23 @@ export function SolutionFinder() {
         industry,
         changing: serialisePicks(area ? [area] : []),
         country,
+        pack: packId === "finance" ? undefined : packId,
       },
     });
 
   return (
     <div className="rounded-lg border border-border bg-surface p-5 md:p-6">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <p className="label-xs">Domain pack</p>
+        <DomainPackSwitch
+          value={packId}
+          onChange={(id) => {
+            setStoredPack(id);
+            setArea(undefined);
+          }}
+          size="sm"
+        />
+      </div>
       <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
         <Step
           n={1}

@@ -1,22 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, GitBranch, Search } from "lucide-react";
 
+import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SemanticBrain } from "@/components/SemanticBrain";
 import { SiteShell } from "@/components/SiteShell";
 import { SolutionFinder } from "@/components/SolutionFinder";
 import { Button } from "@/components/ui/button";
 import { guides, pillars } from "@/content/guides";
+import { setStoredPack, useDomainPack, useDomainPackId } from "@/hooks/use-domain-pack";
 
 export const Route = createFileRoute("/explore")({
   head: () => ({
     meta: [
       {
-        title: "The ERP map — EZRP",
+        title: "Map the change — EZRP",
       },
       {
         name: "description",
         content:
-          "ERP programmes fail on change capacity, not features. EZRP maps modules, processes and Australian obligations so you can see what a change actually asks for.",
+          "Enterprise programmes fail on change capacity, not features. EZRP maps finance, HCM and PPM modules, processes and Australian obligations so you can see what a change actually asks for.",
       },
       {
         property: "og:title",
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/explore")({
       {
         property: "og:description",
         content:
-          "See what a change drags in across modules and value streams, with Australian federal vs state obligations mapped alongside the work.",
+          "See what a change drags in across modules and value streams — finance, HCM, PPM and beyond — with Australian federal vs state obligations mapped alongside the work.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -35,24 +37,39 @@ export const Route = createFileRoute("/explore")({
 });
 
 function Explore() {
+  const packId = useDomainPackId();
+  const pack = useDomainPack();
+
   return (
     <SiteShell>
       <section className="dark cover-grid relative overflow-hidden bg-background px-5 py-12 text-foreground md:px-8 md:py-16 lg:px-12">
         <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8">
           <div>
-            <p className="label-xs">Easy Resource Planning · Beta</p>
+            <p className="label-xs">Easy Resource Planning · ERP and beyond</p>
             <h1 className="mt-3 max-w-4xl text-4xl font-bold leading-tight md:text-5xl">
               Map how much change you are asking for.
             </h1>
             <p className="mt-5 max-w-3xl text-base leading-relaxed text-muted-foreground md:text-lg">
-              ERP programmes rarely fail on features. They fail because an organisation can only
-              absorb so much change at once — and nobody maps how much is being asked for. EZRP
-              makes the shape of the work visible: modules, processes, value streams, and the
-              Australian obligations that differ federal vs state.
+              Programmes rarely fail on features. They fail because an organisation can only absorb
+              so much change at once — and nobody maps how much is being asked for. EZRP makes the
+              shape of the work visible across finance, HCM, PPM and the wider operating model:
+              modules, processes, value streams, and the Australian obligations that differ federal
+              vs state.
             </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <DomainPackSwitch
+                value={packId}
+                onChange={(id) => setStoredPack(id)}
+                size="sm"
+              />
+            </div>
+            <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild>
-                <Link to="/start">
+                <Link
+                  to="/start"
+                  search={{ pack: packId === "finance" ? undefined : packId }}
+                >
                   Scope a change <ArrowRight />
                 </Link>
               </Button>
@@ -72,10 +89,10 @@ function Explore() {
               Demo walkthrough:{" "}
               <Link
                 to="/guides/$slug"
-                params={{ slug: "procurement" }}
+                params={{ slug: pack.demo.slug }}
                 className="text-primary hover:underline"
               >
-                Procure-to-Pay end to end
+                {pack.demo.label}
               </Link>
               , then Scope → Build → Locales.
             </p>
@@ -92,8 +109,8 @@ function Explore() {
           Tell us three things, we'll scope it.
         </h2>
         <p className="mb-5 mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick your industry and the area you are changing. We open the scoping tool with your
-          answers filled in and show what that area drags in.
+          Pick a domain pack, your industry and the area you are changing. We open the scoping tool
+          with your answers filled in and show what that area drags in.
         </p>
         <SolutionFinder />
       </section>

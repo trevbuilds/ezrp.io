@@ -9,17 +9,20 @@ import { sampleMap } from "@/content/sample-map";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "EZRP — from workshop notes to an ERP plan you can run" },
+      { title: "EZRP — map the change from workshop notes to a plan you can run" },
       {
         name: "description",
         content:
-          "Drop your workshop notes and get current-state process maps, a scope and an implementation plan you can track, for your ERP programme.",
+          "Drop your workshop notes and get current-state process maps, a scope and an implementation plan you can track — for finance, HCM, PPM and enterprise change.",
       },
-      { property: "og:title", content: "EZRP — from workshop notes to an ERP plan you can run" },
+      {
+        property: "og:title",
+        content: "EZRP — map the change from workshop notes to a plan you can run",
+      },
       {
         property: "og:description",
         content:
-          "Current-state swimlanes with pain points and gaps, a scope built from them, and a plan you can track through go-live.",
+          "Current-state swimlanes with pain points and gaps, a scope built from them, and a plan you can track through go-live. ERP and beyond.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,15 +48,15 @@ function Home() {
           <div className="mx-auto grid max-w-[1248px] items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pt-14">
             <div className="text-center lg:text-left">
               <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
-                ERP scoping and implementation · self-serve
+                Map the change · ERP and beyond
               </p>
               <h1 className="mx-auto my-5 max-w-[640px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px] lg:mx-0 xl:text-[50px]">
                 Your workshop notes, turned into{" "}
-                <em className="not-italic text-[#ffb48f]">process maps, a scope and an ERP plan</em>{" "}
-                you can run.
+                <em className="not-italic text-[#ffb48f]">process maps, a scope and a plan</em> you
+                can run.
               </h1>
               <p className="mx-auto max-w-[560px] text-[17px] leading-relaxed text-[#c9cee0] lg:mx-0">
-                For finance and operations teams getting ready for a new ERP. Drop in what you
+                For teams changing finance, HCM, PPM or the wider operating model. Drop in what you
                 already have and work through it yourself.
               </p>
             </div>
