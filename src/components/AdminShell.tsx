@@ -28,7 +28,8 @@ export function AdminShell({ children }: { children?: ReactNode }) {
         <p className="label-xs">Admin</p>
         <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Who has signed in, and what they have done on EZRP. Owner-only — rights come from an email
+          Who has signed in, what they have done, and what they have saved on EZRP. Open a person for
+          their projects, scopes, usage, credits and requests. Owner-only — rights come from an email
           allowlist, not from a profile field.
         </p>
 

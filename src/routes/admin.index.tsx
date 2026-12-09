@@ -80,7 +80,13 @@ function AdminOverview() {
           {users.map((u) => (
             <li key={u.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{u.email ?? "No email"}</p>
+                <Link
+                  to="/admin/users/$userId"
+                  params={{ userId: u.id }}
+                  className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
+                >
+                  {u.email ?? "No email"}
+                </Link>
                 <p className="truncate text-xs text-muted-foreground">
                   {u.displayName || "No display name"}
                   {u.eventCount ? ` · ${u.eventCount} AI events` : ""}
