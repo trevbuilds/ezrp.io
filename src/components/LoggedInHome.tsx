@@ -136,7 +136,7 @@ export function LoggedInHome({
 
   return (
     <div className="px-5 pb-20 md:px-12">
-      <div className="mx-auto max-w-[1344px] pt-12 md:pt-16">
+      <div className="mx-auto max-w-[1760px] pt-12 md:pt-16">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="text-[13px] text-[#6e6e73]">
@@ -276,21 +276,26 @@ export function LoggedInHome({
           )}
         </section>
 
-        <section aria-label="Drop notes" className="mt-16 max-w-[640px]">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-            Drop notes
-          </h2>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-[#6e6e73]">
-            Workshop notes, transcripts, procedures or an existing map. Dropping files starts a
-            project.
-          </p>
-          <div className="mt-4">
+        <section
+          aria-label="Drop notes"
+          className="mt-16 grid gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
+        >
+          <div>
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+              Drop notes
+            </h2>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[#6e6e73]">
+              Workshop notes, transcripts, procedures or an existing map. Dropping files starts a
+              project.
+            </p>
+            <p className="mt-3 text-[12px] leading-relaxed text-[#6e6e73]">
+              Files are read in your browser. Text is sent to the model; PDFs and pictures are sent
+              to be read. The project is saved to your account.
+            </p>
+          </div>
+          <div>
             <DropZone plain />
           </div>
-          <p className="mt-3 text-[12px] leading-relaxed text-[#6e6e73]">
-            Files are read in your browser. Text is sent to the model; PDFs and pictures are sent to
-            be read. The project is saved to your account.
-          </p>
         </section>
       </div>
     </div>

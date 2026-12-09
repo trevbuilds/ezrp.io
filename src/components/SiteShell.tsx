@@ -118,7 +118,7 @@ export function SiteShell({
       <footer
         className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
       >
-        <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
           <span>Easy Resource Planning · map the change · ERP and beyond</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
             <Link to="/disclaimer" className="hover:text-foreground">
@@ -173,8 +173,8 @@ function Header({
       }`}
     >
       <div
-        className={`mx-auto flex flex-wrap items-center gap-x-9 gap-y-2 px-5 py-2 ${
-          wide ? "min-h-[60px] max-w-none md:px-6" : "min-h-[68px] max-w-[1344px] md:px-12"
+        className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-2 xl:flex-nowrap xl:gap-x-9 ${
+          wide ? "min-h-[60px] max-w-none md:px-6" : "min-h-[68px] max-w-[1760px] md:px-12"
         }`}
       >
         <Link
@@ -522,7 +522,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
     <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
         className={`mx-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-1.5 text-[13px] ${
-          wide ? "max-w-none md:px-6" : "max-w-[1344px] md:px-12"
+          wide ? "max-w-none md:px-6" : "max-w-[1760px] md:px-12"
         }`}
       >
         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
