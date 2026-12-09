@@ -16,6 +16,8 @@ export type Version<T> = {
   inputs?: string;
   /** Plain facts about what it was made from, so versions can say what changed. */
   basis?: string[];
+  /** Short label for in-place edits ("Closed gap", "Updated pain"), when set. */
+  note?: string;
 };
 
 /**

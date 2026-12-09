@@ -26,7 +26,13 @@ import {
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
 import { GOLIVE, ROLES } from "@/lib/import/intake-options";
-import { counts, drawable, type Company, type ErpFit } from "@/lib/import/process-map";
+import {
+  asQuestions,
+  counts,
+  drawable,
+  type Company,
+  type ErpFit,
+} from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -1507,7 +1513,11 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   const [text, setText] = useState("");
 
   const questions = done
-    .flatMap((r) => (r.map.openQuestions ?? []).filter(Boolean).map((q) => ({ run: r, q })))
+    .flatMap((r) =>
+      asQuestions(r.map.openQuestions)
+        .filter((q) => (q.status ?? "open") === "open")
+        .map((q) => ({ run: r, q: q.text })),
+    )
     .filter((x) => !asked.includes(x.q))
     .sort((a, b) => Number(b.run.id === focus) - Number(a.run.id === focus))
     .slice(0, 3);

@@ -112,21 +112,107 @@ export const MapSchema = z.object({
   /** Maps saved before arrows moved onto the steps. */
   flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })).optional(),
   howItWorksToday: z.array(z.object({ stepId: z.string(), text: z.string() })),
-  whereItGoesWrong: z.array(z.object({ title: z.string(), text: z.string() })),
+  whereItGoesWrong: z.array(
+    z.object({
+      title: z.string(),
+      text: z.string(),
+      /** Options or strategies recorded while validating the pain. */
+      strategies: z.string().optional(),
+      notes: z.string().optional(),
+      /** Validated / closed — no longer an open pain to work. */
+      closed: z.boolean().optional(),
+      edited: z.boolean().optional(),
+    }),
+  ),
   changeImpact: z.string(),
   whoIsInvolved: z.array(z.object({ role: z.string(), where: z.string(), does: z.string() })),
   systems: z.array(z.string()),
   records: z.array(z.string()),
   notCovered: z.string(),
-  openQuestions: z.array(z.string()),
+  /**
+   * AI still emits plain strings; after a person edits one we keep an object.
+   * Readers should go through `asQuestions`.
+   */
+  openQuestions: z.array(
+    z.union([
+      z.string(),
+      z.object({
+        text: z.string(),
+        answer: z.string().optional(),
+        notes: z.string().optional(),
+        status: z.enum(["open", "addressed", "answered"]).optional(),
+        edited: z.boolean().optional(),
+      }),
+    ]),
+  ),
+  /**
+   * Assumed facts the map rests on. Optional: older drawings and the AI schema
+   * may omit it; the UI always offers an empty section to fill.
+   */
+  assumptions: z
+    .array(
+      z.object({
+        text: z.string(),
+        strategies: z.string().optional(),
+        notes: z.string().optional(),
+        status: z.enum(["assumed", "confirmed", "challenged"]).optional(),
+        edited: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 });
 export type ProcessMap = z.infer<typeof MapSchema>;
 export type Flow = { from: string; to: string; label: string };
 export type Step = ProcessMap["steps"][number];
 export type Lane = ProcessMap["lanes"][number];
+export type MapPain = ProcessMap["whereItGoesWrong"][number];
+export type MapQuestion = Exclude<ProcessMap["openQuestions"][number], string>;
+export type MapAssumption = NonNullable<ProcessMap["assumptions"]>[number];
 
 /** A map as it streams in: any field may be missing yet. */
 export type PartialMap = Partial<ProcessMap>;
+
+const normKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Coerce AI strings and edited objects into one shape. */
+export function asQuestions(
+  raw: ProcessMap["openQuestions"] | undefined | null,
+): MapQuestion[] {
+  return (raw ?? [])
+    .map((q): MapQuestion | null => {
+      if (typeof q === "string") {
+        const text = q.trim();
+        return text ? { text } : null;
+      }
+      if (q && typeof q.text === "string" && q.text.trim()) return { ...q, text: q.text.trim() };
+      return null;
+    })
+    .filter((q): q is MapQuestion => !!q);
+}
+
+export function asPains(raw: ProcessMap["whereItGoesWrong"] | undefined | null): MapPain[] {
+  return (raw ?? []).filter((p): p is MapPain => !!p && typeof p.title === "string" && !!p.title.trim());
+}
+
+export function asAssumptions(
+  raw: ProcessMap["assumptions"] | undefined | null,
+): MapAssumption[] {
+  return (raw ?? []).filter(
+    (a): a is MapAssumption => !!a && typeof a.text === "string" && !!a.text.trim(),
+  );
+}
+
+export function questionKey(q: MapQuestion | string) {
+  return normKey(typeof q === "string" ? q : q.text);
+}
+
+export function painKey(p: Pick<MapPain, "title">) {
+  return normKey(p.title);
+}
+
+export function assumptionKey(a: Pick<MapAssumption, "text">) {
+  return normKey(a.text);
+}
 
 // ---------------------------------------------------------------- JSON Schema for the API
 
