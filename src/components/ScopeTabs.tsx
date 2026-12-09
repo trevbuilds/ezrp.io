@@ -27,7 +27,10 @@ const ABOUT: Record<ScopeTab, string> = {
 export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }) {
   const s = useSession();
   const lens = useLens();
-  const lines = (s.scope.data?.lines ?? []).filter((l) => l?.id && lens.inLens(l.map)).length;
+  const out = new Set(s.modulesOut ?? []);
+  const lines = (s.scope.data?.lines ?? []).filter(
+    (l) => l?.id && lens.inLens(l.map) && !out.has(l.module),
+  ).length;
   const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id && lens.inLens(g.map)).length;
   const streams = lens.shown.length;
   const ints = (s.connects.data?.integrations ?? []).filter(

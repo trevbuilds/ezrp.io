@@ -26,6 +26,8 @@ export type { ResourceLine, Scenario } from "./scenarios";
  * draw the maps.
  */
 
+export type DecisionChoice = Record<string, { status: "accepted" | "alternative"; note?: string }>;
+
 export type Intake = {
   role: string;
   organisation: string;
@@ -84,8 +86,11 @@ export type Session = {
   /**
    * Choices on future-state design recommendations, keyed by decisionKey(stream, decision).
    * `accepted` keeps our recommendation; `alternative` stores their own wording in `note`.
+   * Mirrored per active scenario.
    */
-  decisionChoice?: Record<string, { status: "accepted" | "alternative"; note?: string }>;
+  decisionChoice?: DecisionChoice;
+  /** Module ids left out of the active scenario's programme. */
+  modulesOut?: string[];
   /** The person chose to carry on with files that don't look ERP related. */
   fitOk?: boolean;
   /** Sources taken out of the project, with when. What came only from them was removed from the maps. */
@@ -154,6 +159,7 @@ const initial: Session = {
   scope: { data: null, status: "idle" },
   gotchas: { data: null, status: "idle" },
   leftOut: [],
+  modulesOut: [],
   plan: { data: null, status: "idle" },
   tracker: { tasks: {}, risks: {} },
   connects: { data: null, status: "idle" },
@@ -220,6 +226,7 @@ export function settle(saved: Session): Session {
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
     resources: saved.resources ?? [],
+    modulesOut: saved.modulesOut ?? [],
     scenarios: (saved.scenarios ?? []).map((sc) => ({
       ...sc,
       scope: phase(sc.scope),
@@ -232,6 +239,7 @@ export function settle(saved: Session): Session {
       ),
       resources: sc.resources ?? [],
       leftOut: sc.leftOut ?? [],
+      modulesOut: sc.modulesOut ?? [],
       tracker: sc.tracker ?? { tasks: {}, risks: {} },
       benefitTrack: sc.benefitTrack ?? {},
     })),
