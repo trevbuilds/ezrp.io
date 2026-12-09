@@ -1,16 +1,20 @@
 /**
- * Backfill missing `$:` Claude spend rows for AI credit events that never
- * got a matching recordSpend (streaming freeze before EZ-37 fix).
+ * Backfill missing `$:` Claude spend rows.
  *
- * Prefer real token totals when ANTHROPIC_ADMIN_API_KEY is set (minute buckets
- * from the Usage Report API). Otherwise estimate from kind using the map /
- * outline catalogue model and mark meta.backfill_source accordingly.
+ * Two gaps (both from the pre-EZ-37 stream freeze):
+ * 1. Credit events with no matching `$:` row (free/guest users).
+ * 2. Saved project artefacts with no credit and no `$:` — owner plan skips
+ *    credit charging, so Missing-$ (credit-only) never saw those maps /
+ *    scope / plan / etc. That left admin totals near-zero vs Anthropic Console.
  *
- * Idempotent via meta.credit_event_id — re-runs skip already-linked credits.
+ * Prefer Anthropic Usage Report minutes when ANTHROPIC_ADMIN_API_KEY is set.
+ * Otherwise estimate from kind + artefact size. Idempotent via
+ * meta.credit_event_id / meta.artefact_backfill_key.
  */
 import {
   HAIKU,
   SONNET,
+  FABLE,
   costUsd,
   type SpendMeta,
   type Usage,
@@ -47,50 +51,70 @@ type DollarRow = {
   id: number;
   subject: string;
   kind: string;
+  cost: number;
   at: string;
   meta: unknown;
 };
 
-/** Typical tokens for a successful call of each kind (Sonnet unless noted). */
+/**
+ * Typical tokens for a successful call. Sized so outline+map ≈ FIRST_MAP_USD
+ * (~US$0.75) on Sonnet list prices — the earlier 12k/4k map estimate (~US$0.06)
+ * is why admin stayed near A$1 after the credit-only backfill.
+ */
 const KIND_ESTIMATE: Record<string, { model: string; input: number; output: number }> = {
-  outline: { model: SONNET, input: 6_000, output: 1_500 },
-  map: { model: SONNET, input: 12_000, output: 4_000 },
-  scope: { model: SONNET, input: 10_000, output: 2_500 },
-  connects: { model: SONNET, input: 5_000, output: 1_200 },
-  gotchas: { model: SONNET, input: 8_000, output: 2_000 },
-  plan: { model: SONNET, input: 14_000, output: 3_500 },
-  blueprint: { model: SONNET, input: 7_000, output: 2_000 },
-  benefits: { model: SONNET, input: 6_000, output: 1_500 },
-  chat: { model: SONNET, input: 4_000, output: 800 },
-  "read-file": { model: HAIKU, input: 8_000, output: 600 },
-  lessons: { model: SONNET, input: 10_000, output: 2_500 },
-  harvest: { model: HAIKU, input: 5_000, output: 800 },
-  org: { model: HAIKU, input: 1_500, output: 200 },
+  outline: { model: SONNET, input: 45_000, output: 2_500 },
+  map: { model: SONNET, input: 90_000, output: 5_500 },
+  scope: { model: SONNET, input: 70_000, output: 4_000 },
+  connects: { model: SONNET, input: 40_000, output: 3_000 },
+  gotchas: { model: SONNET, input: 55_000, output: 3_500 },
+  plan: { model: SONNET, input: 80_000, output: 5_000 },
+  blueprint: { model: SONNET, input: 50_000, output: 3_000 },
+  benefits: { model: SONNET, input: 45_000, output: 2_500 },
+  chat: { model: SONNET, input: 8_000, output: 1_200 },
+  "read-file": { model: HAIKU, input: 20_000, output: 800 },
+  lessons: { model: FABLE, input: 60_000, output: 4_000 },
+  harvest: { model: HAIKU, input: 8_000, output: 1_000 },
+  org: { model: HAIKU, input: 2_000, output: 400 },
 };
 
+export type BackfillSource = "credit-estimate" | "anthropic-usage" | "artefact-estimate";
+
 export type BackfillInsert = {
-  creditId: number;
+  creditId: number | null;
   subject: string;
   kind: string;
   at: string;
   costMilli: number;
   meta: SpendMeta & {
     backfill: true;
-    backfill_source: "credit-estimate" | "anthropic-usage";
-    credit_event_id: number;
+    backfill_source: BackfillSource;
+    credit_event_id?: number;
+    artefact_backfill_key?: string;
   };
 };
 
 export type BackfillResult = {
   scanned: number;
   unmatched: number;
+  unmatchedArtefacts: number;
   inserted: number;
+  upgraded: number;
   skipped: number;
   anthropic: "used" | "unavailable" | "skipped";
   rows: BackfillInsert[];
 };
 
 const USAGE_PAGE = 1000;
+const PHASE_KINDS = [
+  "outline",
+  "scope",
+  "gotchas",
+  "plan",
+  "connects",
+  "blueprint",
+  "benefits",
+  "lessons",
+] as const;
 
 async function fetchAll<T>(
   page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
@@ -105,6 +129,10 @@ async function fetchAll<T>(
     if (rows.length < USAGE_PAGE) break;
   }
   return out;
+}
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, n));
 }
 
 /** Mirror admin matchClaudeSpend: nearest `$:` of same kind within skew window. */
@@ -131,13 +159,13 @@ function matchSpend(
   return true;
 }
 
-function alreadyBackfilled(meta: unknown, creditId: number): boolean {
+function alreadyBackfilledCredit(meta: unknown, creditId: number): boolean {
   if (!meta || typeof meta !== "object") return false;
   return (meta as { credit_event_id?: unknown }).credit_event_id === creditId;
 }
 
 function estimateForKind(kind: string): { model: string; usage: Usage; usd: number } {
-  const est = KIND_ESTIMATE[kind] ?? { model: SONNET, input: 8_000, output: 2_000 };
+  const est = KIND_ESTIMATE[kind] ?? { model: SONNET, input: 40_000, output: 3_000 };
   const usage: Usage = {
     input_tokens: est.input,
     output_tokens: est.output,
@@ -145,6 +173,27 @@ function estimateForKind(kind: string): { model: string; usage: Usage; usd: numb
     cache_read_input_tokens: 0,
   };
   return { model: est.model, usage, usd: costUsd(est.model, usage) };
+}
+
+/** Scale kind baseline by saved artefact size + project context (notes/outline). */
+function estimateFromArtefact(
+  kind: string,
+  artefactChars: number,
+  contextChars: number,
+): { model: string; usage: Usage; usd: number } {
+  const base = KIND_ESTIMATE[kind] ?? { model: SONNET, input: 40_000, output: 3_000 };
+  const chars = Math.max(0, artefactChars);
+  const ctx = Math.max(contextChars, chars * 2);
+  const output = clamp(Math.round(chars / 3.2), base.output, Math.max(base.output * 3, 14_000));
+  // Maps/plans chew notes + files; treat context as ~half tokens plus prompt floor.
+  const input = clamp(Math.round(ctx / 2.2) + 12_000, base.input, 280_000);
+  const usage: Usage = {
+    input_tokens: input,
+    output_tokens: output,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+  };
+  return { model: base.model, usage, usd: costUsd(base.model, usage) };
 }
 
 type AnthropicMinute = {
@@ -157,10 +206,6 @@ type AnthropicMinute = {
   cacheRead: number;
 };
 
-/**
- * Optional: pull 1-minute Messages usage buckets when an Admin API key is wired.
- * Returns null when unavailable — caller falls back to kind estimates.
- */
 async function fetchAnthropicMinutes(
   startingAt: string,
   endingAt: string,
@@ -227,13 +272,12 @@ async function fetchAnthropicMinutes(
   return out;
 }
 
-/** Pick Anthropic minute bucket overlapping the credit call, if unique enough. */
-function anthropicForCredit(
-  creditAt: string,
+function anthropicForAt(
+  at: string,
   minutes: AnthropicMinute[] | null,
 ): { model: string; usage: Usage; usd: number } | null {
   if (!minutes?.length) return null;
-  const t = new Date(creditAt).getTime();
+  const t = new Date(at).getTime();
   const hits = minutes.filter((m) => t >= m.start - 60_000 && t <= m.end + 120_000);
   if (hits.length !== 1) return null;
   const m = hits[0]!;
@@ -253,7 +297,28 @@ type RunHit = {
   processId: string;
   processName: string;
   madeAt: number;
+  runChars: number;
+  contextChars: number;
 };
+
+type PhaseHit = {
+  userId: string;
+  projectId: string;
+  kind: (typeof PHASE_KINDS)[number];
+  madeAt: number;
+  chars: number;
+  contextChars: number;
+  key: string;
+};
+
+function contextCharsFromProject(root: Record<string, unknown>): number {
+  let n = 0;
+  for (const key of ["brief", "intake", "outline", "constraints", "chosen", "files", "notes"]) {
+    const v = root[key];
+    if (v != null) n += JSON.stringify(v).length;
+  }
+  return n;
+}
 
 function indexRuns(
   projects: { id: string; user_id: string; data: unknown }[],
@@ -261,6 +326,7 @@ function indexRuns(
   const hits: RunHit[] = [];
   for (const p of projects) {
     const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
+    const contextChars = contextCharsFromProject(root);
     const runs = Array.isArray(root["runs"]) ? root["runs"] : [];
     for (const run of runs) {
       if (!run || typeof run !== "object") continue;
@@ -268,13 +334,85 @@ function indexRuns(
       const processId = typeof r["id"] === "string" ? r["id"] : null;
       const processName = typeof r["name"] === "string" ? r["name"] : null;
       const madeAt = typeof r["madeAt"] === "string" ? Date.parse(r["madeAt"]) : NaN;
+      const status = typeof r["status"] === "string" ? r["status"] : null;
       if (!processId || !processName || !Number.isFinite(madeAt)) continue;
+      if (status && status !== "done") continue;
       hits.push({
         userId: p.user_id,
         projectId: p.id,
         processId,
         processName,
         madeAt,
+        runChars: JSON.stringify(run).length,
+        contextChars,
+      });
+    }
+  }
+  return hits;
+}
+
+function indexPhases(
+  projects: { id: string; user_id: string; data: unknown }[],
+): PhaseHit[] {
+  const hits: PhaseHit[] = [];
+  for (const p of projects) {
+    const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
+    const contextChars = contextCharsFromProject(root);
+    for (const kind of PHASE_KINDS) {
+      if (kind === "outline") {
+        const outline = root["outline"];
+        const status = root["outlineStatus"];
+        if (status !== "done" || outline == null) continue;
+        const chars = JSON.stringify(outline).length;
+        if (chars < 80) continue;
+        // Outline often lacks madeAt — use project startedAt or earliest run.
+        let madeAt = NaN;
+        if (outline && typeof outline === "object") {
+          const o = outline as Record<string, unknown>;
+          if (typeof o["madeAt"] === "string") madeAt = Date.parse(o["madeAt"]);
+        }
+        if (!Number.isFinite(madeAt) && typeof root["startedAt"] === "string") {
+          madeAt = Date.parse(root["startedAt"]);
+        }
+        if (!Number.isFinite(madeAt)) {
+          const runs = Array.isArray(root["runs"]) ? root["runs"] : [];
+          for (const run of runs) {
+            if (!run || typeof run !== "object") continue;
+            const at = (run as { madeAt?: string }).madeAt;
+            if (typeof at === "string") {
+              const t = Date.parse(at);
+              if (Number.isFinite(t) && (!Number.isFinite(madeAt) || t < madeAt)) madeAt = t;
+            }
+          }
+        }
+        if (!Number.isFinite(madeAt)) continue;
+        hits.push({
+          userId: p.user_id,
+          projectId: p.id,
+          kind,
+          madeAt,
+          chars,
+          contextChars,
+          key: `${p.id}:outline`,
+        });
+        continue;
+      }
+      const phase = root[kind];
+      if (!phase || typeof phase !== "object") continue;
+      const ph = phase as Record<string, unknown>;
+      const madeAt = typeof ph["madeAt"] === "string" ? Date.parse(ph["madeAt"]) : NaN;
+      if (!Number.isFinite(madeAt)) continue;
+      if (ph["status"] === "idle" || ph["status"] === "error") continue;
+      const chars = JSON.stringify(phase).length;
+      if (chars < 80) continue;
+      hits.push({
+        userId: p.user_id,
+        projectId: p.id,
+        kind,
+        madeAt,
+        chars,
+        contextChars,
+        key: `${p.id}:${kind}`,
       });
     }
   }
@@ -286,7 +424,7 @@ function artefactForCredit(
   kind: string,
   creditAt: string,
   runs: RunHit[],
-): Pick<SpendMeta, "project_id" | "process_id" | "process_name"> | null {
+): (Pick<SpendMeta, "project_id" | "process_id" | "process_name"> & { runChars?: number; contextChars?: number }) | null {
   if (!subject.startsWith("u:")) return null;
   if (kind !== "map" && kind !== "outline") return null;
   const userId = subject.slice(2);
@@ -296,7 +434,6 @@ function artefactForCredit(
   for (const hit of runs) {
     if (hit.userId !== userId) continue;
     const delta = hit.madeAt - t;
-    // Map finishes after the credit is spent.
     if (delta < -30_000 || delta > 15 * 60_000) continue;
     const abs = Math.abs(delta);
     if (abs < bestDelta) {
@@ -309,12 +446,55 @@ function artefactForCredit(
     project_id: best.projectId,
     process_id: best.processId,
     process_name: best.processName.slice(0, 300),
+    runChars: best.runChars,
+    contextChars: best.contextChars,
+  };
+}
+
+function dollarCoversArtefact(
+  kind: string,
+  atMs: number,
+  processId: string | null,
+  projectId: string | null,
+  key: string | null,
+  dollars: DollarRow[],
+): boolean {
+  for (const d of dollars) {
+    if (d.kind !== kind) continue;
+    const meta = d.meta && typeof d.meta === "object" ? (d.meta as Record<string, unknown>) : null;
+    if (key && meta?.["artefact_backfill_key"] === key) return true;
+    if (processId && meta?.["process_id"] === processId) return true;
+    if (projectId && meta?.["project_id"] === projectId) {
+      const delta = new Date(d.at).getTime() - atMs;
+      if (delta >= -120_000 && delta <= 30 * 60_000) return true;
+    }
+    const delta = new Date(d.at).getTime() - atMs;
+    if (!processId && !projectId && delta >= -60_000 && delta <= 30 * 60_000) return true;
+  }
+  return false;
+}
+
+function buildMeta(
+  est: { model: string; usage: Usage },
+  source: BackfillSource,
+  extra: Partial<BackfillInsert["meta"]>,
+): BackfillInsert["meta"] {
+  return {
+    model: est.model,
+    input_tokens: est.usage.input_tokens ?? 0,
+    output_tokens: est.usage.output_tokens ?? 0,
+    cache_creation_input_tokens: est.usage.cache_creation_input_tokens ?? 0,
+    cache_read_input_tokens: est.usage.cache_read_input_tokens ?? 0,
+    backfill: true,
+    backfill_source: source,
+    ...extra,
   };
 }
 
 /**
- * Build and optionally insert `$:` rows for every unmatched AI credit.
- * Pass dryRun to inspect without writing.
+ * Build and optionally insert `$:` rows for unmatched AI credits and for
+ * saved artefacts (owner runs / phases) with no spend row.
+ * Also upgrades undersized credit-estimate rows when artefact size is known.
  */
 export async function backfillMissingSpend(opts?: {
   dryRun?: boolean;
@@ -335,16 +515,18 @@ export async function backfillMissingSpend(opts?: {
     fetchAll<DollarRow>((from, to) =>
       supabaseAdmin
         .from("usage_events" as never)
-        .select("id, subject, kind, at, meta")
+        .select("id, subject, kind, cost, at, meta")
         .like("subject", "$:%")
         .order("at", { ascending: true })
         .range(from, to),
     ),
-    supabaseAdmin
-      .from("saved_projects")
-      .select("id, user_id, data")
-      .limit(500)
-      .then((r) => (r.data ?? []) as { id: string; user_id: string; data: unknown }[]),
+    fetchAll<{ id: string; user_id: string; data: unknown }>((from, to) =>
+      supabaseAdmin
+        .from("saved_projects")
+        .select("id, user_id, data")
+        .order("created_at", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
   const aiCredits = credits.filter((c) => AI_SPEND_KINDS.has(c.kind));
@@ -355,10 +537,8 @@ export async function backfillMissingSpend(opts?: {
     if (typeof id === "number") already.add(id);
   }
 
-  // Pool scoped per dollar-subject suffix so user A can't match user B's spend.
   const pools = new Map<string, { at: string; kind: string; used?: boolean }[]>();
   for (const d of dollars) {
-    // "$:u:uuid" → "u:uuid"; "$:site" stays unmatched for user credits.
     const creditSubject = d.subject.startsWith("$:") ? d.subject.slice(2) : d.subject;
     const list = pools.get(creditSubject) ?? [];
     list.push({ at: d.at, kind: d.kind, used: false });
@@ -368,15 +548,51 @@ export async function backfillMissingSpend(opts?: {
   const unmatched: CreditRow[] = [];
   for (const credit of aiCredits) {
     if (already.has(credit.id)) continue;
-    if (alreadyBackfilled(credit.meta, credit.id)) continue;
+    if (alreadyBackfilledCredit(credit.meta, credit.id)) continue;
     const pool = pools.get(credit.subject) ?? [];
     if (!matchSpend(credit.at, credit.kind, pool)) unmatched.push(credit);
   }
 
+  const runs = indexRuns(projects);
+  const phases = indexPhases(projects);
+
+  // Owner / orphaned artefacts: no credit row, and no covering `$:` spend.
+  const unmatchedArtefacts: Array<
+    | { type: "map"; hit: RunHit }
+    | { type: "phase"; hit: PhaseHit }
+  > = [];
+  for (const hit of runs) {
+    const subject = `$:u:${hit.userId}`;
+    const userDollars = dollars.filter((d) => d.subject === subject);
+    const key = `${hit.projectId}:map:${hit.processId}`;
+    if (
+      dollarCoversArtefact("map", hit.madeAt, hit.processId, hit.projectId, key, userDollars)
+    ) {
+      continue;
+    }
+    unmatchedArtefacts.push({ type: "map", hit });
+  }
+  for (const hit of phases) {
+    const subject = `$:u:${hit.userId}`;
+    const userDollars = dollars.filter((d) => d.subject === subject);
+    if (
+      dollarCoversArtefact(hit.kind, hit.madeAt, null, hit.projectId, hit.key, userDollars)
+    ) {
+      continue;
+    }
+    unmatchedArtefacts.push({ type: "phase", hit });
+  }
+
   let anthropic: BackfillResult["anthropic"] = "skipped";
   let minutes: AnthropicMinute[] | null = null;
-  if (useAnthropic && unmatched.length) {
-    const times = unmatched.map((c) => new Date(c.at).getTime());
+  const needAnthropic = unmatched.length + unmatchedArtefacts.length > 0;
+  if (useAnthropic && needAnthropic) {
+    const times = [
+      ...unmatched.map((c) => new Date(c.at).getTime()),
+      ...unmatchedArtefacts.map((a) =>
+        a.type === "map" ? a.hit.madeAt : a.hit.madeAt,
+      ),
+    ];
     const start = new Date(Math.min(...times) - 60_000).toISOString();
     const end = new Date(Math.max(...times) + 5 * 60_000).toISOString();
     try {
@@ -392,27 +608,28 @@ export async function backfillMissingSpend(opts?: {
     anthropic = process.env["ANTHROPIC_ADMIN_API_KEY"]?.trim() ? "skipped" : "unavailable";
   }
 
-  const runs = indexRuns(projects);
   const rows: BackfillInsert[] = [];
   for (let i = 0; i < unmatched.length; i++) {
     const credit = unmatched[i]!;
-    const fromApi = anthropicForCredit(credit.at, minutes);
-    const est = fromApi ?? estimateForKind(credit.kind);
-    const source = fromApi ? ("anthropic-usage" as const) : ("credit-estimate" as const);
     const artefact = artefactForCredit(credit.subject, credit.kind, credit.at, runs);
+    const fromApi = anthropicForAt(credit.at, minutes);
+    const est =
+      fromApi ??
+      (artefact?.runChars != null
+        ? estimateFromArtefact(
+            credit.kind,
+            artefact.runChars,
+            artefact.contextChars ?? artefact.runChars,
+          )
+        : estimateForKind(credit.kind));
+    const source: BackfillSource = fromApi
+      ? "anthropic-usage"
+      : artefact?.runChars != null
+        ? "artefact-estimate"
+        : "credit-estimate";
     const milli = Math.max(1, Math.round(Math.max(est.usd, 0) * 1000));
-    // Stagger within the match window so simultaneous map credits each get a row.
     const at = new Date(new Date(credit.at).getTime() + 2_000 + i * 15).toISOString();
-    const meta: BackfillInsert["meta"] = {
-      model: est.model,
-      input_tokens: est.usage.input_tokens ?? 0,
-      output_tokens: est.usage.output_tokens ?? 0,
-      cache_creation_input_tokens: est.usage.cache_creation_input_tokens ?? 0,
-      cache_read_input_tokens: est.usage.cache_read_input_tokens ?? 0,
-      backfill: true,
-      backfill_source: source,
-      credit_event_id: credit.id,
-    };
+    const meta = buildMeta(est, source, { credit_event_id: credit.id });
     if (artefact?.project_id) meta.project_id = artefact.project_id;
     if (artefact?.process_id) meta.process_id = artefact.process_id;
     if (artefact?.process_name) meta.process_name = artefact.process_name;
@@ -426,6 +643,53 @@ export async function backfillMissingSpend(opts?: {
     });
   }
 
+  for (let i = 0; i < unmatchedArtefacts.length; i++) {
+    const item = unmatchedArtefacts[i]!;
+    if (item.type === "map") {
+      const hit = item.hit;
+      const atIso = new Date(hit.madeAt).toISOString();
+      const fromApi = anthropicForAt(atIso, minutes);
+      const est =
+        fromApi ?? estimateFromArtefact("map", hit.runChars, hit.contextChars);
+      const source: BackfillSource = fromApi ? "anthropic-usage" : "artefact-estimate";
+      const milli = Math.max(1, Math.round(Math.max(est.usd, 0) * 1000));
+      const key = `${hit.projectId}:map:${hit.processId}`;
+      const at = new Date(hit.madeAt + 2_000 + i * 17).toISOString();
+      rows.push({
+        creditId: null,
+        subject: `$:u:${hit.userId}`,
+        kind: "map",
+        at,
+        costMilli: milli,
+        meta: buildMeta(est, source, {
+          artefact_backfill_key: key,
+          project_id: hit.projectId,
+          process_id: hit.processId,
+          process_name: hit.processName.slice(0, 300),
+        }),
+      });
+    } else {
+      const hit = item.hit;
+      const atIso = new Date(hit.madeAt).toISOString();
+      const fromApi = anthropicForAt(atIso, minutes);
+      const est = fromApi ?? estimateFromArtefact(hit.kind, hit.chars, hit.contextChars);
+      const source: BackfillSource = fromApi ? "anthropic-usage" : "artefact-estimate";
+      const milli = Math.max(1, Math.round(Math.max(est.usd, 0) * 1000));
+      const at = new Date(hit.madeAt + 1_500 + i * 17).toISOString();
+      rows.push({
+        creditId: null,
+        subject: `$:u:${hit.userId}`,
+        kind: hit.kind,
+        at,
+        costMilli: milli,
+        meta: buildMeta(est, source, {
+          artefact_backfill_key: hit.key,
+          project_id: hit.projectId,
+        }),
+      });
+    }
+  }
+
   let inserted = 0;
   if (!dryRun && rows.length) {
     for (const row of rows) {
@@ -436,17 +700,105 @@ export async function backfillMissingSpend(opts?: {
         at: row.at,
         meta: row.meta,
       } as never);
-      if (error) throw new Error(error.message || `Couldn't insert spend for credit ${row.creditId}`);
+      if (error) {
+        throw new Error(
+          error.message ||
+            `Couldn't insert spend for ${row.meta.credit_event_id ?? row.meta.artefact_backfill_key}`,
+        );
+      }
       inserted += 1;
     }
   }
 
+  // Upgrade undersized credit-estimate map/outline rows when we now know artefact size.
+  let upgraded = 0;
+  if (!dryRun) {
+    for (const d of dollars) {
+      if (!d.meta || typeof d.meta !== "object") continue;
+      const meta = d.meta as Record<string, unknown>;
+      if (meta["backfill_source"] !== "credit-estimate") continue;
+      if (d.kind !== "map" && d.kind !== "outline") continue;
+      const processId = typeof meta["process_id"] === "string" ? meta["process_id"] : null;
+      const projectId = typeof meta["project_id"] === "string" ? meta["project_id"] : null;
+      const userId = d.subject.startsWith("$:u:") ? d.subject.slice(4) : null;
+      if (!userId) continue;
+      const hit = runs.find(
+        (r) =>
+          r.userId === userId &&
+          ((processId && r.processId === processId) ||
+            (projectId &&
+              r.projectId === projectId &&
+              Math.abs(r.madeAt - new Date(d.at).getTime()) < 15 * 60_000)),
+      );
+      if (!hit) continue;
+      const est = estimateFromArtefact(d.kind, hit.runChars, hit.contextChars);
+      const milli = Math.max(1, Math.round(Math.max(est.usd, 0) * 1000));
+      if (milli <= d.cost * 1.25) continue; // already in range
+      const nextMeta = {
+        ...meta,
+        model: est.model,
+        input_tokens: est.usage.input_tokens ?? 0,
+        output_tokens: est.usage.output_tokens ?? 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        backfill_source: "artefact-estimate",
+        upgraded_from_credit_estimate: true,
+      };
+      const { error } = await supabaseAdmin
+        .from("usage_events" as never)
+        .update({ cost: milli, meta: nextMeta } as never)
+        .eq("id", d.id);
+      if (error) throw new Error(error.message || `Couldn't upgrade spend row ${d.id}`);
+      upgraded += 1;
+    }
+  }
+
   return {
-    scanned: aiCredits.length,
+    scanned: aiCredits.length + runs.length + phases.length,
     unmatched: unmatched.length,
+    unmatchedArtefacts: unmatchedArtefacts.length,
     inserted: dryRun ? 0 : inserted,
+    upgraded: dryRun ? 0 : upgraded,
     skipped: aiCredits.length - unmatched.length,
     anthropic,
     rows,
   };
+}
+
+/** Count saved artefacts (maps/phases) with no covering `$:` row — owner blind spot. */
+export async function countUnmatchedArtefacts(): Promise<number> {
+  const [dollars, projects] = await Promise.all([
+    fetchAll<DollarRow>((from, to) =>
+      supabaseAdmin
+        .from("usage_events" as never)
+        .select("id, subject, kind, cost, at, meta")
+        .like("subject", "$:%")
+        .order("at", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAll<{ id: string; user_id: string; data: unknown }>((from, to) =>
+      supabaseAdmin
+        .from("saved_projects")
+        .select("id, user_id, data")
+        .order("created_at", { ascending: true })
+        .range(from, to),
+    ),
+  ]);
+  const runs = indexRuns(projects);
+  const phases = indexPhases(projects);
+  let n = 0;
+  for (const hit of runs) {
+    const userDollars = dollars.filter((d) => d.subject === `$:u:${hit.userId}`);
+    const key = `${hit.projectId}:map:${hit.processId}`;
+    if (!dollarCoversArtefact("map", hit.madeAt, hit.processId, hit.projectId, key, userDollars)) {
+      n += 1;
+    }
+  }
+  for (const hit of phases) {
+    const userDollars = dollars.filter((d) => d.subject === `$:u:${hit.userId}`);
+    if (!dollarCoversArtefact(hit.kind, hit.madeAt, null, hit.projectId, hit.key, userDollars)) {
+      n += 1;
+    }
+  }
+  return n;
 }
