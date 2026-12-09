@@ -43,7 +43,15 @@ export const Route = createFileRoute("/api/purge")({
           for (const user of data.users) {
             const asked = user.user_metadata?.["ezrp_deletion_requested_at"];
             if (typeof asked !== "string" || asked > cutoff) continue;
-            for (const t of ["saved_projects", "saved_scopes", "credit_ledger", "credit_balances"])
+            for (const t of [
+              "saved_projects",
+              "saved_scopes",
+              "credit_ledger",
+              "credit_balances",
+              "usage_requests",
+              "activity_events",
+              "user_presence",
+            ])
               await db.from(t).delete().eq("user_id", user.id);
             await db.from("usage_events").delete().eq("subject", `u:${user.id}`);
             await db.from("profiles").delete().eq("id", user.id);

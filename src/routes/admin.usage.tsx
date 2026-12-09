@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
+import { AdminNav } from "@/components/AdminFrame";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
 import { useAuth } from "@/lib/auth";
@@ -32,7 +33,8 @@ function UsagePage() {
   return (
     <SiteShell>
       <div className="mx-auto max-w-[960px] px-5 py-8 md:px-12">
-        <p className="label-xs">Admin</p>
+        <AdminNav />
+        <p className="label-xs mt-6">Admin</p>
         <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Usage requests</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
           People who ran out and asked for more. Approving adds credits to their account: 13 is one

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { clearPrefs, formatDay, purgeDate } from "@/lib/account";
+import { useAdminAccess } from "@/lib/admin-access";
 import { signOut, useAuth } from "@/lib/auth";
 import { useIsReviewer } from "@/lib/library/accepted";
 import {
@@ -320,6 +321,7 @@ function useDismissableMenu() {
  */
 function AccountMenu({ dark = false }: { dark?: boolean }) {
   const auth = useAuth();
+  const adminAccess = useAdminAccess();
   const { open, setOpen, ref } = useDismissableMenu();
   const [signOutError, setSignOutError] = useState(false);
   const queryClient = useQueryClient();
@@ -398,6 +400,16 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
           >
             My work
           </Link>
+          {adminAccess === "admin" && (
+            <Link
+              to="/admin"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="block min-h-11 rounded px-2.5 py-2 text-sm text-foreground transition hover:bg-muted"
+            >
+              Admin
+            </Link>
+          )}
           <Link
             to="/profile"
             role="menuitem"

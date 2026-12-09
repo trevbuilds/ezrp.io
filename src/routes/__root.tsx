@@ -16,7 +16,8 @@ import { initAnalytics, trackPageView } from "../lib/analytics";
 import { AllowancePrompt } from "../components/AllowancePrompt";
 import { ProjectAutosave } from "../components/ProjectAutosave";
 import { ScopeAutosave } from "../components/ScopeAutosave";
-import { initialiseAuth } from "@/lib/auth";
+import { initialiseAuth, useAuth } from "@/lib/auth";
+import { startPresence } from "@/lib/presence";
 
 function NotFoundComponent() {
   return (
@@ -142,6 +143,17 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Refreshes last_seen while a tab is signed in. Renders nothing. */
+function Presence() {
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+  useEffect(() => {
+    if (!userId) return;
+    return startPresence(userId);
+  }, [userId]);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
@@ -167,6 +179,7 @@ function RootComponent() {
       <ScopeAutosave />
       <ProjectAutosave />
       <AllowancePrompt />
+      <Presence />
     </QueryClientProvider>
   );
 }

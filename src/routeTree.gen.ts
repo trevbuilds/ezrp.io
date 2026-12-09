@@ -28,6 +28,8 @@ import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminActivityRouteImport } from './routes/admin/activity'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
@@ -45,6 +47,7 @@ import { Route as LocalesCodeRouteImport } from './routes/locales/$code'
 import { Route as PillarsSlugRouteImport } from './routes/pillars/$slug'
 import { Route as ProgrammesIndexRouteImport } from './routes/programmes/index'
 import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
+import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -143,6 +146,16 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminActivityRoute = AdminActivityRouteImport.update({
+  id: '/admin/activity',
+  path: '/admin/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsageRoute = AdminUsageRouteImport.update({
   id: '/admin/usage',
   path: '/admin/usage',
@@ -228,6 +241,11 @@ const ProgrammesSlugRoute = ProgrammesSlugRouteImport.update({
   path: '/programmes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
+  id: '/admin/users/$userId',
+  path: '/admin/users/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   id: '/build/template/$slug',
   path: '/build/template/$slug',
@@ -254,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -267,10 +286,12 @@ export interface FileRoutesByFullPath {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
 }
 export interface FileRoutesByTo {
@@ -293,6 +314,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -306,10 +328,12 @@ export interface FileRoutesByTo {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin': typeof AdminIndexRoute
   '/build': typeof BuildIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
 }
 export interface FileRoutesById {
@@ -333,6 +357,7 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -346,10 +371,12 @@ export interface FileRoutesById {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
 }
 export interface FileRouteTypes {
@@ -374,6 +401,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -387,10 +415,12 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
+    | '/admin/users/$userId'
     | '/build/template/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -413,6 +443,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -426,10 +457,12 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin'
     | '/build'
     | '/guides'
     | '/locales'
     | '/programmes'
+    | '/admin/users/$userId'
     | '/build/template/$slug'
   id:
     | '__root__'
@@ -452,6 +485,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -465,10 +499,12 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
+    | '/admin/users/$userId'
     | '/build/template/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -492,6 +528,7 @@ export interface RootRouteChildren {
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  AdminActivityRoute: typeof AdminActivityRoute
   AdminUsageRoute: typeof AdminUsageRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
@@ -505,10 +542,12 @@ export interface RootRouteChildren {
   LocalesCodeRoute: typeof LocalesCodeRoute
   PillarsSlugRoute: typeof PillarsSlugRoute
   ProgrammesSlugRoute: typeof ProgrammesSlugRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   BuildIndexRoute: typeof BuildIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   LocalesIndexRoute: typeof LocalesIndexRoute
   ProgrammesIndexRoute: typeof ProgrammesIndexRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   BuildTemplateSlugRoute: typeof BuildTemplateSlugRoute
 }
 
@@ -647,6 +686,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/activity': {
+      id: '/admin/activity'
+      path: '/admin/activity'
+      fullPath: '/admin/activity'
+      preLoaderRoute: typeof AdminActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/usage': {
       id: '/admin/usage'
       path: '/admin/usage'
@@ -766,6 +819,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgrammesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/$userId': {
+      id: '/admin/users/$userId'
+      path: '/admin/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build/template/$slug': {
       id: '/build/template/$slug'
       path: '/build/template/$slug'
@@ -797,6 +857,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkRoute: WorkRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  AdminActivityRoute: AdminActivityRoute,
   AdminUsageRoute: AdminUsageRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
@@ -810,10 +871,12 @@ const rootRouteChildren: RootRouteChildren = {
   LocalesCodeRoute: LocalesCodeRoute,
   PillarsSlugRoute: PillarsSlugRoute,
   ProgrammesSlugRoute: ProgrammesSlugRoute,
+  AdminIndexRoute: AdminIndexRoute,
   BuildIndexRoute: BuildIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   LocalesIndexRoute: LocalesIndexRoute,
   ProgrammesIndexRoute: ProgrammesIndexRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   BuildTemplateSlugRoute: BuildTemplateSlugRoute,
 }
 export const routeTree = rootRouteImport

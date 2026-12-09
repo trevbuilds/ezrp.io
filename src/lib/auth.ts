@@ -151,6 +151,13 @@ function start() {
       return;
     }
     if (event !== "SIGNED_IN" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
+    if (event === "SIGNED_IN") {
+      queueMicrotask(() => {
+        void import("@/lib/admin.functions")
+          .then(({ recordSignIn }) => recordSignIn())
+          .catch(() => {});
+      });
+    }
     queueMicrotask(() => {
       void refreshAuth().then(() => {
         if (event !== "INITIAL_SESSION") onIdentityChange?.(false);
