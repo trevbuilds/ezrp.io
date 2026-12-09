@@ -1383,6 +1383,7 @@ function Results({ s }: { s: Session }) {
                     preparedAt={s.startedAt ?? new Date().toISOString()}
                     lookup={lookup}
                     live={shown.status !== "done"}
+                    {...(shown.status === "done" ? { runId: shown.id } : {})}
                   />
                 </>
               )}

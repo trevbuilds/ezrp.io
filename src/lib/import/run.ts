@@ -2,6 +2,7 @@ import { getAuthState } from "@/lib/auth";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { Constraints } from "./phase2";
+import { mergeStepEdits } from "./map-edits";
 import {
   getSession,
   pickedSheets,
@@ -494,8 +495,12 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       undefined,
       signal,
     );
-    const map = JSON.parse(final) as PartialMap;
-    if (!map.steps?.length) throw new EmptyMap();
+    const drawn = JSON.parse(final) as PartialMap;
+    if (!drawn.steps?.length) throw new EmptyMap();
+    // Keep gap edits the person made on the previous drawing when we can match
+    // them (by id, sources or title). Unmatched edits remain in Versions.
+    const previous = history[0]?.data;
+    const map = mergeStepEdits(previous, drawn);
     const madeAt = new Date().toISOString();
     setSession((cur) => ({
       runs: cur.runs.map((r) => {

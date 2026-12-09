@@ -434,7 +434,15 @@ export function digestMaps(runs: MapRun[]): string {
           ({ s, n }) =>
             `  ${s.kind === "gap" ? n : `Step ${n}`} [${lanes.get(s.lane) ?? s.lane}${s.tag ? `, ${s.tag}` : ""}] ${s.title}${
               s.detail && s.kind !== "gap" ? ` (${s.detail})` : ""
-            }${s.pain ? ` PAIN: ${s.pain}` : ""}${s.kind === "gap" ? " GAP: not in the notes" : ""}`,
+            }${s.pain ? ` PAIN: ${s.pain}` : ""}${
+              s.kind === "gap"
+                ? s.closed
+                  ? " GAP: closed (validated — not needed)"
+                  : s.detail
+                    ? ` GAP: ${s.detail}`
+                    : " GAP: not in the notes"
+                : ""
+            }`,
         )
         .join("\n");
       const wrong = (m.whereItGoesWrong ?? []).map((w) => `  - ${w.title}: ${w.text}`).join("\n");
