@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
-import { formatAdminWhen } from "@/lib/admin";
+import { formatAdminMoney, formatAdminTokens, formatAdminWhen } from "@/lib/admin";
 import type { AdminActivityRow } from "@/lib/admin.functions";
 
 const KINDS = [
@@ -94,7 +94,7 @@ function AdminActivityPage() {
         <div>
           <h2 className="font-display text-xl font-medium">Activity</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Generations, saved work, and last sign-in. Filter by person or kind.
+            Generations, Claude API dollars, saved work, and last sign-in. Filter by person or kind.
           </p>
         </div>
         <form
@@ -175,11 +175,20 @@ function AdminActivityPage() {
             <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{row.label}</p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {row.email ?? row.displayName ?? "Unknown"}
                   {row.detail ? ` · ${row.detail}` : ""}
-                  {row.source === "usage" && row.cost != null ? ` · ${row.cost} credit` : ""}
+                  {row.cost != null && row.cost > 0 ? ` · ${row.cost} credit` : ""}
+                  {row.claude ? ` · ${formatAdminMoney(row.claude.usd)}` : ""}
                 </p>
+                {row.claude && (row.claude.inputTokens != null || row.claude.outputTokens != null) && (
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {formatAdminTokens(row.claude.inputTokens)} in ·{" "}
+                    {formatAdminTokens(row.claude.outputTokens)} out
+                    {row.claude.model ? ` · ${row.claude.model}` : ""}
+                    {row.claude.source === "recorded" ? " · from recorded $" : " · tokens × rates"}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <time className="text-xs text-muted-foreground" dateTime={row.at}>

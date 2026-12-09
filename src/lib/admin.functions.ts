@@ -19,6 +19,19 @@ export type AdminUserRow = {
   plan: string | null;
   credits: number | null;
   eventCount: number;
+  /** Claude API spend in USD (from $: usage_events). */
+  claudeUsd: number;
+};
+
+export type AdminClaudeCost = {
+  usd: number;
+  /** tokens = recalculated from logged tokens × current rates; recorded = milli-$ only. */
+  source: "tokens" | "recorded";
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cacheWriteTokens: number | null;
+  cacheReadTokens: number | null;
 };
 
 export type AdminActivityRow = {
@@ -29,9 +42,11 @@ export type AdminActivityRow = {
   displayName: string | null;
   kind: string;
   label: string;
-  source: "usage" | "scope" | "project" | "sign-in";
+  source: "usage" | "claude" | "scope" | "project" | "sign-in";
   detail: string | null;
+  /** App credit units (u: rows), when present. */
   cost: number | null;
+  claude: AdminClaudeCost | null;
 };
 
 export type AdminLedgerRow = {
@@ -47,8 +62,19 @@ export type AdminUsageEventRow = {
   id: number;
   kind: string;
   label: string;
+  /** App credit units when this row is from subject u:… */
   cost: number;
   at: string;
+  /** Claude $ for the matched $: spend row, when known. */
+  claude: AdminClaudeCost | null;
+};
+
+export type AdminClaudeSpendRow = {
+  id: number;
+  kind: string;
+  label: string;
+  at: string;
+  claude: AdminClaudeCost;
 };
 
 export type AdminScopeArtifact = {
@@ -104,15 +130,99 @@ export type AdminUserDetail = {
   balance: { plan: string; balance: number; updatedAt: string | null } | null;
   ledger: AdminLedgerRow[];
   usageEvents: AdminUsageEventRow[];
+  claudeSpend: AdminClaudeSpendRow[];
+  claudeUsdTotal: number;
+  rates: import("@/lib/ai-model").AdminMoneyRates;
   scopes: AdminScopeArtifact[];
   projects: AdminProjectArtifact[];
   requests: AdminUsageRequestRow[];
   usageDaily: { day: string; used: number }[];
 };
 
+export type AdminOverviewTotals = {
+  claudeUsdTotal: number;
+  claudeUsd24h: number;
+  claudeUsd7d: number;
+  rates: import("@/lib/ai-model").AdminMoneyRates;
+};
+
 async function assertAdmin(claims: Record<string, unknown>) {
   const { requireAdmin } = await import("./admin.server");
   requireAdmin(claims);
+}
+
+type DollarEventRow = {
+  id: number;
+  subject?: string;
+  kind: string;
+  cost: number;
+  at: string;
+  meta: unknown;
+};
+
+function parseSpendMeta(raw: unknown): import("@/lib/ai-model").SpendMeta | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const meta: import("@/lib/ai-model").SpendMeta = {};
+  if (typeof o["model"] === "string") meta.model = o["model"];
+  for (const k of [
+    "input_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+    "output_tokens",
+    "web_search_requests",
+  ] as const) {
+    if (typeof o[k] === "number") meta[k] = o[k] as number;
+  }
+  return meta;
+}
+
+function claudeCostFromRow(
+  eventCostUsd: typeof import("@/lib/ai-model").eventCostUsd,
+  row: { cost: number; meta: unknown },
+): AdminClaudeCost {
+  const meta = parseSpendMeta(row.meta);
+  const { usd, source } = eventCostUsd(row.cost, meta);
+  return {
+    usd,
+    source,
+    model: meta?.model ?? null,
+    inputTokens: meta?.input_tokens ?? null,
+    outputTokens: meta?.output_tokens ?? null,
+    cacheWriteTokens: meta?.cache_creation_input_tokens ?? null,
+    cacheReadTokens: meta?.cache_read_input_tokens ?? null,
+  };
+}
+
+function userIdFromDollarSubject(subject: string): string | null {
+  // $:u:<uuid> or $:v:<hash> or $:site
+  if (!subject.startsWith("$:u:")) return null;
+  return subject.slice(4) || null;
+}
+
+/** Match a credit event to the nearest later Claude $ row of the same kind. */
+function matchClaudeSpend(
+  creditAt: string,
+  kind: string,
+  pool: { at: string; kind: string; used?: boolean; claude: AdminClaudeCost; id: number }[],
+): AdminClaudeCost | null {
+  const t = new Date(creditAt).getTime();
+  let best: (typeof pool)[number] | null = null;
+  let bestDelta = Infinity;
+  for (const row of pool) {
+    if (row.used || row.kind !== kind) continue;
+    const delta = new Date(row.at).getTime() - t;
+    // Spend is recorded after the call; allow a little clock skew either way.
+    if (delta < -60_000 || delta > 30 * 60_000) continue;
+    const abs = Math.abs(delta);
+    if (abs < bestDelta) {
+      best = row;
+      bestDelta = abs;
+    }
+  }
+  if (!best) return null;
+  best.used = true;
+  return best.claude;
 }
 
 export const amAdmin = createServerFn({ method: "GET" })
@@ -136,6 +246,7 @@ export const listAdminUsers = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.claims as Record<string, unknown>);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { eventCostUsd } = await import("@/lib/ai-model");
     const limit = data?.limit ?? 200;
     const q = (data?.q ?? "").toLowerCase();
 
@@ -148,27 +259,38 @@ export const listAdminUsers = createServerFn({ method: "GET" })
     const users = listed.users ?? [];
     const ids = users.map((u) => u.id);
 
-    const [{ data: profiles }, { data: balances }, { data: events }] = await Promise.all([
-      ids.length
-        ? supabaseAdmin.from("profiles").select("id, display_name").in("id", ids)
-        : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
-      ids.length
-        ? supabaseAdmin
-            .from("credit_balances" as never)
-            .select("user_id, plan, balance")
-            .in("user_id", ids)
-        : Promise.resolve({ data: [] as { user_id: string; plan: string; balance: number }[] }),
-      ids.length
-        ? supabaseAdmin
-            .from("usage_events" as never)
-            .select("subject")
-            .in(
-              "subject",
-              ids.map((id) => `u:${id}`),
-            )
-            .limit(20000)
-        : Promise.resolve({ data: [] as { subject: string }[] }),
-    ]);
+    const [{ data: profiles }, { data: balances }, { data: events }, { data: dollarEvents }] =
+      await Promise.all([
+        ids.length
+          ? supabaseAdmin.from("profiles").select("id, display_name").in("id", ids)
+          : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
+        ids.length
+          ? supabaseAdmin
+              .from("credit_balances" as never)
+              .select("user_id, plan, balance")
+              .in("user_id", ids)
+          : Promise.resolve({ data: [] as { user_id: string; plan: string; balance: number }[] }),
+        ids.length
+          ? supabaseAdmin
+              .from("usage_events" as never)
+              .select("subject")
+              .in(
+                "subject",
+                ids.map((id) => `u:${id}`),
+              )
+              .limit(20000)
+          : Promise.resolve({ data: [] as { subject: string }[] }),
+        ids.length
+          ? supabaseAdmin
+              .from("usage_events" as never)
+              .select("subject, cost, meta")
+              .in(
+                "subject",
+                ids.map((id) => `$:u:${id}`),
+              )
+              .limit(20000)
+          : Promise.resolve({ data: [] as { subject: string; cost: number; meta: unknown }[] }),
+      ]);
 
     const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
     const balById = new Map(
@@ -182,6 +304,13 @@ export const listAdminUsers = createServerFn({ method: "GET" })
       const id = row.subject.startsWith("u:") ? row.subject.slice(2) : "";
       if (!id) continue;
       countById.set(id, (countById.get(id) ?? 0) + 1);
+    }
+    const usdById = new Map<string, number>();
+    for (const row of (dollarEvents ?? []) as { subject: string; cost: number; meta: unknown }[]) {
+      const id = userIdFromDollarSubject(row.subject);
+      if (!id) continue;
+      const claude = claudeCostFromRow(eventCostUsd, row);
+      usdById.set(id, (usdById.get(id) ?? 0) + claude.usd);
     }
 
     let rows: AdminUserRow[] = users.map((u) => {
@@ -199,6 +328,7 @@ export const listAdminUsers = createServerFn({ method: "GET" })
         plan: bal?.plan ?? null,
         credits: bal?.balance ?? null,
         eventCount: countById.get(u.id) ?? 0,
+        claudeUsd: usdById.get(u.id) ?? 0,
       };
     });
 
@@ -237,6 +367,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
     await assertAdmin(context.claims as Record<string, unknown>);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { activityLabel } = await import("./admin.server");
+    const { eventCostUsd } = await import("@/lib/ai-model");
     const limit = data?.limit ?? 150;
     const userId = data?.userId;
     const kindFilter = data?.kind?.trim() || undefined;
@@ -250,6 +381,15 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       .limit(Math.min(limit * 3, 1000));
     if (userId) usageQuery = usageQuery.eq("subject", `u:${userId}`);
     if (kindFilter) usageQuery = usageQuery.eq("kind", kindFilter);
+
+    let dollarQuery = supabaseAdmin
+      .from("usage_events" as never)
+      .select("id, subject, kind, cost, at, meta")
+      .like("subject", "$:%")
+      .order("at", { ascending: false })
+      .limit(Math.min(limit * 3, 1000));
+    if (userId) dollarQuery = dollarQuery.eq("subject", `$:u:${userId}`);
+    if (kindFilter) dollarQuery = dollarQuery.eq("kind", kindFilter);
 
     const scopesQuery = userId
       ? supabaseAdmin
@@ -277,22 +417,30 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           .order("updated_at", { ascending: false })
           .limit(80);
 
-    const [{ data: usage, error: usageError }, { data: scopes }, { data: projects }, listed] =
-      await Promise.all([
-        usageQuery,
-        scopesQuery,
-        projectsQuery,
-        supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-      ]);
-    if (usageError) throw new Error("Couldn't load activity.");
+    const [
+      { data: usage, error: usageError },
+      { data: dollarRows, error: dollarError },
+      { data: scopes },
+      { data: projects },
+      listed,
+    ] = await Promise.all([
+      usageQuery,
+      dollarQuery,
+      scopesQuery,
+      projectsQuery,
+      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    ]);
+    if (usageError || dollarError) throw new Error("Couldn't load activity.");
 
     const authUsers = listed.data?.users ?? [];
     const emailById = new Map(authUsers.map((u) => [u.id, u.email ?? null]));
+    const dollarList = (dollarRows ?? []) as DollarEventRow[];
     const profileIds = [
       ...new Set([
         ...((usage ?? []) as { subject: string }[]).map((r) =>
           r.subject.startsWith("u:") ? r.subject.slice(2) : "",
         ),
+        ...dollarList.map((r) => userIdFromDollarSubject(r.subject ?? "") ?? ""),
         ...((scopes ?? []) as { user_id: string }[]).map((s) => s.user_id),
         ...((projects ?? []) as { user_id: string }[]).map((p) => p.user_id),
         ...authUsers.map((u) => u.id),
@@ -304,6 +452,15 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       : { data: [] as { id: string; display_name: string }[] };
     const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name || null]));
 
+    const claudePool = dollarList.map((row) => ({
+      id: row.id,
+      at: row.at,
+      kind: row.kind,
+      used: false,
+      claude: claudeCostFromRow(eventCostUsd, row),
+      subject: row.subject,
+    }));
+
     const rows: AdminActivityRow[] = [];
 
     for (const row of (usage ?? []) as {
@@ -314,6 +471,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       at: string;
     }[]) {
       const uid = row.subject.startsWith("u:") ? row.subject.slice(2) : null;
+      const claude = matchClaudeSpend(row.at, row.kind, claudePool);
       rows.push({
         id: `usage-${row.id}`,
         at: row.at,
@@ -325,6 +483,26 @@ export const listAdminActivity = createServerFn({ method: "GET" })
         source: "usage",
         detail: null,
         cost: row.cost,
+        claude,
+      });
+    }
+
+    // Dollar-only kinds (e.g. org, which spends $0 app credits) and unmatched spend.
+    for (const row of claudePool) {
+      if (row.used) continue;
+      const uid = userIdFromDollarSubject(row.subject ?? "");
+      rows.push({
+        id: `claude-${row.id}`,
+        at: row.at,
+        userId: uid,
+        email: uid ? (emailById.get(uid) ?? null) : null,
+        displayName: uid ? (nameById.get(uid) ?? null) : null,
+        kind: row.kind,
+        label: activityLabel(row.kind),
+        source: "claude",
+        detail: row.claude.source === "tokens" ? "Claude API spend" : "Claude API spend (recorded)",
+        cost: null,
+        claude: row.claude,
       });
     }
 
@@ -349,6 +527,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           source: "scope",
           detail: s.name,
           cost: null,
+          claude: null,
         });
       }
       for (const p of (projects ?? []) as {
@@ -370,6 +549,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           source: "project",
           detail: p.name,
           cost: null,
+          claude: null,
         });
       }
 
@@ -388,6 +568,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           source: "sign-in",
           detail: null,
           cost: null,
+          claude: null,
         });
       }
     }
@@ -474,9 +655,11 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
     await assertAdmin(context.claims as Record<string, unknown>);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { activityLabel } = await import("./admin.server");
+    const { adminMoneyRates, eventCostUsd } = await import("@/lib/ai-model");
     const { guideBySlug } = await import("@/content/guides");
     const userId = data.userId;
     const subject = `u:${userId}`;
+    const dollarSubject = `$:u:${userId}`;
 
     const {
       data: { user },
@@ -489,6 +672,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       { data: balance },
       { data: ledger },
       { data: events },
+      { data: dollarEvents },
       { data: scopes },
       { data: projects },
       { data: requests },
@@ -510,6 +694,12 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         .from("usage_events" as never)
         .select("id, kind, cost, at")
         .eq("subject", subject)
+        .order("at", { ascending: false })
+        .limit(500),
+      supabaseAdmin
+        .from("usage_events" as never)
+        .select("id, kind, cost, at, meta")
+        .eq("subject", dollarSubject)
         .order("at", { ascending: false })
         .limit(500),
       supabaseAdmin
@@ -547,6 +737,22 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       (user.user_metadata?.["full_name"] as string) ||
       "";
 
+    const claudePool = ((dollarEvents ?? []) as DollarEventRow[]).map((row) => ({
+      id: row.id,
+      at: row.at,
+      kind: row.kind,
+      used: false,
+      claude: claudeCostFromRow(eventCostUsd, row),
+    }));
+    const claudeSpend: AdminClaudeSpendRow[] = claudePool.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      label: activityLabel(row.kind),
+      at: row.at,
+      claude: row.claude,
+    }));
+    const claudeUsdTotal = claudeSpend.reduce((sum, row) => sum + row.claude.usd, 0);
+
     return {
       user: {
         id: user.id,
@@ -558,6 +764,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         plan: bal?.plan ?? null,
         credits: bal?.balance ?? null,
         eventCount: ((events ?? []) as unknown[]).length,
+        claudeUsd: claudeUsdTotal,
         phone: user.phone ?? null,
         emailConfirmedAt: user.email_confirmed_at ?? null,
         bannedUntil: (user as { banned_until?: string | null }).banned_until ?? null,
@@ -587,8 +794,12 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
           label: activityLabel(row.kind),
           cost: row.cost,
           at: row.at,
+          claude: matchClaudeSpend(row.at, row.kind, claudePool),
         }),
       ),
+      claudeSpend,
+      claudeUsdTotal,
+      rates: adminMoneyRates(),
       scopes: ((scopes ?? []) as {
         id: string;
         name: string | null;
@@ -665,4 +876,35 @@ export const getAdminSavedProject = createServerFn({ method: "GET" })
       updatedAt: String(row.updated_at),
       dataJson: JSON.stringify(row.data ?? null),
     };
+  });
+
+/** Site-wide Claude $ totals for the admin overview. */
+export const getAdminOverviewTotals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminOverviewTotals> => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { adminMoneyRates, eventCostUsd } = await import("@/lib/ai-model");
+    const { data, error } = await supabaseAdmin
+      .from("usage_events" as never)
+      .select("cost, at, meta")
+      .like("subject", "$:%")
+      .order("at", { ascending: false })
+      .limit(20000);
+    if (error) throw new Error("Couldn't load Claude spend totals.");
+
+    const now = Date.now();
+    const day = now - 24 * 3600_000;
+    const week = now - 7 * 24 * 3600_000;
+    let claudeUsdTotal = 0;
+    let claudeUsd24h = 0;
+    let claudeUsd7d = 0;
+    for (const row of (data ?? []) as { cost: number; at: string; meta: unknown }[]) {
+      const usd = claudeCostFromRow(eventCostUsd, row).usd;
+      claudeUsdTotal += usd;
+      const t = new Date(row.at).getTime();
+      if (t >= week) claudeUsd7d += usd;
+      if (t >= day) claudeUsd24h += usd;
+    }
+    return { claudeUsdTotal, claudeUsd24h, claudeUsd7d, rates: adminMoneyRates() };
   });

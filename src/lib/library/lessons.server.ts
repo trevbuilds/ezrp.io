@@ -154,7 +154,11 @@ List in sources only URLs that came back from your searches.`;
         content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
       }[];
     };
-    await recordSpend(SITE_METER, "lessons", costUsd(modelFor("lessons"), data.usage ?? null));
+    const lessonsModel = modelFor("lessons");
+    await recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, data.usage ?? null), {
+      model: lessonsModel,
+      usage: data.usage ?? null,
+    });
     for (const b of data.content ?? []) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const r of b.content) if (r.url) seen.set(r.url, r.title ?? r.url);

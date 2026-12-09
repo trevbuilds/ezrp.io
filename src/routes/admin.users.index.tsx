@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
-import { formatAdminWhen } from "@/lib/admin";
+import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import type { AdminUserRow } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/users/")({
@@ -90,6 +90,7 @@ function AdminUsersPage() {
                     Joined {formatAdminWhen(u.createdAt)} · Last sign-in{" "}
                     {formatAdminWhen(u.lastSignInAt)} · {u.eventCount} AI event
                     {u.eventCount === 1 ? "" : "s"}
+                    {u.claudeUsd > 0 ? ` · Claude ${formatAdminMoney(u.claudeUsd)}` : ""}
                   </p>
                 </div>
                 <Link

@@ -1,8 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { formatAdminWhen } from "@/lib/admin";
-import type { AdminActivityRow, AdminUserRow } from "@/lib/admin.functions";
+import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
+import type {
+  AdminActivityRow,
+  AdminOverviewTotals,
+  AdminUserRow,
+} from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -15,6 +19,7 @@ function AdminOverview() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userTotal, setUserTotal] = useState(0);
   const [activity, setActivity] = useState<AdminActivityRow[]>([]);
+  const [totals, setTotals] = useState<AdminOverviewTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -22,15 +27,19 @@ function AdminOverview() {
     let live = true;
     (async () => {
       try {
-        const { listAdminUsers, listAdminActivity } = await import("@/lib/admin.functions");
-        const [u, a] = await Promise.all([
+        const { listAdminUsers, listAdminActivity, getAdminOverviewTotals } = await import(
+          "@/lib/admin.functions"
+        );
+        const [u, a, t] = await Promise.all([
           listAdminUsers({ data: { limit: 8 } }),
           listAdminActivity({ data: { limit: 10 } }),
+          getAdminOverviewTotals(),
         ]);
         if (!live) return;
         setUsers(u.rows);
         setUserTotal(u.total);
         setActivity(a.rows);
+        setTotals(t);
       } catch (err) {
         if (live) setError(err instanceof Error ? err.message : "Couldn't load admin data.");
       } finally {
@@ -49,22 +58,75 @@ function AdminOverview() {
     if (!u.lastSignInAt) return false;
     return Date.now() - new Date(u.lastSignInAt).getTime() < 7 * 24 * 3600_000;
   }).length;
+  const aud = totals?.rates.usdToAud ?? null;
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Accounts" value={String(userTotal)} note="Signed-up people on the site" />
+        <Stat
+          label="Claude spend (all)"
+          value={formatAdminMoney(totals?.claudeUsdTotal ?? 0, aud)}
+          note="API dollars, not app credits"
+        />
+        <Stat
+          label="Last 24 hours"
+          value={formatAdminMoney(totals?.claudeUsd24h ?? 0, aud)}
+          note={`7 days ${formatAdminMoney(totals?.claudeUsd7d ?? 0, aud)}`}
+        />
         <Stat
           label="Recent sign-ins"
           value={String(signedInWeek)}
           note="Among the latest eight accounts"
         />
-        <Stat
-          label="Latest events"
-          value={String(activity.length)}
-          note="Generations, saves, sign-ins"
-        />
       </div>
+
+      {totals && (
+        <section className="rounded-xl border border-border bg-white p-4">
+          <h2 className="font-display text-lg font-medium">Claude rate table</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            USD per million tokens. Override with{" "}
+            {totals.rates.envKeys.map((k, i) => (
+              <span key={k}>
+                {i ? ", " : ""}
+                <code className="text-[11px]">{k}</code>
+              </span>
+            ))}
+            .
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-left text-xs">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="py-1.5 pr-3 font-medium">Model</th>
+                  <th className="py-1.5 pr-3 font-medium">Input</th>
+                  <th className="py-1.5 pr-3 font-medium">Cache write</th>
+                  <th className="py-1.5 pr-3 font-medium">Cache read</th>
+                  <th className="py-1.5 pr-3 font-medium">Output</th>
+                  <th className="py-1.5 font-medium">Web search</th>
+                </tr>
+              </thead>
+              <tbody>
+                {totals.rates.models.map((m) => (
+                  <tr key={m.model} className="border-b border-border/60">
+                    <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
+                    <td className="py-1.5 pr-3">{m.inputUsdPerMTok}</td>
+                    <td className="py-1.5 pr-3">{m.cacheWriteUsdPerMTok}</td>
+                    <td className="py-1.5 pr-3">{m.cacheReadUsdPerMTok}</td>
+                    <td className="py-1.5 pr-3">{m.outputUsdPerMTok}</td>
+                    <td className="py-1.5">US${m.webSearchUsd.toFixed(2)} / call</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {aud != null && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              AUD conversion: ADMIN_USD_TO_AUD = {aud}
+            </p>
+          )}
+        </section>
+      )}
 
       <section>
         <div className="flex items-baseline justify-between gap-3">
@@ -90,6 +152,7 @@ function AdminOverview() {
                 <p className="truncate text-xs text-muted-foreground">
                   {u.displayName || "No display name"}
                   {u.eventCount ? ` · ${u.eventCount} AI events` : ""}
+                  {u.claudeUsd > 0 ? ` · ${formatAdminMoney(u.claudeUsd, aud)}` : ""}
                 </p>
               </div>
               <p className="shrink-0 text-xs text-muted-foreground">
@@ -122,6 +185,11 @@ function AdminOverview() {
                 {" · "}
                 {formatAdminWhen(row.at)}
                 {row.detail ? ` · ${row.detail}` : ""}
+                {row.claude
+                  ? ` · ${formatAdminMoney(row.claude.usd, aud)}`
+                  : row.source === "usage" && row.cost != null
+                    ? ` · ${row.cost} credit`
+                    : ""}
               </p>
             </li>
           ))}

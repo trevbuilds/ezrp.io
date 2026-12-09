@@ -360,8 +360,11 @@ async function handle(request: Request): Promise<Response> {
     const allowedOrg = await spendAllowance(request, "org");
     if (!allowedOrg.ok) return allowedOrg.response;
     if (!allowedOrg.key) return Response.json({ known: false });
-    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd) =>
-      recordSpend(allowedOrg.meter, "org", usd),
+    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
+      recordSpend(allowedOrg.meter, "org", usd, {
+        model: modelFor("org"),
+        usage,
+      }),
     );
   }
   if (!text.trim()) {
@@ -555,7 +558,7 @@ async function handle(request: Request): Promise<Response> {
         });
       } finally {
         controller.close();
-        await recordSpend(allowed.meter, mode, costUsd(model, usage));
+        await recordSpend(allowed.meter, mode, costUsd(model, usage), { model, usage });
       }
     },
   });
@@ -579,9 +582,10 @@ async function lookupOrg(
   key: string,
   org: string,
   files: string[],
-  spent: (usd: number) => Promise<void>,
+  spent: (usd: number, usage: Usage | null) => Promise<void>,
 ): Promise<Response> {
   if (org.trim().length < 3) return Response.json({ known: false });
+  const model = modelFor("org");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -590,7 +594,7 @@ async function lookupOrg(
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: modelFor("org"),
+      model,
       max_tokens: 1000,
       messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },
@@ -604,7 +608,7 @@ async function lookupOrg(
     content?: { type: string; text?: string }[];
     usage?: Usage;
   };
-  await spent(costUsd(modelFor("org"), data.usage ?? null));
+  await spent(costUsd(model, data.usage ?? null), data.usage ?? null);
   const out = data.content?.find((c) => c.type === "text")?.text ?? "";
   try {
     return Response.json(JSON.parse(out), { headers: { "cache-control": "no-store" } });
