@@ -17,8 +17,8 @@ import { projectTitle } from "@/lib/saved-projects";
 
 /**
  * Read-only, human-readable view of a saved project for site admins.
- * Shows intake notes, outline, maps (with swimlanes), gap/question answers
- * and phase summaries — not raw JSON.
+ * Maps sit full-bleed (nearly the full viewport) so swimlanes can expand
+ * without clipping; other phases stay in compact expanders.
  */
 
 type Props = {
@@ -35,6 +35,7 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
   const runs = data.runs ?? [];
   const more = intake?.more ?? {};
   const moreEntries = Object.entries(more).filter(([, v]) => typeof v === "string" && v.trim());
+  const doneMaps = runs.filter((r) => r.status === "done").length;
 
   return (
     <div className="space-y-6">
@@ -132,21 +133,29 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
         )}
       </Expander>
 
-      <Expander
-        title="Maps"
-        defaultOpen={runs.some((r) => r.status === "done")}
-        summary={`${runs.filter((r) => r.status === "done").length}/${runs.length} done`}
-      >
-        {runs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No maps drawn yet.</p>
-        ) : (
+      {/* Maps are always visible — no outer Show/Hide wrapping per-map panels. */}
+      <section className="space-y-3">
+        <div>
+          <h3 className="font-display text-base font-medium">Maps</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {runs.length === 0
+              ? "No maps drawn yet."
+              : `${doneMaps}/${runs.length} done · first map opens by default`}
+          </p>
+        </div>
+        {runs.length > 0 ? (
           <div className="space-y-4">
-            {runs.map((run) => (
-              <MapPanel key={run.id} run={run} focus={focusMapId === run.id} />
+            {runs.map((run, i) => (
+              <MapPanel
+                key={run.id}
+                run={run}
+                focus={focusMapId === run.id}
+                defaultOpen={focusMapId ? focusMapId === run.id : i === 0}
+              />
             ))}
           </div>
-        )}
-      </Expander>
+        ) : null}
+      </section>
 
       <Expander
         title="Scope"
@@ -221,8 +230,16 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
   );
 }
 
-function MapPanel({ run, focus }: { run: MapRun; focus?: boolean }) {
-  const [open, setOpen] = useState(run.status === "done" || !!focus);
+function MapPanel({
+  run,
+  focus,
+  defaultOpen,
+}: {
+  run: MapRun;
+  focus?: boolean;
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const map = run.map ?? {};
   const drawn = useMemo(() => (run.status === "done" ? drawable(map) : null), [run.status, map]);
   const c = counts(map);
@@ -242,11 +259,11 @@ function MapPanel({ run, focus }: { run: MapRun; focus?: boolean }) {
   }, [focus, run.id]);
 
   return (
-    <div id={`map-${run.id}`} className="rounded-xl border border-border bg-white">
+    <div id={`map-${run.id}`} className="border-t border-border pt-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left"
+        className="flex w-full items-start justify-between gap-3 text-left"
       >
         <div className="min-w-0">
           <p className="text-sm font-semibold">
@@ -260,86 +277,88 @@ function MapPanel({ run, focus }: { run: MapRun; focus?: boolean }) {
               : ""}
           </p>
         </div>
-        <span className="shrink-0 text-xs font-medium text-primary">{open ? "Hide" : "Show"}</span>
+        <span className="shrink-0 text-xs font-medium text-primary">{open ? "Collapse" : "Expand"}</span>
       </button>
       {open && (
-        <div className="space-y-4 border-t border-border px-4 py-4">
+        <div className="mt-3 space-y-4">
           {run.error ? <p className="text-sm text-destructive">{run.error}</p> : null}
           {map.whatThisIs ? <p className="text-sm">{map.whatThisIs}</p> : null}
           {drawn && drawn.steps.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border bg-[oklch(0.985_0.005_250)] p-2">
+            <FullBleedMap>
               <Swimlane lanes={drawn.lanes} steps={drawn.steps} flows={drawn.flows} fill />
-            </div>
+            </FullBleedMap>
           ) : run.status === "done" ? (
             <p className="text-sm text-muted-foreground">Map has no drawable steps.</p>
           ) : null}
 
-          <AnswerList
-            title="Gaps"
-            empty="No gaps on this map."
-            items={[
-              ...openGaps.map((g) => ({
-                key: g.id,
-                label: g.title,
-                meta: "open",
-                body: g.detail,
-              })),
-              ...filled.map((g) => ({
-                key: `${g.id}-filled`,
-                label: g.title,
-                meta: "filled from gap",
-                body: g.detail,
-              })),
-              ...closed.map((g) => ({
-                key: `${g.id}-closed`,
-                label: g.title,
-                meta: "validated — not needed",
-                body: g.detail,
-              })),
-            ]}
-          />
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+            <AnswerList
+              title="Gaps"
+              empty="No gaps on this map."
+              items={[
+                ...openGaps.map((g) => ({
+                  key: g.id,
+                  label: g.title,
+                  meta: "open",
+                  body: g.detail,
+                })),
+                ...filled.map((g) => ({
+                  key: `${g.id}-filled`,
+                  label: g.title,
+                  meta: "filled from gap",
+                  body: g.detail,
+                })),
+                ...closed.map((g) => ({
+                  key: `${g.id}-closed`,
+                  label: g.title,
+                  meta: "validated — not needed",
+                  body: g.detail,
+                })),
+              ]}
+            />
 
-          <AnswerList
-            title="Open questions"
-            empty="No open questions."
-            items={questions.map((q, i) => {
-              const body = [q.answer, q.notes].filter(Boolean).join("\n");
-              return {
-                key: `q-${i}`,
-                label: q.text,
-                meta: q.status ?? "open",
-                ...(body ? { body } : {}),
-              };
-            })}
-          />
+            <AnswerList
+              title="Open questions"
+              empty="No open questions."
+              items={questions.map((q, i) => {
+                const body = [q.answer, q.notes].filter(Boolean).join("\n");
+                return {
+                  key: `q-${i}`,
+                  label: q.text,
+                  meta: q.status ?? "open",
+                  ...(body ? { body } : {}),
+                };
+              })}
+            />
 
-          <AnswerList
-            title="Pains"
-            empty="No pains recorded."
-            items={pains.map((p, i) => {
-              const body = [p.text, p.strategies, p.notes].filter(Boolean).join("\n");
-              return {
-                key: `p-${i}`,
-                label: p.title,
-                meta: p.closed ? "closed" : "open",
-                ...(body ? { body } : {}),
-              };
-            })}
-          />
+            <AnswerList
+              title="Pains"
+              empty="No pains recorded."
+              items={pains.map((p, i) => {
+                const body = [p.text, p.strategies, p.notes].filter(Boolean).join("\n");
+                return {
+                  key: `p-${i}`,
+                  label: p.title,
+                  meta: p.closed ? "closed" : "open",
+                  ...(body ? { body } : {}),
+                };
+              })}
+            />
 
-          <AnswerList
-            title="Assumptions"
-            empty="No assumptions recorded."
-            items={assumptions.map((a, i) => {
-              const body = [a.strategies, a.notes].filter(Boolean).join("\n");
-              return {
-                key: `a-${i}`,
-                label: a.text,
-                meta: a.status ?? "assumed",
-                ...(body ? { body } : {}),
-              };
-            })}
-          />
+            <AnswerList
+              title="Assumptions"
+              empty="No assumptions recorded."
+              items={assumptions.map((a, i) => {
+                const body = [a.strategies, a.notes].filter(Boolean).join("\n");
+                return {
+                  key: `a-${i}`,
+                  label: a.text,
+                  meta: a.status ?? "assumed",
+                  ...(body ? { body } : {}),
+                };
+              })}
+            />
+          </div>
 
           {map.howItWorksToday && map.howItWorksToday.length > 0 ? (
             <Narrative
@@ -349,6 +368,20 @@ function MapPanel({ run, focus }: { run: MapRun; focus?: boolean }) {
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Break out of AdminShell padding so the swimlane can measure nearly the full
+ * viewport and fill lanes without squeezing/clipping inside nested cards.
+ */
+function FullBleedMap({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative left-1/2 right-1/2 w-screen max-w-[100vw] -translate-x-1/2">
+      <div className="mx-auto w-full max-w-[2200px] min-w-0 overflow-x-auto border-y border-border bg-white px-3 py-3 md:px-5">
+        {children}
+      </div>
     </div>
   );
 }

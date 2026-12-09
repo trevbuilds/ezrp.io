@@ -223,7 +223,7 @@ function HarvestAdminPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           URLs and search queries per pack. AU facets stay scoped (payroll, STP, super, awards).
         </p>
-        <div className="mt-4 space-y-6">
+        <div className="mt-4 grid gap-4 lg:grid-cols-3">
           {seedsByPack.map(({ pack, items }) => (
             <div key={pack}>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -260,8 +260,8 @@ function HarvestAdminPage() {
           ))}
         </div>
 
-        <div className="mt-4 grid gap-2 rounded-xl border border-border bg-white p-4 sm:grid-cols-2">
-          <p className="sm:col-span-2 text-sm font-medium">Add seed</p>
+        <div className="mt-4 grid gap-2 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <p className="sm:col-span-2 lg:col-span-4 text-sm font-medium">Add seed</p>
           <select
             className="rounded-lg border border-border px-3 py-2 text-sm"
             value={newPack}
@@ -280,13 +280,13 @@ function HarvestAdminPage() {
             <option value="query">Query</option>
           </select>
           <input
-            className="rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-lg border border-border px-3 py-2 text-sm lg:col-span-2"
             placeholder="Label"
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
           />
           <input
-            className="rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2 lg:col-span-2"
             placeholder={newKind === "url" ? "https://…" : "Search query"}
             value={newValue}
             onChange={(e) => setNewValue(e.target.value)}
@@ -329,7 +329,7 @@ function HarvestAdminPage() {
           ))}
         </div>
 
-        <div className="mt-4 grid overflow-hidden rounded-xl border border-border bg-white lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="mt-4 grid overflow-hidden rounded-xl border border-border bg-white lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
           <ul className="max-h-[520px] divide-y divide-border overflow-y-auto border-b border-border lg:border-b-0 lg:border-r">
             {rows.length === 0 ? (
               <li className="px-4 py-6 text-sm text-muted-foreground">Nothing in this tab.</li>

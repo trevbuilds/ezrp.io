@@ -213,6 +213,17 @@ export function startOutline(): Promise<void> {
         intake: fillFromFiles(cur.intake, outline.company),
         constraints: constraintsFromFiles(cur.constraints, outline.company),
       }));
+      const n = all.length;
+      void import("@/lib/notifications-ready").then(({ reportReady }) =>
+        reportReady(
+          "import_ready",
+          n === 1 ? "Your import is ready · 1 process found" : `Your import is ready · ${n} processes found`,
+          {
+            body: "Open the map to choose what to draw.",
+            href: "/map",
+          },
+        ),
+      );
     })
     .catch((err: unknown) => {
       outlinePromise = null;
@@ -565,7 +576,26 @@ export async function startMaps() {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
+  const planned = fresh.length;
   await Promise.all([worker(), worker(), worker()]);
+  const done = getSession().runs.filter(
+    (r) => fresh.some((f) => f.id === r.id) && r.status === "done",
+  ).length;
+  if (done > 0) {
+    void import("@/lib/notifications-ready").then(({ reportReady }) =>
+      reportReady(
+        "map_ready",
+        done === 1 ? "Your map is ready" : `${done} maps are ready`,
+        {
+          body:
+            done < planned
+              ? `${done} of ${planned} finished. Open the map to review.`
+              : "Open the map to review the drawings.",
+          href: "/map",
+        },
+      ),
+    );
+  }
 }
 
 /** Redraws the given maps (those out of date, or ones the person picked), three at a time. */
@@ -575,11 +605,27 @@ export async function redrawMaps(ids: string[]) {
   const queue = s.runs.filter((r) => ids.includes(r.id));
   // Set each current drawing aside first, so it's kept as a version.
   for (const r of queue) updateRun(r.id, { status: "queued", history: mapHistory(r) });
+  const plannedIds = queue.map((r) => r.id);
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
   await Promise.all([worker(), worker(), worker()]);
+  const done = getSession().runs.filter(
+    (r) => plannedIds.includes(r.id) && r.status === "done",
+  ).length;
+  if (done > 0) {
+    void import("@/lib/notifications-ready").then(({ reportReady }) =>
+      reportReady(
+        "map_ready",
+        done === 1 ? "Your redrawn map is ready" : `${done} redrawn maps are ready`,
+        {
+          body: "Open the map to review the new drawings.",
+          href: "/map",
+        },
+      ),
+    );
+  }
 }
 
 let mapStop = new AbortController();

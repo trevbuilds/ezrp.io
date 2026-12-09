@@ -169,7 +169,7 @@ function AdminActivityPage() {
         <p className="mt-4 text-sm text-muted-foreground">Nothing matches these filters.</p>
       )}
 
-      <ul className="mt-3 grid gap-2 md:grid-cols-2">
+      <ul className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((row) => (
           <li key={row.id} className="rounded-xl border border-border bg-white px-3.5 py-2.5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">

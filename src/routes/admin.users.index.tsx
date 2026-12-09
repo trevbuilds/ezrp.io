@@ -73,7 +73,7 @@ function AdminUsersPage() {
         </p>
       )}
 
-      <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
+      <ul className="mt-3 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
         {!loading &&
           rows.map((u) => (
             <li key={u.id} className="rounded-xl border border-border bg-white p-3.5">
