@@ -33,6 +33,7 @@ import { ChatPanel } from "./ChatPanel";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
 import { PrintMasthead } from "./PrintMasthead";
+import { ScenarioPicker } from "./ScenarioBar";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
@@ -555,6 +556,8 @@ function ProjectBar({ wide }: { wide: boolean }) {
             >
               <Pencil className="size-3.5" />
             </button>
+            <span className="hidden h-4 w-px shrink-0 bg-border sm:block" aria-hidden />
+            <ScenarioPicker />
           </>
         )}
         {!editing && s.project?.phase && (

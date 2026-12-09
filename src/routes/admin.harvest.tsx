@@ -1,10 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
-import type { HarvestBudget, HarvestItemRow, HarvestSeedRow } from "@/lib/library/harvest";
+import type {
+  HarvestBudget,
+  HarvestItemRow,
+  HarvestSeedRow,
+  HarvestVersionRow,
+} from "@/lib/library/harvest";
 
 export const Route = createFileRoute("/admin/harvest")({
   head: () => ({
@@ -43,6 +49,11 @@ function HarvestAdminPage() {
   const [newValue, setNewValue] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newFacet, setNewFacet] = useState<"au" | "global" | "">("global");
+  const [openPacks, setOpenPacks] = useState<Record<string, boolean>>({});
+  const [historySeedId, setHistorySeedId] = useState<string | null>(null);
+  const [historyVersions, setHistoryVersions] = useState<HarvestVersionRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [viewVersionId, setViewVersionId] = useState<string | null>(null);
 
   const loadSeeds = useCallback(async () => {
     const { listHarvestSeeds } = await import("@/lib/library/harvest.functions");
@@ -132,12 +143,13 @@ function HarvestAdminPage() {
           `errors ${summary.errors}`,
           `classified ${summary.classified}`,
           `queued ${summary.queued}`,
+          summary.updated ? `updated ${summary.updated}` : null,
           summary.skippedBudget ? "hit weekly budget" : null,
         ]
           .filter(Boolean)
           .join(" · "),
       );
-      await loadQueue(status);
+      await Promise.all([loadSeeds(), loadQueue(status)]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Harvest run failed.");
     } finally {
@@ -163,12 +175,42 @@ function HarvestAdminPage() {
     }
   }
 
+  async function openSeedHistory(seedId: string) {
+    if (historySeedId === seedId) {
+      setHistorySeedId(null);
+      setHistoryVersions([]);
+      setViewVersionId(null);
+      return;
+    }
+    setHistorySeedId(seedId);
+    setViewVersionId(null);
+    setHistoryLoading(true);
+    setError(null);
+    try {
+      const { listHarvestSeedHistory } = await import("@/lib/library/harvest.functions");
+      const res = await listHarvestSeedHistory({ data: { seedId } });
+      setHistoryVersions(res.versions);
+      setViewVersionId(res.versions[0]?.id ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load harvest history.");
+      setHistorySeedId(null);
+      setHistoryVersions([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  function togglePack(packId: string) {
+    setOpenPacks((prev) => ({ ...prev, [packId]: !prev[packId] }));
+  }
+
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const seedsByPack = harvestPacks.map((pack) => ({
     pack,
     items: seeds.filter((s) => s.pack === pack.id),
   }));
+  const viewingVersion = historyVersions.find((v) => v.id === viewVersionId) ?? null;
 
   return (
     <div className="space-y-6">
@@ -234,43 +276,167 @@ function HarvestAdminPage() {
       <section>
         <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Full catalogue across packs. AU facets stay scoped (payroll, STP, super, awards).
+          Full catalogue across packs. Expand a pack to manage seeds; open a seed to view harvested
+          versions. AU facets stay scoped (payroll, STP, super, awards).
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {seedsByPack.map(({ pack, items }) => (
-            <div key={pack.id}>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {pack.label}
-              </p>
-              <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
-                {items.length === 0 ? (
-                  <li className="px-4 py-3 text-sm text-muted-foreground">No seeds yet.</li>
-                ) : (
-                  items.map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{s.label}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {s.kind} · {s.facet ?? "unscoped"} · {s.value}
-                        </p>
-                      </div>
-                      <label className="flex shrink-0 items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={s.enabled}
-                          onChange={(e) => void toggleSeed(s.id, e.target.checked)}
-                        />
-                        Enabled
-                      </label>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          ))}
+        <div className="mt-3 space-y-2">
+          {seedsByPack.map(({ pack, items }) => {
+            const open = openPacks[pack.id] ?? false;
+            const harvested = items.filter((s) => s.version_count > 0).length;
+            return (
+              <div key={pack.id} className="overflow-hidden rounded-xl border border-border bg-white">
+                <button
+                  type="button"
+                  onClick={() => togglePack(pack.id)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30"
+                  aria-expanded={open}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ChevronDown
+                      className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                        open ? "rotate-0" : "-rotate-90"
+                      }`}
+                      aria-hidden
+                    />
+                    <span className="text-sm font-semibold">{pack.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {items.length} seed{items.length === 1 ? "" : "s"}
+                      {harvested ? ` · ${harvested} harvested` : ""}
+                    </span>
+                  </span>
+                </button>
+                {open ? (
+                  <ul className="divide-y divide-border border-t border-border">
+                    {items.length === 0 ? (
+                      <li className="px-4 py-3 text-sm text-muted-foreground">No seeds yet.</li>
+                    ) : (
+                      items.map((s) => (
+                        <li key={s.id} className="px-4 py-3">
+                          <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm font-semibold">{s.label}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {s.kind} · {s.facet ?? "unscoped"}
+                                {s.version_count > 0
+                                  ? ` · ${s.version_count} version${s.version_count === 1 ? "" : "s"}${s.latest_changed ? " · updated" : ""}`
+                                  : " · not harvested"}
+                                {s.last_fetched_at
+                                  ? ` · ${formatAdminWhen(s.last_fetched_at)}`
+                                  : ""}
+                              </p>
+                              <SeedValueLink seed={s} />
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-3">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void openSeedHistory(s.id)}
+                              >
+                                {historySeedId === s.id ? "Hide content" : "View content"}
+                              </Button>
+                              <label className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={s.enabled}
+                                  onChange={(e) => void toggleSeed(s.id, e.target.checked)}
+                                />
+                                Enabled
+                              </label>
+                            </div>
+                          </div>
+                          {historySeedId === s.id ? (
+                            <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
+                              {historyLoading ? (
+                                <p className="text-sm text-muted-foreground">Loading history…</p>
+                              ) : historyVersions.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">
+                                  No harvest versions yet. Run harvest with this seed enabled.
+                                </p>
+                              ) : (
+                                <div className="grid gap-3 lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)]">
+                                  <ul className="max-h-72 space-y-1 overflow-y-auto">
+                                    {historyVersions.map((v) => (
+                                      <li key={v.id}>
+                                        <button
+                                          type="button"
+                                          onClick={() => setViewVersionId(v.id)}
+                                          className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
+                                            viewVersionId === v.id
+                                              ? "bg-[oklch(0.97_0.01_265)] ring-1 ring-border"
+                                              : "hover:bg-white"
+                                          }`}
+                                        >
+                                          <span className="font-medium">
+                                            v{v.version}
+                                            {v.changed ? " · update" : v.version === 1 ? " · first" : ""}
+                                          </span>
+                                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                            {v.status} · {formatAdminWhen(v.fetched_at)}
+                                          </span>
+                                        </button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  <div className="min-w-0">
+                                    {!viewingVersion ? (
+                                      <p className="text-sm text-muted-foreground">
+                                        Select a version.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-3">
+                                        <div>
+                                          <p className="label-xs">Captured page</p>
+                                          <a
+                                            href={viewingVersion.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="mt-1 block break-all text-sm font-medium text-primary underline-offset-2 hover:underline"
+                                          >
+                                            {viewingVersion.title || viewingVersion.url}
+                                          </a>
+                                          <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {viewingVersion.status}
+                                            {viewingVersion.http_status
+                                              ? ` · HTTP ${viewingVersion.http_status}`
+                                              : ""}
+                                            {viewingVersion.changed
+                                              ? " · content changed vs prior version"
+                                              : ""}
+                                          </p>
+                                        </div>
+                                        {viewingVersion.error ? (
+                                          <p className="text-sm text-destructive">
+                                            {viewingVersion.error}
+                                          </p>
+                                        ) : null}
+                                        {viewingVersion.raw_text ? (
+                                          <div>
+                                            <p className="label-xs">Collected text</p>
+                                            <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-white p-3 text-xs leading-relaxed text-muted-foreground">
+                                              {viewingVersion.raw_text}
+                                            </pre>
+                                          </div>
+                                        ) : (
+                                          <p className="text-sm text-muted-foreground">
+                                            No text stored for this version.
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : null}
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
 
         <div className="mt-4 grid gap-2 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -454,5 +620,33 @@ function HarvestAdminPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Make seed URLs open the source; queries open a public web search for inspection. */
+function SeedValueLink({ seed }: { seed: HarvestSeedRow }) {
+  if (seed.kind === "url") {
+    return (
+      <a
+        href={seed.value}
+        target="_blank"
+        rel="noreferrer"
+        className="block break-all text-xs font-medium text-primary underline-offset-2 hover:underline"
+      >
+        {seed.value}
+      </a>
+    );
+  }
+  const href = `https://duckduckgo.com/?q=${encodeURIComponent(seed.value)}`;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="block break-all text-xs font-medium text-primary underline-offset-2 hover:underline"
+      title="Open web search for this query"
+    >
+      {seed.value}
+    </a>
   );
 }
