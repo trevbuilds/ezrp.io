@@ -3,7 +3,14 @@ import { forwardRef, useEffect, useMemo, useState } from "react";
 import { useWidth } from "@/hooks/use-width";
 
 import type { Flow, Lane, Step } from "@/lib/import/process-map";
-import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlane-layout";
+import {
+  L,
+  layoutMap,
+  roundedPath,
+  wrap,
+  wrapClamp,
+  type PlacedStep,
+} from "@/lib/import/swimlane-layout";
 
 /**
  * A current-state swimlane in the palette of Trev's client maps in Miro:
@@ -13,6 +20,8 @@ import { L, layoutMap, roundedPath, type PlacedStep } from "@/lib/import/swimlan
  * screen is exactly what downloads, and it opens the same in PowerPoint,
  * Visio or a browser.
  */
+
+export { wrap } from "@/lib/import/swimlane-layout";
 
 export const MAP_COLOURS = {
   ink: "#1a1a1a",
@@ -32,6 +41,9 @@ export const MAP_COLOURS = {
   gap: "#fff5ed",
   gapLine: "#fe9f4d",
   gapText: "#b25a12",
+  gapClosed: "#eef3ef",
+  gapClosedLine: "#7a9280",
+  gapClosedText: "#3d5345",
   per: "#dedaff",
   perLine: "#8f7fee",
   perText: "#2e2573",
@@ -40,25 +52,8 @@ export const MAP_COLOURS = {
   sysText: "#0c4a22",
 } as const;
 const C = MAP_COLOURS;
-const FONT = "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
-
-/** Breaks text into at most `max` lines of roughly `width` characters, with an ellipsis if cut. */
-export function wrap(text: string, width: number, max: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    if (line && `${line} ${w}`.length > width) {
-      lines.push(line);
-      line = w;
-    } else line = line ? `${line} ${w}` : w;
-  }
-  if (line) lines.push(line);
-  if (lines.length <= max) return lines;
-  const kept = lines.slice(0, max);
-  kept[max - 1] = `${kept[max - 1]!.replace(/\s*\S*$/, "")}…`;
-  return kept;
-}
+const FONT =
+  "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Props = {
   lanes: Lane[];
@@ -146,7 +141,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
               fill={C.laneHead}
               stroke={C.laneHeadLine}
             />
-            {wrap(lane.name, chars, 1).map((t) => (
+            {wrapClamp(lane.name, chars, 1).map((t) => (
               <text
                 key={t}
                 x={lane.x + lw / 2}
@@ -161,7 +156,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
             ))}
             {lane.sub && (
               <text x={lane.x + lw / 2} y={45} textAnchor="middle" fontSize={12} fill={C.sub}>
-                {wrap(lane.sub, Math.round(lw / 7.4), 1)[0]}
+                {wrapClamp(lane.sub, Math.round(lw / 7.4), 1)[0]}
               </text>
             )}
           </g>
@@ -205,7 +200,9 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         )}
 
         {Array.from({ length: pendingRows }, (_, i) => {
-          const y = L.headH + L.pad + (lastRow + i) * L.rowH;
+          const last = layout.steps[layout.steps.length - 1];
+          const baseY = last ? last.cy + last.h / 2 + L.rowGap : L.headH + L.pad;
+          const y = baseY + i * L.rowH;
           const x = (layout.lanes[(lastRow + i) % Math.max(1, layout.lanes.length)]?.x ?? 0) + 32;
           return (
             <rect
@@ -271,7 +268,7 @@ function StepShape({
   const focus = active ? { filter: "drop-shadow(0 0 0 #c2581f)" } : undefined;
 
   if (s.kind === "decision") {
-    const lines = wrap(title, 17, 3);
+    const lines = wrap(title, 17);
     return (
       <g {...common} style={{ ...common.style, ...focus }}>
         <title>{tooltip(s)}</title>
@@ -299,11 +296,26 @@ function StepShape({
   }
 
   const isGap = s.kind === "gap";
-  const fill = isGap ? C.gap : isPain ? C.pain : C.box;
-  const stroke = isGap ? C.gapLine : isPain ? C.painLine : s.kind === "end" ? C.wire : C.boxLine;
-  const detail = isGap ? s.detail || "Gap: not in the notes" : s.detail;
-  const titleLines = wrap(title, 24, detail ? 2 : 3);
-  const block = titleLines.length * 15 + (detail ? 14 : 0);
+  const gapClosed = isGap && !!s.closed;
+  const fill = gapClosed ? C.gapClosed : isGap ? C.gap : isPain ? C.pain : C.box;
+  const stroke = gapClosed
+    ? C.gapClosedLine
+    : isGap
+      ? C.gapLine
+      : isPain
+        ? C.painLine
+        : s.kind === "end"
+          ? C.wire
+          : C.boxLine;
+  const detail = gapClosed
+    ? s.detail || "Closed"
+    : isGap
+      ? s.detail || "Gap: not in the notes"
+      : s.detail;
+  const detailText = detail ? (gapClosed ? `Closed · ${detail}` : detail) : "";
+  const titleLines = wrap(title, 24);
+  const detailLines = detailText ? wrap(detailText, 32) : [];
+  const block = titleLines.length * 15 + (detailLines.length ? 2 + detailLines.length * 14 : 0);
   const y0 = s.cy - block / 2 + 11;
 
   return (
@@ -318,7 +330,7 @@ function StepShape({
         fill={fill}
         stroke={active ? "#c2581f" : stroke}
         strokeWidth={active ? 2.6 : s.kind === "end" ? 2.2 : isGap ? 1.6 : 1.4}
-        strokeDasharray={isGap || s.kind === "wait" ? "5 4" : undefined}
+        strokeDasharray={!gapClosed && (isGap || s.kind === "wait") ? "5 4" : undefined}
       />
       {titleLines.map((t, i) => (
         <text
@@ -333,18 +345,19 @@ function StepShape({
           {t}
         </text>
       ))}
-      {detail && (
+      {detailLines.map((t, i) => (
         <text
+          key={`d${i}`}
           x={s.cx}
-          y={y0 + titleLines.length * 15 + 1}
+          y={y0 + titleLines.length * 15 + 2 + i * 14}
           textAnchor="middle"
           fontSize={11.5}
           fontWeight={isGap ? 600 : 400}
-          fill={isGap ? C.gapText : C.muted}
+          fill={gapClosed ? C.gapClosedText : isGap ? C.gapText : C.muted}
         >
-          {wrap(detail, 32, 1)[0]}
+          {t}
         </text>
-      )}
+      ))}
       {s.tag && s.doneBy && <Pill x={x - 9} y={y - 11} text={s.tag} kind={s.doneBy} />}
     </g>
   );
@@ -393,7 +406,9 @@ const tooltip = (s: Step) =>
   [
     s.title,
     s.detail,
+    s.resolution && `How addressed: ${s.resolution}`,
     s.pain && `Pain point: ${s.pain}`,
+    s.strategies && `Strategies / options: ${s.strategies}`,
     s.sources.length ? `Source: ${s.sources.join(", ")}` : "",
   ]
     .filter(Boolean)
@@ -418,6 +433,10 @@ export function MapLegend() {
       <span className={item}>
         <i className="inline-block h-4 w-6 rounded border-[1.6px] border-dashed border-[#fe9f4d] bg-[#fff5ed]" />
         Gap (not in the notes)
+      </span>
+      <span className={item}>
+        <i className="inline-block h-4 w-6 rounded border-[1.6px] border-[#7a9280] bg-[#eef3ef]" />
+        Closed gap
       </span>
       <span className={item}>
         <i className="inline-block h-3.5 w-7 rounded-full border-[1.2px] border-[#8f7fee] bg-[#dedaff]" />

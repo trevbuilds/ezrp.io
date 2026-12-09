@@ -64,10 +64,57 @@ function toState(user: User | null): AuthState {
   };
 }
 
+/** Parse one Supabase `sb-*-auth-token` value. Null when it is not a session. */
+export function authStateFromStoredSession(raw: string): AuthState | null {
+  try {
+    let parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "string") parsed = JSON.parse(parsed);
+    if (!parsed || typeof parsed !== "object") return null;
+    const user = (parsed as { user?: User }).user;
+    if (!user || typeof user.id !== "string") return null;
+    return toState(user);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Client-only. A stored session counts as signed-in before `getUser()` returns,
+ * so `/` does not keep the guest tour up during that wait. The server snapshot
+ * stays "loading", so hydration still matches the guest HTML.
+ */
+function readPersistedSession(): AuthState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && /^sb-.+-auth-token$/.test(key)) keys.push(key);
+    }
+    for (const key of keys) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const next = authStateFromStoredSession(raw);
+      if (next?.status === "signed-in") return next;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const persistedSession = readPersistedSession();
+if (persistedSession) state = persistedSession;
+
 function sameState(a: AuthState, b: AuthState) {
   if (a.status !== b.status) return false;
   if (a.status !== "signed-in" || b.status !== "signed-in") return true;
-  return a.userId === b.userId && a.email === b.email && a.name === b.name && a.deletionRequestedAt === b.deletionRequestedAt;
+  return (
+    a.userId === b.userId &&
+    a.email === b.email &&
+    a.name === b.name &&
+    a.deletionRequestedAt === b.deletionRequestedAt
+  );
 }
 
 function publish(next: AuthState) {
@@ -124,11 +171,18 @@ let revision = 0;
 
 export async function refreshAuth() {
   const current = ++revision;
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   let next = toState(user);
   if (user) {
-    const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-    if (next.status === "signed-in" && data) next = { ...next, name: data.display_name || next.name };
+    const { data } = await supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (next.status === "signed-in" && data)
+      next = { ...next, name: data.display_name || next.name };
   }
   if (current === revision) publish(next);
 }
@@ -136,7 +190,9 @@ export async function refreshAuth() {
 export function initialiseAuth(callback: (signedOut: boolean) => void) {
   onIdentityChange = callback;
   start();
-  return () => { onIdentityChange = null; };
+  return () => {
+    onIdentityChange = null;
+  };
 }
 
 function start() {
@@ -152,9 +208,11 @@ function start() {
     }
     if (event !== "SIGNED_IN" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
     queueMicrotask(() => {
-      void refreshAuth().then(() => {
-        if (event !== "INITIAL_SESSION") onIdentityChange?.(false);
-      }).catch(() => publish(SIGNED_OUT));
+      void refreshAuth()
+        .then(() => {
+          if (event !== "INITIAL_SESSION") onIdentityChange?.(false);
+        })
+        .catch(() => publish(SIGNED_OUT));
     });
   });
 }
@@ -189,11 +247,16 @@ export function useAuthNotice(): AuthNotice | null {
 
 export const dismissAuthNotice = () => setNotice(null);
 
-export async function signInWithProvider(provider: "google" | "lovable", source: string): Promise<void> {
+export async function signInWithProvider(
+  provider: "google" | "lovable",
+  source: string,
+): Promise<void> {
   setNotice(null);
   try {
     const { origin, pathname, search } = window.location;
-    const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${origin}${pathname}${search}` });
+    const result = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${origin}${pathname}${search}`,
+    });
     if (result.error) setNotice(explain(result.error.message), source);
   } catch {
     setNotice("Couldn't open sign-in. Try again.", source);

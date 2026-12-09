@@ -18,10 +18,86 @@ export const L = {
   diaW: 184,
   diaH: 92,
   headH: 62,
+  /** Default band height for an empty/placeholder row (box + gap). */
   rowH: 112,
+  /** Vertical gap between successive step boxes. */
+  rowGap: 48,
   pad: 36,
   gutter: 14,
 } as const;
+
+/** Soft-wraps text to about `width` characters per line. Keeps every word — no ellipsis. */
+export function wrap(text: string, width: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  const pushChunks = (w: string) => {
+    // Hard-break overlong tokens so they don't overflow the box (break-words).
+    for (let i = 0; i < w.length; i += width) {
+      lines.push(w.slice(i, i + width));
+    }
+  };
+  for (const w of words) {
+    if (w.length > width) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      pushChunks(w);
+      continue;
+    }
+    if (line && `${line} ${w}`.length > width) {
+      lines.push(line);
+      line = w;
+    } else line = line ? `${line} ${w}` : w;
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+/** Soft-wrap with a line cap; the last kept line ends in an ellipsis when cut. */
+export function wrapClamp(text: string, width: number, max: number): string[] {
+  const lines = wrap(text, width);
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  kept[max - 1] = `${kept[max - 1]!.replace(/\s*\S*$/, "")}…`;
+  return kept;
+}
+
+const TITLE_CHARS = 24;
+const DETAIL_CHARS = 32;
+const DEC_CHARS = 17;
+const TITLE_LH = 15;
+const DETAIL_LH = 14;
+const DEC_LH = 14;
+const BOX_PAD_Y = 20;
+const DEC_PAD_Y = 28;
+
+/** Box size needed so title + detail wrap fully without clipping. */
+export function stepSize(s: Step, num: string): { w: number; h: number } {
+  if (s.kind === "decision") {
+    const lines = wrap(`${num}. ${s.title}`, DEC_CHARS);
+    return { w: L.diaW, h: Math.max(L.diaH, lines.length * DEC_LH + DEC_PAD_Y) };
+  }
+  const isGap = s.kind === "gap";
+  const gapClosed = isGap && !!s.closed;
+  const detail = gapClosed
+    ? s.detail || "Closed"
+    : isGap
+      ? s.detail || "Gap: not in the notes"
+      : s.detail;
+  const detailText = detail
+    ? gapClosed
+      ? `Closed · ${detail}`
+      : detail
+    : "";
+  const titleLines = wrap(`${num}. ${s.title}`, TITLE_CHARS);
+  const detailLines = detailText ? wrap(detailText, DETAIL_CHARS) : [];
+  const textH =
+    titleLines.length * TITLE_LH +
+    (detailLines.length ? 2 + detailLines.length * DETAIL_LH : 0);
+  return { w: L.boxW, h: Math.max(L.boxH, textH + BOX_PAD_Y) };
+}
 
 export type Point = [number, number];
 export type PlacedStep = Step & {
@@ -52,8 +128,6 @@ export type Layout = {
   steps: PlacedStep[];
   flows: PlacedFlow[];
 };
-
-const rowY = (r: number) => L.headH + L.pad + L.boxH / 2 + r * L.rowH;
 
 /** Flow order: steps sorted so every step comes after the steps that feed it (loops ignored). */
 export function flowOrder(steps: Step[], flows: Flow[]): { order: Step[]; back: Set<string> } {
@@ -111,18 +185,23 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
   const { order } = flowOrder(steps, flows);
   const nums = numberSteps(order);
 
+  // Stack each step under the last, growing the box when title/detail need more lines.
+  let yCursor = L.headH + L.pad;
   const placed: PlacedStep[] = order.map((s, row) => {
     const c = col.get(s.lane) ?? 0;
-    const dec = s.kind === "decision";
+    const num = nums.get(s.id)!;
+    const { w, h } = stepSize(s, num);
+    const cy = yCursor + h / 2;
+    yCursor += h + L.rowGap;
     return {
       ...s,
-      num: nums.get(s.id)!,
+      num,
       col: c,
       row,
       cx: colX(c),
-      cy: rowY(row),
-      w: dec ? L.diaW : L.boxW,
-      h: dec ? L.diaH : L.boxH,
+      cy,
+      w,
+      h,
     };
   });
   const at = new Map(placed.map((p) => [p.id, p]));
@@ -146,8 +225,8 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
   const sideX = (p: PlacedStep, dir: 1 | -1) => p.cx + (dir * p.w) / 2;
   const top = (p: PlacedStep) => p.cy - p.h / 2;
   const bottom = (p: PlacedStep) => p.cy + p.h / 2;
-  const gapAbove = (r: number) => rowY(r) - L.rowH / 2;
-  const gapBelow = (r: number) => rowY(r) + L.rowH / 2;
+  const gapAbove = (p: PlacedStep) => top(p) - L.rowGap / 2;
+  const gapBelow = (p: PlacedStep) => bottom(p) + L.rowGap / 2;
 
   // A step with several exits: only the first that can go straight down takes the bottom.
   const usedBottom = new Set<string>();
@@ -174,7 +253,7 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
         ];
         labelAt = [gx + 6, (a.cy + b.cy) / 2];
       } else {
-        const y = gapBelow(b.row);
+        const y = gapBelow(b);
         points = [
           [sideX(a, -1), a.cy],
           [gx, a.cy],
@@ -208,7 +287,7 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
       if (usedSide.has(sideKey) && !usedBottom.has(a.id) && clearBetween(b.col, a.row, b.row)) {
         // The side is taken: leave from the bottom, across the gap below, then down.
         usedBottom.add(a.id);
-        const y = gapBelow(a.row);
+        const y = gapBelow(a);
         points = [
           [a.cx, bottom(a)],
           [a.cx, y],
@@ -230,7 +309,7 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
       } else {
         // Down the source lane's channel, across the gap above the target, then in.
         const gx = channel(a.col, dir === 1 ? "right" : "left");
-        const y = gapAbove(b.row);
+        const y = gapAbove(b);
         points = [
           [sideX(a, dir), a.cy],
           [gx, a.cy],
@@ -254,7 +333,8 @@ export function layoutMap(lanes: Lane[], steps: Step[], flows: Flow[], fill = 0)
   });
 
   const width = n * (laneW + L.laneGap) - L.laneGap;
-  const height = rowY(Math.max(0, placed.length - 1)) + L.boxH / 2 + L.pad + 10;
+  const last = placed[placed.length - 1];
+  const height = last ? bottom(last) + L.pad + 10 : L.headH + L.pad * 2;
   return {
     width,
     laneW,

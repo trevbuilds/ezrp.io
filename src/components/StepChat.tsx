@@ -1,0 +1,724 @@
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { MessageSquare, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+
+import { Activity } from "@/components/Activity";
+import { ModelPicker } from "@/components/ModelPicker";
+import { Button } from "@/components/ui/button";
+import { DEFAULT_PREFS, getPrefs, savePrefs, type Prefs } from "@/lib/account";
+import type { ModelChoice } from "@/lib/ai-model";
+import { aiFetch } from "@/lib/allowance";
+import { useAuth } from "@/lib/auth";
+import { openProject } from "@/lib/saved-projects";
+import { useSession } from "@/lib/import/session";
+import {
+  describeEdits,
+  doProposal,
+  keepNote,
+  needsConfirm,
+  readMessage,
+  type Proposal,
+} from "@/lib/import/step-chat";
+import { KINDS, stepLabel, stepOf, type Step } from "@/lib/import/step-chat-spec";
+
+/**
+ * One chat, the same on every page. On a step (Map, Scope, Plan, Deliver …)
+ * it reads and changes that step's own work, always behind a "Do it". In the
+ * library it answers from the guides. Click any context point on a programme
+ * screen to pin it into the chat (Claude-artefacts style).
+ */
+
+/** A clicked item on the page, waiting to be commented on or changed. */
+export type ChatPin = { kind: string; id: string; label: string };
+
+let pin: ChatPin | null = null;
+const pinListeners = new Set<() => void>();
+let openFloating: (() => void) | null = null;
+
+function emitPin() {
+  pinListeners.forEach((l) => l());
+}
+
+/** Pin a context point and open the step chat for a comment or edit. */
+export function pinChatTarget(target: ChatPin) {
+  pin = target;
+  emitPin();
+  openFloating?.();
+}
+
+export function clearChatPin() {
+  if (!pin) return;
+  pin = null;
+  emitPin();
+}
+
+export function useChatPin(): ChatPin | null {
+  return useSyncExternalStore(
+    (l) => {
+      pinListeners.add(l);
+      return () => pinListeners.delete(l);
+    },
+    () => pin,
+    () => null,
+  );
+}
+
+/**
+ * Clickable wrapper: the artefact (scope line, gotcha, task…) opens the
+ * scoping chat with that item pinned, so the next message is about it.
+ */
+export function Commentable({
+  kind,
+  id,
+  label,
+  children,
+  className = "",
+}: {
+  kind: string;
+  id: string;
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const active = useChatPin();
+  const on = active?.kind === kind && active?.id === id;
+  return (
+    <div
+      className={`group/pin relative ${on ? "rounded-md ring-1 ring-primary/50" : ""} ${className}`}
+    >
+      {children}
+      <button
+        type="button"
+        title={`Comment on ${label}`}
+        aria-label={`Comment on ${label}`}
+        aria-pressed={on}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (on) clearChatPin();
+          else pinChatTarget({ kind, id, label: label.slice(0, 160) });
+        }}
+        className={`absolute right-1 top-1 z-10 inline-flex size-7 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-sm transition hover:border-primary hover:text-foreground print:hidden ${
+          on
+            ? "opacity-100"
+            : "opacity-0 focus-visible:opacity-100 group-hover/pin:opacity-100"
+        }`}
+      >
+        <MessageSquare className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
+export type ChatLine = {
+  from: "us" | "you";
+  text: string;
+  /** A change waiting for the person's yes. */
+  proposal?: Proposal;
+  /** What was typed, kept with the proposal for when it is carried out. */
+  asked?: string;
+  /** What happened to that proposal. */
+  settled?: "done" | "cancelled";
+  /** A project to open, after maps were moved into it. */
+  openId?: string;
+};
+
+// ---------------------------------------------------------------- one conversation per step
+
+const intro: Record<Step, string> = {
+  map: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
+  scope:
+    "Ask about the scope, or tell us what to change: a line's fit, what's in or out, a module. Nothing changes until you say Do it.",
+  gotchas:
+    "Ask about a gotcha, or say which to carry into the plan and how. Nothing changes until you say Do it.",
+  design:
+    "Ask about the future state, or change how a system or integration is treated. Nothing changes until you say Do it.",
+  plan: "Ask about the plan, or change tasks, risks, gates or constraints. Nothing changes until you say Do it.",
+  deliver:
+    "Tell us what's moved: tasks done, owners, dates, risks closed. Nothing changes until you say Do it.",
+  benefit:
+    "Ask about a benefit, or change its owner, baseline, target or status. Nothing changes until you say Do it.",
+  project: "Ask about the project, or rename it, describe it or set its sponsor and phase.",
+  library:
+    "Ask anything about ERP scoping and delivery. Answers come from the guides in the library, with links.",
+};
+
+const starters: Record<Step, string[]> = {
+  map: [],
+  scope: [
+    "Take payroll out of scope, we're keeping it as is",
+    "Which lines are gaps, and why?",
+    "Make the 3-way match line a standard fit",
+  ],
+  gotchas: ["Which of these should we decide first?", "Carry the tax gotcha in as a risk"],
+  design: ["Which integrations still need a decision?", "We're retiring the old AP system"],
+  plan: [
+    "What's on the critical path?",
+    "Add a task to train the AP team before cutover",
+    "No go-lives in June or July: end of financial year",
+  ],
+  deliver: ["Mark the data migration design task done", "Who owns the open high risks?"],
+  benefit: ["Which benefits still need a baseline?", "Finance manager owns days to pay"],
+  project: ["Rename the project to Finance transformation"],
+  library: [
+    "We are replacing finance but keeping procurement as-is.",
+    "What's involved in Single Touch Payroll?",
+    "AP automation after a messy invoice backlog.",
+  ],
+};
+
+const store = new Map<Step, ChatLine[]>();
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const opening = new Map<Step, ChatLine[]>();
+/** The conversation so far; the same array until it changes, as React needs. */
+function linesOf(step: Step): ChatLine[] {
+  const kept = store.get(step);
+  if (kept) return kept;
+  if (!opening.has(step)) opening.set(step, [{ from: "us", text: intro[step] }]);
+  return opening.get(step)!;
+}
+function setLines(step: Step, update: (cur: ChatLine[]) => ChatLine[]) {
+  store.set(step, update(linesOf(step)));
+  emit();
+}
+function useLines(step: Step): ChatLine[] {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => linesOf(step),
+    () => linesOf(step),
+  );
+}
+
+/** How many pages hold the chat inline, so the floating button steps aside. */
+let inline = 0;
+const inlineListeners = new Set<() => void>();
+function useInlineCount() {
+  return useSyncExternalStore(
+    (l) => {
+      inlineListeners.add(l);
+      return () => inlineListeners.delete(l);
+    },
+    () => inline,
+    () => 0,
+  );
+}
+
+// ---------------------------------------------------------------- the body
+
+export function StepChatBody({
+  step,
+  inlined = false,
+  title,
+  onNote,
+  intercept,
+  extra,
+  placeholder,
+  submitLabel,
+  className = "",
+}: {
+  step: Step;
+  /** Shown in a page rather than the floating panel. */
+  inlined?: boolean;
+  title?: string;
+  /** What to do with a fact (the Map step redraws the map it's about). Returns the reply. */
+  onNote?: (text: string, reply?: string) => string;
+  /** Handles a message without asking, when it returns lines (answering a map's question). */
+  intercept?: (text: string) => ChatLine[] | null;
+  /** Shown under the conversation, such as a map's open questions. */
+  extra?: ReactNode;
+  placeholder?: string;
+  submitLabel?: string;
+  className?: string;
+}) {
+  const lines = useLines(step);
+  const [text, setText] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const navigate = useNavigate();
+  const scroller = useRef<HTMLDivElement>(null);
+  const s = useSession();
+  const hasWork = s.runs.some((r) => r.status === "done");
+  const focused = useChatPin();
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [prefsReady, setPrefsReady] = useState(false);
+
+  useEffect(() => {
+    if (!inlined) return;
+    inline++;
+    inlineListeners.forEach((l) => l());
+    return () => {
+      inline--;
+      inlineListeners.forEach((l) => l());
+    };
+  }, [inlined]);
+
+  useEffect(() => {
+    if (!userId) {
+      setPrefs(DEFAULT_PREFS);
+      setPrefsReady(false);
+      return;
+    }
+    let cancelled = false;
+    setPrefsReady(false);
+    void getPrefs()
+      .then((p) => {
+        if (!cancelled) {
+          setPrefs(p);
+          setPrefsReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPrefs(DEFAULT_PREFS);
+          setPrefsReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const setModel = (aiModel: ModelChoice) => {
+    const next = { ...prefs, aiModel };
+    setPrefs(next);
+    if (!userId) return;
+    void savePrefs(next).catch(() => {
+      /* keep local choice; next open reloads from server */
+    });
+  };
+
+  const lastText = lines[lines.length - 1]?.text;
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+  }, [lines.length, lastText, thinking, focused?.id]);
+
+  const add = (...more: ChatLine[]) => setLines(step, (cur) => [...cur, ...more]);
+
+  const withPin = (message: string) => {
+    if (!focused) return message;
+    const kindLabel = KINDS[focused.kind]?.label ?? focused.kind;
+    return `About ${kindLabel} "${focused.label}" (${focused.kind}:${focused.id}): ${message}`;
+  };
+
+  const askLibrary = async (question: string) => {
+    add({ from: "you", text: question }, { from: "us", text: "" });
+    const replace = (t: string) =>
+      setLines(step, (cur) => [...cur.slice(0, -1), { from: "us", text: t }]);
+    setThinking(true);
+    try {
+      const res = await aiFetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      if (!res.ok || !res.body) {
+        const raw = await res.text().catch(() => "Request failed");
+        let message = raw;
+        try {
+          message = (JSON.parse(raw) as { message?: string }).message ?? raw;
+        } catch {
+          /* plain text */
+        }
+        throw new Error(message);
+      }
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let acc = "";
+      setThinking(false);
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        acc += value;
+        replace(acc);
+      }
+      if (!acc.trim())
+        replace(
+          "I couldn't find that in the library yet. Try naming the area, such as finance, procurement or payroll.",
+        );
+    } catch (error) {
+      replace(
+        `That didn't go through: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const send = async (raw?: string) => {
+    const typed = (raw ?? text).trim();
+    if (!typed || thinking) return;
+    if (raw === undefined) setText("");
+    const message = withPin(typed);
+    const handled = intercept?.(message);
+    if (handled) {
+      add(...handled);
+      clearChatPin();
+      return;
+    }
+    if (step === "library") {
+      clearChatPin();
+      return askLibrary(message);
+    }
+    add({
+      from: "you",
+      text: focused ? `${focused.label} · ${typed}` : typed,
+    });
+    clearChatPin();
+    setThinking(true);
+    let p: Proposal | null = null;
+    try {
+      p = await readMessage(step, message);
+    } catch (err) {
+      setThinking(false);
+      // Couldn't read it: on the Map step a fact is still worth keeping.
+      if (onNote) {
+        add({ from: "us", text: onNote(message) });
+        return;
+      }
+      add({
+        from: "us",
+        text: `That didn't go through: ${err instanceof Error ? err.message : String(err)}. Nothing was changed.`,
+      });
+      return;
+    }
+    setThinking(false);
+    if (needsConfirm(p)) {
+      add({
+        from: "us",
+        text: p.reply || "Here's what I'd change.",
+        proposal: p,
+        asked: message,
+      });
+      return;
+    }
+    if (p.action === "answer") {
+      add({ from: "us", text: p.reply || "I don't have an answer for that yet." });
+      return;
+    }
+    // A fact, or a change with nothing to change: keep it as context.
+    if (onNote) {
+      add({ from: "us", text: onNote(message, p.reply) });
+      return;
+    }
+    keepNote(step, message);
+    add({
+      from: "us",
+      text:
+        p.reply ||
+        "Thanks, kept as context. Steps made from it now show what changed, with Regenerate.",
+    });
+  };
+
+  const decide = async (index: number, go: boolean) => {
+    const line = linesOf(step)[index];
+    if (!line?.proposal || line.settled) return;
+    setLines(step, (cur) =>
+      cur.map((l, i) => (i === index ? { ...l, settled: go ? "done" : "cancelled" } : l)),
+    );
+    if (!go) {
+      add({ from: "us", text: "Left it as it was." });
+      return;
+    }
+    try {
+      const out = await doProposal(line.proposal, line.asked ?? "");
+      add({ from: "us", text: out.text, ...(out.openId ? { openId: out.openId } : {}) });
+    } catch (err) {
+      add({
+        from: "us",
+        text: `That didn't work: ${err instanceof Error ? err.message : String(err)}. Nothing was changed.`,
+      });
+    }
+  };
+
+  const showStarters =
+    lines.length <= 1 && starters[step].length > 0 && (step === "library" || hasWork);
+
+  return (
+    <div className={`flex min-h-0 flex-col ${className}`}>
+      {title && <p className="shrink-0 text-sm font-medium">{title}</p>}
+      <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto ${title ? "mt-2" : ""}`}>
+        <ul className="space-y-2 text-sm">
+          {lines.map((l, i) => (
+            <li
+              key={i}
+              className={`whitespace-pre-wrap rounded-lg px-3 py-2 leading-relaxed ${
+                l.from === "you"
+                  ? "ml-6 bg-primary text-primary-foreground"
+                  : "mr-6 bg-background text-foreground"
+              }`}
+            >
+              {l.text}
+              {l.proposal && <ProposalCard p={l.proposal} />}
+              {l.proposal && !l.settled && (
+                <span className="mt-2 flex gap-2">
+                  <Button type="button" size="sm" onClick={() => void decide(i, true)}>
+                    Do it
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void decide(i, false)}
+                  >
+                    Cancel
+                  </Button>
+                </span>
+              )}
+              {l.openId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void openProject(l.openId!).then(() => navigate({ to: "/map" }));
+                  }}
+                  className="mt-1.5 block text-xs font-medium text-primary underline underline-offset-2"
+                >
+                  Open the new project
+                </button>
+              )}
+            </li>
+          ))}
+          {thinking && (
+            <li className="mr-6 rounded-lg bg-background px-3 py-2">
+              <Activity
+                compact
+                words={[
+                  "Reading that",
+                  "Mulling it over",
+                  `Checking your ${stepLabel[step].toLowerCase()}`,
+                  "Joining the dots",
+                ]}
+              />
+            </li>
+          )}
+        </ul>
+        {showStarters && (
+          <div className="mt-3 space-y-1.5">
+            <p className="text-xs text-muted-foreground">Try</p>
+            {starters[step].map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => void send(q)}
+                className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+        {extra}
+      </div>
+      <form
+        className={`sticky bottom-0 z-10 mt-2 shrink-0 border-t border-border bg-surface pt-2 ${
+          inlined
+            ? "-mx-3 -mb-3 rounded-b-xl px-3 pb-3 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.15)]"
+            : ""
+        }`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        {focused && (
+          <p className="mb-2 flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs">
+            <MessageSquare className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="font-medium text-foreground">
+                {KINDS[focused.kind]?.label ?? focused.kind}
+              </span>
+              <span className="mt-0.5 block truncate text-muted-foreground">{focused.label}</span>
+            </span>
+            <button
+              type="button"
+              onClick={clearChatPin}
+              className="shrink-0 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              Clear
+            </button>
+          </p>
+        )}
+        {userId && (
+          <div className="mb-2">
+            <ModelPicker
+              variant="compact"
+              name={`step-chat-model-${step}`}
+              value={(prefs.aiModel ?? "auto") as ModelChoice}
+              onChange={setModel}
+              expertise={prefs.expertise ?? "beginner"}
+              task="chat"
+              disabled={!prefsReady}
+            />
+          </div>
+        )}
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          rows={2}
+          aria-label={`Ask or change: ${stepLabel[step]}`}
+          placeholder={
+            focused
+              ? "Comment or ask for a change about this…"
+              : (placeholder ?? placeholders[step])
+          }
+          className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+        <Button type="submit" size="sm" className="mt-2 w-full" disabled={!text.trim() || thinking}>
+          {submitLabel ?? "Send"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+const placeholders: Record<Step, string> = {
+  map: 'Add a fact, or ask for a change: "remove the safety files"',
+  scope: 'Ask, or ask for a change: "payroll stays as is"',
+  gotchas: 'Ask, or ask for a change: "carry the tax gotcha as a risk"',
+  design: 'Ask, or ask for a change: "we keep the expenses app"',
+  plan: 'Ask, or ask for a change: "add a task to train AP"',
+  deliver: 'Tell us what moved: "UAT plan is done, Priya owns cutover"',
+  benefit: 'Ask, or ask for a change: "target 20 days to pay"',
+  project: 'Ask, or ask for a change: "sponsor is the CFO"',
+  library: "Ask about ERP scoping or delivery",
+};
+
+/** What a proposed change touches, so the person knows what "Do it" does. */
+function ProposalCard({ p }: { p: Proposal }) {
+  if (p.steer) {
+    const st = p.steer;
+    const verb =
+      st.action === "remove_sources" || st.action === "remove_maps"
+        ? "Take out"
+        : st.action === "split"
+          ? `Move to "${st.newProject || "a new project"}"`
+          : "Redraw";
+    return (
+      <Card>
+        <span className="font-medium">{verb}</span>
+        <span className="mt-1 block space-y-0.5 text-muted-foreground">
+          {(st.labels ?? st.maps).map((m) => (
+            <span key={m} className="block">
+              Map: {m}
+            </span>
+          ))}
+          {st.sources.map((src) => (
+            <span key={src} className="block">
+              Source: {src}
+            </span>
+          ))}
+        </span>
+      </Card>
+    );
+  }
+  if (p.action === "regenerate")
+    return (
+      <Card>
+        <span className="font-medium">
+          Make {p.stream ? `the ${p.stream} blueprint` : stepLabel[p.step]} again
+        </span>
+        <span className="mt-1 block text-muted-foreground">
+          With what you said kept as context. The current version is kept under Versions.
+        </span>
+      </Card>
+    );
+  return (
+    <Card>
+      <span className="block space-y-1.5">
+        {describeEdits(p.edits).map((l, i) => (
+          <span key={i} className="block">
+            <span className="font-medium">{l.verb}</span> {l.what}
+            {l.detail && <span className="block text-muted-foreground">{l.detail}</span>}
+          </span>
+        ))}
+      </span>
+    </Card>
+  );
+}
+
+function Card({ children }: { children: ReactNode }) {
+  return (
+    <span className="mt-2 block whitespace-normal rounded-md border border-border bg-surface px-2.5 py-2 text-xs">
+      {children}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- the floating button
+
+/** The chat on every page: a button bottom right that opens it for the step you're on. */
+export function StepChat() {
+  const pathname = useLocation({ select: (l: { pathname: string }) => l.pathname });
+  const step = stepOf(pathname);
+  const [open, setOpen] = useState(false);
+  const inlineCount = useInlineCount();
+  const focused = useChatPin();
+
+  useEffect(() => {
+    openFloating = () => setOpen(true);
+    return () => {
+      openFloating = null;
+    };
+  }, []);
+
+  // A pin from the page opens the floating chat when nothing is inlined.
+  useEffect(() => {
+    if (focused && inlineCount === 0) setOpen(true);
+  }, [focused, inlineCount]);
+
+  if (inlineCount > 0) return null;
+
+  const what = step === "library" ? "Ask the library" : `Ask or change · ${stepLabel[step]}`;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="ezrp-step-chat"
+        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 font-display text-sm font-semibold text-primary-foreground shadow-lg transition hover:brightness-110 print:hidden"
+      >
+        {open ? <X className="size-4" /> : <MessageSquare className="size-4" />}
+        <span className="hidden sm:inline">{open ? "Close" : what}</span>
+        <span className="sm:hidden">{open ? "Close" : "Chat"}</span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.aside
+            id="ezrp-step-chat"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.18 }}
+            className="panel fixed bottom-20 right-5 z-50 flex h-[min(34rem,calc(100dvh-7rem))] w-[min(26rem,calc(100vw-2.5rem))] flex-col rounded-lg bg-surface px-3 pb-3 pt-3 print:hidden"
+          >
+            <header className="mb-2 shrink-0 border-b border-border pb-2">
+              <p className="label-xs">{what}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Click any line, gotcha, system or task on the page to comment on it here.
+              </p>
+            </header>
+            <StepChatBody step={step} className="flex-1" />
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

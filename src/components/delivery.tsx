@@ -30,13 +30,19 @@ export function PageHead({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-3xl">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0 flex-1 basis-[min(100%,36rem)]">
         {eyebrow && <p className="label-xs">{eyebrow}</p>}
-        <h1 className="mt-1 font-display text-3xl font-bold md:text-4xl">{title}</h1>
-        {sub && <p className="mt-2 text-muted-foreground">{sub}</p>}
+        <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-[-0.028em] md:text-[2.15rem] md:leading-tight">
+          {title}
+        </h1>
+        {sub && (
+          <p className="mt-2 max-w-5xl text-[15px] leading-relaxed text-muted-foreground">{sub}</p>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>
+      )}
     </div>
   );
 }
@@ -53,10 +59,12 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-border bg-white p-5 text-[#1a1a1a] ${className}`}>
+    <section
+      className={`rounded-xl border border-border/80 bg-white p-4 text-[#1a1a1a] ${className}`}
+    >
       {title && (
         <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-base font-semibold tracking-[-0.02em]">{title}</h2>
           {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
         </div>
       )}
@@ -70,20 +78,23 @@ export function NextBanner({
   sub,
   to,
   label,
+  search,
 }: {
   title: string;
   sub: string;
   to: "/scope" | "/gotchas" | "/design" | "/plan" | "/deliver" | "/benefit";
   label: string;
+  /** Only for /scope: open the fit and gap view rather than the scope statement. */
+  search?: { view: "fit" };
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.055_265)] px-5 py-3.5 text-[#f6f1ea] print:hidden">
       <div>
-        <p className="font-display text-xl">{title}</p>
+        <p className="font-display text-lg">{title}</p>
         <p className="text-sm text-[#f6f1ea]/75">{sub}</p>
       </div>
       <Button asChild>
-        <Link to={to}>
+        <Link to={to} {...(search ? { search } : {})}>
           {label} <ArrowRight />
         </Link>
       </Button>
@@ -97,8 +108,8 @@ export function Working({ text }: { text: string }) {
 
 export function NeedsMaps() {
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-border bg-surface p-8 text-center">
-      <p className="font-display text-2xl">Start with your maps</p>
+    <div className="mx-auto max-w-xl rounded-2xl border border-border/80 bg-surface/60 p-10 text-center">
+      <p className="font-display text-2xl font-semibold tracking-[-0.02em]">Start with your maps</p>
       <p className="mt-2 text-sm text-muted-foreground">
         Scope, gotchas and the plan are all built from your current-state maps, so every line traces
         back to how the work happens today.
@@ -143,40 +154,82 @@ export function stepIndex(runs: MapRun[]): Map<string, Map<string, StepInfo>> {
   return out;
 }
 
-/** "Steps 4, 5" chips: red where the step has a pain point, dashed for a gap. */
+const chipBase = "rounded border px-1.5 py-0.5 font-mono text-[11px]";
+const chipLink =
+  "cursor-pointer underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** "Steps 4, 5" chips: red where the step has a pain point, dashed for a gap.
+ *  When `mapId` is set, each tag opens that step or gap on the map. */
 export function StepChips({
   steps,
   info,
+  mapId,
 }: {
   steps: string[];
   info?: Map<string, StepInfo> | undefined;
+  /** Map run id — makes each Step/G tag navigate to that evidence. */
+  mapId?: string | undefined;
 }) {
   // The AI sometimes writes "Step 5" where the map numbers it "5".
   const clean = steps.map((s) => s.replace(/^steps?\s*/i, "").trim()).filter(Boolean);
   const gaps = clean.filter((s) => s.startsWith("G"));
   const plain = clean.filter((s) => !s.startsWith("G"));
   const pain = plain.some((s) => info?.get(s)?.pain);
+
+  const openStep = (num: string) =>
+    mapId ? ({ to: "/map" as const, search: { map: mapId, step: num } } as const) : null;
+
   return (
     <span className="inline-flex flex-wrap gap-1">
-      {plain.length > 0 && (
-        <span
-          title={plain.map((s) => `${s}. ${info?.get(s)?.title ?? ""}`).join("\n")}
-          className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${
-            pain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
-          }`}
-        >
-          {plain.length === 1 ? "Step" : "Steps"} {plain.join(", ")}
-        </span>
-      )}
-      {gaps.map((g) => (
-        <span
-          key={g}
-          title={info?.get(g)?.title}
-          className="rounded border border-dashed border-[#fe9f4d] bg-[#fff5ed] px-1.5 py-0.5 font-mono text-[11px]"
-        >
-          {g}
-        </span>
-      ))}
+      {mapId
+        ? plain.map((s) => {
+            const link = openStep(s)!;
+            const hasPain = !!info?.get(s)?.pain;
+            return (
+              <Link
+                key={s}
+                to={link.to}
+                search={link.search}
+                title={`${s}. ${info?.get(s)?.title ?? "Open on map"}`}
+                className={`${chipBase} ${chipLink} ${
+                  hasPain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
+                }`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                Step {s}
+              </Link>
+            );
+          })
+        : plain.length > 0 && (
+            <span
+              title={plain.map((s) => `${s}. ${info?.get(s)?.title ?? ""}`).join("\n")}
+              className={`${chipBase} ${
+                pain ? "border-[#ff6464] bg-[#ffc6c6]/60" : "border-[#1a1a1a]/30"
+              }`}
+            >
+              {plain.length === 1 ? "Step" : "Steps"} {plain.join(", ")}
+            </span>
+          )}
+      {gaps.map((g) => {
+        const link = openStep(g);
+        const cls = `${chipBase} border-dashed border-[#fe9f4d] bg-[#fff5ed]`;
+        return link ? (
+          <Link
+            key={g}
+            to={link.to}
+            search={link.search}
+            title={info?.get(g)?.title ?? "Open gap on map"}
+            className={`${cls} ${chipLink}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {g}
+          </Link>
+        ) : (
+          <span key={g} title={info?.get(g)?.title} className={cls}>
+            {g}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -316,4 +369,12 @@ export const statusCls: Record<string, string> = {
   Waiting: "bg-[#fff1c2] text-[#7a5a00]",
   "At risk": "bg-[#ffe1e1] text-[#b42323]",
   Done: "bg-[oklch(0.19_0.055_265)] text-white",
+};
+
+export const priorityCls: Record<string, string> = {
+  Highest: "text-[#b42323]",
+  High: "text-[#c2410c]",
+  Medium: "text-[#5b6478]",
+  Low: "text-[#3f5d8c]",
+  Lowest: "text-[#8a8f98]",
 };

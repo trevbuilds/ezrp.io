@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { ChangeBar } from "@/components/ChangeControl";
 import { clearLens, setZoom, toggleLens, useLens } from "@/lib/import/lens";
 import { useSession } from "@/lib/import/session";
 
@@ -8,10 +9,12 @@ import { useSession } from "@/lib/import/session";
  * The Scope step's tabs: fit and gap, gotchas, then the three service-design
  * views, which share one page and are reached by anchor.
  */
-export type ScopeTab = "fit" | "gotchas" | "bp" | "ctx" | "ig";
+export type ScopeTab = "statement" | "fit" | "gotchas" | "bp" | "ctx" | "ig";
 
 /** One line on what the open tab is for, so the page above the bar can stay short. */
 const ABOUT: Record<ScopeTab, string> = {
+  statement:
+    "What Scope produces, what's in and out, what to settle first, and the baseline it's signed off as.",
   fit: "What your maps pull into scope, module by module, and how well a standard ERP fits each line.",
   gotchas:
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
@@ -27,7 +30,10 @@ const ABOUT: Record<ScopeTab, string> = {
 export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }) {
   const s = useSession();
   const lens = useLens();
-  const lines = (s.scope.data?.lines ?? []).filter((l) => l?.id && lens.inLens(l.map)).length;
+  const out = new Set(s.modulesOut ?? []);
+  const lines = (s.scope.data?.lines ?? []).filter(
+    (l) => l?.id && lens.inLens(l.map) && !out.has(l.module),
+  ).length;
   const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id && lens.inLens(g.map)).length;
   const streams = lens.shown.length;
   const ints = (s.connects.data?.integrations ?? []).filter(
@@ -52,9 +58,15 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         )}
       </>
     );
-    if (id === "fit")
+    if (id === "statement")
       return (
         <Link key={id} to="/scope" className={cls}>
+          {inner}
+        </Link>
+      );
+    if (id === "fit")
+      return (
+        <Link key={id} to="/scope" search={{ view: "fit" }} className={cls}>
           {inner}
         </Link>
       );
@@ -65,7 +77,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         </Link>
       );
     return (
-      <Link key={id} to="/design" hash={id} className={cls}>
+      <Link key={id} to="/design" search={{ tab: id }} className={cls}>
         {inner}
       </Link>
     );
@@ -80,13 +92,14 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
 
   return (
     <div
-      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:static"
+      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:hidden"
       style={{ top }}
     >
       <nav
         className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Scope"
       >
+        {tab("statement", "Scope statement", 0)}
         {tab("fit", "Fit and gap", lines)}
         {tab("gotchas", "Gotchas", gotchas)}
         {tab("bp", "Service blueprints", streams, true)}
@@ -139,18 +152,21 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
           )}
         </div>
       )}
-      <p className="py-2 text-[13px] text-muted-foreground">
-        {ABOUT[on]}
-        {!lens.all && (
-          <>
-            {" "}
-            Showing {lens.picked.join(", ")} only.{" "}
-            <button type="button" className="underline" onClick={clearLens}>
-              Show all areas
-            </button>
-          </>
-        )}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="py-2 text-[13px] text-muted-foreground">
+          {ABOUT[on]}
+          {!lens.all && (
+            <>
+              {" "}
+              Showing {lens.picked.join(", ")} only.{" "}
+              <button type="button" className="underline" onClick={clearLens}>
+                Show all areas
+              </button>
+            </>
+          )}
+        </p>
+        {on !== "statement" && <ChangeBar area="scope" compact />}
+      </div>
     </div>
   );
 }

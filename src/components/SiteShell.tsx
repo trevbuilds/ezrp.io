@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { clearPrefs, formatDay, purgeDate } from "@/lib/account";
 import { signOut, useAuth } from "@/lib/auth";
+import { useIsAdmin } from "@/lib/admin";
 import { useIsReviewer } from "@/lib/library/accepted";
 import {
   currentProjectId,
@@ -28,22 +29,37 @@ import {
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
 import { setSession, useSession } from "@/lib/import/session";
-import { PrintBrand } from "@/components/PrintBrand";
-import { ChatPanel } from "./ChatPanel";
+import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
+import { NotificationsBell } from "./NotificationsBell";
+import { PrintMasthead } from "./PrintMasthead";
+import { ProgrammeSearch } from "./ProgrammeSearch";
+import { ScenarioPicker } from "./ScenarioBar";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
 const library = [
-  { to: "/guides", label: "Guides", note: "How each ERP process works, step by step" },
-  { to: "/explore", label: "The ERP map", note: "Every module and value stream on one page" },
+  { to: "/guides", label: "Guides", note: "How each process works, step by step" },
+  {
+    to: "/explore",
+    label: "Map the change",
+    note: "Finance, HCM and PPM modules on one page",
+  },
   {
     to: "/locales",
     label: "Australia and other locales",
     note: "ABA files, super, Single Touch Payroll, awards",
   },
-  { to: "/framework", label: "The five-gate framework", note: "Mobilise to benefits owned" },
-  { to: "/start", label: "Start from your industry", note: "Scope from a few answers" },
+  {
+    to: "/framework",
+    label: "The five-gate framework",
+    note: "Mobilise to benefits owned — ERP and beyond",
+  },
+  {
+    to: "/start",
+    label: "Start from your industry",
+    note: "Pick a domain pack and scope from a few answers",
+  },
 ] as const;
 
 export const TALK_TO_TREV = "mailto:trevin@nimaladasa.org?subject=EZRP%3A%20talk%20it%20through";
@@ -74,28 +90,36 @@ export function SiteShell({
   children,
   hero,
   wide = false,
+  homeMode,
 }: {
   children: ReactNode;
   hero?: ReactNode;
   /** Full-width pages (the live maps) stretch the header to match. */
   wide?: boolean;
+  /** Homepage only: product home is the white portfolio; guest keeps the navy hero. */
+  homeMode?: "product" | "guest";
 }) {
+  const product = homeMode === "product";
   return (
-    <div className="min-h-screen">
-      {hero ? (
-        <div className="ezrp-hero text-[#f6f1ea]">
+    <div className={`min-h-screen ${product ? "ezrp-portfolio" : ""}`} data-home-mode={homeMode}>
+      <PrintMasthead />
+      {hero && !product ? (
+        <div className="ezrp-hero text-[#f6f1ea] print:hidden">
           <Header dark />
           {hero}
         </div>
       ) : (
-        <Header wide={wide} />
+        <div className="print:hidden">
+          <Header wide={wide} showProjectBar={!product} product={product} />
+        </div>
       )}
-      <PrintBrand />
+      {product && hero ? hero : null}
       <main>{children}</main>
-      <PrintBrand end />
-      <footer className="mt-16 border-t border-border print:hidden">
+      <footer
+        className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
+      >
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>Easy Resource Planning · ERP scoping and implementation, self-serve</span>
+          <span>Easy Resource Planning · map the change · ERP and beyond</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
             <Link to="/disclaimer" className="hover:text-foreground">
               Privacy
@@ -113,7 +137,7 @@ export function SiteShell({
         </div>
       </footer>
       <div className="print:hidden">
-        <ChatPanel />
+        <StepChat />
         <GeneratingBar />
       </div>
     </div>
@@ -122,20 +146,35 @@ export function SiteShell({
 
 /**
  * The journey is the menu: Map, then Scope, then Plan, with reference
- * material tucked under Library. On the homepage it sits on the navy hero.
+ * material tucked under Library. Admin is a sibling control for owners.
+ * On the guest homepage it sits on the navy hero. The signed-in home is white.
  */
-function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean }) {
+function Header({
+  dark = false,
+  wide = false,
+  showProjectBar = true,
+  product = false,
+}: {
+  dark?: boolean;
+  wide?: boolean;
+  /** Signed-in home is the project list, so the peach project bar stays off it. */
+  showProjectBar?: boolean;
+  /** Signed-in home stays solid white, including when the site theme is dark. */
+  product?: boolean;
+}) {
   return (
     <header
       className={`z-40 border-b print:hidden ${
         dark
           ? "relative border-white/12 bg-transparent"
-          : "sticky top-0 border-border bg-background/90 backdrop-blur"
+          : product
+            ? "sticky top-0 border-[#e8e8ed] bg-white text-[#1d1d1f]"
+            : "sticky top-0 border-[#e8e8ed] bg-white text-foreground dark:border-border dark:bg-background"
       }`}
     >
       <div
         className={`mx-auto flex flex-wrap items-center gap-x-9 gap-y-2 px-5 py-2 ${
-          wide ? "min-h-[60px] max-w-[2200px] md:px-8" : "min-h-[68px] max-w-[1344px] md:px-12"
+          wide ? "min-h-[60px] max-w-none md:px-6" : "min-h-[68px] max-w-[1344px] md:px-12"
         }`}
       >
         <Link
@@ -156,13 +195,16 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
         <div className="order-last w-full lg:order-none lg:w-auto">
           <Journey dark={dark} />
         </div>
-        <div className="ml-auto flex items-center gap-4 text-[14.5px]">
+        <div className="ml-auto flex items-center gap-3 text-[14.5px] sm:gap-4">
+          <ProgrammeSearch dark={dark} />
           <LibraryMenu dark={dark} />
+          <AdminNavLink dark={dark} />
+          <NotificationsBell dark={dark} />
           <AccountMenu dark={dark} />
         </div>
       </div>
       <DeletionBar />
-      {!dark && <ProjectBar wide={wide} />}
+      {!dark && showProjectBar && <ProjectBar wide={wide} />}
     </header>
   );
 }
@@ -172,6 +214,7 @@ function Journey({ dark }: { dark: boolean }) {
   const picks = useStoredPicks();
   const pick = useStoredPick();
   const s = useSession();
+  const scenario = s.activeScenarioId;
   const steps = [
     {
       n: 1,
@@ -215,7 +258,13 @@ function Journey({ dark }: { dark: boolean }) {
           )}
           <Link
             to={step.to}
-            {...(step.to === "/scope" && !fromMaps && pick ? { search: { pick } } : {})}
+            search={
+              step.to === "/scope" && !fromMaps && pick
+                ? { ...(scenario ? { scenario } : {}), pick }
+                : scenario
+                  ? { scenario }
+                  : {}
+            }
             aria-label={step.label}
             className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] text-[14.5px] font-medium transition ${
               step.on ? "pr-[14px]" : "pr-[9px] lg:pr-[14px]"
@@ -343,7 +392,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
               ? "border-white/40 text-[#f6f1ea] hover:border-white"
               : "border-foreground text-foreground hover:bg-muted"
           }`}
-          noticeClassName="absolute right-0 top-full z-50 mt-1 w-64 rounded-lg border border-border bg-background p-2.5 text-xs text-destructive shadow-lg"
+          noticeClassName="absolute right-0 top-full z-50 mt-1 w-64 rounded-lg border border-[#e8e8ed] bg-white p-2.5 text-xs text-destructive shadow-lg dark:border-border dark:bg-background"
           showsRedirectNotice
         >
           Sign in
@@ -387,7 +436,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-border bg-background p-1.5 shadow-lg"
+          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
         >
           <div className="px-2.5 py-1.5">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -472,8 +521,8 @@ function ProjectBar({ wide }: { wide: boolean }) {
   return (
     <div className="border-t border-primary/25 bg-[#fdf1ea]">
       <div
-        className={`mx-auto flex items-center gap-2.5 px-5 py-1.5 text-[13px] ${
-          wide ? "max-w-[2200px] md:px-8" : "max-w-[1344px] md:px-12"
+        className={`mx-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-1.5 text-[13px] ${
+          wide ? "max-w-none md:px-6" : "max-w-[1344px] md:px-12"
         }`}
       >
         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
@@ -513,7 +562,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
             </button>
           </form>
         ) : (
-          <>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
             {user ? (
               <ProjectSwitcher userId={auth.userId} title={title} />
             ) : (
@@ -537,7 +586,10 @@ function ProjectBar({ wide }: { wide: boolean }) {
             >
               <Pencil className="size-3.5" />
             </button>
-          </>
+            <span className="hidden h-4 w-px shrink-0 bg-border sm:block" aria-hidden />
+            {/* One scenario signal: chips + tools beside the project name, above exports. */}
+            <ScenarioPicker className="min-w-0" />
+          </div>
         )}
         {!editing && s.project?.phase && (
           <span className="hidden shrink-0 rounded bg-white px-1.5 text-[11px] text-muted-foreground sm:inline">
@@ -742,5 +794,29 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Top-level Admin entry — owners/admins only; never under Library. */
+function AdminNavLink({ dark = false }: { dark?: boolean }) {
+  const admin = useIsAdmin();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (!admin) return null;
+  const here = pathname.startsWith("/admin");
+  return (
+    <Link
+      to="/admin"
+      className={`py-1.5 text-[14.5px] font-medium transition ${
+        dark
+          ? here
+            ? "text-[#f6f1ea]"
+            : "text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
+          : here
+            ? "text-foreground"
+            : "text-foreground/85 hover:text-foreground"
+      }`}
+    >
+      Admin
+    </Link>
   );
 }

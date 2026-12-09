@@ -1,26 +1,52 @@
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { Commentable } from "@/components/StepChat";
 import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  decisionStatusOf,
+  editOutside,
+  editScopeLine,
   fitLabel,
   FITS,
   inputsNow,
+  outsideDecisionId,
+  recommendActions,
+  recommendComments,
   restorePhase,
+  scopeActionTaskId,
   stampPhase,
   startScope,
+  syncOutsideDecisions,
   type Fit,
+  type Outside,
   type Scope,
   type ScopeLine,
+  type ScopeNoteEntry,
 } from "@/lib/import/phase2";
+import { toggleModuleOut } from "@/lib/import/scenarios";
+import { focusSearchTarget } from "@/lib/import/search-focus";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopGenerating } from "@/lib/import/versions";
+
+type ScopePeek = "lines" | "maps";
 
 /**
  * Scope from the maps: every scope line exists because of a step, a pain
@@ -51,43 +77,109 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Outside system cards link into Plan Decisions (open / stay-as-is).
+  const outsideKey = (s.scope.data?.outside ?? [])
+    .filter((o) => o?.name)
+    .map((o) => `${o.name}:${o.kind}`)
+    .join("|");
+  useEffect(() => {
+    if (s.scope.status === "done" && outsideKey) syncOutsideDecisions();
+  }, [s.scope.status, outsideKey, s.plan.status]);
+
   const lens = useLens();
   const lensKey = lens.picked.join("|");
-  const lines = useMemo(
+  const modulesOut = s.modulesOut ?? [];
+  const outSet = useMemo(() => new Set(modulesOut), [modulesOut]);
+  const allLines = useMemo(
     () => (scope?.lines ?? []).filter((l) => l?.id && l.text && l.module && lens.inLens(l.map)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, lensKey, s.runs],
   );
-  const modules = useMemo(
+  const lines = useMemo(
+    () => allLines.filter((l) => !outSet.has(l.module)),
+    [allLines, outSet],
+  );
+  const allModules = useMemo(
     () =>
       (scope?.modules ?? []).filter(
-        (m) => m?.id && m.name && (lens.all || lines.some((l) => l.module === m.id)),
+        (m) => m?.id && m.name && (lens.all || allLines.some((l) => l.module === m.id)),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scope, lines],
+    [scope, allLines],
   );
-  const [picked, setPicked] = useState<string | null>(null);
+  const modules = useMemo(
+    () => allModules.filter((m) => !outSet.has(m.id)),
+    [allModules, outSet],
+  );
+  const search = useSearch({ from: "/scope" });
+  const navigate = useNavigate({ from: "/scope" });
   const [hoverMap, setHoverMap] = useState<string | null>(null);
+  const picked =
+    (search.mod && modules.some((m) => m.id === search.mod) ? search.mod : null) ??
+    modules[0]?.id ??
+    null;
+  const peek: ScopePeek | null =
+    search.peek && search.mod && search.mod === picked ? search.peek : null;
   const module = modules.find((m) => m.id === picked) ?? modules[0];
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const tally = FITS.map((f) => ({ f, n: lines.filter((l) => l.fit === f).length }));
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
 
-  const setFit = (id: string, fit: Fit) =>
-    setSession((cur) =>
-      cur.scope.data
-        ? {
-            scope: {
-              ...cur.scope,
-              data: {
-                ...cur.scope.data,
-                lines: cur.scope.data.lines.map((l) => (l.id === id ? { ...l, fit } : l)),
-              },
-            },
-          }
-        : {},
-    );
+  /** Module + peek live in the address bar so back/forward opens and closes peeks. */
+  const setSelection = (mod: string | null, nextPeek?: ScopePeek | null) => {
+    void navigate({
+      search: (prev) => {
+        const out: {
+          scenario?: string;
+          pick?: string;
+          mod?: string;
+          peek?: ScopePeek;
+          line?: string;
+          view?: "fit";
+        } = {};
+        if (prev.view) out.view = prev.view;
+        if (prev.scenario) out.scenario = prev.scenario;
+        if (prev.pick) out.pick = prev.pick;
+        if (prev.line) out.line = prev.line;
+        if (mod) out.mod = mod;
+        if (mod && nextPeek) out.peek = nextPeek;
+        return out;
+      },
+      resetScroll: false,
+    });
+  };
+  /** Drop a peek only when that kind is still the one in the URL (avoids races when switching). */
+  const clearPeek = (kind: ScopePeek) => {
+    void navigate({
+      search: (prev) => {
+        if (prev.peek !== kind) return prev;
+        const out: {
+          scenario?: string;
+          pick?: string;
+          mod?: string;
+          peek?: ScopePeek;
+          line?: string;
+          view?: "fit";
+        } = {};
+        if (prev.view) out.view = prev.view;
+        if (prev.scenario) out.scenario = prev.scenario;
+        if (prev.pick) out.pick = prev.pick;
+        if (prev.mod) out.mod = prev.mod;
+        if (prev.line) out.line = prev.line;
+        return out;
+      },
+      resetScroll: false,
+    });
+  };
+
+  // Programme search: scroll to a scope line once the table is on screen.
+  useEffect(() => {
+    if (!search.line || working) return;
+    focusSearchTarget(`scope:${search.line}`);
+  }, [search.line, working, lines.length]);
+
+  const notesLog = s.scopeNotes ?? [];
 
   const exportScope = () => {
     if (!scope) return;
@@ -114,8 +206,10 @@ export function MapsScope() {
               "Fits as standard, Needs configuring, Gap, or Validate first. A first view to test with the vendor, not a verdict.",
             ],
             ["What to do", "The next action to settle the line."],
+            ["Actions", "Actions agreed for the line, as recorded in ezrp."],
+            ["Comments", "Comments on the line, as recorded in ezrp."],
           ],
-          widths: [8, 22, 60, 36, 14, 20, 50],
+          widths: [8, 22, 60, 36, 14, 20, 50, 40, 40],
           rows: [
             [
               "ID",
@@ -125,6 +219,8 @@ export function MapsScope() {
               "Steps",
               "First-pass fit",
               "What to do",
+              "Actions",
+              "Comments",
             ],
             ...lines.map((l) => [
               l.id,
@@ -134,6 +230,8 @@ export function MapsScope() {
               (l.steps ?? []).join(", "),
               fitLabel[l.fit] ?? l.fit,
               l.todo ?? "",
+              l.actions ?? "",
+              l.comments ?? "",
             ]),
           ],
         },
@@ -157,6 +255,15 @@ export function MapsScope() {
               o.kind === "stays" ? "Stays as it is" : "Not decided",
               o.note,
             ]),
+          ],
+        },
+        {
+          name: "Actions and comments log",
+          about: "Every action and comment recorded against a scope line",
+          widths: [22, 12, 40, 50, 40],
+          rows: [
+            ["When", "Kind", "Scope line", "Entry", "Previous"],
+            ...notesLog.map((n) => [n.at, n.kind, n.lineText, n.text, n.prev ?? ""]),
           ],
         },
       ],
@@ -187,7 +294,7 @@ export function MapsScope() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHead
         title="What your maps pull into scope"
         sub="Every scope line exists because of a step, a pain point or a gap on one of your maps. Nothing is here just because an ERP happens to include it."
@@ -235,14 +342,19 @@ export function MapsScope() {
         <GenerateCard what="the scope" onGenerate={() => void startScope()} />
       )}
 
-      {(modules.length > 0 || working) && (
+      {(allModules.length > 0 || working) && (
         <ScopeWeb
-          scope={scope ? { ...scope, modules } : scope}
-          lines={lines}
+          scope={scope ? { ...scope, modules: allModules } : scope}
+          lines={allLines}
+          modulesOut={modulesOut}
           picked={module?.id ?? null}
+          peek={peek}
           hoverMap={hoverMap}
-          onModule={setPicked}
+          onModule={(id) => setSelection(id, null)}
+          onPeek={(id, kind) => setSelection(id, kind)}
+          onClosePeek={clearPeek}
           onHoverMap={setHoverMap}
+          onToggleModule={toggleModuleOut}
         />
       )}
 
@@ -278,13 +390,15 @@ export function MapsScope() {
             </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-border bg-white text-[#1a1a1a]">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[1100px] text-sm">
               <thead className="bg-[#f6f1ea] text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
                 <tr>
-                  <th className="px-4 py-3 font-normal">Scope line</th>
-                  <th className="px-3 py-3 font-normal">Comes from</th>
-                  <th className="px-3 py-3 font-normal">First-pass fit</th>
-                  <th className="px-4 py-3 font-normal">What to do about it</th>
+                  <th className="px-3 py-2 font-normal">Scope line</th>
+                  <th className="px-3 py-2 font-normal">Comes from</th>
+                  <th className="px-3 py-2 font-normal">First-pass fit</th>
+                  <th className="px-3 py-2 font-normal">What to do about it</th>
+                  <th className="px-3 py-2 font-normal">Actions</th>
+                  <th className="px-3 py-2 font-normal">Comments</th>
                 </tr>
               </thead>
               <tbody>
@@ -296,7 +410,6 @@ export function MapsScope() {
                       l={l}
                       info={info.get(l.map)}
                       mapName={done.find((r) => r.id === l.map)?.name}
-                      onFit={setFit}
                     />
                   ))}
               </tbody>
@@ -304,8 +417,13 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Change any line, then confirm with your implementer.
+            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions when
+            it fits. Change fit, Actions and Comments on any line — they stay with this scenario.
+            Actions with text also land on the programme actions register (Plan / Deliver) when a
+            plan exists. Earlier versions keep the previous wording; the log below keeps every
+            Actions and Comments edit. Leave a module out above to drop it from this scenario only.
           </p>
+          {notesLog.length > 0 && <ScopeNotesLog notes={notesLog} />}
         </section>
       )}
 
@@ -333,24 +451,47 @@ function LineRow({
   l,
   info,
   mapName,
-  onFit,
 }: {
   l: ScopeLine;
   info: Parameters<typeof StepChips>[0]["info"];
   mapName?: string | undefined;
-  onFit: (id: string, fit: Fit) => void;
 }) {
+  const s = useSession();
+  const actionHint = recommendActions(l);
+  const commentHint = recommendComments(l);
+  const canAccept = !(l.actions ?? "").trim() && !!actionHint.trim();
+  const registerId = scopeActionTaskId(l.id);
+  const onRegister = !!(l.actions ?? "").trim() &&
+    !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
+
   return (
-    <tr className="border-t border-[#eef0f4] align-top">
-      <td className="px-4 py-3">{l.text}</td>
-      <td className="px-3 py-3">
-        <StepChips steps={l.steps ?? []} info={info} />
-        {mapName && <span className="mt-1 block text-[11px] text-muted-foreground">{mapName}</span>}
+    <tr
+      data-search-id={`scope:${l.id}`}
+      className="border-t border-[#eef0f4] align-top"
+    >
+      <td className="px-3 py-2">
+        <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
+          {l.text}
+        </Commentable>
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2">
+        <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
+        {mapName && l.map ? (
+          <Link
+            to="/map"
+            search={{ map: l.map }}
+            className="mt-1 block text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+          >
+            {mapName}
+          </Link>
+        ) : mapName ? (
+          <span className="mt-1 block text-[11px] text-muted-foreground">{mapName}</span>
+        ) : null}
+      </td>
+      <td className="px-3 py-2">
         <select
           value={l.fit}
-          onChange={(e) => onFit(l.id, e.target.value as Fit)}
+          onChange={(e) => editScopeLine(l.id, { fit: e.target.value as Fit })}
           className={`cursor-pointer rounded-full border-0 px-2 py-0.5 text-xs font-medium ${FIT_PILL[l.fit] ?? ""}`}
           aria-label="First-pass fit"
         >
@@ -361,8 +502,154 @@ function LineRow({
           ))}
         </select>
       </td>
-      <td className="px-4 py-3 text-[#4a4a4a]">{l.todo}</td>
+      <td className="px-3 py-2 text-[#4a4a4a]">{l.todo || "—"}</td>
+      <td className="px-3 py-2">
+        <LineField
+          id={`${l.id}-actions`}
+          label={`Actions for ${l.text}`}
+          value={l.actions ?? ""}
+          placeholder={actionHint}
+          onSave={(v) => editScopeLine(l.id, { actions: v })}
+        />
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {canAccept && (
+            <button
+              type="button"
+              onClick={() => editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")}
+              className="text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+            >
+              Use recommendation
+            </button>
+          )}
+          {onRegister && (
+            <Link
+              to="/plan"
+              search={{ task: registerId }}
+              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#3f5d8c] hover:underline"
+            >
+              On actions register
+            </Link>
+          )}
+        </div>
+      </td>
+      <td className="px-3 py-2">
+        <LineField
+          id={`${l.id}-comments`}
+          label={`Comments for ${l.text}`}
+          value={l.comments ?? ""}
+          placeholder={commentHint}
+          onSave={(v) => editScopeLine(l.id, { comments: v })}
+        />
+      </td>
     </tr>
+  );
+}
+
+function fmtNoteWhen(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-AU", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+const NOTE_KIND: Record<ScopeNoteEntry["kind"], string> = {
+  actions: "Action",
+  comments: "Comment",
+  fit: "Fit",
+};
+
+/** Durable Actions / Comments log for the active scenario. */
+function ScopeNotesLog({ notes }: { notes: ScopeNoteEntry[] }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        aria-expanded={open}
+      >
+        <span>
+          <span className="font-medium text-[#1a1a1a]">Actions and comments log</span>
+          <span className="ml-2 text-xs text-muted-foreground">
+            {notes.length} entr{notes.length === 1 ? "y" : "ies"} · kept with this scenario
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground">{open ? "Hide" : "Show"}</span>
+      </button>
+      {open && (
+        <ul className="max-h-72 divide-y divide-[#eef0f4] overflow-y-auto border-t border-border">
+          {notes.map((n) => (
+            <li key={n.id} className="px-4 py-2.5 text-sm">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="font-mono uppercase tracking-[0.08em]">{NOTE_KIND[n.kind]}</span>
+                <span>{fmtNoteWhen(n.at)}</span>
+                <span className="text-[#1a1a1a]">{n.lineText}</span>
+              </p>
+              <p className="mt-0.5 text-[#1a1a1a]">
+                {n.text.trim() ? n.text : <span className="text-muted-foreground">(cleared)</span>}
+              </p>
+              {n.prev?.trim() ? (
+                <p className="mt-0.5 text-xs text-muted-foreground line-through">{n.prev}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Editable cell that commits on blur / Enter, kept in session + Versions history. */
+function LineField({
+  id,
+  label,
+  value,
+  placeholder,
+  onSave,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  onSave: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    if (draft.trim() === value.trim()) {
+      setDraft(value);
+      return;
+    }
+    onSave(draft);
+  };
+
+  return (
+    <textarea
+      id={id}
+      aria-label={label}
+      value={draft}
+      rows={2}
+      placeholder={placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+      className="w-full min-w-[10rem] resize-y rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm text-[#1a1a1a] outline-none placeholder:text-[#9a9a9a] hover:border-border focus:border-border focus:bg-white"
+    />
   );
 }
 
@@ -370,22 +657,34 @@ function LineRow({
 function ScopeWeb({
   scope,
   lines,
+  modulesOut,
   picked,
+  peek,
   hoverMap,
   onModule,
+  onPeek,
+  onClosePeek,
   onHoverMap,
+  onToggleModule,
 }: {
   scope: Partial<Scope> | null;
   lines: ScopeLine[];
+  modulesOut: string[];
   picked: string | null;
+  peek: ScopePeek | null;
   hoverMap: string | null;
   onModule: (id: string) => void;
+  onPeek: (id: string, kind: ScopePeek) => void;
+  onClosePeek: (kind: ScopePeek) => void;
   onHoverMap: (id: string | null) => void;
+  onToggleModule: (id: string) => void;
 }) {
   const s = useSession();
   const lens = useLens();
   const done = s.runs.filter((r) => r.status === "done" && lens.inLens(r.id));
   const modules = (scope?.modules ?? []).filter((m) => m?.id && m.name);
+  const outSet = useMemo(() => new Set(modulesOut), [modulesOut]);
+  const inLines = useMemo(() => lines.filter((l) => !outSet.has(l.module)), [lines, outSet]);
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(new Map<string, HTMLElement>());
   const right = useRef(new Map<string, HTMLElement>());
@@ -394,7 +693,7 @@ function ScopeWeb({
   const pairs = useMemo(() => {
     const seen = new Set<string>();
     const out: { map: string; mod: string }[] = [];
-    for (const l of lines) {
+    for (const l of inLines) {
       const k = `${l.map}>${l.module}`;
       if (!seen.has(k)) {
         seen.add(k);
@@ -402,7 +701,7 @@ function ScopeWeb({
       }
     }
     return out;
-  }, [lines]);
+  }, [inLines]);
 
   useLayoutEffect(() => {
     const draw = () => {
@@ -435,11 +734,12 @@ function ScopeWeb({
   }
   const hot = (p: { map: string; mod: string }) =>
     p.map === hoverMap || (!hoverMap && p.mod === picked);
+  const mapName = (id: string) => done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
 
   return (
     <div
       ref={box}
-      className="relative grid gap-x-40 gap-y-4 rounded-xl border border-border bg-white p-6 text-[#1a1a1a] lg:grid-cols-2"
+      className="relative grid gap-x-10 gap-y-3 rounded-xl border border-border bg-white p-3 text-[#1a1a1a] lg:grid-cols-2 xl:gap-x-16 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
     >
       <svg
         className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"
@@ -465,19 +765,23 @@ function ScopeWeb({
             <p className="mb-1.5 text-xs text-muted-foreground">{v}</p>
             <div className="space-y-2">
               {rs.map((r) => (
-                <div
+                <Link
                   key={r.id}
+                  to="/map"
+                  search={{ map: r.id }}
                   ref={(el) => {
                     if (el) left.current.set(r.id, el);
                   }}
                   onMouseEnter={() => onHoverMap(r.id)}
                   onMouseLeave={() => onHoverMap(null)}
-                  className={`rounded-md border px-3 py-2 text-sm transition ${
+                  onFocus={() => onHoverMap(r.id)}
+                  onBlur={() => onHoverMap(null)}
+                  className={`block rounded-md border px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     hoverMap === r.id ? "border-primary bg-primary/10" : "border-border bg-white"
                   }`}
                 >
                   {r.map.name ?? r.name}
-                </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -485,71 +789,374 @@ function ScopeWeb({
       </div>
       <div className="relative">
         <p className="label-xs">
-          {modules.length} modules in scope · {lines.length} scope lines
+          {modules.filter((m) => !outSet.has(m.id)).length} modules in this scenario ·{" "}
+          {inLines.length} scope lines
+          {modulesOut.length > 0 ? ` · ${modulesOut.length} left out` : ""}
         </p>
         <div className="mt-3 space-y-2">
           {modules.map((m) => {
+            const leftOut = outSet.has(m.id);
             const ls = lines.filter((l) => l.module === m.id);
-            const maps = new Set(ls.map((l) => l.map)).size;
-            const lit = picked === m.id || pairs.some((p) => p.mod === m.id && p.map === hoverMap);
+            const mapIds = [...new Set(ls.map((l) => l.map).filter(Boolean))];
+            const lit =
+              !leftOut &&
+              (picked === m.id || pairs.some((p) => p.mod === m.id && p.map === hoverMap));
             return (
-              <button
-                type="button"
+              <div
                 key={m.id}
                 ref={(el) => {
                   if (el) right.current.set(m.id, el);
                 }}
-                onClick={() => onModule(m.id)}
-                className={`grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_minmax(8rem,14rem)] sm:gap-4 rounded-lg border px-4 py-3 text-left transition ${
-                  lit
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-white hover:border-primary/50"
+                className={`grid w-full grid-cols-1 items-center gap-2 rounded-lg border px-3 py-2 sm:grid-cols-[1fr_minmax(8rem,14rem)_auto] sm:gap-4 ${
+                  leftOut
+                    ? "border-dashed border-border/80 bg-[#f8f9fb] opacity-80"
+                    : lit
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-white"
                 }`}
               >
-                <span>
-                  <span className="block font-medium">{m.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {ls.length} scope line{ls.length === 1 ? "" : "s"} · pulled in by {maps} map
-                    {maps === 1 ? "" : "s"}
-                  </span>
-                </span>
+                <div className="min-w-0 text-left">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!leftOut) onModule(m.id);
+                    }}
+                    disabled={leftOut}
+                    className={`block w-full text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default ${
+                      leftOut ? "text-muted-foreground line-through" : ""
+                    }`}
+                  >
+                    {m.name}
+                  </button>
+                  <div className="text-xs text-muted-foreground">
+                    {leftOut ? (
+                      "Left out of this scenario"
+                    ) : (
+                      <>
+                        <ModulePeek
+                          kind="lines"
+                          open={picked === m.id && peek === "lines"}
+                          count={ls.length}
+                          label={`${ls.length} scope line${ls.length === 1 ? "" : "s"}`}
+                          title={`Scope lines in ${m.name}`}
+                          onOpen={() => onPeek(m.id, "lines")}
+                          onClose={() => onClosePeek("lines")}
+                        >
+                          <ul className="space-y-2">
+                            {ls.map((l) => (
+                              <li key={l.id} className="flex gap-2 text-sm leading-snug">
+                                <span
+                                  className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${FIT_PILL[l.fit] ?? ""}`}
+                                >
+                                  {fitLabel[l.fit] ?? l.fit}
+                                </span>
+                                <span>{l.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </ModulePeek>
+                        <span aria-hidden> · </span>
+                        <ModulePeek
+                          kind="maps"
+                          open={picked === m.id && peek === "maps"}
+                          count={mapIds.length}
+                          label={`pulled in by ${mapIds.length} map${mapIds.length === 1 ? "" : "s"}`}
+                          title={`Maps that pull ${m.name} in`}
+                          onOpen={() => onPeek(m.id, "maps")}
+                          onClose={() => onClosePeek("maps")}
+                        >
+                          <ul className="space-y-2">
+                            {mapIds.map((id) => {
+                              const n = ls.filter((l) => l.map === id).length;
+                              return (
+                                <li
+                                  key={id}
+                                  className="flex items-baseline justify-between gap-3 text-sm"
+                                >
+                                  <Link
+                                    to="/map"
+                                    search={{ map: id }}
+                                    className="text-[#3f5d8c] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  >
+                                    {mapName(id)}
+                                  </Link>
+                                  <span className="shrink-0 text-xs text-muted-foreground">
+                                    {n} line{n === 1 ? "" : "s"}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </ModulePeek>
+                      </>
+                    )}
+                  </div>
+                </div>
                 <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
-                  {FITS.map((f) => {
-                    const n = ls.filter((l) => l.fit === f).length;
-                    return (
-                      <span
-                        key={f}
-                        style={{
-                          width: `${ls.length ? (100 * n) / ls.length : 0}%`,
-                          background: FIT_COLOUR[f],
-                        }}
-                      />
-                    );
-                  })}
+                  {!leftOut &&
+                    FITS.map((f) => {
+                      const n = ls.filter((l) => l.fit === f).length;
+                      return (
+                        <span
+                          key={f}
+                          style={{
+                            width: `${ls.length ? (100 * n) / ls.length : 0}%`,
+                            background: FIT_COLOUR[f],
+                          }}
+                        />
+                      );
+                    })}
                 </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleModule(m.id)}
+                  className="justify-self-start rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-[#3a3a3a] hover:bg-[#f4f5f7] sm:justify-self-end"
+                  aria-pressed={!leftOut}
+                  aria-label={
+                    leftOut
+                      ? `Include ${m.name} in this scenario`
+                      : `Leave ${m.name} out of this scenario`
+                  }
+                >
+                  {leftOut ? "Include" : "Leave out"}
+                </button>
+              </div>
             );
           })}
         </div>
       </div>
-      {(scope?.outside ?? []).filter((o) => o?.name).length > 0 && (
-        <div className="relative grid gap-3 md:grid-cols-3 lg:col-span-2">
-          {(scope?.outside ?? [])
-            .filter((o) => o?.name)
-            .map((o) => (
-              <div
-                key={o.name}
-                className="rounded-lg border border-dashed border-border p-4 text-sm"
-              >
-                <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
-                  {o.kind === "stays" ? "Stays as it is" : "Not decided"}
-                </p>
-                <p className="mt-1 font-semibold">{o.name}</p>
-                <p className="mt-0.5 text-muted-foreground">{o.note}</p>
-              </div>
-            ))}
-        </div>
-      )}
+      <OutsideCards outside={scope?.outside ?? []} />
     </div>
+  );
+}
+
+/** Outside-the-programme system cards → Decisions (open or stay-as-is, reopenable). */
+function OutsideCards({ outside }: { outside: Outside[] }) {
+  const s = useSession();
+  const items = outside
+    .map((o, index) => ({ o, index }))
+    .filter((x) => x.o?.name);
+  const [openAt, setOpenAt] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const open = openAt != null ? items.find((x) => x.index === openAt) : undefined;
+  const decisionId = open ? outsideDecisionId(open.o.name) : "";
+  const dec = decisionId ? decisionStatusOf(s.tracker, decisionId) : "Open";
+  const history = (s.tracker.tasks[decisionId]?.comments ?? []).slice().reverse();
+
+  if (!items.length) return null;
+
+  return (
+    <>
+      <div className="relative grid gap-3 md:grid-cols-3 lg:col-span-2">
+        {items.map(({ o, index }) => {
+          const id = outsideDecisionId(o.name);
+          const status = decisionStatusOf(s.tracker, id);
+          return (
+            <button
+              key={`${o.name}-${index}`}
+              type="button"
+              onClick={() => {
+                setOpenAt(index);
+                setNoteDraft(o.note ?? "");
+              }}
+              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.055_265)]/45 hover:bg-[#fafbfd] ${
+                status === "Made" ? "bg-[#f7faf8]" : "bg-white"
+              }`}
+              aria-label={`${o.name}: ${o.kind === "stays" ? "Stays as it is" : "Not decided"}. Open decision.`}
+            >
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                {o.kind === "stays" ? "Stays as it is" : "Not decided"}
+              </p>
+              <p className="mt-1 font-semibold">{o.name}</p>
+              <p className="mt-0.5 text-muted-foreground">{o.note}</p>
+              <p className="mt-2 text-[11px] font-medium text-[#3f5d8c]">
+                {o.kind === "undecided" ? "Open decision →" : "View / reopen decision →"}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      <Dialog
+        open={openAt != null}
+        onOpenChange={(next) => {
+          if (!next) setOpenAt(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {open && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-xl leading-snug">
+                  {open.o.name}
+                </DialogTitle>
+                <DialogDescription>
+                  {open.o.kind === "stays"
+                    ? "Decided: stays as it is. You can reopen or change the note; earlier wording is kept in history."
+                    : "Not decided yet — this is an open decision on the plan. Record that it stays, or leave it open."}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <label
+                    htmlFor="outside-note"
+                    className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground"
+                  >
+                    Note
+                  </label>
+                  <Textarea
+                    id="outside-note"
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder="Why it stays, the interface it keeps, or what still needs deciding"
+                    className="mt-1.5 min-h-[72px]"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Decision status:{" "}
+                  <span className="font-medium text-foreground">
+                    {dec === "Made" ? "Made · stays as it is" : "Open"}
+                  </span>
+                </p>
+                {history.length > 0 && (
+                  <div>
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                      History
+                    </p>
+                    <ul className="mt-1.5 max-h-32 space-y-1 overflow-y-auto text-xs text-muted-foreground">
+                      {history.map((c) => (
+                        <li key={c.id}>
+                          <span className="tabular-nums text-[#8a8a8a]">
+                            {new Date(c.at).toLocaleString("en-AU", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {" · "}
+                          {c.text}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <Link
+                  to="/plan"
+                  search={{ decision: decisionId, section: "decisions" }}
+                  className="inline-flex text-xs font-medium text-[#3f5d8c] underline-offset-2 hover:underline"
+                  onClick={() => setOpenAt(null)}
+                >
+                  Open in Decisions
+                </Link>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                {open.o.kind === "stays" ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        editOutside(open.index, { kind: "undecided", note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Reopen as not decided
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        editOutside(open.index, { note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Save note
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        editOutside(open.index, { note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Keep open
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        editOutside(open.index, { kind: "stays", note: noteDraft });
+                        setOpenAt(null);
+                      }}
+                    >
+                      Stays as it is
+                    </Button>
+                  </>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Clickable count that peeks the lines or maps behind a module card. */
+function ModulePeek({
+  kind,
+  open,
+  count,
+  label,
+  title,
+  onOpen,
+  onClose,
+  children,
+}: {
+  kind: ScopePeek;
+  open: boolean;
+  count: number;
+  label: string;
+  title: string;
+  onOpen: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen();
+        else onClose();
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={count === 0}
+          aria-label={title}
+          aria-expanded={open}
+          data-peek={kind}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-sm underline decoration-transparent underline-offset-2 transition hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:no-underline"
+        >
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[min(22rem,calc(100vw-2rem))] p-3"
+        onClick={(e) => e.stopPropagation()}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <p className="mb-2 font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
+          {title}
+        </p>
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }

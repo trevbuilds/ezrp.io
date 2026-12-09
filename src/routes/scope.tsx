@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { MapsScope } from "@/components/MapsScope";
+import { ScopeStatement } from "@/components/ScopeStatement";
 import { SiteShell } from "@/components/SiteShell";
 import { guideBySlug } from "@/content/guides";
 import { moduleLabel } from "@/content/labels";
@@ -8,15 +9,46 @@ import { programmes } from "@/content/programmes";
 import { computeScope, parsePicks, serialisePicks } from "@/content/scope";
 import type { DataFlow } from "@/content/integrations";
 import { ScopeSaveStatus } from "@/components/ScopeSaveStatus";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import { useScopeSync } from "@/hooks/use-scope";
 import { useSession } from "@/lib/import/session";
 
-type ScopeSearch = { pick?: string | undefined };
+type ScopeSearch = {
+  scenario?: string | undefined;
+  pick?: string | undefined;
+  /** Selected module on the maps-driven Scope web. */
+  mod?: string | undefined;
+  /** Peek open on that module: its scope lines, or the maps that pull it in. */
+  peek?: "lines" | "maps" | undefined;
+  /** Focus a scope line from programme search. */
+  line?: string | undefined;
+  /** "fit" opens fit and gap; otherwise the scope statement. */
+  view?: "fit" | undefined;
+};
 
 export const Route = createFileRoute("/scope")({
-  validateSearch: (search: Record<string, unknown>): ScopeSearch => ({
-    pick: typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): ScopeSearch => {
+    const scenario =
+      typeof search["scenario"] === "string" && search["scenario"].trim()
+        ? search["scenario"].trim()
+        : undefined;
+    const pick =
+      typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined;
+    const mod = typeof search["mod"] === "string" && search["mod"] ? search["mod"] : undefined;
+    const peekRaw = search["peek"];
+    const peek = peekRaw === "lines" || peekRaw === "maps" ? peekRaw : undefined;
+    const line =
+      typeof search["line"] === "string" && search["line"] ? search["line"] : undefined;
+    const view = search["view"] === "fit" ? ("fit" as const) : undefined;
+    return {
+      ...(view ? { view } : {}),
+      ...(scenario ? { scenario } : {}),
+      ...(pick ? { pick } : {}),
+      ...(mod ? { mod } : {}),
+      ...(peek ? { peek } : {}),
+      ...(line ? { line } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Your scope — EZRP" },
@@ -38,15 +70,24 @@ export const Route = createFileRoute("/scope")({
   component: ScopePage,
 });
 
-/** With maps in this tab, scope comes from them; otherwise from library picks. */
+/**
+ * With maps in this tab, scope comes from them: the scope statement first
+ * (what Scope produces and what's in and out), fit and gap at ?view=fit.
+ * Otherwise scope comes from library picks.
+ */
 function ScopePage() {
   const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const s = useSession();
   if (!search.pick && s.runs.some((r) => r.status === "done"))
     return (
-      <SiteShell>
-        <div className="ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
-          <MapsScope />
+      <SiteShell wide>
+        <div className="ezrp-stream w-full max-w-none px-4 py-4 md:px-6">
+          {search.view === "fit" || search.mod || search.peek || search.line ? (
+            <MapsScope />
+          ) : (
+            <ScopeStatement />
+          )}
         </div>
       </SiteShell>
     );

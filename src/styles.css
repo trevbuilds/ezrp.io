@@ -5,11 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * EZRP design system — Clariti editorial.
- * Warm paper, deep ink navy and one orange accent, set in Playfair Display
- * and DM Sans (carried over from clariti.global). Light is the default;
- * `.dark` flips paper and ink. All colours are oklch tokens; components must
- * never hardcode colours.
+ * EZRP design system — Apple-clean Clariti.
+ * Warm paper, deep ink navy and one orange accent. Display and body both
+ * use IBM Plex Sans for SF-like clarity (no editorial serif / Playfair /
+ * slab drama). Mono stays IBM Plex Mono. Light is the default; `.dark`
+ * flips paper and ink. All colours are oklch tokens; components must never
+ * hardcode colours.
  */
 
 @theme inline {
@@ -48,11 +49,13 @@
 }
 
 :root {
-  --radius: 0.1875rem;
+  --radius: 0.5rem;
   /* Logo finish square: the Clariti orange, same in both themes. */
   --logo-accent: #ed6531;
-  --font-display-family: "Playfair Display", ui-serif, Georgia, serif;
-  --font-body-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display-family:
+    "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body-family:
+    "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
 
   --background: oklch(0.982 0.009 75);
@@ -73,9 +76,10 @@
   --accent-foreground: oklch(0.982 0.009 75);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(0.98 0.005 75);
-  --border: oklch(0.9 0.012 78);
-  --grid: oklch(0.9 0.012 78);
-  --input: oklch(0.9 0.012 78);
+  /* Lighter hairlines — Apple-clean, less stamped frame. */
+  --border: oklch(0.925 0.008 78);
+  --grid: oklch(0.925 0.008 78);
+  --input: oklch(0.91 0.01 78);
   --ring: oklch(0.67 0.18 40);
   --tier-1: oklch(0.57 0.17 40);
   --tier-2: oklch(0.48 0.07 255);
@@ -127,8 +131,8 @@
   h3,
   h4 {
     font-family: var(--font-display-family);
-    font-weight: 500;
-    letter-spacing: 0;
+    font-weight: 600;
+    letter-spacing: -0.022em;
   }
 
   ::selection {
@@ -138,9 +142,8 @@
 }
 
 @utility panel {
-  background-color: color-mix(in oklab, var(--surface) 88%, transparent);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(6px);
+  background-color: color-mix(in oklab, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
 }
 
 @utility cover-grid {
@@ -157,8 +160,8 @@
 @utility label-xs {
   font-family: var(--font-body-family);
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
@@ -338,11 +341,11 @@
 .guide-brain .tier-root .node-label {
   fill: var(--foreground);
   font-family: var(--font-display-family);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  opacity: 0.95;
-  text-transform: uppercase;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  opacity: 0.92;
+  text-transform: none;
 }
 
 .guide-brain__nodes .locale .visible {
@@ -580,13 +583,75 @@
   }
 }
 
-/* Navy hero with a faint grid, as in the v2 mock-ups. */
+/* Navy hero with a faint grid, as in the v2 mock-ups. Guest home only. */
 .ezrp-hero {
   background-color: oklch(0.19 0.055 265);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   background-size: 56px 56px;
+}
+
+/*
+ * Signed-in home: full white, including the header, footer, overscroll and
+ * anything portaled to body. Beats `.dark` on `html` so the theme toggle
+ * cannot paint navy or warm paper around the portfolio.
+ */
+html:has(.ezrp-portfolio) {
+  color-scheme: light;
+  background-color: #fff;
+  --background: #fff;
+  --foreground: #1d1d1f;
+  --surface: #fff;
+  --surface-foreground: #1d1d1f;
+  --card: #fff;
+  --card-foreground: #1d1d1f;
+  --popover: #fff;
+  --popover-foreground: #1d1d1f;
+  --primary: oklch(0.57 0.17 40);
+  --primary-foreground: #fff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #f5f5f7;
+  --accent-foreground: #1d1d1f;
+  --destructive: oklch(0.55 0.22 27);
+  --destructive-foreground: #fff;
+  --border: #e8e8ed;
+  --grid: #e8e8ed;
+  --input: #d2d2d7;
+  --ring: oklch(0.67 0.18 40);
+  --color-background: #fff;
+  --color-foreground: #1d1d1f;
+  --color-surface: #fff;
+  --color-surface-foreground: #1d1d1f;
+  --color-card: #fff;
+  --color-card-foreground: #1d1d1f;
+  --color-popover: #fff;
+  --color-popover-foreground: #1d1d1f;
+  --color-primary: oklch(0.57 0.17 40);
+  --color-primary-foreground: #fff;
+  --color-secondary: #f5f5f7;
+  --color-secondary-foreground: #1d1d1f;
+  --color-muted: #f5f5f7;
+  --color-muted-foreground: #6e6e73;
+  --color-accent: #f5f5f7;
+  --color-accent-foreground: #1d1d1f;
+  --color-border: #e8e8ed;
+  --color-input: #d2d2d7;
+  --color-ring: oklch(0.67 0.18 40);
+}
+
+html:has(.ezrp-portfolio) body {
+  background-color: #fff;
+  color: #1d1d1f;
+}
+
+.ezrp-portfolio {
+  color-scheme: light;
+  background-color: #fff;
+  color: #1d1d1f;
 }
 
 /* Live map drawing: boxes settle in, arrows draw along their path. */
@@ -729,6 +794,30 @@
     ezrp-word-in 0.35s ease-out both,
     ezrp-shimmer 2.4s linear infinite;
 }
+/* Programme search: quiet ring when a hit is opened. */
+@keyframes ezrp-search-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  35% {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 28%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.ezrp-search-flash {
+  border-radius: 0.375rem;
+  animation: ezrp-search-flash 1.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-search-flash {
+    animation: none;
+    outline: 2px solid color-mix(in oklch, var(--primary) 40%, transparent);
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ezrp-step,
   .ezrp-word,
@@ -737,5 +826,100 @@
   }
   .ezrp-step {
     opacity: 1;
+  }
+}
+
+/*
+ * Lean PDF / print: strip interactive chrome (handled with print:hidden on
+ * nav, sidebars, buttons and status bars) and keep a tight document layout.
+ * Branding, company, project and sources come from PrintMasthead — except the
+ * Deliver status pack, which brands each landscape slide itself.
+ */
+@page {
+  margin: 12mm;
+}
+
+/* Named landscape pages for the PPM status slide pack (Chromium / Safari). */
+@page status-slide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #1a1a1a !important;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+
+  /* Closed <details> still print their body so "About this map" and sections land. */
+  details > *:not(summary) {
+    display: block !important;
+  }
+
+  details > summary {
+    list-style: none;
+  }
+
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .csm,
+  .ezd .bpwrap,
+  .ezd .igwrap,
+  .ezrp-stream {
+    overflow: visible !important;
+  }
+
+  .csm {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Avoid clipped swimlanes / wide tables. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto {
+    overflow: visible !important;
+  }
+
+  /* Status slide pack: one landscape slide per page, Ezrp chrome on the slide. */
+  body:has(.status-report-deck) .print-doc-masthead {
+    display: none !important;
+  }
+
+  .status-report-deck {
+    display: block !important;
+  }
+
+  .status-deck-slide {
+    page: status-slide;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 170mm;
+    height: 170mm;
+    padding: 8mm 10mm;
+    border: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    break-inside: avoid;
+    page-break-after: always;
+  }
+
+  .status-deck-slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 }
