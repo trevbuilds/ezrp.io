@@ -10,12 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   filterProgrammeHits,
   programmeSearchHits,
@@ -109,7 +104,7 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
         className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-[13px] transition ${
           dark
             ? "border-white/20 text-[#f6f1ea]/80 hover:border-white/40 hover:text-[#f6f1ea]"
-            : "border-border bg-background/80 text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+            : "border-[#d2d2d7] bg-white text-[#6e6e73] hover:border-[#1d1d1f]/25 hover:text-[#1d1d1f] dark:border-border dark:bg-background dark:text-muted-foreground dark:hover:border-foreground/25 dark:hover:text-foreground"
         }`}
       >
         <Search className="size-3.5 shrink-0 opacity-70" aria-hidden />
@@ -125,7 +120,7 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="top-[18%] translate-y-0 gap-0 overflow-hidden border-border/70 bg-background p-0 shadow-[0_24px_80px_-24px_rgba(15,23,42,0.28)] sm:max-w-xl [&>button]:hidden"
+          className="top-[18%] translate-y-0 gap-0 overflow-hidden border-[#e8e8ed] bg-white p-0 text-[#1d1d1f] shadow-[0_24px_80px_-24px_rgba(15,23,42,0.28)] sm:max-w-xl dark:border-border dark:bg-background dark:text-foreground [&>button]:hidden"
           aria-describedby={undefined}
         >
           <DialogTitle className="sr-only">Search this programme</DialogTitle>
@@ -170,7 +165,9 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
               ))}
             </CommandList>
             <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
-              <span>{filtered.length} of {hits.length}</span>
+              <span>
+                {filtered.length} of {hits.length}
+              </span>
               <span>Enter to open</span>
             </div>
           </Command>

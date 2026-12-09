@@ -315,7 +315,9 @@ export function DropZone({
       className={
         hero
           ? "mt-4 w-full space-y-3 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-left"
-          : "mt-4 w-full max-w-md space-y-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
+          : plain
+            ? "mt-4 w-full max-w-md space-y-3 rounded-xl border border-[#e8e8ed] bg-white px-4 py-3 text-left text-[#1d1d1f]"
+            : "mt-4 w-full max-w-md space-y-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
       }
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
@@ -391,7 +393,9 @@ export function DropZone({
 
   const chooser = (
     <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className={plain ? "border-[#e8e8ed] bg-white text-[#1d1d1f] sm:max-w-lg" : "sm:max-w-lg"}
+      >
         <DialogHeader>
           <DialogTitle>Which project are these files for?</DialogTitle>
           <DialogDescription>
