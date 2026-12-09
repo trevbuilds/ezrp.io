@@ -109,7 +109,14 @@ export function MapsScope() {
   const setSelection = (mod: string | null, nextPeek?: ScopePeek | null) => {
     void navigate({
       search: (prev) => {
-        const out: { pick?: string; mod?: string; peek?: ScopePeek; line?: string } = {};
+        const out: {
+          scenario?: string;
+          pick?: string;
+          mod?: string;
+          peek?: ScopePeek;
+          line?: string;
+        } = {};
+        if (prev.scenario) out.scenario = prev.scenario;
         if (prev.pick) out.pick = prev.pick;
         if (prev.line) out.line = prev.line;
         if (mod) out.mod = mod;
@@ -124,7 +131,14 @@ export function MapsScope() {
     void navigate({
       search: (prev) => {
         if (prev.peek !== kind) return prev;
-        const out: { pick?: string; mod?: string; peek?: ScopePeek; line?: string } = {};
+        const out: {
+          scenario?: string;
+          pick?: string;
+          mod?: string;
+          peek?: ScopePeek;
+          line?: string;
+        } = {};
+        if (prev.scenario) out.scenario = prev.scenario;
         if (prev.pick) out.pick = prev.pick;
         if (prev.mod) out.mod = prev.mod;
         if (prev.line) out.line = prev.line;

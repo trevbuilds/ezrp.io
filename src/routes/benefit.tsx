@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -27,6 +27,8 @@ import {
   type BenefitStatus,
   type BenefitTrack,
 } from "@/lib/import/benefits";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { optSearchStr, withSearch } from "@/lib/import/programme-url";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
@@ -42,7 +44,21 @@ import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
  * measure, baseline, target and owner, tracked month by month from go-live.
  * Follows the 09 mock-up.
  */
+type BenefitSearch = {
+  scenario?: string | undefined;
+  /** Selected benefit id. */
+  b?: string | undefined;
+};
+
 export const Route = createFileRoute("/benefit")({
+  validateSearch: (search: Record<string, unknown>): BenefitSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const b = optSearchStr(search, "b");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(b ? { b } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Benefit — EZRP" },
@@ -75,6 +91,9 @@ const ORANGE = "oklch(0.57 0.17 40)";
 
 function BenefitPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const data = s.benefits.data;
   const working = s.benefits.status === "working";
@@ -83,7 +102,17 @@ function BenefitPage() {
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const live = goLive(s.intake.golive, s.constraints?.date);
   const nowMonth = monthsSince(live);
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked =
+    (search.b && benefits.some((b) => b.id === search.b) ? search.b : null) ??
+    benefits[0]?.id ??
+    null;
+  const setPicked = (id: string | null) => {
+    void navigate({
+      search: (prev) =>
+        withSearch({ scenario: prev.scenario, b: prev.b }, { b: id ?? null }),
+      resetScroll: false,
+    });
+  };
   const sel = benefits.find((b) => b.id === picked) ?? benefits[0];
 
   useEffect(() => {

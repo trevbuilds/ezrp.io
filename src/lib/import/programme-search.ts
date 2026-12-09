@@ -31,6 +31,13 @@ function tokens(...parts: (string | undefined | null)[]) {
     .join(" ");
 }
 
+/** Stamp the active scenario onto a search bag when one is selected. */
+function withScenario(s: Session, search: Record<string, string>): Record<string, string> {
+  const out = { ...search };
+  if (s.activeScenarioId) out["scenario"] = s.activeScenarioId;
+  return out;
+}
+
 /** Build every searchable hit from the working programme session. */
 export function programmeSearchHits(s: Session): SearchHit[] {
   const hits: SearchHit[] = [];
@@ -43,7 +50,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
       title: run.name || "Map",
       subtitle: run.map.valueStream ? `Map · ${run.map.valueStream}` : "Map",
       haystack: tokens(run.name, run.map.valueStream, run.covers, run.map.whatThisIs),
-      href: { to: "/map", search: { map: run.id } },
+      href: { to: "/map", search: withScenario(s, { map: run.id }) },
     });
 
     const nums = stepNumbers(run.map);
@@ -68,7 +75,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
         ),
         href: {
           to: "/map",
-          search: { map: run.id, ...(num ? { step: num } : {}) },
+          search: withScenario(s, { map: run.id, ...(num ? { step: num } : {}) }),
         },
       });
     }
@@ -94,7 +101,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
           line.comments,
           ...(line.steps ?? []),
         ),
-        href: { to: "/scope", search: { line: line.id } },
+        href: { to: "/scope", search: withScenario(s, { line: line.id }) },
       });
     }
   }
@@ -103,6 +110,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
   if (plan) {
     for (const task of plan.tasks as PlanTask[]) {
       const gate = GATES[task.gate - 1] ?? `Gate ${task.gate}`;
+      const isDecision = task.kind === "decision";
       hits.push({
         id: `task:${task.id}`,
         kind: "task",
@@ -121,7 +129,15 @@ export function programmeSearchHits(s: Session): SearchHit[] {
           gate,
           s.tracker.tasks[task.id]?.who,
         ),
-        href: { to: "/plan", search: { task: task.id } },
+        href: {
+          to: "/plan",
+          search: withScenario(
+            s,
+            isDecision
+              ? { section: "decisions", decision: task.id }
+              : { section: "tasks", task: task.id },
+          ),
+        },
       });
     }
     for (const risk of plan.risks as PlanRisk[]) {
@@ -131,7 +147,10 @@ export function programmeSearchHits(s: Session): SearchHit[] {
         title: risk.title,
         subtitle: `Risk · ${risk.level}${risk.owner ? ` · ${risk.owner}` : ""}`,
         haystack: tokens(risk.title, risk.level, risk.owner, risk.from, risk.mitigation),
-        href: { to: "/plan", search: { risk: risk.id } },
+        href: {
+          to: "/plan",
+          search: withScenario(s, { section: "risks", risk: risk.id }),
+        },
       });
     }
   }
@@ -144,7 +163,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
       title: g.title,
       subtitle: `Gotcha · ${g.kind}${g.map ? ` · ${g.map}` : ""}`,
       haystack: tokens(g.title, g.body, g.ask, g.kind, g.source, g.search, ...(g.steps ?? [])),
-      href: { to: "/gotchas", search: { g: g.id } },
+      href: { to: "/gotchas", search: withScenario(s, { g: g.id }) },
     });
   }
 
