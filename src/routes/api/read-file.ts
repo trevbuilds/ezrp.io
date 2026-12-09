@@ -1,4 +1,4 @@
-import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
+import { costUsd, mergeUsage, resolveModel, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -127,7 +127,7 @@ export const Route = createFileRoute("/api/read-file")({
         const allowed = await spendAllowance(request, "read-file");
         if (!allowed.ok) return allowed.response;
         const key = allowed.key ?? "";
-        const model = modelFor("read-file");
+        const model = await resolveModel("read-file", { userId: allowed.userId });
 
         const content: unknown[] = [];
         for (const p of parts) {

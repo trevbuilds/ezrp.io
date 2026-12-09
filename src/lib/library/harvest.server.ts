@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 
-import { costUsd, modelFor, type Usage } from "@/lib/ai-model";
+import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -26,8 +26,13 @@ import {
   type HarvestSeedKind,
 } from "@/content/harvest-seeds";
 import { guideBySlug, guides } from "@/content/guides";
-import type { DomainPackId } from "@/content/packs";
-import { packs } from "@/content/packs";
+import {
+  harvestPacks,
+  isDomainPackId,
+  packs,
+  type HarvestPackId,
+} from "@/content/packs";
+import { bandOfModule } from "@/content/model";
 import type {
   HarvestBudget,
   HarvestItemRow,
@@ -147,7 +152,7 @@ export async function setSeedEnabled(id: string, enabled: boolean): Promise<void
 }
 
 export async function addSeed(input: {
-  pack: DomainPackId;
+  pack: HarvestPackId;
   kind: HarvestSeedKind;
   value: string;
   label: string;
@@ -315,7 +320,7 @@ async function resolveQueryUrls(
   const key = process.env["ANTHROPIC_API_KEY"];
   if (!key) return { urls: [], spent: 0 };
 
-  const model = modelFor("harvest");
+  const model = await resolveModel("harvest");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -353,8 +358,9 @@ List at most 3 URLs from the search results that are free to read (no paywall). 
     usage?: Usage;
     content?: { type: string; text?: string; content?: { url?: string }[] }[];
   };
-  const usd = costUsd(model, data.usage ?? null);
-  await recordSpend(SITE_METER, "harvest", usd);
+  const usage = data.usage ?? null;
+  const usd = costUsd(model, usage);
+  await recordSpend(SITE_METER, "harvest", usd, { model, usage });
   const seen = new Set<string>();
   for (const b of data.content ?? []) {
     if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
@@ -381,22 +387,34 @@ type ClassifyResult = {
   note: string;
 };
 
-function slotCatalogue(pack: DomainPackId): { slug: string; topic: string; defNull: boolean }[] {
-  const packModules = new Set(packs.find((p) => p.id === pack)?.modules ?? []);
-  const packStreams = new Set(packs.find((p) => p.id === pack)?.streams ?? []);
+function slotCatalogue(pack: HarvestPackId): { slug: string; topic: string; defNull: boolean }[] {
+  if (pack === "other") {
+    return guides
+      .slice(0, 80)
+      .map((g) => ({ slug: g.slug, topic: g.topic, defNull: g.definition == null }));
+  }
+  if (isDomainPackId(pack)) {
+    const packModules = new Set(packs.find((p) => p.id === pack)?.modules ?? []);
+    const packStreams = new Set(packs.find((p) => p.id === pack)?.streams ?? []);
+    return guides
+      .filter((g) => {
+        if (packModules.size && g.module && packModules.has(g.module)) return true;
+        if (g.streams.some((s) => packStreams.has(s))) return true;
+        if (pack === "hcm" && g.categories.includes("Local-AU")) return true;
+        return false;
+      })
+      .slice(0, 80)
+      .map((g) => ({ slug: g.slug, topic: g.topic, defNull: g.definition == null }));
+  }
+  const band = harvestPacks.find((p) => p.id === pack)?.band;
   return guides
-    .filter((g) => {
-      if (packModules.size && g.module && packModules.has(g.module)) return true;
-      if (g.streams.some((s) => packStreams.has(s))) return true;
-      if (pack === "hcm" && g.categories.includes("Local-AU")) return true;
-      return false;
-    })
+    .filter((g) => (g.module ? bandOfModule(g.module) === band : false))
     .slice(0, 80)
     .map((g) => ({ slug: g.slug, topic: g.topic, defNull: g.definition == null }));
 }
 
 async function classifyPage(
-  pack: DomainPackId,
+  pack: HarvestPackId,
   page: PageRow,
   budget: HarvestBudget,
 ): Promise<{ result: ClassifyResult; spent: number } | null> {
@@ -425,7 +443,7 @@ async function classifyPage(
   }
 
   const slots = slotCatalogue(pack);
-  const model = modelFor("harvest");
+  const model = await resolveModel("harvest");
   const prompt = `You classify one public web page into an existing EZRP guide slot for the ${pack} pack.
 
 Rules:
@@ -467,8 +485,9 @@ Answer only JSON in <result></result>:
     usage?: Usage;
     content?: { type: string; text?: string }[];
   };
-  const usd = costUsd(model, data.usage ?? null);
-  await recordSpend(SITE_METER, "harvest", usd);
+  const usage = data.usage ?? null;
+  const usd = costUsd(model, usage);
+  await recordSpend(SITE_METER, "harvest", usd, { model, usage });
   const text = (data.content ?? []).map((b) => b.text ?? "").join("");
   const json =
     text.match(/<result>([\s\S]*?)<\/result>/)?.[1] ?? text.match(/\{[\s\S]*\}/)?.[0] ?? "";
@@ -509,7 +528,7 @@ Answer only JSON in <result></result>:
 }
 
 async function queueItem(input: {
-  pack: DomainPackId;
+  pack: HarvestPackId;
   seedId: string | null;
   page: PageRow;
   classified: ClassifyResult;
@@ -551,7 +570,7 @@ async function queueItem(input: {
 }
 
 export async function runHarvest(opts?: {
-  pack?: DomainPackId;
+  pack?: HarvestPackId;
   limit?: number;
 }): Promise<HarvestRunSummary> {
   const budget = await harvestBudget();
@@ -576,7 +595,7 @@ export async function runHarvest(opts?: {
   const scoped = opts?.pack ? seeds.filter((s) => s.pack === opts.pack) : seeds;
   const limit = Math.min(opts?.limit ?? MAX_PAGES_PER_RUN, MAX_PAGES_PER_RUN);
 
-  const work: { pack: DomainPackId; seedId: string; url: string }[] = [];
+  const work: { pack: HarvestPackId; seedId: string; url: string }[] = [];
   let queryResolves = 0;
 
   for (const seed of scoped) {

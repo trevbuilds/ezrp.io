@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { DEFAULT_USD_TO_AUD } from "@/lib/ai-model";
 import { useAuth } from "@/lib/auth";
-
-export { DEFAULT_USD_TO_AUD };
 
 /** Whether the signed-in person may open /admin (server allowlist). */
 export function useIsAdmin(): boolean {
@@ -42,53 +39,21 @@ export function formatAdminWhen(iso: string | null | undefined): string {
   }
 }
 
-function resolveUsdToAud(usdToAud?: number | null): number {
-  if (usdToAud != null && usdToAud > 0 && Number.isFinite(usdToAud)) return usdToAud;
+/**
+ * Default USD→AUD when ADMIN_USD_TO_AUD is unset. Claude list prices are USD;
+ * every admin money surface shows A$ only.
+ */
+export const DEFAULT_USD_TO_AUD = 1.55;
+
+export function resolveUsdToAud(rate?: number | null): number {
+  if (rate != null && Number.isFinite(rate) && rate > 0) return rate;
   return DEFAULT_USD_TO_AUD;
 }
 
-function formatAudAmount(aud: number): string {
-  const abs = Math.abs(aud);
-  const digits = abs === 0 ? 2 : abs < 0.01 ? 4 : abs < 1 ? 3 : 2;
-  return `A$${aud.toLocaleString("en-AU", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}`;
-}
-
-/** Compact USD for diagnostics (en-AU grouping, labelled US$). Prefer formatAdminMoney. */
-export function formatAdminUsd(usd: number | null | undefined): string {
-  if (usd == null || !Number.isFinite(usd)) return "—";
-  const abs = Math.abs(usd);
-  const digits = abs === 0 ? 2 : abs < 0.01 ? 4 : abs < 1 ? 3 : 2;
-  return `US$${usd.toLocaleString("en-AU", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}`;
-}
-
-/** Convert Claude USD spend to A$ for admin tables. */
+/** Compact A$ for admin tables (en-AU grouping). Input is USD cost. */
 export function formatAdminAud(
   usd: number | null | undefined,
   usdToAud?: number | null,
-): string | null {
-  if (usd == null || !Number.isFinite(usd)) return null;
-  return formatAudAmount(usd * resolveUsdToAud(usdToAud));
-}
-
-/** Admin cost line: always A$ (USD × ADMIN_USD_TO_AUD or default). */
-export function formatAdminMoney(
-  usd: number | null | undefined,
-  usdToAud?: number | null,
-): string {
-  return formatAdminAud(usd, usdToAud) ?? "—";
-}
-
-/** Rate-table cell: USD list price converted to A$ per million tokens (or per call). */
-export function formatAdminRateAud(
-  usd: number | null | undefined,
-  usdToAud?: number | null,
-  suffix = "",
 ): string {
   if (usd == null || !Number.isFinite(usd)) return "—";
   const aud = usd * resolveUsdToAud(usdToAud);
@@ -97,7 +62,20 @@ export function formatAdminRateAud(
   return `A$${aud.toLocaleString("en-AU", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  })}${suffix}`;
+  })}`;
+}
+
+/** @deprecated Prefer formatAdminAud — admin UI is AUD-only. */
+export function formatAdminUsd(usd: number | null | undefined): string {
+  return formatAdminAud(usd, DEFAULT_USD_TO_AUD);
+}
+
+/** Admin money: always A$, converting from USD with the configured rate. */
+export function formatAdminMoney(
+  usd: number | null | undefined,
+  usdToAud?: number | null,
+): string {
+  return formatAdminAud(usd, usdToAud);
 }
 
 export function formatAdminTokens(n: number | null | undefined): string {

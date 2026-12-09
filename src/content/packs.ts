@@ -16,6 +16,49 @@ import { bandByModule } from "./model";
 
 export type DomainPackId = "finance" | "hcm" | "ppm";
 
+/**
+ * Harvest / ops pack keys: shipped domain packs, every remaining ERP band, and
+ * Other for custom or cross-band sources. Product Start switch stays on
+ * DomainPackId; harvest seeds may use the wider set.
+ */
+export type HarvestPackId =
+  | DomainPackId
+  | "customer"
+  | "operations"
+  | "assets"
+  | "data"
+  | "delivery"
+  | "other";
+
+export type HarvestPackOption = {
+  id: HarvestPackId;
+  label: string;
+  /** Band this harvest pack scopes to, when it maps 1:1. */
+  band?: Band;
+};
+
+/** Full list for harvest seed/filter dropdowns — keep in sync with DB pack check. */
+export const harvestPacks: HarvestPackOption[] = [
+  { id: "finance", label: "Finance", band: "Finance" },
+  { id: "hcm", label: "HCM", band: "People/HCM" },
+  { id: "ppm", label: "PPM", band: "Projects & Portfolio" },
+  { id: "customer", label: "Customer & Revenue", band: "Customer & Revenue" },
+  { id: "operations", label: "Operations", band: "Operations" },
+  { id: "assets", label: "Assets", band: "Assets" },
+  { id: "data", label: "Data & Technology", band: "Data & Technology" },
+  { id: "delivery", label: "Delivery", band: "Delivery" },
+  { id: "other", label: "Other / custom" },
+];
+
+export const HARVEST_PACK_IDS = harvestPacks.map((p) => p.id) as [
+  HarvestPackId,
+  ...HarvestPackId[],
+];
+
+export function isHarvestPackId(value: string | undefined | null): value is HarvestPackId {
+  return !!value && (HARVEST_PACK_IDS as readonly string[]).includes(value);
+}
+
 export type DomainPack = {
   id: DomainPackId;
   /** Short label for the pack switch. */

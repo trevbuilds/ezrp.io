@@ -25,6 +25,8 @@ export type Prefs = {
    * consent. Per-project override lives on the session (`shareLessons`).
    */
   shareLessons: boolean;
+  /** Preferred Claude model: Auto, or a brand (Zippy / Keen / Forge). */
+  aiModel: "auto" | "claude-haiku-5-5" | "claude-sonnet-5-5" | "claude-opus-5-5";
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -32,6 +34,7 @@ export const DEFAULT_PREFS: Prefs = {
   organisation: "",
   industry: "",
   shareLessons: false,
+  aiModel: "auto",
 };
 
 let cache: Prefs | null = null;
