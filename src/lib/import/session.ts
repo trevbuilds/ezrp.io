@@ -103,7 +103,10 @@ export type Session = {
   benefitTrack: Record<string, BenefitTrack>;
   /** Lessons this project could teach the Library, made once and kept. */
   lessons?: Phase<Lessons>;
-  /** Off only when the person turns sharing off; on by default. */
+  /**
+   * Explicit opt-in: help the Library learn from anonymised lessons from this
+   * project. Undefined/false means off — never treat silence as consent.
+   */
   shareLessons?: boolean;
   /** Lesson ids the person unticked. */
   lessonsLeftOut?: string[];

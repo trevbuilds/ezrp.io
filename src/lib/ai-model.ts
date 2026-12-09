@@ -25,6 +25,7 @@
  * where <MODEL> is the id with non-alphanumerics turned into underscores and
  * uppercased (e.g. claude-sonnet-5-5 → CLAUDE_SONNET_5_5).
  *
+ * Metering stays in USD; the admin UI always converts to A$.
  * Read on the server only (inside handlers), where process.env is set.
  */
 
@@ -323,6 +324,9 @@ export type ClaudeRates = {
   webSearchUsd: number;
 };
 
+/** Default AUD per 1 USD when ADMIN_USD_TO_AUD is unset. */
+export const DEFAULT_USD_TO_AUD = 1.55;
+
 export type AdminMoneyRates = {
   models: ClaudeRates[];
   /** Always > 0 — admin UI shows A$ only. */
@@ -366,16 +370,15 @@ export function ratesFor(model: string): ClaudeRates {
   };
 }
 
-const DEFAULT_USD_TO_AUD = 1.55;
-
 /** Rate table the admin UI shows; usdToAud always set so displays stay A$. */
 export function adminMoneyRates(): AdminMoneyRates {
   const models = AVAILABLE_MODELS.map((m) => ratesFor(m));
   const active = modelFor("map");
   if (!models.some((m) => m.model === active)) models.unshift(ratesFor(active));
+  const fx = envNumber("ADMIN_USD_TO_AUD");
   return {
     models,
-    usdToAud: envNumber("ADMIN_USD_TO_AUD") ?? DEFAULT_USD_TO_AUD,
+    usdToAud: fx != null && fx > 0 ? fx : DEFAULT_USD_TO_AUD,
     envKeys: [
       "ADMIN_CLAUDE_INPUT_USD_PER_MTOK",
       "ADMIN_CLAUDE_CACHE_WRITE_USD_PER_MTOK",

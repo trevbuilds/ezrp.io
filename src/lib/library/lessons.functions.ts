@@ -24,12 +24,15 @@ export const submitLessons = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
+        /** Must be true — explicit opt-in; refuse silent scrapes of user work. */
+        consent: z.literal(true),
         lessons: z.array(IncomingLesson).min(1).max(10),
         terms: z.array(z.string().max(200)).max(400),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    if (data.consent !== true) throw new Error("Consent is required to share lessons.");
     const { receive } = await import("./lessons.server");
     return { outcomes: await receive(data.lessons, data.terms) };
   });

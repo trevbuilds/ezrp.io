@@ -10,6 +10,8 @@
  * - Never invents published content; accept only writes staging rows
  * - Skip paywalls / disallowed hosts
  * - Spend on SITE_METER only (not user credits), with a weekly USD cap
+ * - Public vendor/gov/standards pages only — never user project data
+ *   (user-data learning is the separate opt-in lessons queue)
  */
 
 import { createHash } from "node:crypto";
@@ -47,8 +49,9 @@ export type {
 
 const CACHE_TTL_MS = 7 * 24 * 3600_000;
 const MAX_RAW_CHARS = 40_000;
-const MAX_PAGES_PER_RUN = 24;
-const MAX_QUERY_RESOLVES_PER_RUN = 6;
+/** Soft ceiling so a run can cover the full seed catalogue; weekly budget is the real gate. */
+const MAX_PAGES_PER_RUN = 500;
+const MAX_QUERY_RESOLVES_PER_RUN = 40;
 
 function weeklyCapUsd(): number {
   const n = Number(process.env["HARVEST_WEEKLY_BUDGET_USD"] ?? 3);

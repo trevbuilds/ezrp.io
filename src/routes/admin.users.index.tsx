@@ -90,7 +90,7 @@ function AdminUsersPage() {
                     Joined {formatAdminWhen(u.createdAt)} · Last sign-in{" "}
                     {formatAdminWhen(u.lastSignInAt)} · {u.eventCount} AI event
                     {u.eventCount === 1 ? "" : "s"}
-                    {u.claudeUsd > 0 ? ` · Claude ${formatAdminMoney(u.claudeUsd)}` : ""}
+                    {u.claudeUsd > 0 ? ` · Claude ${formatAdminMoney(u.claudeUsd, null)}` : ""}
                   </p>
                 </div>
                 <Link
