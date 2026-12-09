@@ -17,14 +17,14 @@ import { projectTitle } from "@/lib/saved-projects";
 
 /**
  * Read-only, human-readable view of a saved project for site admins.
- * Maps sit full-bleed (nearly the full viewport) so swimlanes can expand
- * without clipping; other phases stay in compact expanders.
+ * Outline and maps open inline by default so drawn work is visible without
+ * clicking Expand on every row; swimlanes stay full-bleed in the wide shell.
  */
 
 type Props = {
   data: Partial<Session>;
   name?: string | null;
-  /** When set, open and scroll to that map run. */
+  /** When set, scroll to that map run (all maps still open inline). */
   focusMapId?: string | null;
 };
 
@@ -36,6 +36,7 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
   const more = intake?.more ?? {};
   const moreEntries = Object.entries(more).filter(([, v]) => typeof v === "string" && v.trim());
   const doneMaps = runs.filter((r) => r.status === "done").length;
+  const [mapsOpen, setMapsOpen] = useState(true);
 
   return (
     <div className="space-y-6">
@@ -112,7 +113,7 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
                 {outline.fit.why ? ` (${outline.fit.why})` : ""}
               </p>
             ) : null}
-            <ul className="space-y-2">
+            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {outline.processes.map((p) => (
                 <li key={p.id} className="rounded-lg border border-border px-3 py-2">
                   <p className="text-sm font-semibold">
@@ -133,24 +134,35 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
         )}
       </Expander>
 
-      {/* Maps are always visible — no outer Show/Hide wrapping per-map panels. */}
+      {/* Maps open inline by default — swimlanes visible without per-row Expand. */}
       <section className="space-y-3">
-        <div>
-          <h3 className="font-display text-base font-medium">Maps</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {runs.length === 0
-              ? "No maps drawn yet."
-              : `${doneMaps}/${runs.length} done · first map opens by default`}
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="font-display text-base font-medium">Maps</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {runs.length === 0
+                ? "No maps drawn yet."
+                : `${doneMaps}/${runs.length} done · all maps open inline`}
+            </p>
+          </div>
+          {runs.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setMapsOpen((v) => !v)}
+              className="text-xs font-medium text-primary"
+            >
+              {mapsOpen ? "Collapse all maps" : "Expand all maps"}
+            </button>
+          ) : null}
         </div>
         {runs.length > 0 ? (
-          <div className="space-y-4">
-            {runs.map((run, i) => (
+          <div className="space-y-5">
+            {runs.map((run) => (
               <MapPanel
                 key={run.id}
                 run={run}
                 focus={focusMapId === run.id}
-                defaultOpen={focusMapId ? focusMapId === run.id : i === 0}
+                forceOpen={mapsOpen}
               />
             ))}
           </div>
@@ -233,13 +245,14 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
 function MapPanel({
   run,
   focus,
-  defaultOpen,
+  forceOpen,
 }: {
   run: MapRun;
   focus?: boolean;
-  defaultOpen: boolean;
+  /** Parent “expand/collapse all” — maps start open so drawn work is visible. */
+  forceOpen: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(true);
   const map = run.map ?? {};
   const drawn = useMemo(() => (run.status === "done" ? drawable(map) : null), [run.status, map]);
   const c = counts(map);
@@ -252,6 +265,10 @@ function MapPanel({
   const closed = gaps.filter((s) => s.kind === "gap" && s.closed);
 
   useEffect(() => {
+    setOpen(forceOpen);
+  }, [forceOpen]);
+
+  useEffect(() => {
     if (!focus) return;
     setOpen(true);
     const el = document.getElementById(`map-${run.id}`);
@@ -260,11 +277,7 @@ function MapPanel({
 
   return (
     <div id={`map-${run.id}`} className="border-t border-border pt-3">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start justify-between gap-3 text-left"
-      >
+      <div className="flex w-full items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold">
             {run.name || map.name || "Untitled map"}
@@ -277,8 +290,14 @@ function MapPanel({
               : ""}
           </p>
         </div>
-        <span className="shrink-0 text-xs font-medium text-primary">{open ? "Collapse" : "Expand"}</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="shrink-0 text-xs font-medium text-primary"
+        >
+          {open ? "Collapse" : "Expand"}
+        </button>
+      </div>
       {open && (
         <div className="mt-3 space-y-4">
           {run.error ? <p className="text-sm text-destructive">{run.error}</p> : null}
@@ -291,7 +310,7 @@ function MapPanel({
             <p className="text-sm text-muted-foreground">Map has no drawable steps.</p>
           ) : null}
 
-          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <AnswerList
               title="Gaps"
               empty="No gaps on this map."
@@ -481,17 +500,21 @@ function AnswerList({
       {items.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="mt-2 space-y-2">
+        <ul className="mt-1.5 space-y-1.5">
           {items.map((item) => (
-            <li key={item.key} className="rounded-lg border border-border px-3 py-2">
-              <p className="text-sm font-medium">
+            <li key={item.key} className="rounded-md border border-border px-2.5 py-1.5">
+              <p className="text-[13px] font-medium leading-snug">
                 {item.label}
                 {item.meta ? (
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">{item.meta}</span>
+                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                    {item.meta}
+                  </span>
                 ) : null}
               </p>
               {item.body ? (
-                <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{item.body}</p>
+                <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-snug text-muted-foreground">
+                  {item.body}
+                </p>
               ) : null}
             </li>
           ))}
