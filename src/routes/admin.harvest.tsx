@@ -119,7 +119,7 @@ function HarvestAdminPage() {
       const summary = await runLibraryHarvest({
         data: {
           pack: packFilter === "all" ? undefined : packFilter,
-          limit: 8,
+          limit: 20,
         },
       });
       setBudget(summary.budget);
