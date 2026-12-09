@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
+import type { PlanBrief } from "./brief";
 import type {
   Blueprint,
   Connects,
@@ -13,11 +14,17 @@ import type {
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
 import type { Outline, PartialMap } from "./process-map";
-import { ensureScenarios, syncActiveFromProjection, type ResourceLine, type Scenario } from "./scenarios";
+import {
+  ensureScenarios,
+  syncActiveFromProjection,
+  type ResourceLine,
+  type Scenario,
+} from "./scenarios";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
 
 export type { ResourceLine, Scenario } from "./scenarios";
+export type { BriefLine, PlanBrief } from "./brief";
 
 /**
  * The working session: notes, maps, scope, plan and tracker. Kept in this
@@ -130,6 +137,8 @@ export type Session = {
   activeScenarioId?: string;
   /** Resource and cost lines for the active scenario (mirrored in scenarios[]). */
   resources?: ResourceLine[];
+  /** Milestones, dependencies, cutover/comms for the active scenario. */
+  brief?: PlanBrief;
 };
 
 export const emptyIntake: Intake = {
@@ -161,6 +170,7 @@ const initial: Session = {
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
   resources: [],
+  brief: { milestones: [], dependencies: [], cutover: [] },
   scenarios: [],
 };
 
@@ -220,6 +230,7 @@ export function settle(saved: Session): Session {
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
     resources: saved.resources ?? [],
+    brief: saved.brief ?? { milestones: [], dependencies: [], cutover: [] },
     scenarios: (saved.scenarios ?? []).map((sc) => ({
       ...sc,
       scope: phase(sc.scope),
@@ -231,6 +242,7 @@ export function settle(saved: Session): Session {
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
       ),
       resources: sc.resources ?? [],
+      brief: sc.brief ?? { milestones: [], dependencies: [], cutover: [] },
       leftOut: sc.leftOut ?? [],
       tracker: sc.tracker ?? { tasks: {}, risks: {} },
       benefitTrack: sc.benefitTrack ?? {},
