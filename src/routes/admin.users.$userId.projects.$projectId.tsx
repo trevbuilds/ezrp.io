@@ -12,11 +12,16 @@ export const Route = createFileRoute("/admin/users/$userId/projects/$projectId")
       { name: "robots", content: "noindex" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { map?: string } => {
+    const map = typeof search["map"] === "string" && search["map"] ? search["map"] : undefined;
+    return map ? { map } : {};
+  },
   component: AdminProjectPage,
 });
 
 function AdminProjectPage() {
   const { userId, projectId } = Route.useParams();
+  const { map: focusMapId } = Route.useSearch();
   const [name, setName] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [data, setData] = useState<Partial<Session> | null>(null);
@@ -71,7 +76,9 @@ function AdminProjectPage() {
       </div>
       {loading && <p className="text-sm text-muted-foreground">Loading project…</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {data && <AdminProjectViewer data={data} name={name} />}
+      {data && (
+        <AdminProjectViewer data={data} name={name} focusMapId={focusMapId ?? null} />
+      )}
     </div>
   );
 }

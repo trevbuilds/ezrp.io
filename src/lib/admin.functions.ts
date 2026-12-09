@@ -47,15 +47,14 @@ export type AdminActivityRow = {
   /** App credit units (u: rows), when present. */
   cost: number | null;
   claude: AdminClaudeCost | null;
+  artefact: AdminArtefactRef | null;
 };
 
-export type AdminLedgerRow = {
-  id: number;
-  kind: string;
-  cost: number;
-  charged: number;
-  balanceAfter: number | null;
-  createdAt: string;
+export type AdminArtefactRef = {
+  projectId: string | null;
+  projectName: string | null;
+  processId: string | null;
+  processName: string | null;
 };
 
 export type AdminUsageEventRow = {
@@ -67,6 +66,9 @@ export type AdminUsageEventRow = {
   at: string;
   /** Claude $ for the matched $: spend row, when known. */
   claude: AdminClaudeCost | null;
+  artefact: AdminArtefactRef | null;
+  /** How many raw charge rows this display row collapsed. */
+  collapsedCount: number;
 };
 
 export type AdminClaudeSpendRow = {
@@ -75,6 +77,20 @@ export type AdminClaudeSpendRow = {
   label: string;
   at: string;
   claude: AdminClaudeCost;
+  artefact: AdminArtefactRef | null;
+};
+
+export type AdminLedgerRow = {
+  id: number;
+  kind: string;
+  cost: number;
+  charged: number;
+  balanceAfter: number | null;
+  createdAt: string;
+  /** Matched map/process name when we can resolve it. */
+  detail: string | null;
+  artefact: AdminArtefactRef | null;
+  collapsedCount: number;
 };
 
 export type AdminScopeArtifact = {
@@ -174,7 +190,152 @@ function parseSpendMeta(raw: unknown): import("@/lib/ai-model").SpendMeta | null
   ] as const) {
     if (typeof o[k] === "number") meta[k] = o[k] as number;
   }
+  for (const k of ["idempotency_key", "project_id", "process_id", "process_name"] as const) {
+    if (typeof o[k] === "string" && o[k]) meta[k] = o[k] as string;
+  }
   return meta;
+}
+
+type ProjectRunHit = {
+  projectId: string;
+  projectName: string | null;
+  processId: string;
+  processName: string;
+  madeAt: number;
+};
+
+function indexProjectRuns(
+  projects: { id: string; name: string | null; data: unknown }[],
+): ProjectRunHit[] {
+  const hits: ProjectRunHit[] = [];
+  for (const p of projects) {
+    const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
+    const runs = Array.isArray(root["runs"]) ? root["runs"] : [];
+    for (const run of runs) {
+      if (!run || typeof run !== "object") continue;
+      const r = run as Record<string, unknown>;
+      const processId = typeof r["id"] === "string" ? r["id"] : null;
+      const processName = typeof r["name"] === "string" ? r["name"] : null;
+      const madeAt = typeof r["madeAt"] === "string" ? Date.parse(r["madeAt"]) : NaN;
+      if (!processId || !processName || !Number.isFinite(madeAt)) continue;
+      hits.push({
+        projectId: p.id,
+        projectName: p.name,
+        processId,
+        processName,
+        madeAt,
+      });
+    }
+  }
+  return hits;
+}
+
+function artefactFromMeta(
+  meta: import("@/lib/ai-model").SpendMeta | null,
+  projects: { id: string; name: string | null }[],
+): AdminArtefactRef | null {
+  if (!meta) return null;
+  const projectId = meta.project_id ?? null;
+  const processId = meta.process_id ?? null;
+  const processName = meta.process_name ?? null;
+  if (!projectId && !processId && !processName) return null;
+  const projectName = projectId
+    ? (projects.find((p) => p.id === projectId)?.name ?? null)
+    : null;
+  return { projectId, projectName, processId, processName };
+}
+
+function artefactFromRuns(
+  kind: string,
+  at: string,
+  runs: ProjectRunHit[],
+): AdminArtefactRef | null {
+  if (kind !== "map" || !runs.length) return null;
+  const t = Date.parse(at);
+  if (!Number.isFinite(t)) return null;
+  let best: ProjectRunHit | null = null;
+  let bestDelta = Infinity;
+  for (const hit of runs) {
+    const delta = Math.abs(hit.madeAt - t);
+    if (delta > 5 * 60_000) continue;
+    if (delta < bestDelta) {
+      best = hit;
+      bestDelta = delta;
+    }
+  }
+  if (!best) return null;
+  return {
+    projectId: best.projectId,
+    projectName: best.projectName,
+    processId: best.processId,
+    processName: best.processName,
+  };
+}
+
+function eventLabel(kind: string, artefact: AdminArtefactRef | null): string {
+  const base = activityLabelSync(kind);
+  if (artefact?.processName) return `${base}: ${artefact.processName}`;
+  return base;
+}
+
+/** Local copy so helpers above can label without async import. */
+function activityLabelSync(kind: string): string {
+  const labels: Record<string, string> = {
+    outline: "Outlined a process",
+    map: "Drew a current-state map",
+    org: "Named the organisation",
+    "read-file": "Read an uploaded file",
+    chat: "Asked the assistant",
+    scope: "Built a scope",
+    gotchas: "Checked gotchas",
+    plan: "Drafted a plan",
+    connects: "Mapped integrations",
+    blueprint: "Built a blueprint",
+    benefits: "Projected benefits",
+    lessons: "Shared Library lessons",
+  };
+  return labels[kind] ?? kind;
+}
+
+type Collapsible = {
+  id: number;
+  kind: string;
+  at: string;
+  key: string;
+};
+
+/** Collapse same-kind charges for the same process / idempotency key within 2 minutes. */
+function collapseKey(
+  id: number,
+  kind: string,
+  at: string,
+  meta: import("@/lib/ai-model").SpendMeta | null,
+  artefact: AdminArtefactRef | null,
+): string {
+  if (meta?.idempotency_key) return `${kind}|idemp|${meta.idempotency_key}`;
+  if (artefact?.processId) {
+    const bucket = Math.floor(Date.parse(at) / (2 * 60_000));
+    return `${kind}|proc|${artefact.processId}|${bucket}`;
+  }
+  // Without a process id, keep rows distinct — parallel maps share a timestamp.
+  return `${kind}|row|${id}`;
+}
+
+function collapseRows<T extends Collapsible>(
+  rows: T[],
+): { row: T; collapsedCount: number }[] {
+  const out: { row: T; collapsedCount: number }[] = [];
+  const seen = new Map<string, number>();
+  for (const row of rows) {
+    const prev = seen.get(row.key);
+    if (prev != null) {
+      out[prev]!.collapsedCount += 1;
+      continue;
+    }
+    seen.set(row.key, out.length);
+    out.push({ row, collapsedCount: 1 });
+  }
+  return out;
 }
 
 function claudeCostFromRow(
@@ -375,7 +536,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
 
     let usageQuery = supabaseAdmin
       .from("usage_events" as never)
-      .select("id, subject, kind, cost, at")
+      .select("id, subject, kind, cost, at, meta")
       .like("subject", "u:%")
       .order("at", { ascending: false })
       .limit(Math.min(limit * 3, 1000));
@@ -452,14 +613,20 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       : { data: [] as { id: string; display_name: string }[] };
     const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name || null]));
 
-    const claudePool = dollarList.map((row) => ({
-      id: row.id,
-      at: row.at,
-      kind: row.kind,
-      used: false,
-      claude: claudeCostFromRow(eventCostUsd, row),
-      subject: row.subject,
-    }));
+    const claudePool = dollarList.map((row) => {
+      const meta = parseSpendMeta(row.meta);
+      const artefact = artefactFromMeta(meta, []);
+      return {
+        id: row.id,
+        at: row.at,
+        kind: row.kind,
+        used: false,
+        claude: claudeCostFromRow(eventCostUsd, row),
+        subject: row.subject,
+        meta,
+        artefact,
+      };
+    });
 
     const rows: AdminActivityRow[] = [];
 
@@ -469,8 +636,11 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       kind: string;
       cost: number;
       at: string;
+      meta: unknown;
     }[]) {
       const uid = row.subject.startsWith("u:") ? row.subject.slice(2) : null;
+      const meta = parseSpendMeta(row.meta);
+      const artefact = artefactFromMeta(meta, []);
       const claude = matchClaudeSpend(row.at, row.kind, claudePool);
       rows.push({
         id: `usage-${row.id}`,
@@ -479,11 +649,12 @@ export const listAdminActivity = createServerFn({ method: "GET" })
         email: uid ? (emailById.get(uid) ?? null) : null,
         displayName: uid ? (nameById.get(uid) ?? null) : null,
         kind: row.kind,
-        label: activityLabel(row.kind),
+        label: eventLabel(row.kind, artefact),
         source: "usage",
-        detail: null,
+        detail: artefact?.processName ?? null,
         cost: row.cost,
         claude,
+        artefact,
       });
     }
 
@@ -498,11 +669,13 @@ export const listAdminActivity = createServerFn({ method: "GET" })
         email: uid ? (emailById.get(uid) ?? null) : null,
         displayName: uid ? (nameById.get(uid) ?? null) : null,
         kind: row.kind,
-        label: activityLabel(row.kind),
+        label: eventLabel(row.kind, row.artefact),
         source: "claude",
-        detail: row.claude.source === "tokens" ? "Claude API spend" : "Claude API spend (recorded)",
+        detail: row.artefact?.processName
+          ?? (row.claude.source === "tokens" ? "Claude API spend" : "Claude API spend (recorded)"),
         cost: null,
         claude: row.claude,
+        artefact: row.artefact,
       });
     }
 
@@ -528,6 +701,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           detail: s.name,
           cost: null,
           claude: null,
+          artefact: null,
         });
       }
       for (const p of (projects ?? []) as {
@@ -550,6 +724,9 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           detail: p.name,
           cost: null,
           claude: null,
+          artefact: p.id
+            ? { projectId: p.id, projectName: p.name, processId: null, processName: null }
+            : null,
         });
       }
 
@@ -569,6 +746,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           detail: null,
           cost: null,
           claude: null,
+          artefact: null,
         });
       }
     }
@@ -692,7 +870,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         .limit(300),
       supabaseAdmin
         .from("usage_events" as never)
-        .select("id, kind, cost, at")
+        .select("id, kind, cost, at, meta")
         .eq("subject", subject)
         .order("at", { ascending: false })
         .limit(500),
@@ -737,21 +915,96 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       (user.user_metadata?.["full_name"] as string) ||
       "";
 
-    const claudePool = ((dollarEvents ?? []) as DollarEventRow[]).map((row) => ({
+    const projectRows = ((projects ?? []) as {
+      id: string;
+      name: string | null;
+      data: unknown;
+      created_at: string;
+      updated_at: string;
+    }[]) ?? [];
+    const runIndex = indexProjectRuns(projectRows);
+    const projectSummaries = projectRows.map((p) => ({ id: p.id, name: p.name }));
+
+    const claudePool = ((dollarEvents ?? []) as DollarEventRow[]).map((row) => {
+      const meta = parseSpendMeta(row.meta);
+      const artefact =
+        artefactFromMeta(meta, projectSummaries) ?? artefactFromRuns(row.kind, row.at, runIndex);
+      return {
+        id: row.id,
+        at: row.at,
+        kind: row.kind,
+        used: false,
+        claude: claudeCostFromRow(eventCostUsd, row),
+        meta,
+        artefact,
+      };
+    });
+    const claudeCollapsed = collapseRows(
+      claudePool.map((row) => ({
+        ...row,
+        key: collapseKey(row.id, row.kind, row.at, row.meta, row.artefact),
+      })),
+    );
+    const claudeUsdTotal = claudePool.reduce((sum, row) => sum + row.claude.usd, 0);
+
+    const creditRaw = ((events ?? []) as {
+      id: number;
+      kind: string;
+      cost: number;
+      at: string;
+      meta: unknown;
+    }[]).map((row) => {
+      const meta = parseSpendMeta(row.meta);
+      const artefact =
+        artefactFromMeta(meta, projectSummaries) ?? artefactFromRuns(row.kind, row.at, runIndex);
+      return {
+        id: row.id,
+        kind: row.kind,
+        cost: row.cost,
+        at: row.at,
+        meta,
+        artefact,
+        key: collapseKey(row.id, row.kind, row.at, meta, artefact),
+        claude: matchClaudeSpend(row.at, row.kind, claudePool),
+      };
+    });
+    const usageCollapsed = collapseRows(creditRaw);
+    const usageEvents: AdminUsageEventRow[] = usageCollapsed.map(({ row, collapsedCount }) => ({
       id: row.id,
-      at: row.at,
       kind: row.kind,
-      used: false,
-      claude: claudeCostFromRow(eventCostUsd, row),
-    }));
-    const claudeSpend: AdminClaudeSpendRow[] = claudePool.map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      label: activityLabel(row.kind),
+      label:
+        collapsedCount > 1
+          ? `${eventLabel(row.kind, row.artefact)} · ${collapsedCount} charges`
+          : eventLabel(row.kind, row.artefact),
+      cost: row.cost * collapsedCount,
       at: row.at,
       claude: row.claude,
+      artefact: row.artefact,
+      collapsedCount,
     }));
-    const claudeUsdTotal = claudeSpend.reduce((sum, row) => sum + row.claude.usd, 0);
+
+    const ledgerRaw = ((ledger ?? []) as {
+      id: number;
+      kind: string;
+      cost: number;
+      charged: number;
+      balance_after: number | null;
+      created_at: string;
+    }[]).map((row) => {
+      const artefact = artefactFromRuns(row.kind, row.created_at, runIndex);
+      return {
+        id: row.id,
+        kind: row.kind,
+        cost: row.cost,
+        charged: row.charged,
+        balanceAfter: row.balance_after,
+        createdAt: row.created_at,
+        at: row.created_at,
+        artefact,
+        key: collapseKey(row.id, row.kind, row.created_at, null, artefact),
+      };
+    });
+    const ledgerCollapsed = collapseRows(ledgerRaw);
 
     return {
       user: {
@@ -763,7 +1016,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         providers,
         plan: bal?.plan ?? null,
         credits: bal?.balance ?? null,
-        eventCount: ((events ?? []) as unknown[]).length,
+        eventCount: usageEvents.length,
         claudeUsd: claudeUsdTotal,
         phone: user.phone ?? null,
         emailConfirmedAt: user.email_confirmed_at ?? null,
@@ -772,32 +1025,38 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       balance: bal
         ? { plan: bal.plan, balance: bal.balance, updatedAt: bal.updated_at ?? null }
         : null,
-      ledger: ((ledger ?? []) as {
-        id: number;
-        kind: string;
-        cost: number;
-        charged: number;
-        balance_after: number | null;
-        created_at: string;
-      }[]).map((row) => ({
+      ledger: ledgerCollapsed.map(({ row, collapsedCount }) => ({
         id: row.id,
         kind: row.kind,
-        cost: row.cost,
-        charged: row.charged,
-        balanceAfter: row.balance_after,
-        createdAt: row.created_at,
+        cost: row.cost * collapsedCount,
+        charged: row.charged * collapsedCount,
+        balanceAfter: row.balanceAfter,
+        createdAt: row.createdAt,
+        detail: row.artefact?.processName ?? null,
+        artefact: row.artefact,
+        collapsedCount,
       })),
-      usageEvents: ((events ?? []) as { id: number; kind: string; cost: number; at: string }[]).map(
-        (row) => ({
-          id: row.id,
-          kind: row.kind,
-          label: activityLabel(row.kind),
-          cost: row.cost,
-          at: row.at,
-          claude: matchClaudeSpend(row.at, row.kind, claudePool),
-        }),
-      ),
-      claudeSpend,
+      usageEvents,
+      claudeSpend: claudeCollapsed.map(({ row, collapsedCount }) => ({
+        id: row.id,
+        kind: row.kind,
+        label:
+          collapsedCount > 1
+            ? `${eventLabel(row.kind, row.artefact)} · ${collapsedCount} calls`
+            : eventLabel(row.kind, row.artefact),
+        at: row.at,
+        claude: {
+          ...row.claude,
+          usd: claudePool
+            .filter(
+              (c) =>
+                collapseKey(c.id, c.kind, c.at, c.meta, c.artefact) ===
+                collapseKey(row.id, row.kind, row.at, row.meta, row.artefact),
+            )
+            .reduce((s, c) => s + c.claude.usd, 0),
+        },
+        artefact: row.artefact,
+      })),
       claudeUsdTotal,
       rates: adminMoneyRates(),
       scopes: ((scopes ?? []) as {

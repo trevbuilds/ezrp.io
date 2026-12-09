@@ -14,6 +14,7 @@ import {
 import { fingerprint, type Version } from "./versions";
 import { sheetsToText } from "./workbook";
 import { aiFetch } from "@/lib/allowance";
+import { currentProjectId } from "@/lib/saved-projects";
 
 /**
  * Drives the mapping calls from the browser: one quick outline, then one map
@@ -37,6 +38,8 @@ type Req = {
   context: Intake;
   process?: { id: string; name: string; covers: string };
   stream?: string;
+  projectId?: string;
+  idempotencyKey?: string;
 };
 
 /** The answer hit its length limit: what came through is in `text`. */
@@ -90,10 +93,14 @@ export async function streamJson(
   };
   alive();
   try {
+    const projectId = req.projectId ?? currentProjectId() ?? undefined;
     const res = await aiFetch("/api/import-map", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        ...req,
+        ...(projectId ? { projectId } : {}),
+      }),
       signal: own.signal,
     });
     if (!res.ok || !res.body) {
@@ -442,6 +449,9 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
         text,
         context: s.intake,
         process: { id: run.id, name: run.name, covers: run.covers },
+        // Same key on EmptyMap retry so app credits aren't taken twice.
+        idempotencyKey: `map:${run.id}:${inputs}`,
+        ...(currentProjectId() ? { projectId: currentProjectId()! } : {}),
       },
       (t) => {
         const map = parsePartialJson<PartialMap>(t);

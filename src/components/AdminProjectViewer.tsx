@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Swimlane } from "@/components/Swimlane";
 import { isGapLike, isOpenGap } from "@/lib/import/map-edits";
@@ -24,9 +24,11 @@ import { projectTitle } from "@/lib/saved-projects";
 type Props = {
   data: Partial<Session>;
   name?: string | null;
+  /** When set, open and scroll to that map run. */
+  focusMapId?: string | null;
 };
 
-export function AdminProjectViewer({ data, name }: Props) {
+export function AdminProjectViewer({ data, name, focusMapId }: Props) {
   const title = name?.trim() || projectTitle(data);
   const intake = data.intake;
   const outline = data.outline;
@@ -144,7 +146,12 @@ export function AdminProjectViewer({ data, name }: Props) {
         {runs.length > 0 ? (
           <div className="space-y-4">
             {runs.map((run, i) => (
-              <MapPanel key={run.id} run={run} defaultOpen={i === 0} />
+              <MapPanel
+                key={run.id}
+                run={run}
+                focus={focusMapId === run.id}
+                defaultOpen={focusMapId ? focusMapId === run.id : i === 0}
+              />
             ))}
           </div>
         ) : null}
@@ -223,7 +230,15 @@ export function AdminProjectViewer({ data, name }: Props) {
   );
 }
 
-function MapPanel({ run, defaultOpen }: { run: MapRun; defaultOpen: boolean }) {
+function MapPanel({
+  run,
+  focus,
+  defaultOpen,
+}: {
+  run: MapRun;
+  focus?: boolean;
+  defaultOpen: boolean;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const map = run.map ?? {};
   const drawn = useMemo(() => (run.status === "done" ? drawable(map) : null), [run.status, map]);
@@ -236,8 +251,15 @@ function MapPanel({ run, defaultOpen }: { run: MapRun; defaultOpen: boolean }) {
   const filled = gaps.filter((s) => s.filledFromGap);
   const closed = gaps.filter((s) => s.kind === "gap" && s.closed);
 
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(true);
+    const el = document.getElementById(`map-${run.id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focus, run.id]);
+
   return (
-    <div className="border-t border-border pt-3">
+    <div id={`map-${run.id}`} className="border-t border-border pt-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
