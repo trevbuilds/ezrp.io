@@ -105,6 +105,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         fontFamily={FONT}
         role="img"
         aria-label="Current-state swimlane"
+        className="ezrp-map-svg"
         style={{ display: "block" }}
       >
         <defs>
