@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 
 import { Commentable } from "@/components/StepChat";
 import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
-import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
@@ -35,7 +34,7 @@ import {
   type Scope,
   type ScopeLine,
 } from "@/lib/import/phase2";
-import { activeScenario, toggleModuleOut } from "@/lib/import/scenarios";
+import { toggleModuleOut } from "@/lib/import/scenarios";
 import { focusSearchTarget } from "@/lib/import/search-focus";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
@@ -87,7 +86,6 @@ export function MapsScope() {
   const lensKey = lens.picked.join("|");
   const modulesOut = s.modulesOut ?? [];
   const outSet = useMemo(() => new Set(modulesOut), [modulesOut]);
-  const scenarioName = activeScenario(s)?.name;
   const allLines = useMemo(
     () => (scope?.lines ?? []).filter((l) => l?.id && l.text && l.module && lens.inLens(l.map)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,7 +229,6 @@ export function MapsScope() {
 
   return (
     <div className="space-y-4">
-      <ScenarioBar />
       <PageHead
         title="What your maps pull into scope"
         sub="Every scope line exists because of a step, a pain point or a gap on one of your maps. Nothing is here just because an ERP happens to include it."
@@ -301,8 +298,7 @@ export function MapsScope() {
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h2 className="font-display text-2xl font-bold">{module.name}: fit and gap</h2>
               <p className="text-sm text-muted-foreground">
-                {lines.filter((l) => l.module === module.id).length} scope lines
-                {scenarioName ? ` · editing ${scenarioName}` : ""}. {module.why}
+                {lines.filter((l) => l.module === module.id).length} scope lines. {module.why}
                 {vendor ? ` Target system: ${vendor}.` : ""}
               </p>
             </div>
@@ -355,10 +351,9 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Change fit, Actions and Comments on any line
-            {scenarioName ? ` — they stay with “${scenarioName}”` : " — they stay with this scenario"}
-            , and earlier versions keep the previous wording. Leave a module out above to drop it
-            from this scenario only.
+            Change fit, Actions and Comments on any line — they stay with this scenario, and
+            earlier versions keep the previous wording. Leave a module out above to drop it from
+            this scenario only.
           </p>
         </section>
       )}

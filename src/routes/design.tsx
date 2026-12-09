@@ -10,7 +10,6 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
-import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
@@ -284,8 +283,6 @@ function DesignPage() {
           <NeedsMaps />
         ) : (
           <>
-            <ScenarioBar />
-            <div className="h-3" />
             <PageHead
               eyebrow={`Scope · ${stream || "Service design"}`}
               title="Design the service, then the system"
