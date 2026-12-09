@@ -96,22 +96,24 @@ export function SiteShell({
   hero?: ReactNode;
   /** Full-width pages (the live maps) stretch the header to match. */
   wide?: boolean;
-  /** Homepage only: product home vs guest marketing. Drives nothing visual. */
+  /** Homepage only: product home is the white portfolio; guest keeps the navy hero. */
   homeMode?: "product" | "guest";
 }) {
+  const product = homeMode === "product";
   return (
-    <div className="min-h-screen" data-home-mode={homeMode}>
+    <div className={`min-h-screen ${product ? "ezrp-portfolio" : ""}`} data-home-mode={homeMode}>
       <PrintMasthead />
-      {hero ? (
+      {hero && !product ? (
         <div className="ezrp-hero text-[#f6f1ea] print:hidden">
           <Header dark />
           {hero}
         </div>
       ) : (
         <div className="print:hidden">
-          <Header wide={wide} />
+          <Header wide={wide} showProjectBar={!product} />
         </div>
       )}
+      {product && hero ? hero : null}
       <main>{children}</main>
       <footer className="mt-16 border-t border-border print:hidden">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
@@ -143,9 +145,18 @@ export function SiteShell({
 /**
  * The journey is the menu: Map, then Scope, then Plan, with reference
  * material tucked under Library. Admin is a sibling control for owners.
- * On the homepage it sits on the navy hero.
+ * On the guest homepage it sits on the navy hero. The signed-in home is white.
  */
-function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean }) {
+function Header({
+  dark = false,
+  wide = false,
+  showProjectBar = true,
+}: {
+  dark?: boolean;
+  wide?: boolean;
+  /** Signed-in home is the project list, so the peach project bar stays off it. */
+  showProjectBar?: boolean;
+}) {
   return (
     <header
       className={`z-40 border-b ${
@@ -186,7 +197,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
         </div>
       </div>
       <DeletionBar />
-      {!dark && <ProjectBar wide={wide} />}
+      {!dark && showProjectBar && <ProjectBar wide={wide} />}
     </header>
   );
 }

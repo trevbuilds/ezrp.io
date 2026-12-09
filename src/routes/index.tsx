@@ -43,31 +43,54 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+/** Enough session shape for the portfolio stage column. DEV preview only. */
+const previewData = (data: Record<string, unknown>): SavedProject["data"] =>
+  data as SavedProject["data"];
+
 /** Fixture list for `?home=signed-in` in local DEV only. */
 const PREVIEW_PROJECTS: SavedProject[] = [
   {
     id: "preview-1",
     name: "Northbank Water · Procure to pay",
-    data: {},
-    meta: { phase: "Scope" },
-    createdAt: "2026-03-01T00:00:00.000Z",
-    updatedAt: "2026-03-08T00:00:00.000Z",
+    data: previewData({ scope: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-11-02T00:00:00.000Z",
+    updatedAt: "2026-12-08T00:00:00.000Z",
   },
   {
     id: "preview-2",
     name: "Atlas Vista · Hire to retire",
-    data: {},
-    meta: { phase: "Map" },
-    createdAt: "2026-02-12T00:00:00.000Z",
-    updatedAt: "2026-03-05T00:00:00.000Z",
+    data: previewData({ plan: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-10-12T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
   },
   {
     id: "preview-3",
     name: "Metro Health · Close the books",
+    data: previewData({
+      plan: { status: "done", data: {} },
+      tracker: { tasks: { kickoff: {} }, risks: {} },
+    }),
+    meta: {},
+    createdAt: "2026-09-20T00:00:00.000Z",
+    updatedAt: "2026-11-28T00:00:00.000Z",
+  },
+  {
+    id: "preview-4",
+    name: "Harbour Trust · Record to report",
+    data: previewData({ benefits: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-08-04T00:00:00.000Z",
+    updatedAt: "2026-11-18T00:00:00.000Z",
+  },
+  {
+    id: "preview-5",
+    name: "Southline Rail · Source to pay",
     data: {},
     meta: {},
-    createdAt: "2026-01-20T00:00:00.000Z",
-    updatedAt: "2026-02-28T00:00:00.000Z",
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-11-02T00:00:00.000Z",
   },
 ];
 
