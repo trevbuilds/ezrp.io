@@ -31,6 +31,7 @@ import {
 import { setSession, useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { GeneratingBar } from "./AiWorking";
+import { NotificationsBell } from "./NotificationsBell";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
@@ -164,8 +165,9 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
         <div className="order-last w-full lg:order-none lg:w-auto">
           <Journey dark={dark} />
         </div>
-        <div className="ml-auto flex items-center gap-4 text-[14.5px]">
+        <div className="ml-auto flex items-center gap-3 text-[14.5px] sm:gap-4">
           <LibraryMenu dark={dark} />
+          <NotificationsBell dark={dark} />
           <AccountMenu dark={dark} />
         </div>
       </div>

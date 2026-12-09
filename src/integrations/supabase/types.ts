@@ -216,6 +216,46 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          href: string | null
+          id: string
+          kind: string
+          meta: Json
+          read_at: string | null
+          title: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audience: string
+          body?: string
+          created_at?: string
+          href?: string | null
+          id?: string
+          kind: string
+          meta?: Json
+          read_at?: string | null
+          title: string
+          user_id?: string | null
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          href?: string | null
+          id?: string
+          kind?: string
+          meta?: Json
+          read_at?: string | null
+          title?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

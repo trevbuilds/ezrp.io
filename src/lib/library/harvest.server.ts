@@ -653,6 +653,21 @@ export async function runHarvest(opts?: {
   }
 
   summary.budget = await harvestBudget();
+  if (summary.queued > 0) {
+    const { notifyAdmins } = await import("@/lib/notifications.server");
+    const n = summary.queued;
+    void notifyAdmins(
+      "harvest_pending",
+      n === 1
+        ? "1 harvest item is waiting for review"
+        : `${n} harvest items are waiting for review`,
+      {
+        body: "Open the harvest queue to accept or reject into staging.",
+        href: "/admin/harvest",
+        meta: { queued: n, pack: opts?.pack ?? null },
+      },
+    );
+  }
   return summary;
 }
 
