@@ -154,7 +154,7 @@ function Home() {
           </div>
           <div className="relative h-[430px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
             {stage === "map" && (
-              <div className="pointer-events-none absolute left-6 top-[22px] origin-top-left scale-[0.635]">
+              <div className="pointer-events-none absolute left-6 top-[22px] origin-top-left scale-[0.9]">
                 <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
               </div>
             )}
@@ -452,34 +452,33 @@ function Bullet({ swatch, children }: { swatch: string; children: React.ReactNod
   );
 }
 
-/** A thumbnail swimlane: five lanes, a few steps, pain points, a gap and a decision. */
+/** A thumbnail swimlane: three lanes, each with steps, plus a pain, gap and decision. */
 function MiniLanes() {
-  const lanes = [0, 42.6, 85.2, 127.8, 170.4];
+  const lanes = [0, 70, 140];
   const boxes: [number, number, string, string][] = [
     [0, 12, "#fff", "#b0b0b0"],
     [1, 23, "#fff", "#b0b0b0"],
-    [1, 34, "#ffc6c6", "#ff6464"],
-    [0, 34, "#fff5ed", "#fe9f4d"],
-    [1, 45, "#fff", "#b0b0b0"],
-    [2, 56, "#fff", "#b0b0b0"],
+    [2, 34, "#fff", "#b0b0b0"],
+    [1, 45, "#ffc6c6", "#ff6464"],
+    [1, 56, "#fff5ed", "#fe9f4d"],
     [2, 67, "#fff6b6", "#ffdc4a"],
     [1, 78, "#ffc6c6", "#ff6464"],
-    [1, 89, "#fff", "#b0b0b0"],
+    [0, 89, "#fff", "#b0b0b0"],
   ];
   return (
     <svg width="210" height="104" viewBox="0 0 210 104" aria-hidden="true">
       {lanes.map((x) => (
         <g key={x}>
-          <rect x={x} y="0" width="39.6" height="104" rx="2.5" fill="#f0f5fd" />
-          <rect x={x} y="0" width="39.6" height="8" rx="2.5" fill="#c6dcff" />
+          <rect x={x} y="0" width="64" height="104" rx="2.5" fill="#f0f5fd" />
+          <rect x={x} y="0" width="64" height="8" rx="2.5" fill="#c6dcff" />
         </g>
       ))}
       {boxes.map(([c, y, fill, stroke], i) => (
         <rect
           key={i}
-          x={lanes[c]! + 5.5}
+          x={lanes[c]! + 8}
           y={y}
-          width="28.5"
+          width="48"
           height="7"
           rx="1.8"
           fill={fill}
