@@ -11,12 +11,27 @@ import { ScopeSaveStatus } from "@/components/ScopeSaveStatus";
 import { useScopeSync } from "@/hooks/use-scope";
 import { useSession } from "@/lib/import/session";
 
-type ScopeSearch = { pick?: string | undefined };
+type ScopeSearch = {
+  pick?: string | undefined;
+  /** Selected module on the maps-driven Scope web. */
+  mod?: string | undefined;
+  /** Peek open on that module: its scope lines, or the maps that pull it in. */
+  peek?: "lines" | "maps" | undefined;
+};
 
 export const Route = createFileRoute("/scope")({
-  validateSearch: (search: Record<string, unknown>): ScopeSearch => ({
-    pick: typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): ScopeSearch => {
+    const pick =
+      typeof search["pick"] === "string" && search["pick"] ? search["pick"] : undefined;
+    const mod = typeof search["mod"] === "string" && search["mod"] ? search["mod"] : undefined;
+    const peekRaw = search["peek"];
+    const peek = peekRaw === "lines" || peekRaw === "maps" ? peekRaw : undefined;
+    return {
+      ...(pick ? { pick } : {}),
+      ...(mod ? { mod } : {}),
+      ...(peek ? { peek } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Your scope — EZRP" },
