@@ -120,10 +120,10 @@ function Empty() {
   return (
     <div className="max-w-3xl">
       <p className="label-xs">Map · current state</p>
-      <h1 className="mt-2 font-display text-4xl font-bold">
+      <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.028em]">
         Start with the notes you already have.
       </h1>
-      <p className="mt-3 text-muted-foreground">
+      <p className="mt-4 max-w-2xl text-muted-foreground leading-relaxed">
         Drop in workshop notes or interview write-ups and we&rsquo;ll draw how the work happens
         today, lane by lane, with the pain points and the gaps.
       </p>
@@ -238,15 +238,15 @@ function Questions({ s }: { s: Session }) {
   return (
     <div>
       {fit && fit.erp !== "yes" && <FitWarning fit={fit} ok={!!s.fitOk} />}
-      <h1 className="font-display text-3xl font-bold md:text-4xl">
+      <h1 className="font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
         A few questions while we read your files
       </h1>
-      <p className="mt-2 max-w-3xl text-muted-foreground">
+      <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
         We guess what we can and fill it in. Fix anything that is wrong. Reading carries on while
         you answer, and you can skip straight to the maps.
       </p>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+      <div className="mt-8 grid items-start gap-7 lg:grid-cols-[20rem_1fr]">
         <ReadingPanel s={s} />
 
         <div className="space-y-5">
@@ -690,7 +690,7 @@ function Processes({ s }: { s: Session }) {
           return (
             <section key={g.stream}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display text-lg font-bold">
+                <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">
                   {g.stream}{" "}
                   <span className="font-sans text-sm font-normal text-muted-foreground">
                     {g.procs.filter((p) => s.chosen.includes(p.id)).length} of {g.procs.length}{" "}
@@ -954,12 +954,14 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="flex gap-5 rounded-xl border border-border bg-surface p-5 md:p-6">
-      <span className="font-display text-4xl leading-none text-primary">{n}</span>
+    <section className="flex gap-5 rounded-2xl border border-border/80 bg-surface/60 p-6 md:p-7">
+      <span className="font-display text-3xl font-semibold leading-none tracking-[-0.03em] text-primary">
+        {n}
+      </span>
       <div className="min-w-0 flex-1 space-y-4">
         <div>
           <p className="label-xs">{time}</p>
-          <h2 className="mt-1 font-display text-2xl">{title}</h2>
+          <h2 className="mt-1.5 font-display text-2xl font-semibold tracking-[-0.02em]">{title}</h2>
         </div>
         {children}
       </div>
@@ -1109,7 +1111,7 @@ function Results({ s }: { s: Session }) {
           <ChevronDown
             className={`size-4 self-center text-muted-foreground transition ${ovOpen ? "rotate-180" : ""}`}
           />
-          <span className="font-display text-lg font-bold text-[#1a1a1a]">
+          <span className="font-display text-lg font-semibold tracking-[-0.02em] text-[#1a1a1a]">
             How your processes tie together
           </span>
           {!ovOpen && (
@@ -1192,7 +1194,7 @@ function Results({ s }: { s: Session }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-display text-2xl font-bold">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.024em]">
             {running ? "Drawing your maps" : "Your current-state maps"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -1402,13 +1404,13 @@ function Results({ s }: { s: Session }) {
                     className="min-w-0"
                     style={{ flex: `${span} 1 ${span * 26}rem` }}
                   >
-                    <h2 className="mb-3 flex items-baseline gap-3 font-display text-xl font-bold">
+                    <h2 className="mb-4 flex items-baseline gap-3 font-display text-xl font-semibold tracking-[-0.02em]">
                       {g.stream}
                       <span className="font-sans text-sm font-normal text-muted-foreground">
                         {ready.length} map{ready.length === 1 ? "" : "s"}
                       </span>
                     </h2>
-                    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
+                    <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
                       {ready.map((r) => (
                         <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
                       ))}
@@ -1432,14 +1434,14 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
   const { lanes, steps, flows } = useMemo(() => drawable(m), [m]);
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-border bg-white text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
+      className={`overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
     >
       {onOpen && steps.length > 0 && (
         <button
           type="button"
           onClick={onOpen}
           aria-label={`Open the map: ${m.name ?? run.name}`}
-          className="relative block h-64 w-full overflow-hidden border-b border-border bg-white"
+          className="relative block h-64 w-full overflow-hidden border-b border-border/70 bg-white"
         >
           {/* One scale for every thumbnail, so the cards read as a set. */}
           <div className="pointer-events-none flex justify-center pt-3" style={{ zoom: 0.33 }}>
@@ -1448,13 +1450,15 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
           <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />
         </button>
       )}
-      <div className="p-5">
+      <div className="p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {m.valueStream || "Process"}
             </p>
-            <h3 className="mt-1 font-display text-xl font-bold">{m.name ?? run.name}</h3>
+            <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em]">
+              {m.name ?? run.name}
+            </h3>
           </div>
           {onOpen && (
             <Button size="sm" onClick={onOpen} className="shrink-0">
