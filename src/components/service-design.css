@@ -422,6 +422,12 @@
   .ezd .igwrap {
     overflow: visible;
   }
+  .ezd .bp .lab {
+    position: static;
+  }
+  .ezd .sech select {
+    display: none;
+  }
 }
 
 /* Blueprint columns: label width and stage width shrink on phones, label stays in view. */

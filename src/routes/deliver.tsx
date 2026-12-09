@@ -187,10 +187,10 @@ function DeliverPage() {
           <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
         </Panel>
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-6 print:block xl:grid-cols-[minmax(0,1fr)_22rem]">
           <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
 
-          <aside className="space-y-4 xl:sticky xl:top-24">
+          <aside className="space-y-4 print:mt-6 xl:sticky xl:top-24">
             <Panel title="Risks" aside={`${openRisks.length} open`}>
               <ul className="space-y-3 text-sm">
                 {plan.risks.map((r) => {
@@ -209,7 +209,7 @@ function DeliverPage() {
                         <button
                           type="button"
                           onClick={() => setRisk(r.id, { closed: !closed })}
-                          className="text-xs text-muted-foreground underline hover:text-foreground"
+                          className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
                         >
                           {closed ? "Reopen" : "Close"}
                         </button>
