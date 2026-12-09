@@ -1,0 +1,333 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Owner-only admin reads: who signed in, and what they did on the product.
+ * All queries use the service role; client RLS is unchanged. Profile fields
+ * never convey admin rights — only the email allowlist does.
+ */
+
+export type AdminUserRow = {
+  id: string;
+  email: string | null;
+  displayName: string;
+  createdAt: string | null;
+  lastSignInAt: string | null;
+  providers: string[];
+  plan: string | null;
+  credits: number | null;
+  eventCount: number;
+};
+
+export type AdminActivityRow = {
+  id: string;
+  at: string;
+  userId: string | null;
+  email: string | null;
+  displayName: string | null;
+  kind: string;
+  label: string;
+  source: "usage" | "scope" | "project" | "sign-in";
+  detail: string | null;
+  cost: number | null;
+};
+
+async function assertAdmin(claims: Record<string, unknown>) {
+  const { requireAdmin } = await import("./admin.server");
+  requireAdmin(claims);
+}
+
+export const amAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { isAdminEmail } = await import("./admin.server");
+    return { admin: isAdminEmail((context.claims as Record<string, unknown>)["email"]) };
+  });
+
+export const listAdminUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        q: z.string().trim().max(200).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const limit = data?.limit ?? 200;
+    const q = (data?.q ?? "").toLowerCase();
+
+    const { data: listed, error } = await supabaseAdmin.auth.admin.listUsers({
+      page: 1,
+      perPage: Math.min(limit, 1000),
+    });
+    if (error) throw new Error("Couldn't load users.");
+
+    const users = listed.users ?? [];
+    const ids = users.map((u) => u.id);
+
+    const [{ data: profiles }, { data: balances }, { data: events }] = await Promise.all([
+      ids.length
+        ? supabaseAdmin.from("profiles").select("id, display_name").in("id", ids)
+        : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
+      ids.length
+        ? supabaseAdmin
+            .from("credit_balances" as never)
+            .select("user_id, plan, balance")
+            .in("user_id", ids)
+        : Promise.resolve({ data: [] as { user_id: string; plan: string; balance: number }[] }),
+      ids.length
+        ? supabaseAdmin
+            .from("usage_events" as never)
+            .select("subject")
+            .in(
+              "subject",
+              ids.map((id) => `u:${id}`),
+            )
+            .limit(20000)
+        : Promise.resolve({ data: [] as { subject: string }[] }),
+    ]);
+
+    const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
+    const balById = new Map(
+      ((balances ?? []) as { user_id: string; plan: string; balance: number }[]).map((b) => [
+        b.user_id,
+        b,
+      ]),
+    );
+    const countById = new Map<string, number>();
+    for (const row of (events ?? []) as { subject: string }[]) {
+      const id = row.subject.startsWith("u:") ? row.subject.slice(2) : "";
+      if (!id) continue;
+      countById.set(id, (countById.get(id) ?? 0) + 1);
+    }
+
+    let rows: AdminUserRow[] = users.map((u) => {
+      const providers =
+        (u.app_metadata?.["providers"] as string[] | undefined) ??
+        (u.app_metadata?.["provider"] ? [String(u.app_metadata["provider"])] : []);
+      const bal = balById.get(u.id);
+      return {
+        id: u.id,
+        email: u.email ?? null,
+        displayName: nameById.get(u.id)?.trim() || (u.user_metadata?.["full_name"] as string) || "",
+        createdAt: u.created_at ?? null,
+        lastSignInAt: u.last_sign_in_at ?? null,
+        providers,
+        plan: bal?.plan ?? null,
+        credits: bal?.balance ?? null,
+        eventCount: countById.get(u.id) ?? 0,
+      };
+    });
+
+    if (q) {
+      rows = rows.filter(
+        (r) =>
+          (r.email ?? "").toLowerCase().includes(q) ||
+          r.displayName.toLowerCase().includes(q) ||
+          r.id.toLowerCase().includes(q),
+      );
+    }
+
+    rows.sort((a, b) => {
+      const at = a.lastSignInAt ?? a.createdAt ?? "";
+      const bt = b.lastSignInAt ?? b.createdAt ?? "";
+      return bt.localeCompare(at);
+    });
+
+    return { rows: rows.slice(0, limit), total: rows.length };
+  });
+
+export const listAdminActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        userId: z.string().uuid().optional(),
+        kind: z.string().trim().max(80).optional(),
+        q: z.string().trim().max(200).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { activityLabel } = await import("./admin.server");
+    const limit = data?.limit ?? 150;
+    const userId = data?.userId;
+    const kindFilter = data?.kind?.trim() || undefined;
+    const q = (data?.q ?? "").toLowerCase();
+
+    let usageQuery = supabaseAdmin
+      .from("usage_events" as never)
+      .select("id, subject, kind, cost, at")
+      .like("subject", "u:%")
+      .order("at", { ascending: false })
+      .limit(Math.min(limit * 3, 1000));
+    if (userId) usageQuery = usageQuery.eq("subject", `u:${userId}`);
+    if (kindFilter) usageQuery = usageQuery.eq("kind", kindFilter);
+
+    const scopesQuery = userId
+      ? supabaseAdmin
+          .from("saved_scopes")
+          .select("id, user_id, name, updated_at, created_at")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false })
+          .limit(80)
+      : supabaseAdmin
+          .from("saved_scopes")
+          .select("id, user_id, name, updated_at, created_at")
+          .order("updated_at", { ascending: false })
+          .limit(80);
+
+    const projectsQuery = userId
+      ? supabaseAdmin
+          .from("saved_projects")
+          .select("id, user_id, name, updated_at, created_at")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false })
+          .limit(80)
+      : supabaseAdmin
+          .from("saved_projects")
+          .select("id, user_id, name, updated_at, created_at")
+          .order("updated_at", { ascending: false })
+          .limit(80);
+
+    const [{ data: usage, error: usageError }, { data: scopes }, { data: projects }, listed] =
+      await Promise.all([
+        usageQuery,
+        scopesQuery,
+        projectsQuery,
+        supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      ]);
+    if (usageError) throw new Error("Couldn't load activity.");
+
+    const authUsers = listed.data?.users ?? [];
+    const emailById = new Map(authUsers.map((u) => [u.id, u.email ?? null]));
+    const profileIds = [
+      ...new Set([
+        ...((usage ?? []) as { subject: string }[]).map((r) =>
+          r.subject.startsWith("u:") ? r.subject.slice(2) : "",
+        ),
+        ...((scopes ?? []) as { user_id: string }[]).map((s) => s.user_id),
+        ...((projects ?? []) as { user_id: string }[]).map((p) => p.user_id),
+        ...authUsers.map((u) => u.id),
+      ]),
+    ].filter(Boolean);
+
+    const { data: profiles } = profileIds.length
+      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", profileIds)
+      : { data: [] as { id: string; display_name: string }[] };
+    const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name || null]));
+
+    const rows: AdminActivityRow[] = [];
+
+    for (const row of (usage ?? []) as {
+      id: number;
+      subject: string;
+      kind: string;
+      cost: number;
+      at: string;
+    }[]) {
+      const uid = row.subject.startsWith("u:") ? row.subject.slice(2) : null;
+      rows.push({
+        id: `usage-${row.id}`,
+        at: row.at,
+        userId: uid,
+        email: uid ? (emailById.get(uid) ?? null) : null,
+        displayName: uid ? (nameById.get(uid) ?? null) : null,
+        kind: row.kind,
+        label: activityLabel(row.kind),
+        source: "usage",
+        detail: null,
+        cost: row.cost,
+      });
+    }
+
+    // Saved work: show as activity when not filtering to an AI kind.
+    if (!kindFilter) {
+      for (const s of (scopes ?? []) as {
+        id: string;
+        user_id: string;
+        name: string | null;
+        updated_at: string;
+        created_at: string;
+      }[]) {
+        const created = s.created_at === s.updated_at;
+        rows.push({
+          id: `scope-${s.id}-${s.updated_at}`,
+          at: s.updated_at,
+          userId: s.user_id,
+          email: emailById.get(s.user_id) ?? null,
+          displayName: nameById.get(s.user_id) ?? null,
+          kind: created ? "scope_created" : "scope_updated",
+          label: created ? "Saved a new scope" : "Updated a scope",
+          source: "scope",
+          detail: s.name,
+          cost: null,
+        });
+      }
+      for (const p of (projects ?? []) as {
+        id: string;
+        user_id: string;
+        name: string | null;
+        updated_at: string;
+        created_at: string;
+      }[]) {
+        const created = p.created_at === p.updated_at;
+        rows.push({
+          id: `project-${p.id}-${p.updated_at}`,
+          at: p.updated_at,
+          userId: p.user_id,
+          email: emailById.get(p.user_id) ?? null,
+          displayName: nameById.get(p.user_id) ?? null,
+          kind: created ? "project_created" : "project_updated",
+          label: created ? "Saved a new project" : "Updated a project",
+          source: "project",
+          detail: p.name,
+          cost: null,
+        });
+      }
+
+      // Last sign-in as a soft event when browsing one person, or recent sign-ins overall.
+      const signInUsers = userId ? authUsers.filter((u) => u.id === userId) : authUsers;
+      for (const u of signInUsers) {
+        if (!u.last_sign_in_at) continue;
+        rows.push({
+          id: `signin-${u.id}-${u.last_sign_in_at}`,
+          at: u.last_sign_in_at,
+          userId: u.id,
+          email: u.email ?? null,
+          displayName: nameById.get(u.id) ?? null,
+          kind: "sign_in",
+          label: "Signed in",
+          source: "sign-in",
+          detail: null,
+          cost: null,
+        });
+      }
+    }
+
+    let filtered = rows;
+    if (q) {
+      filtered = filtered.filter(
+        (r) =>
+          (r.email ?? "").toLowerCase().includes(q) ||
+          (r.displayName ?? "").toLowerCase().includes(q) ||
+          r.label.toLowerCase().includes(q) ||
+          r.kind.toLowerCase().includes(q) ||
+          (r.detail ?? "").toLowerCase().includes(q),
+      );
+    }
+
+    filtered.sort((a, b) => b.at.localeCompare(a.at));
+    return { rows: filtered.slice(0, limit) };
+  });

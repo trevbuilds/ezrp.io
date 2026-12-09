@@ -24,8 +24,8 @@ export type UsageRequestRow = {
 const table = "usage_requests" as never;
 
 async function owner(claims: Record<string, unknown>) {
-  const { isReviewerEmail } = await import("./library/lessons.server");
-  if (!isReviewerEmail(claims["email"])) throw new Error("Only the site owner can do this.");
+  const { requireAdmin } = await import("./admin.server");
+  requireAdmin(claims);
 }
 
 export const requestMoreUsage = createServerFn({ method: "POST" })
