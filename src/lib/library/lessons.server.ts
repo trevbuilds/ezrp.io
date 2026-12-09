@@ -19,10 +19,14 @@ import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
 
-/** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or Trev's public address. */
+/** Default owner emails when LIBRARY_REVIEWERS (and EZRP_ADMINS) are unset. Case-insensitive. */
+export const DEFAULT_OWNER_EMAILS =
+  "trevin@nimaladasa.org,yasin.nimaladasa@gmail.com";
+
+/** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or the default owners. */
 export function isReviewerEmail(email: unknown): boolean {
   if (typeof email !== "string" || !email) return false;
-  const list = (process.env["LIBRARY_REVIEWERS"] || "trevin@nimaladasa.org")
+  const list = (process.env["LIBRARY_REVIEWERS"] || DEFAULT_OWNER_EMAILS)
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);

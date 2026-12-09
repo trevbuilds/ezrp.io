@@ -40,9 +40,14 @@ export function AdminShell({ children }: { children?: ReactNode }) {
             </div>
           </div>
         ) : !admin ? (
-          <p className="mt-8 rounded-xl border border-border bg-white p-6 text-sm">
-            Only a site admin can open this page.
-          </p>
+          <div className="mt-8 rounded-xl border border-border bg-white p-6 text-sm">
+            <p>Only a site admin can open this page.</p>
+            {auth.email ? (
+              <p className="mt-2 text-muted-foreground">
+                Signed in as {auth.email}. That address is not on the admin allowlist.
+              </p>
+            ) : null}
+          </div>
         ) : (
           <>
             <nav
