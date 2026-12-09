@@ -4,12 +4,30 @@ import {
   FileJson,
   FileText,
   Image as ImageIcon,
+  Plus,
   Printer,
   X,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MapLegend, Swimlane } from "@/components/Swimlane";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  addGap,
+  closeGap,
+  fillGap,
+  isOpenGap,
+  reopenGap,
+  updateMapName,
+  updateStep,
+} from "@/lib/import/map-edits";
+import {
+  mapEditImpact,
+  regenerateImpact,
+  type ImpactArea,
+} from "@/lib/import/map-impact";
 import {
   counts,
   drawable,
@@ -17,12 +35,16 @@ import {
   type PartialMap,
   type Step,
 } from "@/lib/import/process-map";
-import { flowOrder, type PlacedStep } from "@/lib/import/swimlane-layout";
+import { flowOrder } from "@/lib/import/swimlane-layout";
 
 /**
  * One current-state map laid out as a document, in the shape of the maps Trev
  * draws for clients: a provenance header that says it is a draft for
  * revalidation, three framing cards, the swimlane, then the narrative.
+ *
+ * Finished maps are editable in place via a side panel: steps, pains and gaps
+ * (fill, close as not needed, or reopen). After a save, an impact preview lists
+ * what would change downstream — nothing regenerates until confirmed.
  */
 
 type Props = {
@@ -35,6 +57,8 @@ type Props = {
   lookup?: (ref: string) => string | null;
   /** While the map is still streaming in. */
   live?: boolean;
+  /** Saved map run id — needed to persist edits into the session/project. */
+  runId?: string;
 };
 
 const fmtDate = (iso: string) =>
@@ -54,18 +78,44 @@ export function CurrentStateMap({
   preparedAt,
   lookup,
   live,
+  runId,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [active, setActive] = useState<{ step: PlacedStep; x: number; y: number } | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [addingGap, setAddingGap] = useState(false);
+  const [impact, setImpact] = useState<{ stepIds: string[]; areas: ImpactArea[] } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [titleDraft, setTitleDraft] = useState(map.name ?? "");
   const { lanes, steps, flows } = useMemo(() => drawable(map), [map]);
   const order = useMemo(() => flowOrder(steps, flows).order, [steps, flows]);
   const nums = useMemo(() => numberSteps(order), [order]);
   const c = counts(map);
-  const gaps = order.filter((s) => s.kind === "gap");
+  const gaps = order.filter(isOpenGap);
   const name = map.name ?? "Mapping…";
   const programme = organisation ? `${organisation} ERP programme` : "ERP programme";
+  const canEdit = !!runId && !live;
+  const active = activeId ? (steps.find((s) => s.id === activeId) ?? null) : null;
+  const laneName = (id: string) => lanes.find((l) => l.id === id)?.name ?? id;
+
+  useEffect(() => {
+    setTitleDraft(map.name ?? "");
+  }, [map.name]);
 
   const filesLine = files.length ? files.join(", ") : "your notes";
+
+  const showImpact = (stepIds: string[]) => {
+    if (!runId) return;
+    // Defer so session state from the edit is visible to the impact helpers.
+    queueMicrotask(() => {
+      const areas = mapEditImpact(runId, stepIds);
+      if (!areas.length) {
+        setImpact(null);
+        return;
+      }
+      setImpact({ stepIds, areas });
+      setPicked(new Set(areas.filter((a) => a.stale).map((a) => a.key + (a.stream ?? ""))));
+    });
+  };
 
   return (
     <article className="csm rounded-xl border border-border bg-white p-5 text-[#1a1a1a] shadow-sm md:p-8">
@@ -75,7 +125,27 @@ export function CurrentStateMap({
           {programme} · Current-state process map{map.valueStream ? ` · ${map.valueStream}` : ""}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-3xl font-bold leading-tight md:text-4xl">{name}</h2>
+          {canEdit && runId ? (
+            <Input
+              className="h-auto border-transparent bg-transparent px-0 font-display text-3xl font-bold leading-tight shadow-none focus-visible:border-input focus-visible:bg-white focus-visible:px-3 md:text-4xl"
+              value={titleDraft}
+              aria-label="Map title"
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => {
+                const v = titleDraft.trim();
+                if (!v) {
+                  setTitleDraft(map.name ?? "");
+                  return;
+                }
+                if (v !== (map.name ?? "")) {
+                  updateMapName(runId, v);
+                  showImpact([]);
+                }
+              }}
+            />
+          ) : (
+            <h2 className="font-display text-3xl font-bold leading-tight md:text-4xl">{name}</h2>
+          )}
           <span className="rounded-full border border-[#ffdc4a] bg-[#fff6b6] px-3 py-1 text-xs font-semibold">
             Draft for revalidation
           </span>
@@ -84,8 +154,25 @@ export function CurrentStateMap({
           As at {fmtDate(preparedAt)} · from {filesLine} · {plural(c.steps, "step")},{" "}
           {plural(c.pains, "pain point")}, {plural(c.gaps, "gap")}
           {live ? " so far" : ""}
+          {canEdit ? " · click a step to edit" : ""}
         </p>
       </header>
+
+      {impact && impact.areas.length > 0 && (
+        <ImpactPreview
+          areas={impact.areas}
+          picked={picked}
+          setPicked={setPicked}
+          onConfirm={() => {
+            const chosen = impact.areas.filter((a) =>
+              picked.has(a.key + (a.stream ?? "")),
+            );
+            regenerateImpact(chosen);
+            setImpact(null);
+          }}
+          onDismiss={() => setImpact(null)}
+        />
+      )}
 
       {/* ---------------------------------------------------------- framing, folded */}
       <details className="group mt-4 rounded-lg bg-[#f3f3f3] text-sm leading-relaxed">
@@ -105,65 +192,112 @@ export function CurrentStateMap({
           </Blurb>
           <Blurb title="How it was made">
             Read from {rows.toLocaleString("en-AU")} rows. Only what the notes say; anything they
-            don&rsquo;t is a gap. Click a step to see the cell it came from. A draft, not a
-            requirement: check it with the people in each lane before design.
+            don&rsquo;t is a gap. Click a step to edit it or see the cell it came from. A draft, not
+            a requirement: check it with the people in each lane before design.
           </Blurb>
         </div>
       </details>
 
-      {/* ---------------------------------------------------------- the map */}
+      {/* ---------------------------------------------------------- the map + side panel */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <MapLegend />
         {!live && <Exports svgRef={svgRef} map={map} order={order} nums={nums} name={name} />}
       </div>
-      <div className="relative mt-4 overflow-x-auto rounded-lg border border-[#e3e8f0] bg-white p-3">
-        {steps.length === 0 ? (
-          <div className="grid h-48 place-items-center text-sm text-[#6b6b6b]">
-            {live ? "Reading the notes for this process…" : "No steps came back for this process."}
-          </div>
-        ) : (
-          <Swimlane
-            ref={svgRef}
-            lanes={lanes}
-            steps={steps}
-            flows={flows}
-            pendingRows={live ? 2 : 0}
-            live={!!live}
-            fill
-            activeStep={active?.step.id ?? null}
-            onStep={(step, r) => setActive({ step, x: r.x + r.w + 12, y: r.y })}
-          />
-        )}
+      <div
+        className={`mt-4 grid gap-3 ${active ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}
+      >
+        <div className="relative min-w-0 overflow-x-auto rounded-lg border border-[#e3e8f0] bg-white p-3">
+          {steps.length === 0 ? (
+            <div className="grid h-48 place-items-center text-sm text-[#6b6b6b]">
+              {live ? "Reading the notes for this process…" : "No steps came back for this process."}
+            </div>
+          ) : (
+            <Swimlane
+              ref={svgRef}
+              lanes={lanes}
+              steps={steps}
+              flows={flows}
+              pendingRows={live ? 2 : 0}
+              live={!!live}
+              fill
+              activeStep={activeId}
+              onStep={(step) => setActiveId(step.id)}
+            />
+          )}
+        </div>
         {active && (
-          <StepPopover
-            step={active.step}
-            num={nums.get(active.step.id) ?? ""}
-            x={active.x}
-            y={active.y}
+          <StepSidePanel
+            step={active}
+            num={nums.get(active.id) ?? ""}
+            lane={laneName(active.lane)}
             lookup={lookup}
-            onClose={() => setActive(null)}
+            runId={runId}
+            canEdit={canEdit}
+            onClose={() => setActiveId(null)}
+            onSaved={(id) => showImpact([id])}
           />
         )}
       </div>
 
       {/* ---------------------------------------------------------- narrative */}
       <div className="mt-3 gap-x-10 xl:columns-2">
-        {gaps.length > 0 && (
+        {(gaps.length > 0 || canEdit) && (
           <Section title="Gaps to validate" count={gaps.length} open>
+            {canEdit && (
+              <p className="mb-2 text-xs text-[#6b6b6b]">
+                Edit any step on the map. For a gap: save wording, turn it into a step, or mark it
+                validated — not needed. Missing something the notes never said? Add a gap.
+              </p>
+            )}
             <ul className="grid gap-2 md:grid-cols-2">
               {gaps.map((g) => (
                 <li
                   key={g.id}
                   className="rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-sm"
                 >
-                  <b className="text-[#b25a12]">{nums.get(g.id)}.</b> {g.title}
-                  {g.detail && g.detail !== "Gap: still open" && (
-                    <span className="text-[#4a4a4a]"> {g.detail}</span>
-                  )}
-                  <span className="block text-xs text-[#b25a12]">Gap: still open</span>
+                  <button
+                    type="button"
+                    className="w-full text-left"
+                    onClick={() => setActiveId(g.id)}
+                  >
+                    <b className="text-[#b25a12]">{nums.get(g.id)}.</b> {g.title}
+                    {g.detail && g.detail !== "Gap: still open" && (
+                      <span className="text-[#4a4a4a]"> {g.detail}</span>
+                    )}
+                    <span className="block text-xs text-[#b25a12]">
+                      {g.edited ? "Gap: updated on this map" : "Gap: still open"}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
+            {canEdit && runId && (
+              <div className="mt-3 break-inside-avoid">
+                {addingGap ? (
+                  <AddGapForm
+                    lanes={lanes}
+                    onCancel={() => setAddingGap(false)}
+                    onAdd={(title, detail, lane) => {
+                      const id = addGap(runId, { title, detail, lane });
+                      setAddingGap(false);
+                      if (id) {
+                        setActiveId(id);
+                        showImpact([id]);
+                      }
+                    }}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddingGap(true)}
+                  >
+                    <Plus className="size-3.5" /> Add a gap
+                  </Button>
+                )}
+              </div>
+            )}
           </Section>
         )}
 
@@ -276,6 +410,357 @@ export function CurrentStateMap({
   );
 }
 
+function ImpactPreview({
+  areas,
+  picked,
+  setPicked,
+  onConfirm,
+  onDismiss,
+}: {
+  areas: ImpactArea[];
+  picked: Set<string>;
+  setPicked: (next: Set<string>) => void;
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  const keyOf = (a: ImpactArea) => a.key + (a.stream ?? "");
+  return (
+    <div className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden">
+      <p className="font-semibold text-[#1a1a1a]">How this edit flows on</p>
+      <p className="mt-1 text-[#4a4a4a]">
+        Nothing regenerates until you confirm. Tick only the areas you want rebuilt from the
+        updated map.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {areas.map((a) => {
+          const k = keyOf(a);
+          return (
+            <li key={k} className="rounded-md border border-[#c6dcff] bg-white p-3">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={picked.has(k)}
+                  onChange={(e) => {
+                    const next = new Set(picked);
+                    if (e.target.checked) next.add(k);
+                    else next.delete(k);
+                    setPicked(next);
+                  }}
+                />
+                <span>
+                  <span className="font-medium">{a.label}</span>
+                  {a.stale && (
+                    <span className="ml-2 rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 text-[11px] font-medium text-[oklch(0.42_0.1_70)]">
+                      Out of date
+                    </span>
+                  )}
+                  {a.citations.length > 0 && (
+                    <ul className="mt-1 list-disc pl-4 text-xs text-[#4a4a4a]">
+                      {a.citations.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  )}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={!picked.size} onClick={onConfirm}>
+          Regenerate selected
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
+          Not now
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function StepSidePanel({
+  step,
+  num,
+  lane,
+  lookup,
+  runId,
+  canEdit,
+  onClose,
+  onSaved,
+}: {
+  step: Step;
+  num: string;
+  lane: string;
+  lookup?: ((ref: string) => string | null) | undefined;
+  runId?: string | undefined;
+  canEdit: boolean;
+  onClose: () => void;
+  onSaved: (stepId: string) => void;
+}) {
+  const [title, setTitle] = useState(step.title);
+  const [detail, setDetail] = useState(step.detail);
+  const [pain, setPain] = useState(step.pain ?? "");
+  const [severity, setSeverity] = useState<Step["severity"]>(step.severity ?? "");
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    setTitle(step.title);
+    setDetail(step.detail);
+    setPain(step.pain ?? "");
+    setSeverity(step.severity ?? "");
+    setClosing(false);
+  }, [step.id, step.title, step.detail, step.pain, step.severity, step.kind, step.closed]);
+
+  const fields = () => ({ title, detail, pain, severity });
+
+  const save = () => {
+    if (!runId || !title.trim()) return;
+    if (step.filledFromGap && step.kind === "task") {
+      fillGap(runId, step.id, fields());
+    } else {
+      updateStep(runId, step.id, fields());
+    }
+    onSaved(step.id);
+  };
+
+  return (
+    <aside className="flex max-h-[36rem] flex-col overflow-y-auto rounded-lg border border-[#d0d7e2] bg-white p-4 text-sm shadow-sm print:hidden">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#6b6b6b]">
+            {step.kind === "gap"
+              ? step.closed
+                ? `Closed gap ${num}`
+                : `Gap ${num}`
+              : `Step ${num}`}
+          </p>
+          <p className="mt-0.5 text-xs text-[#6b6b6b]">Lane: {lane}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close panel"
+          className="text-[#6b6b6b] hover:text-black"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
+      {canEdit && runId ? (
+        <div className="mt-3 space-y-3">
+          <label className="block text-xs text-[#6b6b6b]">
+            Title
+            <Input
+              className="mt-1"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={120}
+            />
+          </label>
+          <label className="block text-xs text-[#6b6b6b]">
+            Note
+            <Textarea
+              className="mt-1 min-h-[72px]"
+              value={detail}
+              onChange={(e) => setDetail(e.target.value)}
+              maxLength={400}
+              placeholder="What happens here, or what is still unknown"
+            />
+          </label>
+          {step.kind !== "gap" && (
+            <>
+              <label className="block text-xs text-[#6b6b6b]">
+                Pain point
+                <Textarea
+                  className="mt-1 min-h-[56px]"
+                  value={pain}
+                  onChange={(e) => setPain(e.target.value)}
+                  maxLength={300}
+                  placeholder="Leave blank if none"
+                />
+              </label>
+              <label className="block text-xs text-[#6b6b6b]">
+                Severity
+                <select
+                  className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
+                  value={severity}
+                  onChange={(e) => setSeverity(e.target.value as Step["severity"])}
+                >
+                  <option value="">None</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+            </>
+          )}
+
+          {closing && step.kind === "gap" && !step.closed ? (
+            <div className="space-y-2 rounded-md border border-[#fe9f4d]/50 bg-[#fff5ed] p-3">
+              <p className="text-xs font-semibold text-[#b25a12]">Close this gap</p>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={!title.trim()}
+                onClick={() => {
+                  fillGap(runId, step.id, fields());
+                  setClosing(false);
+                  onSaved(step.id);
+                }}
+              >
+                Turn into a step
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  closeGap(runId, step.id, fields());
+                  setClosing(false);
+                  onSaved(step.id);
+                }}
+              >
+                Mark validated — not needed
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="w-full"
+                onClick={() => setClosing(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={save} disabled={!title.trim()}>
+                Save
+              </Button>
+              {step.kind === "gap" && !step.closed && (
+                <Button type="button" size="sm" variant="secondary" onClick={() => setClosing(true)}>
+                  Close gap…
+                </Button>
+              )}
+              {(step.closed || step.filledFromGap) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    reopenGap(runId, step.id, fields());
+                    onSaved(step.id);
+                  }}
+                >
+                  Reopen as gap
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+                Cancel
+              </Button>
+            </div>
+          )}
+          <p className="text-[11px] leading-snug text-[#6b6b6b]">
+            Edits stay on the saved map. A redraw keeps them when the same step can be matched. After
+            save, you&rsquo;ll see what else may need regenerating — nothing runs until you confirm.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-2">
+          <p className="font-semibold">
+            {num}. {step.title}
+          </p>
+          {step.detail && <p className="text-[#4a4a4a]">{step.detail}</p>}
+          {step.pain && (
+            <p className="rounded border border-[#ff6464] bg-[#ffc6c6]/50 p-2 text-xs">
+              <b>Pain point{step.severity ? ` (${step.severity})` : ""}:</b> {step.pain}
+            </p>
+          )}
+        </div>
+      )}
+
+      {step.sources.length > 0 && (
+        <div className="mt-4 space-y-1.5 border-t border-[#e3e8f0] pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#6b6b6b]">
+            From your notes
+          </p>
+          {step.sources.slice(0, 4).map((ref) => {
+            const text = lookup?.(ref);
+            return (
+              <p key={ref} className="text-xs leading-snug">
+                <span className="font-mono text-[#33415c]">{ref}</span>
+                {text && <span className="block text-[#4a4a4a]">“{text.slice(0, 220)}”</span>}
+              </p>
+            );
+          })}
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function AddGapForm({
+  lanes,
+  onCancel,
+  onAdd,
+}: {
+  lanes: { id: string; name: string }[];
+  onCancel: () => void;
+  onAdd: (title: string, detail: string, lane: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [detail, setDetail] = useState("Gap: still open");
+  const [lane, setLane] = useState(lanes[0]?.id ?? "");
+  return (
+    <div className="rounded-lg border border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3">
+      <p className="text-xs font-semibold text-[#b25a12]">Add a missing gap</p>
+      <label className="mt-2 block text-xs text-[#6b6b6b]">
+        Title
+        <Input className="mt-1 bg-white" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="mt-2 block text-xs text-[#6b6b6b]">
+        Note
+        <Textarea
+          className="mt-1 min-h-[56px] bg-white"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+        />
+      </label>
+      <label className="mt-2 block text-xs text-[#6b6b6b]">
+        Lane
+        <select
+          className="mt-1 flex h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+          value={lane}
+          onChange={(e) => setLane(e.target.value)}
+        >
+          {lanes.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={!title.trim() || !lane}
+          onClick={() => onAdd(title, detail, lane)}
+        >
+          Add gap
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function Blurb({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
@@ -323,63 +808,6 @@ function Pills({ title, items, cls }: { title: string; items: string[]; cls: str
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-function StepPopover({
-  step,
-  num,
-  x,
-  y,
-  lookup,
-  onClose,
-}: {
-  step: Step;
-  num: string;
-  x: number;
-  y: number;
-  lookup?: ((ref: string) => string | null) | undefined;
-  onClose: () => void;
-}) {
-  return (
-    <div
-      className="absolute z-10 w-72 rounded-lg border border-[#d0d7e2] bg-white p-3 text-sm shadow-lg"
-      style={{ left: Math.max(8, x), top: y + 12 }}
-    >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close"
-        className="absolute right-2 top-2 text-[#6b6b6b] hover:text-black"
-      >
-        <X className="size-4" />
-      </button>
-      <p className="pr-6 font-semibold">
-        {num}. {step.title}
-      </p>
-      {step.detail && <p className="mt-1 text-[#4a4a4a]">{step.detail}</p>}
-      {step.pain && (
-        <p className="mt-2 rounded border border-[#ff6464] bg-[#ffc6c6]/50 p-2 text-xs">
-          <b>Pain point{step.severity ? ` (${step.severity})` : ""}:</b> {step.pain}
-        </p>
-      )}
-      {step.sources.length > 0 && (
-        <div className="mt-2 space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#6b6b6b]">
-            From your notes
-          </p>
-          {step.sources.slice(0, 4).map((ref) => {
-            const text = lookup?.(ref);
-            return (
-              <p key={ref} className="text-xs leading-snug">
-                <span className="font-mono text-[#33415c]">{ref}</span>
-                {text && <span className="block text-[#4a4a4a]">“{text.slice(0, 220)}”</span>}
-              </p>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

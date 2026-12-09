@@ -93,6 +93,20 @@ export const MapSchema = z.object({
       /** Where the work goes next. On the step, so arrows draw as each step arrives. */
       next: z.array(z.object({ to: z.string(), label: z.string() })).optional(),
       sources: z.array(z.string()),
+      /**
+       * Person edited this step on the map. Not produced by the model; kept
+       * so a redraw can re-apply the change.
+       */
+      edited: z.boolean().optional(),
+      /** Title before the first edit, used to match after a redraw renumbers ids. */
+      wasTitle: z.string().optional(),
+      /** This task used to be a gap the person filled during validation. */
+      filledFromGap: z.boolean().optional(),
+      /**
+       * Gap marked validated — not needed. Stays on the diagram (solid), but
+       * leaves the open “Gaps to validate” count.
+       */
+      closed: z.boolean().optional(),
     }),
   ),
   /** Maps saved before arrows moved onto the steps. */
@@ -250,7 +264,8 @@ export const counts = (map: PartialMap) => {
   return {
     steps: steps.filter((s) => s.kind !== "gap").length,
     pains: steps.filter((s) => s.pain).length,
-    gaps: steps.filter((s) => s.kind === "gap").length,
+    /** Open gaps only — closed (validated) gaps stay on the diagram separately. */
+    gaps: steps.filter((s) => s.kind === "gap" && !s.closed).length,
     roles: (map.lanes ?? []).length,
   };
 };

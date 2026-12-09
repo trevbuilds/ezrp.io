@@ -32,6 +32,9 @@ export const MAP_COLOURS = {
   gap: "#fff5ed",
   gapLine: "#fe9f4d",
   gapText: "#b25a12",
+  gapClosed: "#eef3ef",
+  gapClosedLine: "#7a9280",
+  gapClosedText: "#3d5345",
   per: "#dedaff",
   perLine: "#8f7fee",
   perText: "#2e2573",
@@ -299,9 +302,22 @@ function StepShape({
   }
 
   const isGap = s.kind === "gap";
-  const fill = isGap ? C.gap : isPain ? C.pain : C.box;
-  const stroke = isGap ? C.gapLine : isPain ? C.painLine : s.kind === "end" ? C.wire : C.boxLine;
-  const detail = isGap ? s.detail || "Gap: not in the notes" : s.detail;
+  const gapClosed = isGap && !!s.closed;
+  const fill = gapClosed ? C.gapClosed : isGap ? C.gap : isPain ? C.pain : C.box;
+  const stroke = gapClosed
+    ? C.gapClosedLine
+    : isGap
+      ? C.gapLine
+      : isPain
+        ? C.painLine
+        : s.kind === "end"
+          ? C.wire
+          : C.boxLine;
+  const detail = gapClosed
+    ? s.detail || "Closed"
+    : isGap
+      ? s.detail || "Gap: not in the notes"
+      : s.detail;
   const titleLines = wrap(title, 24, detail ? 2 : 3);
   const block = titleLines.length * 15 + (detail ? 14 : 0);
   const y0 = s.cy - block / 2 + 11;
@@ -318,7 +334,7 @@ function StepShape({
         fill={fill}
         stroke={active ? "#c2581f" : stroke}
         strokeWidth={active ? 2.6 : s.kind === "end" ? 2.2 : isGap ? 1.6 : 1.4}
-        strokeDasharray={isGap || s.kind === "wait" ? "5 4" : undefined}
+        strokeDasharray={!gapClosed && (isGap || s.kind === "wait") ? "5 4" : undefined}
       />
       {titleLines.map((t, i) => (
         <text
@@ -340,9 +356,9 @@ function StepShape({
           textAnchor="middle"
           fontSize={11.5}
           fontWeight={isGap ? 600 : 400}
-          fill={isGap ? C.gapText : C.muted}
+          fill={gapClosed ? C.gapClosedText : isGap ? C.gapText : C.muted}
         >
-          {wrap(detail, 32, 1)[0]}
+          {wrap(gapClosed ? `Closed · ${detail}` : detail, 32, 1)[0]}
         </text>
       )}
       {s.tag && s.doneBy && <Pill x={x - 9} y={y - 11} text={s.tag} kind={s.doneBy} />}
@@ -418,6 +434,10 @@ export function MapLegend() {
       <span className={item}>
         <i className="inline-block h-4 w-6 rounded border-[1.6px] border-dashed border-[#fe9f4d] bg-[#fff5ed]" />
         Gap (not in the notes)
+      </span>
+      <span className={item}>
+        <i className="inline-block h-4 w-6 rounded border-[1.6px] border-[#7a9280] bg-[#eef3ef]" />
+        Closed gap
       </span>
       <span className={item}>
         <i className="inline-block h-3.5 w-7 rounded-full border-[1.2px] border-[#8f7fee] bg-[#dedaff]" />
