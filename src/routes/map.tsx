@@ -24,13 +24,7 @@ import {
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
 import { GOLIVE, ROLES } from "@/lib/import/intake-options";
-import {
-  asQuestions,
-  counts,
-  drawable,
-  type Company,
-  type ErpFit,
-} from "@/lib/import/process-map";
+import { asQuestions, counts, drawable, type Company, type ErpFit } from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -59,6 +53,7 @@ import {
 import { describeSheet, makeCellLookup, sheetsToText, type Workbook } from "@/lib/import/workbook";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import { withSearch } from "@/lib/import/programme-url";
+import { InfoTip } from "@/components/InfoTip";
 
 type MapSearch = {
   scenario?: string | undefined;
@@ -108,7 +103,9 @@ function MapPage() {
   const wide = s.runs.length > 0 || s.workbooks.length > 0;
   return (
     <SiteShell wide={wide}>
-      <div className={wide ? "w-full max-w-none px-4 py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}>
+      <div
+        className={wide ? "w-full max-w-none px-4 py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}
+      >
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
         {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>
@@ -266,11 +263,11 @@ function Questions({ s }: { s: Session }) {
       {fit && fit.erp !== "yes" && <FitWarning fit={fit} ok={!!s.fitOk} />}
       <h1 className="font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
         A few questions while we read your files
+        <InfoTip label="About these questions" className="ml-2 -translate-y-1">
+          We guess what we can and fill it in. Fix anything that is wrong. Reading carries on while
+          you answer, and you can skip straight to the maps.
+        </InfoTip>
       </h1>
-      <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
-        We guess what we can and fill it in. Fix anything that is wrong. Reading carries on while
-        you answer, and you can skip straight to the maps.
-      </p>
 
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <ReadingPanel s={s} />
@@ -1426,7 +1423,9 @@ function Results({ s }: { s: Session }) {
                     lookup={lookup}
                     live={shown.status !== "done"}
                     focusNum={
-                      shown.status === "done" && focus.map === shown.id ? (focus.step ?? null) : null
+                      shown.status === "done" && focus.map === shown.id
+                        ? (focus.step ?? null)
+                        : null
                     }
                     onFocusHandled={() => {
                       if (!focus.step) return;

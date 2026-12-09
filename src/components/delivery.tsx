@@ -15,6 +15,7 @@ import {
   type Tracker,
 } from "@/lib/import/phase2";
 import type { MapRun } from "@/lib/import/session";
+import { InfoTip } from "@/components/InfoTip";
 
 /** Shared pieces for Scope, Gotchas, Plan and Deliver. */
 
@@ -35,14 +36,14 @@ export function PageHead({
         {eyebrow && <p className="label-xs">{eyebrow}</p>}
         <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-[-0.028em] md:text-[2.15rem] md:leading-tight">
           {title}
+          {sub && (
+            <InfoTip label="About this page" className="ml-2 -translate-y-1">
+              {sub}
+            </InfoTip>
+          )}
         </h1>
-        {sub && (
-          <p className="mt-2 max-w-5xl text-[15px] leading-relaxed text-muted-foreground">{sub}</p>
-        )}
       </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>
-      )}
+      {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
     </div>
   );
 }

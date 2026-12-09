@@ -171,7 +171,7 @@ async function handle(request: Request): Promise<Response> {
   if (!key) {
     return Response.json({ message: "This isn't switched on yet." }, { status: 503 });
   }
-  const model = await resolveModel("chat", { userId: allowed.userId });
+  const model = await resolveModel("chat", { userId: allowed.userId, message: parsed.data.message });
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
