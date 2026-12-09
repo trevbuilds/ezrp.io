@@ -46,6 +46,8 @@
  * Load inside a handler: `await import("@/lib/allowance.server")`.
  */
 
+import type { SpendMeta, Usage } from "@/lib/ai-model";
+import { usageToSpendMeta } from "@/lib/ai-model";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type GenerationKind =
@@ -108,7 +110,7 @@ const DAILY_CEILING = Number(process.env["AI_DAILY_CEILING_USD"] ?? 8);
 /** What a first outline and map cost, roughly: everyone gets that much whatever the share. */
 const FIRST_MAP_USD = 0.75;
 
-/** Whose share a call's cost counts against ("$:<subject>"): none for the owner or an own key. */
+/** Whose share a call's cost counts against ("$:<subject>"): none for an own key. Owner is metered for admin $ visibility but skips limits. */
 export type Meter = string | null;
 /** Spend that isn't one person's (the Library's checks): counted in the total, not as a person. */
 export const SITE_METER = "$:site";
@@ -216,14 +218,32 @@ async function dailySpend(): Promise<Spend> {
   return spendCache;
 }
 
+export type RecordSpendDetail = {
+  model?: string;
+  usage?: Usage | null;
+  meta?: SpendMeta | null;
+};
+
 /** Record what a call really cost, against the site's daily budget. Never throws. */
-export async function recordSpend(meter: Meter, kind: string, usd: number): Promise<void> {
+export async function recordSpend(
+  meter: Meter,
+  kind: string,
+  usd: number,
+  detail?: RecordSpendDetail,
+): Promise<void> {
   if (!meter || !(usd > 0)) return;
   const milli = Math.max(1, Math.round(usd * 1000));
+  const meta =
+    detail?.meta ??
+    (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);
   try {
     await supabaseAdmin
       .from("usage_events" as never)
-      .insert({ subject: meter, kind, cost: milli } as never);
+      .insert(
+        (meta
+          ? { subject: meter, kind, cost: milli, meta }
+          : { subject: meter, kind, cost: milli }) as never,
+      );
     if (spendCache) {
       spendCache.all += milli / 1000;
       if (meter !== SITE_METER) {
@@ -272,7 +292,8 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
 
   const tier = userId ? FREE_ACCOUNT : GUEST;
   try {
-    if (await isOwner(userId)) return ok(null);
+    // Owner: no limits, but still meter real Claude $ so admin can see cost.
+    if (await isOwner(userId)) return ok(meter);
     if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
     const spent = await dailySpend();
     if (spent.all >= DAILY_CEILING) return deny(503, "busy", BUSY);

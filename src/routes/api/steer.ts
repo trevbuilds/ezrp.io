@@ -128,7 +128,10 @@ async function handle(request: Request): Promise<Response> {
     content?: { type: string; text?: string }[];
     usage?: Parameters<typeof costUsd>[1];
   };
-  await recordSpend(allowed.meter, "chat", costUsd(model, data.usage ?? null)).catch(() => {});
+  await recordSpend(allowed.meter, "chat", costUsd(model, data.usage ?? null), {
+    model,
+    usage: data.usage ?? null,
+  }).catch(() => {});
   const out = data.content?.find((c) => c.type === "text")?.text ?? "";
   try {
     const steer = JSON.parse(out) as Record<string, unknown>;

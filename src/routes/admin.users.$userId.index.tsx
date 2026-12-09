@@ -2,8 +2,13 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { AdminProjectViewer } from "@/components/AdminProjectViewer";
-import { formatAdminWhen } from "@/lib/admin";
+import {
+  formatAdminMoney,
+  formatAdminTokens,
+  formatAdminWhen,
+} from "@/lib/admin";
 import type {
+  AdminClaudeCost,
   AdminProjectArtifact,
   AdminUserDetail,
 } from "@/lib/admin.functions";
@@ -124,7 +129,19 @@ function AdminUserDetailPage() {
   if (error) return <p className="text-sm text-destructive">{error}</p>;
   if (!detail) return <p className="text-sm text-muted-foreground">No user found.</p>;
 
-  const { user, balance, ledger, usageEvents, scopes, projects, requests, usageDaily } = detail;
+  const {
+    user,
+    balance,
+    ledger,
+    usageEvents,
+    claudeSpend,
+    claudeUsdTotal,
+    rates,
+    scopes,
+    projects,
+    requests,
+    usageDaily,
+  } = detail;
   const creditSpend = ledger
     .filter((r) => r.charged > 0)
     .reduce((sum, r) => sum + r.charged, 0);
@@ -133,6 +150,7 @@ function AdminUserDetailPage() {
     .reduce((sum, r) => sum + Math.abs(r.charged || r.cost), 0);
   const plan = balance?.plan ?? user.plan ?? "free";
   const isOwnerPlan = plan === "owner";
+  const aud = rates.usdToAud;
 
   return (
     <div className="space-y-5">
@@ -164,9 +182,9 @@ function AdminUserDetailPage() {
               }
             />
             <Stat
-              label="AI events"
-              value={String(usageEvents.length)}
-              {...(usageEvents.length >= 500 ? { note: "Latest 500 shown" } : {})}
+              label="Claude API spend"
+              value={formatAdminMoney(claudeUsdTotal, aud)}
+              note={`${claudeSpend.length} billed call${claudeSpend.length === 1 ? "" : "s"}`}
             />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
@@ -355,9 +373,77 @@ function AdminUserDetailPage() {
         </ul>
       </Section>
 
+      <Section
+        title="Claude API spend"
+        count={claudeSpend.length}
+        empty="No Claude dollar spend recorded for this person yet."
+        note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · older rows without tokens use recorded milli-$`}
+      >
+        <ul className="divide-y divide-border rounded-xl border border-border bg-white">
+          {claudeSpend.map((e) => (
+            <li
+              key={e.id}
+              className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{e.label}</p>
+                <p className="text-xs text-muted-foreground">
+                  {e.kind} · {formatAdminMoney(e.claude.usd, aud)}
+                  {e.claude.source === "tokens" ? " · tokens × rates" : " · recorded $"}
+                </p>
+                <ClaudeTokenLine claude={e.claude} />
+              </div>
+              <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
+                {formatAdminWhen(e.at)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <section className="rounded-xl border border-border bg-white p-3.5">
+        <h3 className="font-display text-base font-medium">Claude rate table</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          USD per million tokens. Configure with{" "}
+          {rates.envKeys.map((k, i) => (
+            <span key={k}>
+              {i ? ", " : ""}
+              <code className="text-[11px]">{k}</code>
+            </span>
+          ))}
+          .
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[32rem] text-left text-xs">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground">
+                <th className="py-1.5 pr-3 font-medium">Model</th>
+                <th className="py-1.5 pr-3 font-medium">Input</th>
+                <th className="py-1.5 pr-3 font-medium">Cache write</th>
+                <th className="py-1.5 pr-3 font-medium">Cache read</th>
+                <th className="py-1.5 pr-3 font-medium">Output</th>
+                <th className="py-1.5 font-medium">Web search</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rates.models.map((m) => (
+                <tr key={m.model} className="border-b border-border/60">
+                  <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
+                  <td className="py-1.5 pr-3">{m.inputUsdPerMTok}</td>
+                  <td className="py-1.5 pr-3">{m.cacheWriteUsdPerMTok}</td>
+                  <td className="py-1.5 pr-3">{m.cacheReadUsdPerMTok}</td>
+                  <td className="py-1.5 pr-3">{m.outputUsdPerMTok}</td>
+                  <td className="py-1.5">US${m.webSearchUsd.toFixed(2)} / call</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div className="grid gap-5 lg:grid-cols-2">
         <Section
-          title="Usage events"
+          title="Usage events (app credits)"
           count={usageEvents.length}
           empty="No AI usage events."
           {...(creditSpend
@@ -377,7 +463,9 @@ function AdminUserDetailPage() {
                   <p className="text-xs text-muted-foreground">
                     {e.kind}
                     {e.cost ? ` · ${e.cost} credit` : ""}
+                    {e.claude ? ` · ${formatAdminMoney(e.claude.usd, aud)}` : ""}
                   </p>
+                  {e.claude ? <ClaudeTokenLine claude={e.claude} /> : null}
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
                   {formatAdminWhen(e.at)}
@@ -444,6 +532,17 @@ function AdminUserDetailPage() {
         </Section>
       )}
     </div>
+  );
+}
+
+
+function ClaudeTokenLine({ claude }: { claude: AdminClaudeCost }) {
+  if (claude.inputTokens == null && claude.outputTokens == null) return null;
+  return (
+    <p className="text-[11px] text-muted-foreground">
+      {formatAdminTokens(claude.inputTokens)} in · {formatAdminTokens(claude.outputTokens)} out
+      {claude.model ? ` · ${claude.model}` : ""}
+    </p>
   );
 }
 

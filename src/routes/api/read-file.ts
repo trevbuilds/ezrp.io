@@ -254,7 +254,10 @@ export const Route = createFileRoute("/api/read-file")({
               });
             } finally {
               controller.close();
-              await recordSpend(allowed.meter, "read-file", costUsd(model, usage));
+              await recordSpend(allowed.meter, "read-file", costUsd(model, usage), {
+                model,
+                usage,
+              });
             }
           },
         });
