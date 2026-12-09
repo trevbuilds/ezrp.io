@@ -2,13 +2,23 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { DropZone } from "@/components/DropZone";
+import { LoggedInHome } from "@/components/LoggedInHome";
 import { SiteShell } from "@/components/SiteShell";
 import { Swimlane } from "@/components/Swimlane";
 import { sampleMap } from "@/content/sample-map";
 import { useWidth } from "@/hooks/use-width";
+import { useAuth } from "@/lib/auth";
 import { layoutMap } from "@/lib/import/swimlane-layout";
+import type { SavedProject } from "@/lib/saved-projects";
+
+type HomeSearch = { home?: "signed-in" };
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): HomeSearch => ({
+    ...(typeof search["home"] === "string" && search["home"] === "signed-in"
+      ? { home: "signed-in" as const }
+      : {}),
+  }),
   head: () => ({
     meta: [
       { title: "EZRP — map the change from workshop notes to a plan you can run" },
@@ -33,9 +43,64 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+/** Fixture list for `?home=signed-in` in local DEV only. */
+const PREVIEW_PROJECTS: SavedProject[] = [
+  {
+    id: "preview-1",
+    name: "Northbank Water · Procure to pay",
+    data: {},
+    meta: { phase: "Scope" },
+    createdAt: "2026-03-01T00:00:00.000Z",
+    updatedAt: "2026-03-08T00:00:00.000Z",
+  },
+  {
+    id: "preview-2",
+    name: "Atlas Vista · Hire to retire",
+    data: {},
+    meta: { phase: "Map" },
+    createdAt: "2026-02-12T00:00:00.000Z",
+    updatedAt: "2026-03-05T00:00:00.000Z",
+  },
+  {
+    id: "preview-3",
+    name: "Metro Health · Close the books",
+    data: {},
+    meta: {},
+    createdAt: "2026-01-20T00:00:00.000Z",
+    updatedAt: "2026-02-28T00:00:00.000Z",
+  },
+];
+
 type Stage = "map" | "scope" | "plan";
 
+function MarketingHero() {
+  return (
+    <div className="px-5 pb-14 md:px-12 lg:pb-16">
+      <div className="mx-auto grid max-w-[1248px] items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pt-14">
+        <div className="text-center lg:text-left">
+          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
+            Map the change · ERP and beyond
+          </p>
+          <h1 className="mx-auto my-5 max-w-[640px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px] lg:mx-0 xl:text-[50px]">
+            Your workshop notes, turned into{" "}
+            <em className="not-italic text-[#ffb48f]">process maps, a scope and a plan</em> you can
+            run.
+          </h1>
+          <p className="mx-auto max-w-[560px] text-[17px] leading-relaxed text-[#c9cee0] lg:mx-0">
+            For teams changing finance, HCM, PPM or the wider operating model. Drop in what you
+            already have and work through it yourself.
+          </p>
+        </div>
+        <DropZone hero />
+      </div>
+    </div>
+  );
+}
+
 function Home() {
+  const auth = useAuth();
+  const { home: homePreview } = Route.useSearch();
+  const showSignedInPreview = import.meta.env.DEV && homePreview === "signed-in";
   const [stage, setStage] = useState<Stage>("map");
   const pick = (v: Stage) => {
     setStage(v);
@@ -43,30 +108,25 @@ function Home() {
       .getElementById("what-comes-out")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  // Guests keep the marketing hero while auth resolves; signed-in swaps in after.
+  const hero = showSignedInPreview ? (
+    <LoggedInHome
+      userId="preview"
+      name="Trevin"
+      deletionRequestedAt={null}
+      previewProjects={PREVIEW_PROJECTS}
+    />
+  ) : auth.status === "signed-in" ? (
+    <LoggedInHome
+      userId={auth.userId}
+      name={auth.name}
+      deletionRequestedAt={auth.deletionRequestedAt}
+    />
+  ) : (
+    <MarketingHero />
+  );
   return (
-    <SiteShell
-      hero={
-        <div className="px-5 pb-14 md:px-12 lg:pb-16">
-          <div className="mx-auto grid max-w-[1248px] items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pt-14">
-            <div className="text-center lg:text-left">
-              <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
-                Map the change · ERP and beyond
-              </p>
-              <h1 className="mx-auto my-5 max-w-[640px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px] lg:mx-0 xl:text-[50px]">
-                Your workshop notes, turned into{" "}
-                <em className="not-italic text-[#ffb48f]">process maps, a scope and a plan</em> you
-                can run.
-              </h1>
-              <p className="mx-auto max-w-[560px] text-[17px] leading-relaxed text-[#c9cee0] lg:mx-0">
-                For teams changing finance, HCM, PPM or the wider operating model. Drop in what you
-                already have and work through it yourself.
-              </p>
-            </div>
-            <DropZone hero />
-          </div>
-        </div>
-      }
-    >
+    <SiteShell hero={hero}>
       <div className="mx-auto max-w-[1344px] px-5 md:px-12">
         <div className="grid gap-6 pt-14 md:grid-cols-3 md:gap-7">
           <StepCard
