@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
 import { clearPrefs, formatDay, purgeDate } from "@/lib/account";
 import { signOut, useAuth } from "@/lib/auth";
+import { useIsAdmin } from "@/lib/admin";
 import { useIsReviewer } from "@/lib/library/accepted";
 import {
   currentProjectId,
@@ -679,6 +680,7 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
   const { open, setOpen, ref, pathname } = useDismissableMenu();
   const here = library.some((item) => pathname.startsWith(item.to));
   const reviewer = useIsReviewer();
+  const admin = useIsAdmin();
   return (
     <div ref={ref} className="relative">
       <button
@@ -721,6 +723,18 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
               <b className="block text-[14.5px] font-semibold">Review queue</b>
               <span className="block text-[12.5px] text-muted-foreground">
                 What the Library has learned, waiting for your yes
+              </span>
+            </Link>
+          )}
+          {admin && (
+            <Link
+              to="/admin"
+              role="menuitem"
+              className="block rounded-lg px-3 py-2.5 transition hover:bg-muted"
+            >
+              <b className="block text-[14.5px] font-semibold">Admin</b>
+              <span className="block text-[12.5px] text-muted-foreground">
+                Users, activity and usage requests
               </span>
             </Link>
           )}

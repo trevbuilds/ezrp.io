@@ -1,20 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
-import { SignInButton } from "@/components/SignInButton";
-import { SiteShell } from "@/components/SiteShell";
-import { useAuth } from "@/lib/auth";
-import { useIsReviewer } from "@/lib/library/accepted";
 import type { UsageRequestRow } from "@/lib/usage-requests.functions";
 
 /**
  * Requests for more usage: only the owner can open it. Approving grants
  * credits, spent once that person's free week runs out. 13 credits is one
- * process end to end.
+ * process end to end. Shell and gate live in the /admin layout.
  */
 export const Route = createFileRoute("/admin/usage")({
   head: () => ({
-    meta: [{ title: "Usage requests" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Usage requests — Admin — EZRP" }, { name: "robots", content: "noindex" }],
   }),
   component: UsagePage,
 });
@@ -27,33 +23,15 @@ const TABS: { id: Status; label: string }[] = [
 ];
 
 function UsagePage() {
-  const auth = useAuth();
-  const owner = useIsReviewer();
   return (
-    <SiteShell>
-      <div className="mx-auto max-w-[960px] px-5 py-8 md:px-12">
-        <p className="label-xs">Admin</p>
-        <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Usage requests</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          People who ran out and asked for more. Approving adds credits to their account: 13 is one
-          process end to end. Credits only apply once their free week runs out.
-        </p>
-        {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
-          <div className="mt-8 rounded-xl border border-border bg-white p-6">
-            <p className="text-sm">Sign in as the site owner to open this page.</p>
-            <div className="mt-3">
-              <SignInButton />
-            </div>
-          </div>
-        ) : !owner ? (
-          <p className="mt-8 rounded-xl border border-border bg-white p-6 text-sm">
-            Only the site owner can open this page.
-          </p>
-        ) : (
-          <Requests />
-        )}
-      </div>
-    </SiteShell>
+    <div>
+      <h2 className="font-display text-xl font-medium">Usage requests</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        People who ran out and asked for more. Approving adds credits to their account: 13 is one
+        process end to end. Credits only apply once their free week runs out.
+      </p>
+      <Requests />
+    </div>
   );
 }
 
