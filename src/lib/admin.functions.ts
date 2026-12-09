@@ -648,84 +648,100 @@ export const listAdminActivity = createServerFn({ method: "GET" })
     const kindFilter = data?.kind?.trim() || undefined;
     const q = (data?.q ?? "").toLowerCase();
 
+    // Resolve people first so email/name search can constrain the event queries
+    // instead of filtering a capped recent feed after the fact.
+    const listed = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const authUsers = listed.data?.users ?? [];
+    const emailById = new Map(authUsers.map((u) => [u.id, u.email ?? null]));
+
+    const authIds = authUsers.map((u) => u.id);
+    const { data: allProfiles } = authIds.length
+      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", authIds)
+      : { data: [] as { id: string; display_name: string }[] };
+    const nameById = new Map(
+      (allProfiles ?? []).map((p) => [p.id, (p.display_name || null) as string | null]),
+    );
+
+    let personIds: string[] | null = null;
+    if (q && !userId) {
+      const matched = authUsers
+        .filter((u) => {
+          const email = (u.email ?? "").toLowerCase();
+          const name = (
+            nameById.get(u.id) ??
+            (typeof u.user_metadata?.["full_name"] === "string"
+              ? u.user_metadata["full_name"]
+              : "")
+          ).toLowerCase();
+          return email.includes(q) || name.includes(q) || u.id.toLowerCase().includes(q);
+        })
+        .map((u) => u.id);
+      if (matched.length) personIds = matched;
+    }
+
+    const subjectUsers = userId ? [userId] : personIds;
+
     let usageQuery = supabaseAdmin
       .from("usage_events" as never)
       .select("id, subject, kind, cost, at, meta")
-      .like("subject", "u:%")
       .order("at", { ascending: false })
       .limit(Math.min(limit * 3, 1000));
-    if (userId) usageQuery = usageQuery.eq("subject", `u:${userId}`);
+    if (subjectUsers?.length === 1) {
+      usageQuery = usageQuery.eq("subject", `u:${subjectUsers[0]}`);
+    } else if (subjectUsers && subjectUsers.length > 1) {
+      usageQuery = usageQuery.in(
+        "subject",
+        subjectUsers.map((id) => `u:${id}`),
+      );
+    } else {
+      usageQuery = usageQuery.like("subject", "u:%");
+    }
     if (kindFilter) usageQuery = usageQuery.eq("kind", kindFilter);
 
     let dollarQuery = supabaseAdmin
       .from("usage_events" as never)
       .select("id, subject, kind, cost, at, meta")
-      .like("subject", "$:%")
       .order("at", { ascending: false })
       .limit(Math.min(limit * 3, 1000));
-    if (userId) dollarQuery = dollarQuery.eq("subject", `$:u:${userId}`);
+    if (subjectUsers?.length === 1) {
+      dollarQuery = dollarQuery.eq("subject", `$:u:${subjectUsers[0]}`);
+    } else if (subjectUsers && subjectUsers.length > 1) {
+      dollarQuery = dollarQuery.in(
+        "subject",
+        subjectUsers.map((id) => `$:u:${id}`),
+      );
+    } else {
+      dollarQuery = dollarQuery.like("subject", "$:%");
+    }
     if (kindFilter) dollarQuery = dollarQuery.eq("kind", kindFilter);
 
-    const scopesQuery = userId
-      ? supabaseAdmin
-          .from("saved_scopes")
-          .select("id, user_id, name, updated_at, created_at")
-          .eq("user_id", userId)
-          .order("updated_at", { ascending: false })
-          .limit(80)
-      : supabaseAdmin
-          .from("saved_scopes")
-          .select("id, user_id, name, updated_at, created_at")
-          .order("updated_at", { ascending: false })
-          .limit(80);
-
-    const projectsQuery = userId
-      ? supabaseAdmin
-          .from("saved_projects")
-          .select("id, user_id, name, updated_at, created_at")
-          .eq("user_id", userId)
-          .order("updated_at", { ascending: false })
-          .limit(80)
-      : supabaseAdmin
-          .from("saved_projects")
-          .select("id, user_id, name, updated_at, created_at")
-          .order("updated_at", { ascending: false })
-          .limit(80);
+    let scopesQuery = supabaseAdmin
+      .from("saved_scopes")
+      .select("id, user_id, name, updated_at, created_at")
+      .order("updated_at", { ascending: false })
+      .limit(80);
+    let projectsQuery = supabaseAdmin
+      .from("saved_projects")
+      .select("id, user_id, name, updated_at, created_at")
+      .order("updated_at", { ascending: false })
+      .limit(80);
+    if (subjectUsers?.length === 1) {
+      scopesQuery = scopesQuery.eq("user_id", subjectUsers[0]!);
+      projectsQuery = projectsQuery.eq("user_id", subjectUsers[0]!);
+    } else if (subjectUsers && subjectUsers.length > 1) {
+      scopesQuery = scopesQuery.in("user_id", subjectUsers);
+      projectsQuery = projectsQuery.in("user_id", subjectUsers);
+    }
 
     const [
       { data: usage, error: usageError },
       { data: dollarRows, error: dollarError },
       { data: scopes },
       { data: projects },
-      listed,
-    ] = await Promise.all([
-      usageQuery,
-      dollarQuery,
-      scopesQuery,
-      projectsQuery,
-      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    ]);
+    ] = await Promise.all([usageQuery, dollarQuery, scopesQuery, projectsQuery]);
     if (usageError || dollarError) throw new Error("Couldn't load activity.");
 
-    const authUsers = listed.data?.users ?? [];
-    const emailById = new Map(authUsers.map((u) => [u.id, u.email ?? null]));
     const dollarList = (dollarRows ?? []) as DollarEventRow[];
-    const profileIds = [
-      ...new Set([
-        ...((usage ?? []) as { subject: string }[]).map((r) =>
-          r.subject.startsWith("u:") ? r.subject.slice(2) : "",
-        ),
-        ...dollarList.map((r) => userIdFromDollarSubject(r.subject ?? "") ?? ""),
-        ...((scopes ?? []) as { user_id: string }[]).map((s) => s.user_id),
-        ...((projects ?? []) as { user_id: string }[]).map((p) => p.user_id),
-        ...authUsers.map((u) => u.id),
-      ]),
-    ].filter(Boolean);
-
-    const { data: profiles } = profileIds.length
-      ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", profileIds)
-      : { data: [] as { id: string; display_name: string }[] };
-    const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name || null]));
 
     const claudePool = dollarList.map((row) => {
       const meta = parseSpendMeta(row.meta);
@@ -845,7 +861,11 @@ export const listAdminActivity = createServerFn({ method: "GET" })
       }
 
       // Last sign-in as a soft event when browsing one person, or recent sign-ins overall.
-      const signInUsers = userId ? authUsers.filter((u) => u.id === userId) : authUsers;
+      const signInUsers = userId
+        ? authUsers.filter((u) => u.id === userId)
+        : personIds
+          ? authUsers.filter((u) => personIds.includes(u.id))
+          : authUsers;
       for (const u of signInUsers) {
         if (!u.last_sign_in_at) continue;
         rows.push({
@@ -867,14 +887,28 @@ export const listAdminActivity = createServerFn({ method: "GET" })
 
     let filtered = rows;
     if (q) {
-      filtered = filtered.filter(
-        (r) =>
-          (r.email ?? "").toLowerCase().includes(q) ||
-          (r.displayName ?? "").toLowerCase().includes(q) ||
-          r.label.toLowerCase().includes(q) ||
-          r.kind.toLowerCase().includes(q) ||
-          (r.detail ?? "").toLowerCase().includes(q),
-      );
+      // Person-resolved queries already scoped to matching users — keep all their
+      // rows. Otherwise match free text across person, kind, label and detail.
+      if (personIds?.length) {
+        filtered = filtered.filter((r) => r.userId != null && personIds.includes(r.userId));
+      } else {
+        filtered = filtered.filter((r) => {
+          const hay = [
+            r.email,
+            r.displayName,
+            r.label,
+            r.kind,
+            r.detail,
+            r.artefact?.projectName,
+            r.artefact?.processName,
+            r.source,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+      }
     }
 
     filtered.sort((a, b) => b.at.localeCompare(a.at));
