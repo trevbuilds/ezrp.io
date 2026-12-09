@@ -5,6 +5,8 @@ import { DropZone } from "@/components/DropZone";
 import { SiteShell } from "@/components/SiteShell";
 import { Swimlane } from "@/components/Swimlane";
 import { sampleMap } from "@/content/sample-map";
+import { useWidth } from "@/hooks/use-width";
+import { layoutMap } from "@/lib/import/swimlane-layout";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -152,15 +154,11 @@ function Home() {
               ))}
             </div>
           </div>
-          <div className="relative h-[430px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
-            {stage === "map" && (
-              <div className="pointer-events-none absolute left-6 top-[22px] origin-top-left scale-[0.5]">
-                <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
-              </div>
-            )}
+          <div className="relative h-[470px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
+            {stage === "map" && <SampleMapPreview />}
             {stage === "scope" && <ScopePreview />}
             {stage === "plan" && <PlanPreview />}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-b from-transparent to-white to-[62%]" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-white to-[62%]" />
             <span className="absolute bottom-4 left-6 right-6 z-[2] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
               <span>Sample: Northbank Water (fictional) · {PREVIEW[stage].caption}</span>
               <Link to={PREVIEW[stage].to} className="font-medium text-foreground underline">
@@ -452,19 +450,43 @@ function Bullet({ swatch, children }: { swatch: string; children: React.ReactNod
   );
 }
 
+/**
+ * Homepage Map preview: scale the full five-lane Northbank sample to the card
+ * width so Supplier → Bank never clip to ~3 columns on typical laptop widths.
+ */
+function SampleMapPreview() {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const mapW = layoutMap(sampleMap.lanes, sampleMap.steps, sampleMap.flows, 0).width;
+  // left-6 inset (24px) + a little breathing room so the Bank column stays inside.
+  const inset = 32;
+  // Cap scale so early pain, Bank and decision stay above the fade on wide cards.
+  const scale = width > 0 ? Math.min(0.45, (width - inset) / mapW) : 0.38;
+  return (
+    <div ref={box} className="absolute inset-0">
+      <div
+        className="pointer-events-none absolute left-4 top-[18px] origin-top-left"
+        style={{ transform: `scale(${scale})` }}
+      >
+        <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
+      </div>
+    </div>
+  );
+}
+
 /** A thumbnail swimlane: five lanes, each with a step, plus pain, gap and decisions. */
 function MiniLanes() {
   const lanes = [0, 42.6, 85.2, 127.8, 170.4];
+  // One early box per lane, then a pink pain and a yellow diamond so the card matches the preview.
   const boxes: [number, number, string, string][] = [
-    [0, 12, "#fff", "#b0b0b0"],
-    [1, 23, "#fff", "#b0b0b0"],
-    [2, 34, "#fff", "#b0b0b0"],
-    [3, 45, "#fff6b6", "#ffdc4a"],
-    [4, 56, "#fff", "#b0b0b0"],
-    [1, 67, "#ffc6c6", "#ff6464"],
-    [4, 67, "#fff5ed", "#fe9f4d"],
-    [2, 78, "#fff6b6", "#ffdc4a"],
-    [1, 89, "#ffc6c6", "#ff6464"],
+    [0, 14, "#fff", "#b0b0b0"],
+    [1, 14, "#fff", "#b0b0b0"],
+    [1, 28, "#ffc6c6", "#ff6464"],
+    [4, 28, "#fff", "#b0b0b0"],
+    [2, 42, "#fff", "#b0b0b0"],
+    [3, 42, "#fff6b6", "#ffdc4a"],
+    [4, 56, "#fff5ed", "#fe9f4d"],
+    [2, 70, "#fff6b6", "#ffdc4a"],
+    [1, 84, "#ffc6c6", "#ff6464"],
   ];
   return (
     <svg width="210" height="104" viewBox="0 0 210 104" aria-hidden="true">
@@ -474,19 +496,36 @@ function MiniLanes() {
           <rect x={x} y="0" width="39.6" height="8" rx="2.5" fill="#c6dcff" />
         </g>
       ))}
-      {boxes.map(([c, y, fill, stroke], i) => (
-        <rect
-          key={i}
-          x={lanes[c]! + 5.5}
-          y={y}
-          width="28.5"
-          height="7"
-          rx="1.8"
-          fill={fill}
-          stroke={stroke}
-          strokeWidth="0.9"
-        />
-      ))}
+      {boxes.map(([c, y, fill, stroke], i) => {
+        const x = lanes[c]! + 5.5;
+        // Decision in Financial controller: draw a diamond, not a rounded rect.
+        if (c === 3 && y === 42) {
+          const cx = x + 14.25;
+          const cy = y + 5;
+          return (
+            <polygon
+              key={i}
+              points={`${cx},${cy - 5} ${cx + 14},${cy} ${cx},${cy + 5} ${cx - 14},${cy}`}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth="0.9"
+            />
+          );
+        }
+        return (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width="28.5"
+            height="7"
+            rx="1.8"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="0.9"
+          />
+        );
+      })}
     </svg>
   );
 }
