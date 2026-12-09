@@ -1382,7 +1382,12 @@ export const saveAdminAiModelConfig = createServerFn({ method: "POST" })
         byTask: z
           .record(
             z.string(),
-            z.enum(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]),
+            z.enum([
+              "claude-haiku-5-5",
+              "claude-sonnet-5-5",
+              "claude-opus-5-5",
+              "claude-fable-5-2",
+            ]),
           )
           .optional()
           .default({}),
