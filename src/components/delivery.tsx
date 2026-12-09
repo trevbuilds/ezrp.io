@@ -38,7 +38,9 @@ export function PageHead({
         </h1>
         {sub && <p className="mt-3 leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>
+      )}
     </div>
   );
 }
@@ -81,7 +83,7 @@ export function NextBanner({
   label: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea] print:hidden">
       <div>
         <p className="font-display text-xl">{title}</p>
         <p className="text-sm text-[#f6f1ea]/75">{sub}</p>

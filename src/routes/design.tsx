@@ -10,6 +10,7 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -76,12 +77,25 @@ const BORDER: Record<Disposition, string> = {
   retire: "oklch(0.55 0.2 27)",
 };
 
+/** Soft fills behind compact status chips on the Visual diagram. */
+const FILL: Record<Disposition, string> = {
+  adopt: "oklch(0.95 0.04 155)",
+  configure: "oklch(0.95 0.02 255)",
+  integrate: "oklch(0.95 0.03 200)",
+  retain: "oklch(0.95 0.02 280)",
+  decide: "oklch(0.96 0.05 90)",
+  retire: "oklch(0.95 0.04 27)",
+};
+
+type ConnectView = "visual" | "detail";
+
 function DesignPage() {
   const s = useSession();
   const done = s.runs.filter((r) => r.status === "done");
   const lens = useLens();
   const streams = lens.shown;
   const [stream, setStream] = useState<string>(streams[0] ?? "");
+  const [connectView, setConnectView] = useState<ConnectView>("visual");
   const hash = useLocation({ select: (l: { hash: string }) => l.hash });
   const on: ScopeTab = hash === "ctx" || hash === "ig" ? hash : "bp";
 
@@ -202,6 +216,9 @@ function DesignPage() {
                 </>
               }
             />
+            <div className="mt-5 space-y-5">
+              <ScenarioBar />
+            </div>
             <div className="h-5" />
             <ScopeTabs on={on} zoom={on === "bp"} />
 
@@ -301,6 +318,24 @@ function DesignPage() {
                     {systems.length} systems from your maps · solid = agreed hand-off · dashed =
                     still to decide
                   </span>
+                  {(systems.length > 0 || s.connects.status === "working") && (
+                    <div
+                      className="view-toggle ml-auto"
+                      role="group"
+                      aria-label="Diagram view"
+                    >
+                      {(["visual", "detail"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={connectView === v}
+                          onClick={() => setConnectView(v)}
+                        >
+                          {v === "visual" ? "Visual" : "Detail"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {s.connects.status === "done" && (
                     <Versions
                       what="this"
@@ -343,12 +378,13 @@ function DesignPage() {
                     extensions={connects ? (connects.extensions ?? undefined) : []}
                     layers={connects?.layers}
                     allSystems={connects?.systems ?? []}
+                    view={connectView}
                   />
                 )}
                 <div className="legend">
                   {(["adopt", "integrate", "retain", "decide", "retire"] as const).map((d) => (
                     <span key={d}>
-                      <i style={{ borderColor: BORDER[d] }} />
+                      <i style={{ borderColor: BORDER[d], background: FILL[d] }} />
                       {d === "adopt" ? "Adopt (standard)" : dispositionLabel[d]}
                     </span>
                   ))}
@@ -670,10 +706,12 @@ function Wire({
   sys,
   ints,
   side,
+  compact,
 }: {
   sys: SystemNode;
   ints: Integration[];
   side: "left" | "right";
+  compact?: boolean;
 }) {
   const mine = ints.filter((i) => i.from === sys.id || i.to === sys.id);
   if (!mine.length) return <div className="wire" />;
@@ -683,17 +721,22 @@ function Wire({
   const headEnd = side === "left" ? fromSys : toSys;
   const headStart = side === "left" ? toSys : fromSys;
   const dashed = mine.every((i) => !i.agreed);
-  const label = mine
-    .map((i) => i.label || i.what)
-    .slice(0, 2)
-    .join(", ");
-  const id = `ah-${sys.id}`;
+  const short = (i: Integration) => {
+    const raw = (i.label || i.what || "").trim();
+    if (!compact) return raw;
+    const first = raw.split(/[·|;,—–-]/)[0]?.trim() || raw;
+    return first.length > 28 ? `${first.slice(0, 26)}…` : first;
+  };
+  const label = mine.map(short).filter(Boolean).slice(0, compact ? 1 : 2).join(", ");
+  const id = `ah-${sys.id}${compact ? "-v" : ""}`;
   return (
     <div className="wire" title={mine.map((i) => `${i.id}: ${i.what}`).join("\n")}>
-      <div className="mb-1 leading-tight">
-        {label}
-        {dashed ? " (decide)" : ""}
-      </div>
+      {label && (
+        <div className={`mb-1 leading-tight${compact ? " wire-short" : ""}`}>
+          {label}
+          {!compact && dashed ? " (decide)" : ""}
+        </div>
+      )}
       <svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden>
         <defs>
           <marker
@@ -726,14 +769,25 @@ function Wire({
   );
 }
 
-function SysBox({ x }: { x: SystemNode }) {
+function SysBox({ x, compact }: { x: SystemNode; compact?: boolean }) {
   const c = BORDER[x.disposition] ?? "#999";
+  const fill = FILL[x.disposition] ?? "#f5f5f5";
+  const status = dispositionLabel[x.disposition] ?? x.disposition;
+  const tip = [x.role, x.note].filter(Boolean).join(" — ");
+  if (compact) {
+    return (
+      <div className="sysb compact" style={{ borderColor: c }} title={tip || undefined}>
+        <b>{x.name}</b>
+        <small style={{ color: c, background: fill }}>{status}</small>
+      </div>
+    );
+  }
   return (
     <div className="sysb" style={{ borderColor: c }} title={x.note}>
       <b>{x.name}</b>
       {x.role}
       <br />
-      <small style={{ color: c }}>{dispositionLabel[x.disposition] ?? x.disposition}</small>
+      <small style={{ color: c }}>{status}</small>
       {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
     </div>
   );
@@ -746,6 +800,7 @@ function ContextDiagram({
   extensions,
   layers,
   allSystems,
+  view,
 }: {
   systems: SystemNode[];
   ints: Integration[];
@@ -753,8 +808,10 @@ function ContextDiagram({
   extensions?: Extension[] | undefined;
   layers?: Layer[] | undefined;
   allSystems: SystemNode[];
+  view: ConnectView;
 }) {
   const s = useSession();
+  const compact = view === "visual";
   const modules = (s.scope.data?.modules ?? []).filter((m) => m?.name);
   // Keep the two sides roughly even even when the model puts most on one side.
   let left = systems.filter((x) => x.side === "in");
@@ -766,13 +823,13 @@ function ContextDiagram({
     ({ "--c": c, "--r": typeof r === "number" ? r + 1 : r }) as CSSProperties;
 
   return (
-    <div className="ctx">
+    <div className={`ctx${compact ? " visual" : " detail"}`}>
       {left.flatMap((x, i) => [
         <div key={x.id} className="cell" style={at(1, i)}>
-          <SysBox x={x} />
+          <SysBox x={x} compact={compact} />
         </div>,
         <div key={`${x.id}-w`} className="cell wirecell" style={at(2, i)}>
-          <Wire sys={x} ints={ints} side="left" />
+          <Wire sys={x} ints={ints} side="left" compact={compact} />
         </div>,
       ])}
       <div className="cell core" style={at(3, `1 / span ${rows}`)}>
@@ -781,12 +838,16 @@ function ContextDiagram({
         <div className="mods">
           {modules.length
             ? modules.map((m) => (
-                <div key={m.id}>
+                <div key={m.id} title={compact ? m.why : undefined}>
                   <b>{m.name}</b>
-                  <span className="line-clamp-2 text-muted-foreground">{m.why}</span>
+                  {!compact && (
+                    <span className="line-clamp-2 text-muted-foreground">{m.why}</span>
+                  )}
                 </div>
               ))
-            : [1, 2, 3, 4, 5, 6].map((k) => <div key={k} className="h-14 opacity-50" />)}
+            : [1, 2, 3, 4, 5, 6].map((k) => (
+                <div key={k} className={compact ? "h-8 opacity-50" : "h-14 opacity-50"} />
+              ))}
         </div>
         {(extensions?.length ?? 0) > 0 && (
           <>
@@ -798,18 +859,25 @@ function ContextDiagram({
                   <div key={x.id} title={x.why}>
                     <small>{extKindLabel[x.kind] ?? x.kind}</small>
                     <b>{x.name}</b>
-                    <span className="line-clamp-3 text-muted-foreground">{x.why}</span>
+                    {!compact && (
+                      <span className="line-clamp-3 text-muted-foreground">{x.why}</span>
+                    )}
                   </div>
                 ))}
             </div>
           </>
         )}
-        {standards && (
+        {standards && !compact && (
           <div className="mt-3 rounded-[9px] bg-[#eef0ea] px-3 py-2.5 text-[12.5px]">
             <b>Configuration standards</b> · {standards}
           </div>
         )}
-        {!extensions && (
+        {standards && compact && (
+          <div className="std-chip" title={standards}>
+            Standards set
+          </div>
+        )}
+        {!extensions && !compact && (
           <p className="mt-3 text-[12px] text-muted-foreground">
             Made before non-standard modules and layers were added. Regenerate to see them.
           </p>
@@ -817,36 +885,45 @@ function ContextDiagram({
       </div>
       {right.flatMap((x, i) => [
         <div key={`${x.id}-w`} className="cell wirecell" style={at(4, i)}>
-          <Wire sys={x} ints={ints} side="right" />
+          <Wire sys={x} ints={ints} side="right" compact={compact} />
         </div>,
         <div key={x.id} className="cell" style={at(5, i)}>
-          <SysBox x={x} />
+          <SysBox x={x} compact={compact} />
         </div>,
       ])}
       {(layers ?? [])
         .filter((l) => l?.name)
         .map((l, i) => (
-          <div key={l.id} className="cell layer" style={at(1, rows + i)}>
+          <div key={l.id} className="cell layer" style={at(1, rows + i)} title={compact ? l.what : undefined}>
             <div className="lname">
               <b>{l.name}</b>
-              <span>{l.what}</span>
+              {!compact && <span>{l.what}</span>}
             </div>
             <div className="lparts">
               {(l.parts ?? []).map((p) => {
-                const sys = allSystems.find((x) => x.id === p);
-                const decide = !sys && /\(decide\)/i.test(p);
+                const decide = /\(decide\)/i.test(p);
+                const bare = p.replace(/\s*\(decide\)/i, "").trim();
+                const sys = allSystems.find((x) => x.id === bare || x.id === p);
+                const label = sys ? sys.name : bare === "erp" ? "ERP" : bare;
                 return (
                   <span
                     key={p}
                     className={decide ? "decide" : ""}
-                    style={sys ? { borderColor: BORDER[sys.disposition] } : undefined}
+                    style={
+                      sys && !decide
+                        ? {
+                            borderColor: BORDER[sys.disposition],
+                            background: compact ? FILL[sys.disposition] : undefined,
+                          }
+                        : undefined
+                    }
                   >
-                    {sys ? sys.name : p.replace(/\s*\(decide\)/i, "")}
+                    {label}
                     {decide && <small>decide</small>}
                   </span>
                 );
               })}
-              {l.note && <em>{l.note}</em>}
+              {!compact && l.note && <em>{l.note}</em>}
             </div>
           </div>
         ))}
