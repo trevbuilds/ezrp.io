@@ -6,11 +6,16 @@ import { SiteShell } from "@/components/SiteShell";
 import { useIsAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 
-const NAV: { to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage"; label: string; exact?: boolean }[] = [
+const NAV: {
+  to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage" | "/admin/harvest";
+  label: string;
+  exact?: boolean;
+}[] = [
   { to: "/admin", label: "Overview", exact: true },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
   { to: "/admin/usage", label: "Usage requests" },
+  { to: "/admin/harvest", label: "Harvest" },
 ];
 
 /**
@@ -21,10 +26,13 @@ export function AdminShell({ children }: { children?: ReactNode }) {
   const auth = useAuth();
   const admin = useIsAdmin();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const wideProject = /\/admin\/users\/[^/]+\/projects\//.test(pathname);
 
   return (
     <SiteShell>
-      <div className="mx-auto max-w-[960px] px-5 py-8 md:px-12">
+      <div
+        className={`mx-auto px-5 py-8 md:px-12 ${wideProject ? "max-w-[1600px]" : "max-w-[960px]"}`}
+      >
         <p className="label-xs">Admin</p>
         <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">

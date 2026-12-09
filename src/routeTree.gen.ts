@@ -31,6 +31,7 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
+import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -52,6 +53,8 @@ import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
+import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin.users.$userId.index'
+import { Route as AdminUsersUserIdProjectsProjectIdRouteImport } from './routes/admin.users.$userId.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -164,6 +167,11 @@ const AdminActivityRoute = AdminActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHarvestRoute = AdminHarvestRouteImport.update({
+  id: '/harvest',
+  path: '/harvest',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsageRoute = AdminUsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -269,6 +277,17 @@ const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   path: '/build/template/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsersUserIdRoute,
+} as any)
+const AdminUsersUserIdProjectsProjectIdRoute =
+  AdminUsersUserIdProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AdminUsersUserIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -292,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -311,9 +331,11 @@ export interface FileRoutesByFullPath {
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -336,6 +358,7 @@ export interface FileRoutesByTo {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -354,9 +377,10 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -381,6 +405,7 @@ export interface FileRoutesById {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -400,9 +425,11 @@ export interface FileRoutesById {
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -428,6 +455,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -450,6 +478,8 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -472,6 +502,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -490,9 +521,10 @@ export interface FileRouteTypes {
     | '/guides'
     | '/locales'
     | '/programmes'
-    | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users'
+    | '/admin/users/$userId'
+    | '/admin/users/$userId/projects/$projectId'
   id:
     | '__root__'
     | '/'
@@ -516,6 +548,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/harvest'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -538,6 +571,8 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -736,6 +771,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminActivityRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/harvest': {
+      id: '/admin/harvest'
+      path: '/harvest'
+      fullPath: '/admin/harvest'
+      preLoaderRoute: typeof AdminHarvestRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/usage': {
       id: '/admin/usage'
       path: '/usage'
@@ -883,16 +925,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuildTemplateSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/$userId/': {
+      id: '/admin/users/$userId/'
+      path: '/'
+      fullPath: '/admin/users/$userId/'
+      preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
+    '/admin/users/$userId/projects/$projectId': {
+      id: '/admin/users/$userId/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/admin/users/$userId/projects/$projectId'
+      preLoaderRoute: typeof AdminUsersUserIdProjectsProjectIdRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
   }
 }
 
+interface AdminUsersUserIdRouteChildren {
+  AdminUsersUserIdIndexRoute: typeof AdminUsersUserIdIndexRoute
+  AdminUsersUserIdProjectsProjectIdRoute: typeof AdminUsersUserIdProjectsProjectIdRoute
+}
+
+const AdminUsersUserIdRouteChildren: AdminUsersUserIdRouteChildren = {
+  AdminUsersUserIdIndexRoute: AdminUsersUserIdIndexRoute,
+  AdminUsersUserIdProjectsProjectIdRoute:
+    AdminUsersUserIdProjectsProjectIdRoute,
+}
+
+const AdminUsersUserIdRouteWithChildren =
+  AdminUsersUserIdRoute._addFileChildren(AdminUsersUserIdRouteChildren)
+
 interface AdminUsersRouteChildren {
-  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRouteWithChildren
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
 }
 
 const AdminUsersRouteChildren: AdminUsersRouteChildren = {
-  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRouteWithChildren,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
 }
 
@@ -902,6 +972,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
+  AdminHarvestRoute: typeof AdminHarvestRoute
   AdminUsageRoute: typeof AdminUsageRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
@@ -909,6 +980,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
+  AdminHarvestRoute: AdminHarvestRoute,
   AdminUsageRoute: AdminUsageRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
