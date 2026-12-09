@@ -570,6 +570,32 @@ function slotCatalogue(pack: HarvestPackId): { slug: string; topic: string; defN
     .map((g) => ({ slug: g.slug, topic: g.topic, defNull: g.definition == null }));
 }
 
+/**
+ * Pick the pack a page belongs to from its topic: score each pack by how many of
+ * its guide topics (and its label) show up in the text. No extra AI call.
+ * Falls back to "other" when nothing matches.
+ */
+export function inferPack(text: string): HarvestPackId {
+  const hay = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  let best: HarvestPackId = "other";
+  let bestScore = 0;
+  for (const pack of harvestPacks) {
+    if (pack.id === "other") continue;
+    let score = 0;
+    for (const g of slotCatalogue(pack.id)) {
+      const t = ` ${g.topic.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+      if (t.trim().length >= 3 && hay.includes(t)) score += t.trim().length;
+    }
+    const label = ` ${pack.label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+    if (label.trim().length >= 3 && hay.includes(label)) score += label.trim().length;
+    if (score > bestScore) {
+      bestScore = score;
+      best = pack.id;
+    }
+  }
+  return best;
+}
+
 async function classifyPage(
   pack: HarvestPackId,
   page: PageRow,
@@ -1084,7 +1110,10 @@ At most 8 results. Only URLs that appeared in the search results. Do not invent 
 
 /** Fetch picked search results, classify them, and put them in the review queue. Nothing is published. */
 export async function addWebResults(input: {
-  pack: HarvestPackId;
+  /** "auto" picks a pack per page from its topic. */
+  pack: HarvestPackId | "auto";
+  /** The search words, used with the page title when picking a pack. */
+  query?: string;
   urls: string[];
 }): Promise<{ queued: number; deduped: number; paywalled: number; failed: string[]; budget: HarvestBudget }> {
   const out = { queued: 0, deduped: 0, paywalled: 0, failed: [] as string[] };
@@ -1103,12 +1132,13 @@ export async function addWebResults(input: {
       out.failed.push(`${url} (${page.error ?? page.status})`);
       continue;
     }
-    const classified = await classifyPage(input.pack, page, budget);
+    const pack = input.pack === "auto" ? inferPack(`${input.query ?? ""} ${page.title}`) : input.pack;
+    const classified = await classifyPage(pack, page, budget);
     if (!classified) {
       out.failed.push(`${url} (couldn't classify)`);
       continue;
     }
-    const r = await queueItem({ pack: input.pack, seedId: null, page, classified: classified.result });
+    const r = await queueItem({ pack, seedId: null, page, classified: classified.result });
     if (r === "queued") out.queued += 1;
     else out.deduped += 1;
   }
@@ -1121,7 +1151,7 @@ export async function addWebResults(input: {
       {
         body: "Added from a web search. Open the harvest queue to accept or reject.",
         href: "/admin/harvest",
-        meta: { queued: n, pack: input.pack },
+        meta: { queued: n, pack: input.pack === "auto" ? null : input.pack },
       },
     );
   }

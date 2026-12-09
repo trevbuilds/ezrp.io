@@ -142,7 +142,8 @@ export const addHarvestWebResults = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        pack: Pack,
+        pack: z.union([Pack, z.literal("auto")]),
+        query: z.string().max(300).optional(),
         urls: z.array(z.string().url().max(2000)).min(1).max(8),
       })
       .parse(d),
@@ -150,5 +151,9 @@ export const addHarvestWebResults = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.claims as Record<string, unknown>);
     const { addWebResults } = await import("./harvest.server");
-    return addWebResults({ pack: data.pack as HarvestPackId, urls: data.urls });
+    return addWebResults({
+      pack: data.pack as HarvestPackId | "auto",
+      ...(data.query ? { query: data.query } : {}),
+      urls: data.urls,
+    });
   });

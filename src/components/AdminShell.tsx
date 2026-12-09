@@ -36,23 +36,18 @@ export function AdminShell({ children }: { children?: ReactNode }) {
 
   return (
     <SiteShell wide>
-      <div className="mx-auto w-full max-w-none px-4 py-5 md:px-6 md:py-6 lg:px-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <p className="label-xs">Admin</p>
-            <h1 className="mt-1 font-display text-2xl font-medium md:text-3xl">Site admin</h1>
-          </div>
-        </div>
+      <div className="mx-auto w-full max-w-none px-4 py-3 md:px-6 md:py-4 lg:px-8">
+        <h1 className="sr-only">Site admin</h1>
 
         {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
-          <div className="mt-6 rounded-xl border border-border bg-white p-5">
+          <div className="mt-3 rounded-xl border border-border bg-white p-5">
             <p className="text-sm">Sign in as a site admin to open this page.</p>
             <div className="mt-3">
               <SignInButton />
             </div>
           </div>
         ) : !admin ? (
-          <div className="mt-6 rounded-xl border border-border bg-white p-5 text-sm">
+          <div className="mt-3 rounded-xl border border-border bg-white p-5 text-sm">
             <p>Only a site admin can open this page.</p>
             {auth.email ? (
               <p className="mt-2 text-muted-foreground">
@@ -61,11 +56,12 @@ export function AdminShell({ children }: { children?: ReactNode }) {
             ) : null}
           </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-5">
             <nav
               aria-label="Admin sections"
               className="flex shrink-0 gap-1 overflow-x-auto pb-1 lg:w-40 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
             >
+              <span className="label-xs hidden px-3 pb-1 lg:block">Site admin</span>
               {NAV.map((item) => {
                 const atAdminRoot = pathname === "/admin" || pathname === "/admin/";
                 const active = item.exact

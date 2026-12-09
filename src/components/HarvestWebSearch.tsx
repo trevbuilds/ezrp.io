@@ -27,8 +27,8 @@ export function HarvestWebSearch({
   onAdded: () => void | Promise<void>;
 }) {
   const [query, setQuery] = useState("");
-  const [pack, setPack] = useState<HarvestPackId>(
-    defaultPack === "all" ? (harvestPacks[0]?.id ?? "finance") : defaultPack,
+  const [pack, setPack] = useState<HarvestPackId | "auto">(
+    defaultPack === "all" ? "auto" : defaultPack,
   );
   const [results, setResults] = useState<Result[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -62,7 +62,7 @@ export function HarvestWebSearch({
     setError(null);
     try {
       const { addHarvestWebResults } = await import("@/lib/library/harvest.functions");
-      const res = await addHarvestWebResults({ data: { pack, urls: [...picked] } });
+      const res = await addHarvestWebResults({ data: { pack, query, urls: [...picked] } });
       onBudget(res.budget);
       setNote(
         [
@@ -179,8 +179,9 @@ export function HarvestWebSearch({
                   id="websearch-pack"
                   className="mt-1 block min-w-[12rem] rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground"
                   value={pack}
-                  onChange={(e) => setPack(e.target.value as HarvestPackId)}
+                  onChange={(e) => setPack(e.target.value as HarvestPackId | "auto")}
                 >
+                  <option value="auto">Pick for me (from the topic)</option>
                   {harvestPacks.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.label}

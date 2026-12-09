@@ -32,7 +32,11 @@ export const Route = createFileRoute("/api/library-search")({
             );
           }
           const { addWebResults } = await import("@/lib/library/harvest.server");
-          const res = await addWebResults({ pack: "other", urls: parsed.data.add });
+          const res = await addWebResults({
+            pack: "auto",
+            query: parsed.data.query,
+            urls: parsed.data.add,
+          });
           return Response.json({
             queued: res.queued,
             deduped: res.deduped,
