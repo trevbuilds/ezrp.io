@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatAdminWhen } from "@/lib/admin";
-import type { DomainPackId } from "@/content/packs";
+import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
+import { harvestPacks, type HarvestPackId } from "@/content/packs";
 import type { HarvestBudget, HarvestItemRow, HarvestSeedRow } from "@/lib/library/harvest";
 
 export const Route = createFileRoute("/admin/harvest")({
@@ -32,13 +32,13 @@ function HarvestAdminPage() {
     rejected: 0,
   });
   const [sel, setSel] = useState<string | null>(null);
-  const [packFilter, setPackFilter] = useState<DomainPackId | "all">("all");
+  const [packFilter, setPackFilter] = useState<HarvestPackId | "all">("all");
   const [running, setRunning] = useState(false);
   const [runNote, setRunNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [newPack, setNewPack] = useState<DomainPackId>("finance");
+  const [newPack, setNewPack] = useState<HarvestPackId>("finance");
   const [newKind, setNewKind] = useState<"url" | "query">("url");
   const [newValue, setNewValue] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -117,10 +117,10 @@ function HarvestAdminPage() {
     try {
       const { runLibraryHarvest } = await import("@/lib/library/harvest.functions");
       const summary = await runLibraryHarvest({
-        data: {
-          pack: packFilter === "all" ? undefined : packFilter,
-          limit: 20,
-        },
+                data: {
+                  pack: packFilter === "all" ? undefined : packFilter,
+                  limit: 12,
+                },
       });
       setBudget(summary.budget);
       setRunNote(
@@ -164,70 +164,63 @@ function HarvestAdminPage() {
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
-  const seedsByPack = (["finance", "hcm", "ppm"] as const).map((pack) => ({
+  const seedsByPack = harvestPacks.map((pack) => ({
     pack,
-    items: seeds.filter((s) => s.pack === pack),
+    items: seeds.filter((s) => s.pack === pack.id),
   }));
 
   return (
-    <div className="space-y-10">
-      <section>
-        <h2 className="font-display text-xl font-medium">Library web harvest</h2>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Seed public pages per pack, fetch and cache them, cheaply classify into guide slots, then
-          accept or reject into staging. Ops budget only — never user credits. Accepted rows carry{" "}
-          <code className="text-xs">source: web</code> and a citation URL. Null wiki definitions are
-          never auto-filled.
-        </p>
-        {budget ? (
-          <p className="mt-3 text-sm">
-            Weekly ops budget:{" "}
-            <span className="font-medium">
-              ${budget.spentUsd.toFixed(2)} / ${budget.capUsd.toFixed(2)}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              (${budget.remainingUsd.toFixed(2)} left this week)
-            </span>
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-medium">Harvest</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Ops budget only · stage citations · never fills null wiki defs
           </p>
-        ) : null}
-        {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
-        {runNote ? <p className="mt-3 text-sm text-muted-foreground">{runNote}</p> : null}
-      </section>
-
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="text-xs text-muted-foreground" htmlFor="harvest-pack">
-              Pack filter
-            </label>
+          {budget ? (
+            <p className="mt-2 text-sm">
+              Week{" "}
+              <span className="font-medium">
+                {formatAdminMoney(budget.spentUsd)} / {formatAdminMoney(budget.capUsd)}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                ({formatAdminMoney(budget.remainingUsd)} left)
+              </span>
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-xs text-muted-foreground" htmlFor="harvest-pack">
+            Pack
             <select
               id="harvest-pack"
-              className="mt-1 block rounded-lg border border-border bg-white px-3 py-2 text-sm"
+              className="mt-1 block min-w-[12rem] rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground"
               value={packFilter}
-              onChange={(e) => setPackFilter(e.target.value as DomainPackId | "all")}
+              onChange={(e) => setPackFilter(e.target.value as HarvestPackId | "all")}
             >
               <option value="all">All packs</option>
-              <option value="finance">Finance</option>
-              <option value="hcm">HCM</option>
-              <option value="ppm">PPM</option>
+              {harvestPacks.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
             </select>
-          </div>
+          </label>
           <Button type="button" onClick={() => void runHarvest()} disabled={running}>
             {running ? "Harvesting…" : "Run harvest"}
           </Button>
         </div>
+        {error ? <p className="basis-full text-sm text-destructive">{error}</p> : null}
+        {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
       </section>
 
       <section>
-        <h3 className="font-display text-lg font-medium">Seed list</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          URLs and search queries per pack. AU facets stay scoped (payroll, STP, super, awards).
-        </p>
-        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <h3 className="font-display text-lg font-medium">Seeds</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {seedsByPack.map(({ pack, items }) => (
-            <div key={pack}>
+            <div key={pack.id}>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {pack}
+                {pack.label}
               </p>
               <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
                 {items.length === 0 ? (
@@ -265,11 +258,14 @@ function HarvestAdminPage() {
           <select
             className="rounded-lg border border-border px-3 py-2 text-sm"
             value={newPack}
-            onChange={(e) => setNewPack(e.target.value as DomainPackId)}
+            onChange={(e) => setNewPack(e.target.value as HarvestPackId)}
+            aria-label="Pack"
           >
-            <option value="finance">Finance</option>
-            <option value="hcm">HCM</option>
-            <option value="ppm">PPM</option>
+            {harvestPacks.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
           </select>
           <select
             className="rounded-lg border border-border px-3 py-2 text-sm"

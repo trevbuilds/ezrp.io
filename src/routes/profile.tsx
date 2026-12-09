@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ModelPicker } from "@/components/ModelPicker";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
   type Prefs,
 } from "@/lib/account";
 import { refreshAuth, signOut, useAuth } from "@/lib/auth";
+import type { ModelChoice } from "@/lib/ai-model";
 import { ROLES } from "@/lib/import/intake-options";
 import { forgetProjectOnSignOut } from "@/lib/saved-projects";
 
@@ -206,6 +208,20 @@ function DefaultsPanel() {
       intro="Filled in for you when you start a project, so you answer fewer questions. You can still change them per project."
     >
       <fieldset disabled={!loaded} className="space-y-4">
+        <div>
+          <p className="text-sm font-medium">AI model</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Auto balances cost and quality. Zippy is fast, Keen is the everyday pick, Forge is the
+            heavy hitter.
+          </p>
+          <div className="mt-2">
+            <ModelPicker
+              value={(prefs.aiModel ?? "auto") as ModelChoice}
+              onChange={(aiModel) => set({ aiModel })}
+              disabled={!loaded}
+            />
+          </div>
+        </div>
         <div>
           <p className="text-sm font-medium">Your role</p>
           <div className="mt-1.5 flex flex-wrap gap-2">

@@ -1,7 +1,7 @@
 import {
   costUsd,
   mergeUsage,
-  modelFor,
+  resolveModel,
   usageToSpendMeta,
   type Usage,
 } from "@/lib/ai-model";
@@ -388,8 +388,9 @@ async function handle(request: Request): Promise<Response> {
     const allowedOrg = await spendAllowance(request, "org", artefact);
     if (!allowedOrg.ok) return allowedOrg.response;
     if (!allowedOrg.key) return Response.json({ known: false });
+    const orgModel = await resolveModel("org", { userId: allowedOrg.userId });
     return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
-      recordSpend(allowedOrg.meter, "org", usd, spendDetail(modelFor("org"), usage)),
+      recordSpend(allowedOrg.meter, "org", usd, spendDetail(orgModel, usage)),
     );
   }
   if (!text.trim()) {
@@ -409,7 +410,7 @@ async function handle(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  const model = modelFor(mode);
+  const model = await resolveModel(mode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
   // The notes block is identical across the outline call and every map
@@ -615,7 +616,7 @@ async function lookupOrg(
   spent: (usd: number, usage: Usage | null) => Promise<void>,
 ): Promise<Response> {
   if (org.trim().length < 3) return Response.json({ known: false });
-  const model = modelFor("org");
+  const model = await resolveModel("org");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {

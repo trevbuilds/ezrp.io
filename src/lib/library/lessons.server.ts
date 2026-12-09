@@ -14,7 +14,7 @@
  * anyone see accepted lessons only, and only the service role writes).
  */
 
-import { costUsd, modelFor, type Usage } from "@/lib/ai-model";
+import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
@@ -112,6 +112,7 @@ List in sources only URLs that came back from your searches.`;
   ];
   const seen = new Map<string, string>();
   let final = "";
+  const lessonsModel = await resolveModel("lessons");
   for (let turn = 0; turn < 4; turn++) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -121,7 +122,7 @@ List in sources only URLs that came back from your searches.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: modelFor("lessons"),
+        model: lessonsModel,
         max_tokens: 8000,
         messages,
         tools: [
@@ -154,7 +155,6 @@ List in sources only URLs that came back from your searches.`;
         content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
       }[];
     };
-    const lessonsModel = modelFor("lessons");
     await recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, data.usage ?? null), {
       model: lessonsModel,
       usage: data.usage ?? null,

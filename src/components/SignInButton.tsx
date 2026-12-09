@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Fingerprint, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,7 +68,6 @@ function SignInDialog({ open, onOpenChange, source }: { open: boolean; onOpenCha
           <Button variant={mode === "signup" ? "secondary" : "ghost"} aria-pressed={mode === "signup"} disabled={pending} onClick={() => changeMode("signup")}>Sign up</Button>
         </div>
         <Button variant="outline" disabled={pending} onClick={() => void social("google")}><span aria-hidden className="font-semibold">G</span>Continue with Google</Button>
-        <Button variant="outline" disabled={pending} onClick={() => void social("lovable")}><Fingerprint />Continue with Lovable</Button>
         <Button variant="outline" disabled aria-describedby={`${source}-ms-soon`} className="cursor-not-allowed"><span aria-hidden className="font-semibold">M</span>Continue with Microsoft<span id={`${source}-ms-soon`} className="ml-1 rounded-full border border-border px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide">Coming soon</span></Button>
         <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
       </>}

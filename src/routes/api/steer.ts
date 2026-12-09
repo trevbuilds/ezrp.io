@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { costUsd, modelFor } from "@/lib/ai-model";
+import { costUsd, resolveModel } from "@/lib/ai-model";
 
 /**
  * Reads what someone typed into "Did we miss anything?" and works out what
@@ -104,7 +104,7 @@ async function handle(request: Request): Promise<Response> {
   if (!key) {
     return Response.json({ message: "This isn't switched on yet." }, { status: 503 });
   }
-  const model = modelFor("chat");
+  const model = await resolveModel("chat", { userId: allowed.userId });
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
