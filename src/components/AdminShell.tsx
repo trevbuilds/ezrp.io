@@ -7,21 +7,27 @@ import { useIsAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 
 const NAV: {
-  to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage" | "/admin/harvest";
+  to:
+    | "/admin"
+    | "/admin/users"
+    | "/admin/activity"
+    | "/admin/usage"
+    | "/admin/harvest"
+    | "/admin/models";
   label: string;
   exact?: boolean;
 }[] = [
   { to: "/admin", label: "Overview", exact: true },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
-  { to: "/admin/usage", label: "Usage requests" },
+  { to: "/admin/usage", label: "Requests" },
   { to: "/admin/harvest", label: "Harvest" },
+  { to: "/admin/models", label: "Models" },
 ];
 
 /**
- * Shared chrome for /admin: SiteShell, owner gate, and mobile-friendly tabs.
- * Data stays server-gated; this only hides the UI from everyone else.
- * Layout uses nearly the full viewport so multi-column admin screens can breathe.
+ * Shared chrome for /admin: SiteShell, owner gate, compact side nav on desktop
+ * and horizontal tabs on small screens. Data stays server-gated.
  */
 export function AdminShell({ children }: { children?: ReactNode }) {
   const auth = useAuth();
@@ -30,24 +36,23 @@ export function AdminShell({ children }: { children?: ReactNode }) {
 
   return (
     <SiteShell wide>
-      <div className="mx-auto w-full max-w-none px-5 py-6 md:px-8 md:py-8 lg:px-10">
-        <p className="label-xs">Admin</p>
-        <h1 className="mt-1.5 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
-        <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
-          Who has signed in, what they have done, and what they have saved on EZRP. Open a person for
-          their projects, scopes, usage, credits and requests. Owner-only — rights come from an email
-          allowlist, not from a profile field.
-        </p>
+      <div className="mx-auto w-full max-w-none px-4 py-5 md:px-6 md:py-6 lg:px-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p className="label-xs">Admin</p>
+            <h1 className="mt-1 font-display text-2xl font-medium md:text-3xl">Site admin</h1>
+          </div>
+        </div>
 
         {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
-          <div className="mt-8 rounded-xl border border-border bg-white p-6">
+          <div className="mt-6 rounded-xl border border-border bg-white p-5">
             <p className="text-sm">Sign in as a site admin to open this page.</p>
             <div className="mt-3">
               <SignInButton />
             </div>
           </div>
         ) : !admin ? (
-          <div className="mt-8 rounded-xl border border-border bg-white p-6 text-sm">
+          <div className="mt-6 rounded-xl border border-border bg-white p-5 text-sm">
             <p>Only a site admin can open this page.</p>
             {auth.email ? (
               <p className="mt-2 text-muted-foreground">
@@ -56,10 +61,10 @@ export function AdminShell({ children }: { children?: ReactNode }) {
             ) : null}
           </div>
         ) : (
-          <>
+          <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start">
             <nav
               aria-label="Admin sections"
-              className="mt-5 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+              className="flex shrink-0 gap-1 overflow-x-auto pb-1 lg:w-40 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
             >
               {NAV.map((item) => {
                 const atAdminRoot = pathname === "/admin" || pathname === "/admin/";
@@ -70,10 +75,10 @@ export function AdminShell({ children }: { children?: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium ${
+                    className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium lg:w-full ${
                       active
-                        ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
-                        : "border-border bg-white"
+                        ? "bg-[oklch(0.19_0.055_265)] text-white"
+                        : "text-foreground hover:bg-[oklch(0.96_0.005_250)]"
                     }`}
                   >
                     {item.label}
@@ -81,8 +86,8 @@ export function AdminShell({ children }: { children?: ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-5">{children ?? <Outlet />}</div>
-          </>
+            <div className="min-w-0 flex-1">{children ?? <Outlet />}</div>
+          </div>
         )}
       </div>
     </SiteShell>

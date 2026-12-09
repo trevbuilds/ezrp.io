@@ -37,6 +37,7 @@ function AdminUserDetailPage() {
   const [grantBusy, setGrantBusy] = useState(false);
   const [grantMsg, setGrantMsg] = useState<string | null>(null);
   const [grantErr, setGrantErr] = useState<string | null>(null);
+  const [ledgerUsageOpen, setLedgerUsageOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,6 +135,8 @@ function AdminUserDetailPage() {
     user,
     balance,
     ledger,
+    ledgerUsage,
+    ledgerUsageSummary,
     usageEvents,
     claudeSpend,
     claudeUsdTotal,
@@ -143,9 +146,6 @@ function AdminUserDetailPage() {
     requests,
     usageDaily,
   } = detail;
-  const creditSpend = ledger
-    .filter((r) => r.charged > 0)
-    .reduce((sum, r) => sum + r.charged, 0);
   const creditGrants = ledger
     .filter((r) => r.kind === "grant" || r.charged < 0)
     .reduce((sum, r) => sum + Math.abs(r.charged || r.cost), 0);
@@ -406,7 +406,7 @@ function AdminUserDetailPage() {
       <section className="rounded-xl border border-border bg-white p-3.5">
         <h3 className="font-display text-base font-medium">Claude rate table</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          USD per million tokens. Configure with{" "}
+          A$ per million tokens (USD list × {aud}). Configure with{" "}
           {rates.envKeys.map((k, i) => (
             <span key={k}>
               {i ? ", " : ""}
@@ -431,11 +431,11 @@ function AdminUserDetailPage() {
               {rates.models.map((m) => (
                 <tr key={m.model} className="border-b border-border/60">
                   <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                  <td className="py-1.5 pr-3">{m.inputUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.cacheWriteUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.cacheReadUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.outputUsdPerMTok}</td>
-                  <td className="py-1.5">US${m.webSearchUsd.toFixed(2)} / call</td>
+                  <td className="py-1.5 pr-3">{(m.inputUsdPerMTok * aud).toFixed(2)}</td>
+                  <td className="py-1.5 pr-3">{(m.cacheWriteUsdPerMTok * aud).toFixed(2)}</td>
+                  <td className="py-1.5 pr-3">{(m.cacheReadUsdPerMTok * aud).toFixed(2)}</td>
+                  <td className="py-1.5 pr-3">{(m.outputUsdPerMTok * aud).toFixed(2)}</td>
+                  <td className="py-1.5">A${(m.webSearchUsd * aud).toFixed(2)} / call</td>
                 </tr>
               ))}
             </tbody>
@@ -445,41 +445,13 @@ function AdminUserDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Section
-          title="Usage events (app credits)"
-          count={usageEvents.length}
-          empty="No AI usage events."
-          {...(creditSpend
-            ? {
-                note: `${creditSpend} credits charged on the ledger · ${creditGrants} granted`,
-              }
+          title="Credit ledger"
+          count={ledger.length}
+          empty="No grants, top-ups or adjustments yet."
+          {...(creditGrants
+            ? { note: `${creditGrants} credits granted / topped up` }
             : {})}
         >
-          <ul className="divide-y divide-border rounded-xl border border-border bg-white">
-            {usageEvents.map((e) => (
-              <li
-                key={e.id}
-                className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{e.label}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {e.kind}
-                    {e.cost ? ` · ${e.cost} credit` : ""}
-                    {e.claude ? ` · ${formatAdminMoney(e.claude.usd, aud)}` : ""}
-                    {e.collapsedCount > 1 ? ` · collapsed ${e.collapsedCount}` : ""}
-                  </p>
-                  {e.claude ? <ClaudeTokenLine claude={e.claude} /> : null}
-                  <ArtefactLink userId={userId} artefact={e.artefact} />
-                </div>
-                <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
-                  {formatAdminWhen(e.at)}
-                </time>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section title="Credit ledger" count={ledger.length} empty="No credit ledger rows.">
           <ul className="divide-y divide-border rounded-xl border border-border bg-white">
             {ledger.map((row) => (
               <li
@@ -487,19 +459,111 @@ function AdminUserDetailPage() {
                 className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">
+                  <p className="text-sm font-semibold capitalize">
                     {row.kind}
                     {row.detail ? `: ${row.detail}` : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Cost {row.cost} · Charged {row.charged}
-                    {row.balanceAfter != null ? ` · Balance after ${row.balanceAfter}` : ""}
-                    {row.collapsedCount > 1 ? ` · collapsed ${row.collapsedCount}` : ""}
+                    {row.charged < 0
+                      ? `+${Math.abs(row.charged)} credits`
+                      : `Charged ${row.charged}`}
+                    {row.balanceAfter != null ? ` · Balance ${row.balanceAfter}` : ""}
                   </p>
-                  <ArtefactLink userId={userId} artefact={row.artefact} />
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground" dateTime={row.createdAt}>
                   {formatAdminWhen(row.createdAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+          {ledgerUsageSummary.count > 0 ? (
+            <div className="mt-3 rounded-xl border border-border bg-white">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm"
+                onClick={() => setLedgerUsageOpen((o) => !o)}
+                aria-expanded={ledgerUsageOpen}
+              >
+                <span className="font-medium">
+                  Usage charges · {ledgerUsageSummary.count} row
+                  {ledgerUsageSummary.count === 1 ? "" : "s"} · {ledgerUsageSummary.cost}{" "}
+                  credit cost
+                  {ledgerUsageSummary.charged
+                    ? ` · ${ledgerUsageSummary.charged} charged`
+                    : ""}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {ledgerUsageOpen ? "Hide" : "Show"}
+                </span>
+              </button>
+              {ledgerUsageOpen ? (
+                <ul className="divide-y divide-border border-t border-border">
+                  {ledgerUsageSummary.byKind.map((k) => (
+                    <li
+                      key={k.kind}
+                      className="flex items-center justify-between px-3.5 py-2 text-xs text-muted-foreground"
+                    >
+                      <span className="font-medium text-foreground">{k.kind}</span>
+                      <span>
+                        {k.count}× · cost {k.cost}
+                        {k.charged ? ` · charged ${k.charged}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                  {ledgerUsage.slice(0, 40).map((row) => (
+                    <li
+                      key={row.id}
+                      className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm">
+                          {row.kind}
+                          {row.detail ? `: ${row.detail}` : ""}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Cost {row.cost} · Charged {row.charged}
+                          {row.collapsedCount > 1 ? ` · collapsed ${row.collapsedCount}` : ""}
+                        </p>
+                        <ArtefactLink userId={userId} artefact={row.artefact} />
+                      </div>
+                      <time
+                        className="shrink-0 text-xs text-muted-foreground"
+                        dateTime={row.createdAt}
+                      >
+                        {formatAdminWhen(row.createdAt)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </Section>
+
+        <Section
+          title="Usage events"
+          count={usageEvents.length}
+          empty="No AI usage events."
+          note="Denser list with map links"
+        >
+          <ul className="divide-y divide-border rounded-xl border border-border bg-white">
+            {usageEvents.map((e) => (
+              <li
+                key={e.id}
+                className="flex flex-col gap-0.5 px-3.5 py-1.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{e.label}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {e.kind}
+                    {e.cost ? ` · ${e.cost} credit` : ""}
+                    {e.claude ? ` · ${formatAdminMoney(e.claude.usd, aud)}` : ""}
+                    {e.collapsedCount > 1 ? ` · ×${e.collapsedCount}` : ""}
+                  </p>
+                  <ArtefactLink userId={userId} artefact={e.artefact} />
+                </div>
+                <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={e.at}>
+                  {formatAdminWhen(e.at)}
                 </time>
               </li>
             ))}

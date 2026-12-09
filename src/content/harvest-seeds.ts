@@ -8,13 +8,13 @@
  * Nothing here invents wiki definitions; harvest only stages for admin review.
  */
 
-import type { DomainPackId } from "./packs";
+import type { HarvestPackId } from "./packs";
 
 export type HarvestSeedKind = "url" | "query";
 export type HarvestFacet = "au" | "global" | null;
 
 export type HarvestSeedDraft = {
-  pack: DomainPackId;
+  pack: HarvestPackId;
   kind: HarvestSeedKind;
   value: string;
   label: string;

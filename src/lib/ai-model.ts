@@ -1,19 +1,25 @@
 /**
  * Which model each AI call runs on, and what a call costs us.
  *
- * Everything runs on Sonnet 5.5 (Trev, 2026-12-08: keep Sonnet for quality).
- * AI_MODEL_MAP (outlines and maps) and AI_MODEL (everything else) can move
- * work to another model without a code change; add its price to PRICES.
+ * Defaults keep Sonnet 5.5 for quality work and Haiku for cheap passes.
+ * Admins can set strategy to Auto (cost/quality by task) or Manual (pick a
+ * model per task) via /admin/models; that lives in site_settings.ai_models.
+ * Env still works as a fallback when no DB row is set:
  *
- * Admin dollar costs use these rates (USD per million tokens). Override with
- * env — same names for every model unless a model-specific override exists:
+ *   AI_MODEL_MAP    — outlines and maps
+ *   AI_MODEL_HARVEST — harvest classify / query resolve
+ *   AI_MODEL        — everything else
+ *
+ * Vendor list prices are USD per million tokens. Admin UI converts to A$ via
+ * ADMIN_USD_TO_AUD (default 1.55). Override rates with env — same names for
+ * every model unless a model-specific override exists:
  *
  *   ADMIN_CLAUDE_INPUT_USD_PER_MTOK
  *   ADMIN_CLAUDE_CACHE_WRITE_USD_PER_MTOK
  *   ADMIN_CLAUDE_CACHE_READ_USD_PER_MTOK
  *   ADMIN_CLAUDE_OUTPUT_USD_PER_MTOK
  *   ADMIN_CLAUDE_WEB_SEARCH_USD
- *   ADMIN_USD_TO_AUD          (optional; when set, admin also shows AUD)
+ *   ADMIN_USD_TO_AUD          (USD→AUD for admin display; default 1.55)
  *
  * Model-specific overrides (optional): ADMIN_CLAUDE_<MODEL>_INPUT_USD_PER_MTOK
  * where <MODEL> is the id with non-alphanumerics turned into underscores and
@@ -23,6 +29,70 @@
  */
 
 export const SONNET = "claude-sonnet-5-5";
+export const HAIKU = "claude-haiku-5-5";
+export const OPUS = "claude-opus-5-5";
+
+/** Catalogue of Claude models the admin / user can pick. */
+export const AVAILABLE_MODELS = [HAIKU, SONNET, OPUS] as const;
+export type AvailableModel = (typeof AVAILABLE_MODELS)[number];
+
+/** Cool brand names on the product surface (API ids stay Claude). */
+export const MODEL_BRANDS: Record<
+  AvailableModel,
+  { brand: string; blurb: string }
+> = {
+  [HAIKU]: { brand: "Zippy", blurb: "Fast and thrifty" },
+  [SONNET]: { brand: "Keen", blurb: "Sharp everyday quality" },
+  [OPUS]: { brand: "Forge", blurb: "Strongest reasoning" },
+};
+
+export type ModelChoice = "auto" | AvailableModel;
+
+export function brandForModel(id: string): string {
+  if (id === "auto") return "Auto";
+  const hit = MODEL_BRANDS[id as AvailableModel];
+  return hit?.brand ?? id;
+}
+
+export function isAvailableModel(value: string): value is AvailableModel {
+  return (AVAILABLE_MODELS as readonly string[]).includes(value);
+}
+
+export function isModelChoice(value: string): value is ModelChoice {
+  return value === "auto" || isAvailableModel(value);
+}
+
+/** Task kinds that can have their own model pick. */
+export const AI_TASK_TYPES = [
+  "default",
+  "map",
+  "outline",
+  "harvest",
+  "chat",
+  "read-file",
+  "org",
+  "scope",
+  "gotchas",
+  "plan",
+  "connects",
+  "blueprint",
+  "benefits",
+  "lessons",
+] as const;
+export type AiTaskType = (typeof AI_TASK_TYPES)[number];
+
+export type AiModelStrategy = "auto" | "manual";
+
+export type AiModelConfig = {
+  strategy: AiModelStrategy;
+  /** Used when strategy is manual. Missing keys fall through to default, then Auto. */
+  byTask: Partial<Record<AiTaskType, AvailableModel>>;
+  updatedAt: string | null;
+  source: "db" | "env" | "default";
+};
+
+const AI_MODELS_KEY = "ai_models";
+const CACHE_MS = 30_000;
 
 const env = (name: string) => {
   const value = typeof process === "undefined" ? undefined : process.env[name];
@@ -36,19 +106,186 @@ const envNumber = (name: string): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-/** The model for one call, by the kind of work it does. */
+/** Auto mode: cheap models for classification/extraction, Sonnet for quality work. */
+export function autoModelFor(mode: string): AvailableModel {
+  if (mode === "harvest" || mode === "org" || mode === "read-file") return HAIKU;
+  if (mode === "chat") return HAIKU;
+  // Maps, outlines, plans and the rest of the journey stay on Sonnet for quality.
+  return SONNET;
+}
+
+function envModelFor(mode: string): string | undefined {
+  if (mode === "outline" || mode === "map") return env("AI_MODEL_MAP") ?? env("AI_MODEL");
+  if (mode === "harvest") return env("AI_MODEL_HARVEST") ?? env("AI_MODEL");
+  return env("AI_MODEL");
+}
+
+/**
+ * Sync resolution from env / Auto only. Prefer `resolveModel` in handlers so
+ * the admin DB setting is respected.
+ */
 export function modelFor(mode: string): string {
-  if (mode === "outline" || mode === "map") return env("AI_MODEL_MAP") ?? env("AI_MODEL") ?? SONNET;
-  // Harvest classify / query resolve: cheapest pass; one call max per page.
-  if (mode === "harvest") return env("AI_MODEL_HARVEST") ?? "claude-haiku-5-5";
-  return env("AI_MODEL") ?? SONNET;
+  return envModelFor(mode) ?? autoModelFor(mode);
+}
+
+function taskKey(mode: string): AiTaskType {
+  return (AI_TASK_TYPES as readonly string[]).includes(mode)
+    ? (mode as AiTaskType)
+    : "default";
+}
+
+export function effectiveModel(config: AiModelConfig, mode: string): string {
+  const envPick = envModelFor(mode);
+  // Env still wins so ops can hot-fix without touching the DB.
+  if (envPick) return envPick;
+
+  if (config.strategy === "auto") return autoModelFor(mode);
+
+  const key = taskKey(mode);
+  const picked = config.byTask[key] ?? config.byTask.default;
+  if (picked && isAvailableModel(picked)) return picked;
+  return autoModelFor(mode);
+}
+
+function defaultConfig(): AiModelConfig {
+  return {
+    strategy: "auto",
+    byTask: {},
+    updatedAt: null,
+    source: "default",
+  };
+}
+
+function parseConfig(raw: unknown, updatedAt: string | null, source: AiModelConfig["source"]): AiModelConfig {
+  const base = defaultConfig();
+  base.updatedAt = updatedAt;
+  base.source = source;
+  if (!raw || typeof raw !== "object") return base;
+  const o = raw as Record<string, unknown>;
+  if (o["strategy"] === "manual" || o["strategy"] === "auto") {
+    base.strategy = o["strategy"];
+  }
+  const byTask = o["byTask"];
+  if (byTask && typeof byTask === "object") {
+    for (const [k, v] of Object.entries(byTask as Record<string, unknown>)) {
+      if ((AI_TASK_TYPES as readonly string[]).includes(k) && typeof v === "string" && isAvailableModel(v)) {
+        base.byTask[k as AiTaskType] = v;
+      }
+    }
+  }
+  return base;
+}
+
+type Cache = { at: number; config: AiModelConfig };
+let cache: Cache | null = null;
+
+export function clearAiModelConfigCache() {
+  cache = null;
+}
+
+/** Load persisted admin model config (DB), falling back to Auto defaults. */
+export async function loadAiModelConfig(): Promise<AiModelConfig> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.config;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("site_settings" as never)
+      .select("value, updated_at")
+      .eq("key", AI_MODELS_KEY)
+      .maybeSingle();
+    if (error) {
+      // Table may not exist yet; fall through to defaults / env.
+      console.warn("ai model config load failed", error.message);
+      const cfg = defaultConfig();
+      cache = { at: Date.now(), config: cfg };
+      return cfg;
+    }
+    const row = data as { value?: unknown; updated_at?: string } | null;
+    const cfg = row
+      ? parseConfig(row.value, row.updated_at ?? null, "db")
+      : defaultConfig();
+    cache = { at: Date.now(), config: cfg };
+    return cfg;
+  } catch (err) {
+    console.warn("ai model config load error", err);
+    const cfg = defaultConfig();
+    cache = { at: Date.now(), config: cfg };
+    return cfg;
+  }
+}
+
+/** Persist admin model config. */
+export async function saveAiModelConfig(input: {
+  strategy: AiModelStrategy;
+  byTask: Partial<Record<AiTaskType, AvailableModel>>;
+}): Promise<AiModelConfig> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const value = {
+    strategy: input.strategy,
+    byTask: input.byTask,
+  };
+  const { data, error } = await supabaseAdmin
+    .from("site_settings" as never)
+    .upsert(
+      {
+        key: AI_MODELS_KEY,
+        value,
+        updated_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "key" },
+    )
+    .select("value, updated_at")
+    .maybeSingle();
+  if (error) throw new Error("Couldn't save model settings.");
+  const row = data as { value?: unknown; updated_at?: string } | null;
+  const cfg = parseConfig(row?.value ?? value, row?.updated_at ?? new Date().toISOString(), "db");
+  cache = { at: Date.now(), config: cfg };
+  return cfg;
+}
+
+async function loadUserModelChoice(userId: string): Promise<ModelChoice | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (error || !data.user) return null;
+    const raw = (data.user.user_metadata?.["ezrp_prefs"] ?? {}) as { aiModel?: string };
+    if (typeof raw.aiModel === "string" && isModelChoice(raw.aiModel)) return raw.aiModel;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Model for one call.
+ * Priority: env override → user preference (if not Auto) → site admin config → built-in Auto.
+ */
+export async function resolveModel(
+  mode: string,
+  opts?: { userId?: string | null },
+): Promise<string> {
+  const envPick = envModelFor(mode);
+  if (envPick) return envPick;
+
+  if (opts?.userId) {
+    const choice = await loadUserModelChoice(opts.userId);
+    if (choice && choice !== "auto") return choice;
+  }
+
+  const config = await loadAiModelConfig();
+  // Skip env inside effectiveModel — already checked.
+  if (config.strategy === "auto") return autoModelFor(mode);
+  const key = taskKey(mode);
+  const picked = config.byTask[key] ?? config.byTask.default;
+  if (picked && isAvailableModel(picked)) return picked;
+  return autoModelFor(mode);
 }
 
 /** US dollars per million tokens: input, cache write (5 min), cache read, output. */
 const PRICES: Record<string, [number, number, number, number]> = {
-  "claude-sonnet-5-5": [2, 2.5, 0.1, 10],
-  "claude-haiku-5-5": [0.1, 0.125, 0.01, 0.5],
-  "claude-opus-5-5": [4, 5, 0.2, 20],
+  [SONNET]: [2, 2.5, 0.1, 10],
+  [HAIKU]: [0.1, 0.125, 0.01, 0.5],
+  [OPUS]: [4, 5, 0.2, 20],
 };
 
 const DEFAULT_WEB_SEARCH_USD = 0.01;
@@ -88,7 +325,8 @@ export type ClaudeRates = {
 
 export type AdminMoneyRates = {
   models: ClaudeRates[];
-  usdToAud: number | null;
+  /** Always > 0 — admin UI shows A$ only. */
+  usdToAud: number;
   envKeys: string[];
 };
 
@@ -98,7 +336,7 @@ function modelEnvKey(model: string): string {
 
 /** Resolved rates for one model: env overrides, else list-price defaults. */
 export function ratesFor(model: string): ClaudeRates {
-  const defaults = PRICES[model] ?? PRICES["claude-opus-5-5"]!;
+  const defaults = PRICES[model] ?? PRICES[OPUS]!;
   const tag = modelEnvKey(model);
   const pick = (globalName: string, modelName: string, fallback: number) =>
     envNumber(modelName) ?? envNumber(globalName) ?? fallback;
@@ -128,14 +366,16 @@ export function ratesFor(model: string): ClaudeRates {
   };
 }
 
-/** Rate table the admin UI shows, including optional AUD conversion. */
+const DEFAULT_USD_TO_AUD = 1.55;
+
+/** Rate table the admin UI shows; usdToAud always set so displays stay A$. */
 export function adminMoneyRates(): AdminMoneyRates {
-  const models = Object.keys(PRICES).map((m) => ratesFor(m));
+  const models = AVAILABLE_MODELS.map((m) => ratesFor(m));
   const active = modelFor("map");
   if (!models.some((m) => m.model === active)) models.unshift(ratesFor(active));
   return {
     models,
-    usdToAud: envNumber("ADMIN_USD_TO_AUD") ?? null,
+    usdToAud: envNumber("ADMIN_USD_TO_AUD") ?? DEFAULT_USD_TO_AUD,
     envKeys: [
       "ADMIN_CLAUDE_INPUT_USD_PER_MTOK",
       "ADMIN_CLAUDE_CACHE_WRITE_USD_PER_MTOK",

@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Please describe the change you are scoping.", { status: 400 });
         }
 
-        const { spendAllowance } = await import("@/lib/allowance.server");
+        const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
         const allowed = await spendAllowance(request, "chat");
         if (!allowed.ok) return allowed.response;
 
@@ -87,8 +87,9 @@ export const Route = createFileRoute("/api/chat")({
           },
         });
 
+        const gatewayModel = "openai/gpt-6-astra";
         const result = streamText({
-          model: lovable.responses("openai/gpt-6-astra"),
+          model: lovable.responses(gatewayModel),
           system: [
             "You are the EZRP change-scoping assistant for ezrp.io.",
             "Your job is to help the user describe the change they are scoping — not to act as a generic FAQ bot.",
@@ -115,6 +116,19 @@ export const Route = createFileRoute("/api/chat")({
               store: false,
               include: ["reasoning.encrypted_content"],
             },
+          },
+          async onFinish({ usage }) {
+            const input = usage?.inputTokens ?? 0;
+            const output = usage?.outputTokens ?? 0;
+            // Gateway is not Claude — record milli-$ from a thrifty estimate so admin totals move.
+            const usd = Math.max(0.001, (input * 0.15 + output * 0.6) / 1_000_000);
+            await recordSpend(allowed.meter, "chat", usd, {
+              meta: {
+                model: gatewayModel,
+                ...(input ? { input_tokens: input } : {}),
+                ...(output ? { output_tokens: output } : {}),
+              },
+            }).catch(() => {});
           },
         });
 

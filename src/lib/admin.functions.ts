@@ -91,6 +91,15 @@ export type AdminLedgerRow = {
   detail: string | null;
   artefact: AdminArtefactRef | null;
   collapsedCount: number;
+  /** balance = grant/top-up/pack/adjustment; usage = map/outline/etc charges. */
+  layer: "balance" | "usage";
+};
+
+export type AdminLedgerUsageSummary = {
+  count: number;
+  cost: number;
+  charged: number;
+  byKind: { kind: string; count: number; cost: number; charged: number }[];
 };
 
 export type AdminScopeArtifact = {
@@ -144,7 +153,11 @@ export type AdminUserDetail = {
     bannedUntil: string | null;
   };
   balance: { plan: string; balance: number; updatedAt: string | null } | null;
+  /** High-level credit movements only (grants, top-ups, packs, adjustments). */
   ledger: AdminLedgerRow[];
+  /** Usage charges for ledger drill-in — not shown as primary ledger rows. */
+  ledgerUsage: AdminLedgerRow[];
+  ledgerUsageSummary: AdminLedgerUsageSummary;
   usageEvents: AdminUsageEventRow[];
   claudeSpend: AdminClaudeSpendRow[];
   claudeUsdTotal: number;
@@ -155,11 +168,50 @@ export type AdminUserDetail = {
   usageDaily: { day: string; used: number }[];
 };
 
+/** Kinds that belong on the high-level credit ledger, not the usage drill-in. */
+const BALANCE_LEDGER_KINDS = new Set([
+  "grant",
+  "pack",
+  "topup",
+  "top-up",
+  "top_up",
+  "adjustment",
+  "adjust",
+  "refund",
+  "bonus",
+]);
+
+function ledgerLayer(kind: string, charged: number, cost: number): "balance" | "usage" {
+  const k = kind.trim().toLowerCase();
+  if (BALANCE_LEDGER_KINDS.has(k)) return "balance";
+  // Grants are stored as negative charged with cost 0.
+  if (charged < 0) return "balance";
+  if (cost === 0 && charged !== 0) return "balance";
+  return "usage";
+}
+
 export type AdminOverviewTotals = {
   claudeUsdTotal: number;
   claudeUsd24h: number;
   claudeUsd7d: number;
+  /** Site/ops meter (harvest, lessons) included in totals. */
+  claudeUsdSite: number;
   rates: import("@/lib/ai-model").AdminMoneyRates;
+};
+
+export type AdminLiveItem = {
+  id: string;
+  kind: "map" | "outline" | "harvest" | "spend";
+  label: string;
+  detail: string | null;
+  at: string;
+  userId: string | null;
+  href: string | null;
+};
+
+export type AdminLiveActivity = {
+  items: AdminLiveItem[];
+  harvestPending: number;
 };
 
 async function assertAdmin(claims: Record<string, unknown>) {
@@ -1005,6 +1057,38 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       };
     });
     const ledgerCollapsed = collapseRows(ledgerRaw);
+    const ledgerMapped: AdminLedgerRow[] = ledgerCollapsed.map(({ row, collapsedCount }) => {
+      const cost = row.cost * collapsedCount;
+      const charged = row.charged * collapsedCount;
+      return {
+        id: row.id,
+        kind: row.kind,
+        cost,
+        charged,
+        balanceAfter: row.balanceAfter,
+        createdAt: row.createdAt,
+        detail: row.artefact?.processName ?? null,
+        artefact: row.artefact,
+        collapsedCount,
+        layer: ledgerLayer(row.kind, charged, cost),
+      };
+    });
+    const ledgerBalance = ledgerMapped.filter((r) => r.layer === "balance");
+    const ledgerUsage = ledgerMapped.filter((r) => r.layer === "usage");
+    const byKindMap = new Map<string, { kind: string; count: number; cost: number; charged: number }>();
+    for (const row of ledgerUsage) {
+      const prev = byKindMap.get(row.kind) ?? { kind: row.kind, count: 0, cost: 0, charged: 0 };
+      prev.count += row.collapsedCount;
+      prev.cost += row.cost;
+      prev.charged += row.charged;
+      byKindMap.set(row.kind, prev);
+    }
+    const ledgerUsageSummary: AdminLedgerUsageSummary = {
+      count: ledgerUsage.reduce((s, r) => s + r.collapsedCount, 0),
+      cost: ledgerUsage.reduce((s, r) => s + r.cost, 0),
+      charged: ledgerUsage.reduce((s, r) => s + r.charged, 0),
+      byKind: [...byKindMap.values()].sort((a, b) => b.count - a.count),
+    };
 
     return {
       user: {
@@ -1025,17 +1109,9 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       balance: bal
         ? { plan: bal.plan, balance: bal.balance, updatedAt: bal.updated_at ?? null }
         : null,
-      ledger: ledgerCollapsed.map(({ row, collapsedCount }) => ({
-        id: row.id,
-        kind: row.kind,
-        cost: row.cost * collapsedCount,
-        charged: row.charged * collapsedCount,
-        balanceAfter: row.balanceAfter,
-        createdAt: row.createdAt,
-        detail: row.artefact?.processName ?? null,
-        artefact: row.artefact,
-        collapsedCount,
-      })),
+      ledger: ledgerBalance,
+      ledgerUsage,
+      ledgerUsageSummary,
       usageEvents,
       claudeSpend: claudeCollapsed.map(({ row, collapsedCount }) => ({
         id: row.id,
@@ -1146,7 +1222,7 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
     const { adminMoneyRates, eventCostUsd } = await import("@/lib/ai-model");
     const { data, error } = await supabaseAdmin
       .from("usage_events" as never)
-      .select("cost, at, meta")
+      .select("subject, cost, at, meta")
       .like("subject", "$:%")
       .order("at", { ascending: false })
       .limit(20000);
@@ -1158,14 +1234,173 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
     let claudeUsdTotal = 0;
     let claudeUsd24h = 0;
     let claudeUsd7d = 0;
-    for (const row of (data ?? []) as { cost: number; at: string; meta: unknown }[]) {
+    let claudeUsdSite = 0;
+    for (const row of (data ?? []) as {
+      subject?: string;
+      cost: number;
+      at: string;
+      meta: unknown;
+    }[]) {
       const usd = claudeCostFromRow(eventCostUsd, row).usd;
       claudeUsdTotal += usd;
+      if (row.subject === "$:site") claudeUsdSite += usd;
       const t = new Date(row.at).getTime();
       if (t >= week) claudeUsd7d += usd;
       if (t >= day) claudeUsd24h += usd;
     }
-    return { claudeUsdTotal, claudeUsd24h, claudeUsd7d, rates: adminMoneyRates() };
+    return {
+      claudeUsdTotal,
+      claudeUsd24h,
+      claudeUsd7d,
+      claudeUsdSite,
+      rates: adminMoneyRates(),
+    };
+  });
+
+/** In-progress maps/outlines from saved projects, plus harvest queue + recent spend. */
+export const getAdminLiveActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminLiveActivity> => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 45 * 60_000).toISOString();
+
+    const [{ data: projects }, harvestRes, { data: spend }] = await Promise.all([
+      supabaseAdmin
+        .from("saved_projects")
+        .select("id, name, user_id, data, updated_at")
+        .gte("updated_at", since)
+        .order("updated_at", { ascending: false })
+        .limit(40),
+      supabaseAdmin
+        .from("library_harvest_items" as never)
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabaseAdmin
+        .from("usage_events" as never)
+        .select("id, subject, kind, at, meta")
+        .like("subject", "$:%")
+        .gte("at", since)
+        .order("at", { ascending: false })
+        .limit(30),
+    ]);
+    const harvestPending = harvestRes.count ?? 0;
+
+    const items: AdminLiveItem[] = [];
+    for (const p of (projects ?? []) as {
+      id: string;
+      name: string | null;
+      user_id: string;
+      data: unknown;
+      updated_at: string;
+    }[]) {
+      const root =
+        p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
+      const outlineStatus =
+        typeof root["outlineStatus"] === "string" ? root["outlineStatus"] : null;
+      if (outlineStatus === "reading") {
+        items.push({
+          id: `outline-${p.id}`,
+          kind: "outline",
+          label: p.name || "Untitled project",
+          detail: "Outline reading",
+          at: p.updated_at,
+          userId: p.user_id,
+          href: `/admin/users/${p.user_id}/projects/${p.id}`,
+        });
+      }
+      const runs = Array.isArray(root["runs"]) ? root["runs"] : [];
+      for (const raw of runs) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as {
+          id?: string;
+          status?: string;
+          process?: { name?: string; id?: string };
+        };
+        if (r.status !== "drawing" && r.status !== "queued") continue;
+        items.push({
+          id: `map-${p.id}-${r.id ?? r.process?.id ?? "x"}`,
+          kind: "map",
+          label: r.process?.name || p.name || "Map",
+          detail: r.status === "queued" ? "Queued" : "Drawing",
+          at: p.updated_at,
+          userId: p.user_id,
+          href: `/admin/users/${p.user_id}/projects/${p.id}`,
+        });
+      }
+    }
+
+    for (const row of (spend ?? []) as {
+      id: number;
+      subject: string;
+      kind: string;
+      at: string;
+    }[]) {
+      items.push({
+        id: `spend-${row.id}`,
+        kind: "spend",
+        label: row.kind,
+        detail: row.subject.startsWith("$:site") ? "Ops / site" : "User call",
+        at: row.at,
+        userId: row.subject.startsWith("$:u:") ? row.subject.slice(4) : null,
+        href: row.subject.startsWith("$:u:")
+          ? `/admin/users/${row.subject.slice(4)}`
+          : "/admin/activity",
+      });
+    }
+
+    items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    if (harvestPending > 0) {
+      items.unshift({
+        id: "harvest-pending",
+        kind: "harvest",
+        label: `${harvestPending} harvest item${harvestPending === 1 ? "" : "s"} waiting`,
+        detail: "Review queue",
+        at: new Date().toISOString(),
+        userId: null,
+        href: "/admin/harvest",
+      });
+    }
+
+    return { items: items.slice(0, 25), harvestPending };
+  });
+
+export const getAdminAiModelConfig = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { loadAiModelConfig } = await import("@/lib/ai-model");
+    return loadAiModelConfig();
+  });
+
+export const saveAdminAiModelConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        strategy: z.enum(["auto", "manual"]),
+        byTask: z
+          .record(
+            z.string(),
+            z.enum(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]),
+          )
+          .optional()
+          .default({}),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { saveAiModelConfig, AI_TASK_TYPES, isAvailableModel } = await import("@/lib/ai-model");
+    const byTask: Partial<
+      Record<import("@/lib/ai-model").AiTaskType, import("@/lib/ai-model").AvailableModel>
+    > = {};
+    for (const [k, v] of Object.entries(data.byTask)) {
+      if ((AI_TASK_TYPES as readonly string[]).includes(k) && isAvailableModel(v)) {
+        byTask[k as import("@/lib/ai-model").AiTaskType] = v;
+      }
+    }
+    return saveAiModelConfig({ strategy: data.strategy, byTask });
   });
 
 /**

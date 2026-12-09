@@ -32,6 +32,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
+import { Route as AdminModelsRouteImport } from './routes/admin.models'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -170,6 +171,11 @@ const AdminActivityRoute = AdminActivityRouteImport.update({
 const AdminHarvestRoute = AdminHarvestRouteImport.update({
   id: '/harvest',
   path: '/harvest',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminModelsRoute = AdminModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminUsageRoute = AdminUsageRouteImport.update({
@@ -312,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -359,6 +366,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
@@ -456,6 +465,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/models'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
@@ -778,6 +790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHarvestRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/models': {
+      id: '/admin/models'
+      path: '/models'
+      fullPath: '/admin/models'
+      preLoaderRoute: typeof AdminModelsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/usage': {
       id: '/admin/usage'
       path: '/usage'
@@ -973,6 +992,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
   AdminHarvestRoute: typeof AdminHarvestRoute
+  AdminModelsRoute: typeof AdminModelsRoute
   AdminUsageRoute: typeof AdminUsageRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
@@ -981,6 +1001,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
   AdminHarvestRoute: AdminHarvestRoute,
+  AdminModelsRoute: AdminModelsRoute,
   AdminUsageRoute: AdminUsageRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
