@@ -46,6 +46,8 @@
  * Load inside a handler: `await import("@/lib/allowance.server")`.
  */
 
+import type { SpendMeta, Usage } from "@/lib/ai-model";
+import { usageToSpendMeta } from "@/lib/ai-model";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type GenerationKind =
@@ -108,7 +110,7 @@ const DAILY_CEILING = Number(process.env["AI_DAILY_CEILING_USD"] ?? 8);
 /** What a first outline and map cost, roughly: everyone gets that much whatever the share. */
 const FIRST_MAP_USD = 0.75;
 
-/** Whose share a call's cost counts against ("$:<subject>"): none for the owner or an own key. */
+/** Whose share a call's cost counts against ("$:<subject>"): none for an own key. Owner is metered for admin $ visibility but skips limits. */
 export type Meter = string | null;
 /** Spend that isn't one person's (the Library's checks): counted in the total, not as a person. */
 export const SITE_METER = "$:site";
@@ -216,14 +218,46 @@ async function dailySpend(): Promise<Spend> {
   return spendCache;
 }
 
+export type RecordSpendDetail = {
+  model?: string;
+  usage?: Usage | null;
+  meta?: SpendMeta | null;
+};
+
 /** Record what a call really cost, against the site's daily budget. Never throws. */
-export async function recordSpend(meter: Meter, kind: string, usd: number): Promise<void> {
-  if (!meter || !(usd > 0)) return;
-  const milli = Math.max(1, Math.round(usd * 1000));
+export async function recordSpend(
+  meter: Meter,
+  kind: string,
+  usd: number,
+  detail?: RecordSpendDetail,
+): Promise<void> {
+  if (!meter) return;
+  const hasDetail = Boolean(
+    detail?.meta ||
+      detail?.model ||
+      (detail?.usage &&
+        ((detail.usage.input_tokens ?? 0) > 0 || (detail.usage.output_tokens ?? 0) > 0)),
+  );
+  // Always persist when we have model/token detail, even if cost rounds to ~0 —
+  // otherwise OCR / harvest / admin calls vanish from the admin spend total.
+  if (!(usd > 0) && !hasDetail) return;
+  const milli = Math.max(1, Math.round(Math.max(usd, 0) * 1000));
+  const meta =
+    detail?.meta ??
+    (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);
   try {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("usage_events" as never)
-      .insert({ subject: meter, kind, cost: milli } as never);
+      .insert(
+        (meta
+          ? { subject: meter, kind, cost: milli, meta }
+          : { subject: meter, kind, cost: milli }) as never,
+      );
+    // Supabase returns errors instead of throwing — check them or spend silently vanishes.
+    if (error) {
+      console.error("couldn't record AI spend", error.message);
+      return;
+    }
     if (spendCache) {
       spendCache.all += milli / 1000;
       if (meter !== SITE_METER) {
@@ -246,17 +280,94 @@ type SpendResult = {
   resets_at?: string | null;
 };
 
+export type SpendArtefact = {
+  idempotencyKey?: string;
+  projectId?: string;
+  processId?: string;
+  processName?: string;
+};
+
+/** Meta written onto the credit usage_events row (and reused for Claude $). */
+function artefactMeta(artefact?: SpendArtefact): SpendMeta | null {
+  if (!artefact) return null;
+  const meta: SpendMeta = {};
+  if (artefact.idempotencyKey) meta.idempotency_key = artefact.idempotencyKey.slice(0, 200);
+  if (artefact.projectId) meta.project_id = artefact.projectId.slice(0, 80);
+  if (artefact.processId) meta.process_id = artefact.processId.slice(0, 80);
+  if (artefact.processName) meta.process_name = artefact.processName.slice(0, 300);
+  return Object.keys(meta).length ? meta : null;
+}
+
+/** Tag the newest credit event for this subject/kind with artefact meta. Never throws. */
+async function tagCreditEvent(
+  subject: string,
+  kind: string,
+  meta: SpendMeta | null,
+): Promise<void> {
+  if (!meta) return;
+  try {
+    const { data } = await supabaseAdmin
+      .from("usage_events" as never)
+      .select("id, meta")
+      .eq("subject", subject)
+      .eq("kind", kind)
+      .order("at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const row = data as { id?: number; meta?: unknown } | null;
+    if (!row?.id) return;
+    const prev =
+      row.meta && typeof row.meta === "object" ? (row.meta as Record<string, unknown>) : {};
+    await supabaseAdmin
+      .from("usage_events" as never)
+      .update({ meta: { ...prev, ...meta } } as never)
+      .eq("id", row.id);
+  } catch (error) {
+    console.error("couldn't tag usage event", error);
+  }
+}
+
+/** True when this subject already charged for the same idempotency key recently. */
+async function alreadyCharged(
+  subject: string,
+  kind: string,
+  idempotencyKey: string,
+): Promise<boolean> {
+  const since = new Date(Date.now() - 30 * 60_000).toISOString();
+  const { data } = await supabaseAdmin
+    .from("usage_events" as never)
+    .select("id, meta")
+    .eq("subject", subject)
+    .eq("kind", kind)
+    .gte("at", since)
+    .order("at", { ascending: false })
+    .limit(40);
+  for (const row of (data ?? []) as { meta?: unknown }[]) {
+    const meta = row.meta && typeof row.meta === "object" ? (row.meta as SpendMeta) : null;
+    if (meta?.idempotency_key === idempotencyKey) return true;
+  }
+  return false;
+}
+
 /**
  * Check and record one generation. Returns ok, or a ready response to send
  * back instead of calling the model. Messages may carry {when}, which the
  * browser fills in from resetsAt, in the visitor's own time.
+ *
+ * Pass artefact.idempotencyKey for map redraws so a retry of the same process
+ * does not take app credits twice (Claude $ is still recorded per API call).
  */
-export async function spendAllowance(request: Request, kind: GenerationKind): Promise<Allowance> {
+export async function spendAllowance(
+  request: Request,
+  kind: GenerationKind,
+  artefact?: SpendArtefact,
+): Promise<Allowance> {
   const userId = await userFrom(request);
   const siteKey = process.env["ANTHROPIC_API_KEY"];
   const own = ownKeyFrom(request);
   if (own) return { ok: true, userId, key: own, meter: null, ownKey: true };
   const ok = (meter: Meter) => ({ ok: true as const, userId, key: siteKey, meter, ownKey: false });
+  const meta = artefactMeta(artefact);
 
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
   const meter = `$:${subject}`;
@@ -272,7 +383,8 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
 
   const tier = userId ? FREE_ACCOUNT : GUEST;
   try {
-    if (await isOwner(userId)) return ok(null);
+    // Owner: no limits, but still meter real Claude $ so admin can see cost.
+    if (await isOwner(userId)) return ok(meter);
     if (process.env["AI_PAUSED"] === "true") return deny(503, "busy", BUSY);
     const spent = await dailySpend();
     if (spent.all >= DAILY_CEILING) return deny(503, "busy", BUSY);
@@ -296,6 +408,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
             refresh,
           );
     }
+    // Same map redraw/retry: allow the call without a second credit/ledger hit.
+    if (artefact?.idempotencyKey && (await alreadyCharged(subject, kind, artefact.idempotencyKey))) {
+      return ok(meter);
+    }
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation_v2" as never,
       {
@@ -312,7 +428,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     );
     if (error) throw error;
     const result = data as unknown as SpendResult | null;
-    if (!result || result.ok) return ok(meter);
+    if (!result || result.ok) {
+      await tagCreditEvent(subject, kind, meta);
+      return ok(meter);
+    }
     const when = result.resets_at ?? null;
 
     if (result.reason === "no_credits") {
@@ -340,7 +459,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
         "use_bonus_credits" as never,
         { p_user: userId, p_cost: cost, p_kind: kind } as never,
       );
-      if (typeof left === "number" && left >= 0) return ok(meter);
+      if (typeof left === "number" && left >= 0) {
+        await tagCreditEvent(subject, kind, meta);
+        return ok(meter);
+      }
     }
     return userId
       ? deny(

@@ -1,0 +1,129 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { HARVEST_PACK_IDS, type HarvestPackId } from "@/content/packs";
+
+/**
+ * Admin server functions for the Library web harvest queue.
+ * All writes use the service role after an email allowlist check.
+ */
+
+async function assertAdmin(claims: Record<string, unknown>) {
+  const { requireAdmin } = await import("@/lib/admin.server");
+  requireAdmin(claims);
+}
+
+const Pack = z.enum(HARVEST_PACK_IDS);
+const Facet = z.enum(["au", "global"]).nullable();
+const Status = z.enum(["pending", "accepted", "rejected"]);
+
+export const listHarvestSeeds = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { listSeeds, harvestBudget } = await import("./harvest.server");
+    const [seeds, budget] = await Promise.all([listSeeds(), harvestBudget()]);
+    return { seeds, budget };
+  });
+
+export const listHarvestSeedHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seedId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { listSeedHistory } = await import("./harvest.server");
+    return listSeedHistory(data.seedId);
+  });
+
+export const setHarvestSeedEnabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), enabled: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { setSeedEnabled, listSeeds } = await import("./harvest.server");
+    await setSeedEnabled(data.id, data.enabled);
+    return { seeds: await listSeeds() };
+  });
+
+export const addHarvestSeed = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        pack: Pack,
+        kind: z.enum(["url", "query"]),
+        value: z.string().trim().min(3).max(2000),
+        label: z.string().trim().min(1).max(200),
+        facet: Facet,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { addSeed, listSeeds } = await import("./harvest.server");
+    await addSeed({
+      pack: data.pack as HarvestPackId,
+      kind: data.kind,
+      value: data.value,
+      label: data.label,
+      facet: data.facet,
+    });
+    return { seeds: await listSeeds() };
+  });
+
+export const runLibraryHarvest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        pack: Pack.optional(),
+        /** Omit or raise to cover all enabled seeds (budget still gates). */
+        limit: z.number().int().min(1).max(500).optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { runHarvest } = await import("./harvest.server");
+    const opts: { pack?: HarvestPackId; limit?: number } = {};
+    if (data?.pack) opts.pack = data.pack;
+    if (data?.limit != null) opts.limit = data.limit;
+    return runHarvest(opts);
+  });
+
+export const listHarvestQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ status: Status }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { listQueue, harvestBudget } = await import("./harvest.server");
+    const [queue, budget] = await Promise.all([listQueue(data.status), harvestBudget()]);
+    return { ...queue, budget };
+  });
+
+export const reviewHarvestItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["accept", "reject", "reopen"]),
+        reason: z.string().max(400).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { reviewItem } = await import("./harvest.server");
+    const payload: { id: string; action: "accept" | "reject" | "reopen"; reason?: string } = {
+      id: data.id,
+      action: data.action,
+    };
+    if (data.reason != null) payload.reason = data.reason;
+    const row = await reviewItem(payload);
+    return { row };
+  });

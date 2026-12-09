@@ -16,6 +16,8 @@ export type Version<T> = {
   inputs?: string;
   /** Plain facts about what it was made from, so versions can say what changed. */
   basis?: string[];
+  /** Short label for in-place edits ("Closed gap", "Updated pain"), when set. */
+  note?: string;
 };
 
 /**
@@ -107,6 +109,8 @@ export type Kept<T> = {
   /** While working: when it started (ISO) and what it is doing. */
   startedAt?: string;
   stage?: Stage;
+  /** While working: the latest of what the AI says it is thinking through. */
+  thoughts?: string;
   /** Stopped by the person before anything was made: don't start again by itself. */
   stopped?: boolean;
   /** The answer ran out of room and was cut off; what came through is kept. */
@@ -201,10 +205,45 @@ export async function generate<T, R = T>(opts: {
   const startedAt = new Date().toISOString();
   let stage: Stage = "sending";
   let data: T | null = null;
-  const show = () => opts.set({ data, status: "working", history, startedAt, stage });
+  let thoughts = "";
+  const show = () =>
+    opts.set({
+      data,
+      status: "working",
+      history,
+      startedAt,
+      stage,
+      ...(thoughts ? { thoughts } : {}),
+    });
   show();
   const finished = (p: Kept<T>) =>
     opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+  const draftLabel =
+    opts.mode === "scope"
+      ? "scope"
+      : opts.mode === "gotchas"
+        ? "gotchas"
+        : opts.mode === "plan"
+          ? "plan"
+          : opts.mode === "connects"
+            ? "integrations"
+            : opts.mode === "blueprint"
+              ? "blueprint"
+              : opts.mode === "benefits"
+                ? "benefits"
+                : opts.mode === "lessons"
+                  ? "lessons"
+                  : "draft";
+  const draftHref =
+    opts.mode === "scope" || opts.mode === "gotchas"
+      ? "/scope"
+      : opts.mode === "plan" || opts.mode === "connects"
+        ? "/plan"
+        : opts.mode === "benefits"
+          ? "/benefit"
+          : opts.mode === "blueprint"
+            ? "/design"
+            : "/map";
   try {
     const final = await streamJson(
       {
@@ -220,14 +259,21 @@ export async function generate<T, R = T>(opts: {
         if (partial) data = parse(partial);
         show();
       },
-      () => {
-        if (stage !== "sending") return;
-        stage = "thinking";
+      (text) => {
+        // Keep the tail: enough to read what it is on now, without growing for ever.
+        if (text) thoughts = (thoughts + text).slice(-1500);
+        if (stage === "writing" && !text) return;
+        if (stage === "sending") stage = "thinking";
         show();
       },
       ctl.signal,
     );
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+      const notice = withProjectContext(s, `${label} draft ready`);
+      reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+    });
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
@@ -247,6 +293,15 @@ export async function generate<T, R = T>(opts: {
       const partial = parsePartialJson<R>(err.text);
       if (partial) {
         finished({ data: parse(partial), status: "done", cut: err.message });
+        void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+          const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+          const notice = withProjectContext(
+            s,
+            `${label} draft ready`,
+            "Part of the draft came through before the length limit",
+          );
+          reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+        });
         return;
       }
     }

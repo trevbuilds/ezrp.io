@@ -46,6 +46,7 @@ export const Route = createFileRoute("/api/purge")({
             for (const t of ["saved_projects", "saved_scopes", "credit_ledger", "credit_balances"])
               await db.from(t).delete().eq("user_id", user.id);
             await db.from("usage_events").delete().eq("subject", `u:${user.id}`);
+            await db.from("usage_events").delete().eq("subject", `$:u:${user.id}`);
             await db.from("profiles").delete().eq("id", user.id);
             const { error: delErr } = await db.auth.admin.deleteUser(user.id);
             if (delErr) console.error("purge user", user.id, delErr);

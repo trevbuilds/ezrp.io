@@ -30,7 +30,10 @@ const ABOUT: Record<ScopeTab, string> = {
 export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }) {
   const s = useSession();
   const lens = useLens();
-  const lines = (s.scope.data?.lines ?? []).filter((l) => l?.id && lens.inLens(l.map)).length;
+  const out = new Set(s.modulesOut ?? []);
+  const lines = (s.scope.data?.lines ?? []).filter(
+    (l) => l?.id && lens.inLens(l.map) && !out.has(l.module),
+  ).length;
   const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id && lens.inLens(g.map)).length;
   const streams = lens.shown.length;
   const ints = (s.connects.data?.integrations ?? []).filter(
@@ -74,7 +77,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         </Link>
       );
     return (
-      <Link key={id} to="/design" hash={id} className={cls}>
+      <Link key={id} to="/design" search={{ tab: id }} className={cls}>
         {inner}
       </Link>
     );
@@ -89,7 +92,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
 
   return (
     <div
-      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:static"
+      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:hidden"
       style={{ top }}
     >
       <nav

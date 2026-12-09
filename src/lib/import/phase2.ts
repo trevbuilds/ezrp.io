@@ -9,7 +9,15 @@
 import { drawable, numberSteps, type PartialMap } from "./process-map";
 import { flowOrder } from "./swimlane-layout";
 import { getSession, setSession, type MapRun, type Session } from "./session";
-import { fingerprint, generate, restoreVersion, stopEpoch, type Kept } from "./versions";
+import {
+  fingerprint,
+  generate,
+  KEEP,
+  restoreVersion,
+  stopEpoch,
+  type Kept,
+  type Version,
+} from "./versions";
 
 // ---------------------------------------------------------------- shapes
 
@@ -29,7 +37,12 @@ export type ScopeLine = {
   map: string;
   steps: string[];
   fit: Fit;
+  /** First-pass AI suggestion for what to do about the line. */
   todo: string;
+  /** Practitioner action for this line — edited in the fit-and-gap table. */
+  actions?: string;
+  /** Free-text notes kept with the line. */
+  comments?: string;
 };
 export type ScopeModule = { id: string; name: string; why: string };
 export type Outside = { name: string; kind: "stays" | "undecided"; note: string };
@@ -39,6 +52,81 @@ export type Scope = {
   lines: ScopeLine[];
   outside: Outside[];
 };
+
+/** Append-only log of fit-gap Actions / Comments (and fit) edits. */
+export type ScopeNoteKind = "actions" | "comments" | "fit";
+export type ScopeNoteEntry = {
+  id: string;
+  at: string;
+  lineId: string;
+  lineText: string;
+  kind: ScopeNoteKind;
+  /** New wording (or fit label). */
+  text: string;
+  /** Previous wording, when there was one. */
+  prev?: string;
+};
+/** Cap for the durable actions+comments log (Versions history is much shorter). */
+export const SCOPE_NOTES_KEEP = 200;
+
+/** Stable plan-task id for a scope-line Action that feeds the actions register. */
+export function scopeActionTaskId(lineId: string): string {
+  return `sa-${lineId}`;
+}
+
+/** Recommended Actions wording: AI todo first, else a fit-based placeholder. */
+export function recommendActions(line: Pick<ScopeLine, "fit" | "todo" | "text">): string {
+  const todo = line.todo?.trim();
+  if (todo) return todo;
+  switch (line.fit) {
+    case "standard":
+      return `Confirm “${line.text}” runs as standard in the target system`;
+    case "configure":
+      return `Workshop and document the configuration rules for “${line.text}”`;
+    case "gap":
+      return `Decide buy / build / partner for “${line.text}”, with owner and date`;
+    case "validate":
+      return `Validate “${line.text}” with the process owner before design`;
+    default:
+      return "What you will do about this line";
+  }
+}
+
+/** Recommended Comments placeholder by fit. */
+export function recommendComments(line: Pick<ScopeLine, "fit">): string {
+  switch (line.fit) {
+    case "standard":
+      return "Owner who confirmed standard fit; any caveats";
+    case "configure":
+      return "Owner, rules to set, workshop or sandbox needed?";
+    case "gap":
+      return "Owner, workaround today, buy / build / partner leaning";
+    case "validate":
+      return "Who validates, by when, what evidence closes it";
+    default:
+      return "Notes, owners, open questions";
+  }
+}
+
+/** Stable plan-task id for a Scope "outside" system card. */
+export function outsideDecisionId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return `out-${slug || "item"}`;
+}
+
+export function outsideDecisionTitle(o: Pick<Outside, "name" | "kind">): string {
+  return o.kind === "stays"
+    ? `Keep ${o.name} outside the programme`
+    : `Decide whether ${o.name} stays outside the programme`;
+}
+
+export function isOutsideDecisionId(id: string): boolean {
+  return id.startsWith("out-");
+}
 
 export const GOTCHA_KINDS = ["decide", "pilot", "validate", "know"] as const;
 export type GotchaKind = (typeof GOTCHA_KINDS)[number];
@@ -158,8 +246,44 @@ export type Plan = {
 
 export const TASK_STATUSES = ["Not started", "On track", "Waiting", "At risk", "Done"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
-export type TaskTrack = { status?: TaskStatus; who?: string; due?: string };
-export type RiskTrack = { who?: string; closed?: boolean };
+
+/** Decision tasks on Plan/Deliver: still open, or made with a recorded choice. */
+export const DECISION_STATUSES = ["Open", "Made"] as const;
+export type DecisionStatus = (typeof DECISION_STATUSES)[number];
+
+/** Risk tracker lifecycle beyond a binary closed flag. */
+export const RISK_STATUSES = ["Open", "Mitigating", "Closed"] as const;
+export type RiskStatus = (typeof RISK_STATUSES)[number];
+
+/** Jira-style priority ladder; Medium is the default when unset. */
+export const TASK_PRIORITIES = ["Highest", "High", "Medium", "Low", "Lowest"] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export type TaskComment = {
+  id: string;
+  /** ISO timestamp. */
+  at: string;
+  text: string;
+  who?: string;
+};
+
+export type TaskTrack = {
+  status?: TaskStatus;
+  who?: string;
+  due?: string;
+  /** Decision tasks: Open or Made. */
+  decision?: DecisionStatus;
+  /** Decision tasks: the choice captured when Made. */
+  choice?: string;
+  priority?: TaskPriority;
+  comments?: TaskComment[];
+};
+export type RiskTrack = {
+  who?: string;
+  /** Legacy binary — kept in sync with status === "Closed". */
+  closed?: boolean;
+  status?: RiskStatus;
+};
 export type Tracker = { tasks: Record<string, TaskTrack>; risks: Record<string, RiskTrack> };
 
 export type Phase<T> = Kept<T>;
@@ -280,6 +404,11 @@ export type DesignDecision = {
   steps: string[];
   confidence: "high" | "medium" | "low";
 };
+
+/** Stable key for a design decision within a value stream (decisions have no ids). */
+export function decisionKey(stream: string, d: Pick<DesignDecision, "stage" | "question">): string {
+  return `${stream}::${d.stage}::${d.question}`.slice(0, 200);
+}
 export type Blueprint = {
   stream: string;
   /** What the future-state rows rest on: generic good practice, not this organisation's design. */
@@ -434,27 +563,98 @@ export function digestMaps(runs: MapRun[]): string {
           ({ s, n }) =>
             `  ${s.kind === "gap" ? n : `Step ${n}`} [${lanes.get(s.lane) ?? s.lane}${s.tag ? `, ${s.tag}` : ""}] ${s.title}${
               s.detail && s.kind !== "gap" ? ` (${s.detail})` : ""
-            }${s.pain ? ` PAIN: ${s.pain}` : ""}${s.kind === "gap" ? " GAP: not in the notes" : ""}`,
+            }${s.pain ? ` PAIN: ${s.pain}` : ""}${
+              s.strategies ? ` STRATEGIES: ${s.strategies}` : ""
+            }${s.resolution ? ` RESOLUTION: ${s.resolution}` : ""}${
+              s.kind === "gap"
+                ? s.closed
+                  ? " GAP: closed (validated — not needed)"
+                  : s.detail
+                    ? ` GAP: ${s.detail}`
+                    : " GAP: not in the notes"
+                : ""
+            }`,
         )
         .join("\n");
-      const wrong = (m.whereItGoesWrong ?? []).map((w) => `  - ${w.title}: ${w.text}`).join("\n");
+      const wrong = (m.whereItGoesWrong ?? [])
+        .map((w) => {
+          const extra = [w.strategies && `strategies: ${w.strategies}`, w.notes && `notes: ${w.notes}`]
+            .filter(Boolean)
+            .join("; ");
+          return `  - ${w.title}: ${w.text}${extra ? ` (${extra})` : ""}`;
+        })
+        .join("\n");
+      const stakeholders = (m.stakeholders ?? [])
+        .filter((s) => s?.name)
+        .map(
+          (s) =>
+            `  - ${s.name}${s.area ? ` (${s.area})` : ""}${s.raci ? ` [${s.raci}]` : ""}${
+              s.impact ? ` impact:${s.impact}` : ""
+            }${s.does ? `: ${s.does}` : ""}`,
+        )
+        .join("\n");
+      const personas = (m.personas ?? [])
+        .filter((p) => p?.name)
+        .map(
+          (p) =>
+            `  - ${p.name}${p.role ? ` · ${p.role}` : ""}${p.change ? `: ${p.change}` : ""}`,
+        )
+        .join("\n");
+      const impacts = (m.impacts ?? [])
+        .filter((i) => i?.who)
+        .map(
+          (i) =>
+            `  - ${i.who}${i.severity ? ` (${i.severity})` : ""}${
+              i.tomorrow ? `: ${i.tomorrow}` : ""
+            }`,
+        )
+        .join("\n");
+      const workshops = (m.workshops ?? [])
+        .filter((w) => w?.name)
+        .map(
+          (w) =>
+            `  - [${w.phase || "workshop"}] ${w.name}${w.purpose ? `: ${w.purpose}` : ""}`,
+        )
+        .join("\n");
+      const requirements = (m.requirements ?? [])
+        .filter((req) => req?.text)
+        .map(
+          (req) =>
+            `  - ${req.text}${req.from ? ` (from ${req.from})` : ""}${
+              req.status ? ` [${req.status}]` : ""
+            }`,
+        )
+        .join("\n");
       return `## Map "${r.id}": ${m.name ?? r.name} (${m.valueStream ?? ""})\n${steps}${
         wrong ? `\n Where it goes wrong:\n${wrong}` : ""
+      }${m.changeImpact ? `\n Change impact: ${m.changeImpact}` : ""}${
+        stakeholders ? `\n Stakeholders:\n${stakeholders}` : ""
+      }${personas ? `\n Personas:\n${personas}` : ""}${
+        impacts ? `\n Impacts:\n${impacts}` : ""
+      }${workshops ? `\n Workshops:\n${workshops}` : ""}${
+        requirements ? `\n Requirements:\n${requirements}` : ""
       }${m.systems?.length ? `\n Systems today: ${m.systems.join(", ")}` : ""}`;
     })
     .join("\n\n");
 }
 const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Number(n) || 0);
 
-function digestScope(scope: Scope): string {
-  const mods = new Map(scope.modules.map((m) => [m.id, m.name]));
+function digestScope(scope: Scope, modulesOut: string[] = []): string {
+  const left = new Set(modulesOut);
+  const mods = new Map(
+    scope.modules.filter((m) => m?.id && !left.has(m.id)).map((m) => [m.id, m.name]),
+  );
   return scope.lines
-    .map(
-      (l) =>
-        `- [${l.id}] ${mods.get(l.module) ?? l.module}: ${l.text} — ${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")}${
-          l.todo ? `; ${l.todo}` : ""
-        }`,
-    )
+    .filter((l) => l?.module && !left.has(l.module))
+    .map((l) => {
+      const action = (l.actions ?? "").trim() || l.todo;
+      const bits = [
+        `map "${l.map}" ${l.steps.join(", ")}`,
+        action ? `action: ${action}` : "",
+        (l.comments ?? "").trim() ? `comment: ${l.comments!.trim()}` : "",
+      ].filter(Boolean);
+      return `- [${l.id}] ${mods.get(l.module) ?? l.module}: ${l.text} — ${fitLabel[l.fit] ?? l.fit}; ${bits.join("; ")}`;
+    })
     .join("\n");
 }
 
@@ -486,11 +686,11 @@ function runPhase<T>(key: PhaseKey, text: string) {
 export const inputText = {
   scope: (s: Session) => digestMaps(s.runs),
   gotchas: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   connects: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(not worked out yet)"}`,
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   plan: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data) : "(none)"}\n\n# Gotchas to carry into the plan\n${
+    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
@@ -499,7 +699,10 @@ export const inputText = {
     const scope = s.scope.data;
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
     const scopeText = scope
-      ? digestScope({ ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) })
+      ? digestScope(
+          { ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) },
+          s.modulesOut,
+        )
       : "(not worked out yet)";
     return `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
       s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
@@ -517,23 +720,63 @@ export function inputsNow(
   return fingerprint(mode, text, s.intake, stream);
 }
 
+/** Keep practitioner Actions / Comments across a scope regenerate when the line id still matches. */
+function carryScopeNotes(prev: Scope | null | undefined, next: Scope): Scope {
+  if (!prev?.lines?.length) return next;
+  const prior = new Map(prev.lines.map((l) => [l.id, l]));
+  return {
+    ...next,
+    lines: (next.lines ?? []).map((l) => {
+      if (!l?.id) return l;
+      const old = prior.get(l.id);
+      if (!old) return l;
+      return {
+        ...l,
+        ...(old.actions ? { actions: old.actions } : {}),
+        ...(old.comments ? { comments: old.comments } : {}),
+      };
+    }),
+  };
+}
+
 export function startScope() {
-  return runPhase<Scope>("scope", inputText.scope(getSession()));
+  const prev = getSession().scope.data;
+  return generate<Scope>({
+    mode: "scope",
+    text: inputText.scope(getSession()),
+    get: () => getSession().scope,
+    set: (p) => setSession({ scope: p }),
+    parse: (raw) => carryScopeNotes(prev, raw as Scope),
+  });
 }
 
 export function startGotchas() {
   return runPhase<Gotchas>("gotchas", inputText.gotchas(getSession()));
 }
 
-export function startPlan() {
-  return runPhase<Plan>("plan", inputText.plan(getSession()));
+export async function startPlan() {
+  await runPhase<Plan>("plan", inputText.plan(getSession()));
+  // Outside system cards become Decisions rows after the plan lands.
+  if (getSession().plan.data) syncOutsideDecisions();
 }
 
 function digestDesign(s: Session): string {
-  return Object.values(s.blueprints)
-    .flatMap((p) => (p.status === "done" && p.data ? (p.data.decisions ?? []) : []))
-    .filter((d) => d?.question)
-    .map((d) => `- ${d.question} (recommended: ${d.recommendation})`)
+  const choices = s.decisionChoice ?? {};
+  return Object.entries(s.blueprints)
+    .flatMap(([stream, p]) =>
+      (p.status === "done" && p.data ? (p.data.decisions ?? []) : [])
+        .filter((d) => d?.question)
+        .map((d) => {
+          const choice = choices[decisionKey(stream, d)];
+          const picked =
+            choice?.status === "accepted"
+              ? `accepted: ${d.recommendation}`
+              : choice?.status === "alternative"
+                ? `chose: ${choice.note || "(their alternative)"}`
+                : `recommended: ${d.recommendation}`;
+          return `- ${d.question} (${picked})`;
+        }),
+    )
     .join("\n");
 }
 
@@ -647,6 +890,55 @@ export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<stri
 export const statusOf = (tr: Tracker, id: string): TaskStatus =>
   tr.tasks[id]?.status ?? "Not started";
 
+/** Decision Open/Made — falls back to Done → Made for older trackers. */
+export function decisionStatusOf(tr: Tracker, id: string): DecisionStatus {
+  const t = tr.tasks[id];
+  if (t?.decision) return t.decision;
+  return statusOf(tr, id) === "Done" ? "Made" : "Open";
+}
+
+/** Risk Open / Mitigating / Closed — falls back to closed boolean. */
+export function riskStatusOf(tr: Tracker, id: string): RiskStatus {
+  const r = tr.risks[id];
+  if (r?.status) return r.status;
+  return r?.closed ? "Closed" : "Open";
+}
+
+export function isRiskOpen(tr: Tracker, id: string): boolean {
+  return riskStatusOf(tr, id) !== "Closed";
+}
+
+export const priorityOf = (tr: Tracker, id: string): TaskPriority =>
+  tr.tasks[id]?.priority ?? "Medium";
+
+/**
+ * Stable, linkable display key (Jira-style). Prefers an existing short key on
+ * the task id; otherwise T-01… by plan order so deep links stay human.
+ */
+export function taskKey(plan: Plan, id: string): string {
+  const raw = id.trim();
+  if (/^[A-Za-z]+-\d+$/.test(raw)) return raw.toUpperCase();
+  if (/^T\d+$/i.test(raw)) return `T-${raw.slice(1)}`;
+  const i = plan.tasks.findIndex((t) => t.id === id);
+  if (i < 0) return raw.slice(0, 12) || "T-??";
+  return `T-${String(i + 1).padStart(2, "0")}`;
+}
+
+/** Resolve a URL task param: exact id, or a display key like T-03. */
+export function findTask(plan: Plan, ref: string): PlanTask | undefined {
+  const q = ref.trim();
+  if (!q) return undefined;
+  const byId = plan.tasks.find((t) => t.id === q);
+  if (byId) return byId;
+  const upper = q.toUpperCase();
+  return plan.tasks.find((t) => taskKey(plan, t.id) === upper);
+}
+
+function newCommentId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 /** The first gate with work still open: where the programme is. */
 export function currentGate(plan: Plan, tr: Tracker): number {
   for (let g = 1; g <= 5; g++)
@@ -655,21 +947,123 @@ export function currentGate(plan: Plan, tr: Tracker): number {
 }
 
 export function setTask(id: string, patch: TaskTrack) {
-  setSession((cur) => ({
-    tracker: {
-      ...cur.tracker,
-      tasks: { ...cur.tracker.tasks, [id]: { ...cur.tracker.tasks[id], ...patch } },
-    },
-  }));
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[id] ?? {};
+    const next: TaskTrack = { ...prev, ...patch };
+    // Keep decision status and workflow status aligned when either moves.
+    if (patch.decision === "Made" && patch.status === undefined) next.status = "Done";
+    if (patch.decision === "Open" && patch.status === undefined && prev.status === "Done")
+      next.status = "Not started";
+    if (patch.status === "Done" && patch.decision === undefined) next.decision = "Made";
+    if (
+      patch.status &&
+      patch.status !== "Done" &&
+      patch.decision === undefined &&
+      prev.decision === "Made"
+    )
+      next.decision = "Open";
+    if (patch.choice !== undefined && !patch.choice.trim()) delete next.choice;
+
+    // Default choice when marking an outside decision Made.
+    if (
+      isOutsideDecisionId(id) &&
+      patch.decision === "Made" &&
+      !(next.choice?.trim())
+    ) {
+      next.choice = "Stays as it is";
+    }
+
+    // Scope outside cards follow Decisions Open/Made (not every choice keystroke).
+    let scope = cur.scope;
+    if (isOutsideDecisionId(id) && scope.data && patch.decision) {
+      const kind: Outside["kind"] = next.decision === "Made" ? "stays" : "undecided";
+      const outs = scope.data.outside ?? [];
+      const at = outs.findIndex((o) => o?.name && outsideDecisionId(o.name) === id);
+      if (at >= 0 && outs[at]!.kind !== kind) {
+        const curOut = outs[at]!;
+        const updated: Outside = { ...curOut, kind };
+        const label =
+          kind === "stays"
+            ? `Decision: ${curOut.name} stays as it is`
+            : `Reopened decision: ${curOut.name}`;
+        scope = {
+          ...scope,
+          data: {
+            ...scope.data,
+            outside: outs.map((o, i) => (i === at ? updated : o)),
+          },
+          history: pushScopeSnapshot(scope, label),
+          madeAt: new Date().toISOString(),
+        };
+      }
+    }
+
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: { ...cur.tracker.tasks, [id]: next },
+      },
+      ...(scope !== cur.scope ? { scope } : {}),
+    };
+  });
+}
+
+/** Append a comment on a tracked task (persists on the active scenario). */
+export function addTaskComment(id: string, text: string, who?: string) {
+  const body = text.trim();
+  if (!body) return;
+  const comment: TaskComment = {
+    id: newCommentId(),
+    at: new Date().toISOString(),
+    text: body,
+    ...(who?.trim() ? { who: who.trim() } : {}),
+  };
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[id] ?? {};
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: {
+          ...cur.tracker.tasks,
+          [id]: { ...prev, comments: [...(prev.comments ?? []), comment] },
+        },
+      },
+    };
+  });
+}
+
+export function removeTaskComment(taskId: string, commentId: string) {
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[taskId];
+    if (!prev?.comments?.length) return {};
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: {
+          ...cur.tracker.tasks,
+          [taskId]: {
+            ...prev,
+            comments: prev.comments.filter((c) => c.id !== commentId),
+          },
+        },
+      },
+    };
+  });
 }
 
 export function setRisk(id: string, patch: RiskTrack) {
-  setSession((cur) => ({
-    tracker: {
-      ...cur.tracker,
-      risks: { ...cur.tracker.risks, [id]: { ...cur.tracker.risks[id], ...patch } },
-    },
-  }));
+  setSession((cur) => {
+    const prev = cur.tracker.risks[id] ?? {};
+    const next: RiskTrack = { ...prev, ...patch };
+    if (patch.status !== undefined) next.closed = patch.status === "Closed";
+    else if (patch.closed !== undefined) next.status = patch.closed ? "Closed" : "Open";
+    return {
+      tracker: {
+        ...cur.tracker,
+        risks: { ...cur.tracker.risks, [id]: next },
+      },
+    };
+  });
 }
 
 /**
@@ -718,18 +1112,32 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
   return [
     {
       name: "Tasks",
-      widths: [8, 54, 20, 20, 22, 20, 12, 14, 30],
+      widths: [10, 54, 20, 20, 22, 20, 12, 12, 14, 10, 30],
       rows: [
-        ["ID", "Task", "Gate", "Workstream", "Owner (role)", "Who", "Due", "Status", "Comes from"],
+        [
+          "Key",
+          "Task",
+          "Gate",
+          "Workstream",
+          "Owner (role)",
+          "Assignee",
+          "Due",
+          "Priority",
+          "Status",
+          "Comments",
+          "Comes from",
+        ],
         ...plan.tasks.map((t) => [
-          t.id,
+          taskKey(plan, t.id),
           t.title,
           `${t.gate} ${GATES[t.gate - 1] ?? ""}`,
           t.workstream,
           t.owner,
           tr.tasks[t.id]?.who ?? "",
           tr.tasks[t.id]?.due ?? (due.get(t.id) ? iso(due.get(t.id)!) : ""),
+          priorityOf(tr, t.id),
           statusOf(tr, t.id),
+          (tr.tasks[t.id]?.comments ?? []).length,
           t.from,
         ]),
       ] as (string | number)[][],
@@ -747,7 +1155,7 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
           tr.risks[r.id]?.who ?? "",
           r.from,
           r.mitigation,
-          tr.risks[r.id]?.closed ? "Closed" : "Open",
+          riskStatusOf(tr, r.id),
         ]),
       ] as (string | number)[][],
     },
@@ -789,6 +1197,443 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 // ---------------------------------------------------------------- versions
 
 type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons";
+
+export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
+
+/** Snapshot the current scope onto history (newest first), same stack as Versions. */
+export function pushScopeSnapshot(phase: Phase<Scope>, note?: string): Version<Scope>[] {
+  const old = phase.history ?? [];
+  if (phase.status !== "done" || !phase.data) return old;
+  return [
+    {
+      at: phase.madeAt ?? new Date().toISOString(),
+      data: phase.data,
+      ...(phase.inputs ? { inputs: phase.inputs } : {}),
+      ...(phase.basis ? { basis: phase.basis } : {}),
+      ...(note ? { note } : {}),
+    },
+    ...old,
+  ].slice(0, KEEP);
+}
+
+function newScopeNoteId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function pushScopeNote(
+  log: ScopeNoteEntry[] | undefined,
+  entry: Omit<ScopeNoteEntry, "id" | "at"> & { id?: string; at?: string },
+): ScopeNoteEntry[] {
+  const next: ScopeNoteEntry = {
+    id: entry.id ?? newScopeNoteId(),
+    at: entry.at ?? new Date().toISOString(),
+    lineId: entry.lineId,
+    lineText: entry.lineText,
+    kind: entry.kind,
+    text: entry.text,
+    ...(entry.prev ? { prev: entry.prev } : {}),
+  };
+  return [next, ...(log ?? [])].slice(0, SCOPE_NOTES_KEEP);
+}
+
+/** Gate / kind for a scope-line Action that becomes a programme task. */
+function actionTaskShape(line: ScopeLine): Pick<PlanTask, "gate" | "kind" | "owner" | "role" | "workstream"> {
+  if (line.fit === "validate")
+    return {
+      gate: 1,
+      kind: "decision",
+      owner: "Business owner",
+      role: "Business owner",
+      workstream: "Process and design",
+    };
+  if (line.fit === "gap")
+    return {
+      gate: 2,
+      kind: "task",
+      owner: "Solution architect",
+      role: "Solution architect",
+      workstream: "Process and design",
+    };
+  if (line.fit === "configure")
+    return {
+      gate: 2,
+      kind: "task",
+      owner: "Functional consultant",
+      role: "Functional consultant",
+      workstream: "Process and design",
+    };
+  return {
+    gate: 2,
+    kind: "task",
+    owner: "Business analyst",
+    role: "Business analyst",
+    workstream: "Process and design",
+  };
+}
+
+/**
+ * Keep the programme actions register (plan.tasks) in step with fit-gap
+ * Actions. Stable id `sa-<lineId>` so regenerating the plan does not double up
+ * when the practitioner later re-saves; when Actions is cleared the linked
+ * task is removed. No-op when no plan exists yet (digest still carries Actions
+ * into the next plan generate).
+ */
+function syncScopeActionTask(
+  planPhase: Phase<Plan>,
+  line: ScopeLine,
+  actions: string | undefined,
+): Phase<Plan> | undefined {
+  const plan = cleanPlan(planPhase.data);
+  if (!plan) return undefined;
+  const taskId = scopeActionTaskId(line.id);
+  const others = plan.tasks.filter((t) => t.id !== taskId);
+  const body = (actions ?? "").trim();
+  if (!body) {
+    if (others.length === plan.tasks.length) return undefined;
+    return {
+      ...planPhase,
+      data: { ...plan, tasks: others },
+      madeAt: new Date().toISOString(),
+    };
+  }
+  const shape = actionTaskShape(line);
+  const title = body.length > 80 ? `${body.slice(0, 77)}…` : body;
+  const task: PlanTask = {
+    id: taskId,
+    title,
+    ...shape,
+    from: `Fit-gap · ${line.text}`,
+  };
+  const prev = plan.tasks.find((t) => t.id === taskId);
+  if (
+    prev &&
+    prev.title === task.title &&
+    prev.gate === task.gate &&
+    prev.kind === task.kind &&
+    prev.from === task.from
+  ) {
+    return undefined;
+  }
+  return {
+    ...planPhase,
+    data: { ...plan, tasks: [...others, task] },
+    madeAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Upsert Plan decision tasks for every Scope "outside" card, and align
+ * tracker Open/Made with stays vs undecided. Safe to call repeatedly.
+ * When no plan exists yet, only the tracker is primed so cards stay actionable.
+ */
+export function syncOutsideDecisions() {
+  setSession((cur) => {
+    const outs = (cur.scope.data?.outside ?? []).filter((o) => o?.name);
+    if (!outs.length) return {};
+
+    const planPhase = cur.plan;
+    const plan = planPhase.data ? cleanPlan(planPhase.data) : null;
+    const tasks = plan ? [...plan.tasks] : [];
+    const trackerTasks = { ...cur.tracker.tasks };
+    let tasksChanged = false;
+    let trackerChanged = false;
+
+    for (const o of outs) {
+      const id = outsideDecisionId(o.name);
+      const title = outsideDecisionTitle(o);
+      const from = `Scope · outside · ${o.name}`;
+      const task: PlanTask = {
+        id,
+        title,
+        workstream: "Process and design",
+        gate: 1,
+        owner: "Business owner",
+        kind: "decision",
+        from,
+        role: "Business owner",
+        project: "Programme",
+      };
+      if (plan) {
+        const existing = tasks.findIndex((t) => t.id === id);
+        if (existing < 0) {
+          tasks.push(task);
+          tasksChanged = true;
+        } else {
+          const prev = tasks[existing]!;
+          if (
+            prev.title !== task.title ||
+            prev.from !== task.from ||
+            prev.kind !== "decision"
+          ) {
+            tasks[existing] = { ...prev, ...task };
+            tasksChanged = true;
+          }
+        }
+      }
+
+      const prevTrack = trackerTasks[id] ?? {};
+      if (o.kind === "stays") {
+        const choice = prevTrack.choice?.trim() || o.note?.trim() || "Stays as it is";
+        if (
+          prevTrack.decision !== "Made" ||
+          prevTrack.status !== "Done" ||
+          (prevTrack.choice ?? "") !== choice
+        ) {
+          trackerTasks[id] = {
+            ...prevTrack,
+            decision: "Made",
+            status: "Done",
+            choice,
+          };
+          trackerChanged = true;
+        }
+      } else if (
+        !trackerTasks[id] ||
+        prevTrack.decision !== "Open" ||
+        prevTrack.status === "Done"
+      ) {
+        const next: TaskTrack = {
+          ...prevTrack,
+          decision: "Open",
+          status: prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
+        };
+        trackerTasks[id] = next;
+        trackerChanged = true;
+      }
+    }
+
+    if (!tasksChanged && !trackerChanged) return {};
+
+    return {
+      ...(plan && tasksChanged
+        ? {
+            plan: {
+              ...planPhase,
+              data: { ...plan, tasks },
+            },
+          }
+        : {}),
+      ...(trackerChanged
+        ? { tracker: { ...cur.tracker, tasks: trackerTasks } }
+        : {}),
+    };
+  });
+}
+
+export type OutsideEdit = Partial<Pick<Outside, "kind" | "note">>;
+
+/**
+ * Change an outside system card (stays / undecided / note). Snapshots scope
+ * history, then syncs the linked Plan decision (Open ↔ Made).
+ */
+export function editOutside(index: number, patch: OutsideEdit, historyNote?: string) {
+  setSession((cur) => {
+    const phase = cur.scope;
+    if (!phase.data || phase.status !== "done") return {};
+    const outs = phase.data.outside ?? [];
+    const curOut = outs[index];
+    if (!curOut?.name) return {};
+
+    const next: Outside = {
+      ...curOut,
+      ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
+      ...(patch.note !== undefined ? { note: patch.note } : {}),
+    };
+    if (next.kind === curOut.kind && next.note === curOut.note) return {};
+
+    const label =
+      historyNote ??
+      (patch.kind !== undefined && patch.kind !== curOut.kind
+        ? patch.kind === "stays"
+          ? `${curOut.name} → stays as it is`
+          : `Reopened: ${curOut.name}`
+        : `Updated note: ${curOut.name}`);
+
+    const id = outsideDecisionId(curOut.name);
+    const prevTrack = cur.tracker.tasks[id] ?? {};
+    const comments = [...(prevTrack.comments ?? [])];
+    if (curOut.kind !== next.kind || (curOut.note || "") !== (next.note || "")) {
+      comments.push({
+        id: newCommentId(),
+        at: new Date().toISOString(),
+        text:
+          curOut.kind === "stays"
+            ? `Was: stays as it is${curOut.note ? ` — ${curOut.note}` : ""}`
+            : `Was: not decided${curOut.note ? ` — ${curOut.note}` : ""}`,
+      });
+    }
+    const track: TaskTrack =
+      next.kind === "stays"
+        ? {
+            ...prevTrack,
+            decision: "Made",
+            status: "Done",
+            choice: next.note?.trim() || "Stays as it is",
+            comments,
+          }
+        : {
+            ...prevTrack,
+            decision: "Open",
+            status: prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
+            comments,
+          };
+
+    // Ensure the decision task exists on the plan when one is already built.
+    let plan = cur.plan;
+    if (plan.data) {
+      const clean = cleanPlan(plan.data);
+      if (clean) {
+        const task: PlanTask = {
+          id,
+          title: outsideDecisionTitle(next),
+          workstream: "Process and design",
+          gate: 1,
+          owner: "Business owner",
+          kind: "decision",
+          from: `Scope · outside · ${next.name}`,
+          role: "Business owner",
+          project: "Programme",
+        };
+        const i = clean.tasks.findIndex((t) => t.id === id);
+        const tasks =
+          i < 0 ? [...clean.tasks, task] : clean.tasks.map((t, j) => (j === i ? { ...t, ...task } : t));
+        plan = { ...plan, data: { ...clean, tasks } };
+      }
+    }
+
+    return {
+      scope: {
+        ...phase,
+        data: {
+          ...phase.data,
+          outside: outs.map((o, i) => (i === index ? next : o)),
+        },
+        history: pushScopeSnapshot(phase, label),
+        madeAt: new Date().toISOString(),
+      },
+      tracker: {
+        ...cur.tracker,
+        tasks: { ...cur.tracker.tasks, [id]: track },
+      },
+      ...(plan !== cur.plan ? { plan } : {}),
+    };
+  });
+}
+
+/**
+ * In-place edit on a scope line (fit, actions, comments). Snapshots the
+ * previous scope onto Versions history so undo / restore still works, appends
+ * to the durable actions+comments log, feeds Actions into the programme
+ * actions register when a plan exists, and persists with the session → saved
+ * project / active scenario.
+ */
+export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
+  setSession((cur) => {
+    const phase = cur.scope;
+    if (!phase.data || phase.status !== "done") return {};
+    const line = phase.data.lines.find((l) => l.id === id);
+    if (!line) return {};
+
+    const next: ScopeLine = { ...line };
+    if (patch.fit !== undefined) next.fit = patch.fit;
+    if (patch.actions !== undefined) {
+      const v = patch.actions.trim();
+      if (v) next.actions = v;
+      else delete next.actions;
+    }
+    if (patch.comments !== undefined) {
+      const v = patch.comments.trim();
+      if (v) next.comments = v;
+      else delete next.comments;
+    }
+
+    const sameFit = next.fit === line.fit;
+    const sameActions = (next.actions ?? "") === (line.actions ?? "");
+    const sameComments = (next.comments ?? "") === (line.comments ?? "");
+    if (sameFit && sameActions && sameComments) return {};
+
+    const label =
+      note ??
+      (patch.fit !== undefined && !sameFit
+        ? `Fit → ${fitLabel[next.fit]}`
+        : patch.actions !== undefined && !sameActions
+          ? "Updated actions"
+          : "Updated comments");
+
+    let scopeNotes = cur.scopeNotes ?? [];
+    if (!sameFit) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: line.text,
+        kind: "fit",
+        text: fitLabel[next.fit],
+        prev: fitLabel[line.fit],
+      });
+    }
+    if (!sameActions) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: next.text,
+        kind: "actions",
+        text: next.actions ?? "",
+        ...(line.actions ? { prev: line.actions } : {}),
+      });
+    }
+    if (!sameComments) {
+      scopeNotes = pushScopeNote(scopeNotes, {
+        lineId: line.id,
+        lineText: next.text,
+        kind: "comments",
+        text: next.comments ?? "",
+        ...(line.comments ? { prev: line.comments } : {}),
+      });
+    }
+
+    const out: Partial<Session> = {
+      scope: {
+        ...phase,
+        data: {
+          ...phase.data,
+          lines: phase.data.lines.map((l) => (l.id === id ? next : l)),
+        },
+        history: pushScopeSnapshot(phase, label),
+        madeAt: new Date().toISOString(),
+      },
+      scopeNotes,
+    };
+
+    if (!sameActions || (!sameFit && next.actions)) {
+      const synced = syncScopeActionTask(cur.plan, next, next.actions);
+      if (synced) out.plan = synced;
+    }
+
+    // Comments on a line that already has an actions-register task land as a
+    // task comment so Plan/Deliver keep the conversation with the action.
+    if (!sameComments && (next.comments ?? "").trim()) {
+      const taskId = scopeActionTaskId(line.id);
+      const plan = cleanPlan((out.plan ?? cur.plan).data);
+      if (plan?.tasks.some((t) => t.id === taskId)) {
+        const prev = (out.tracker ?? cur.tracker).tasks[taskId] ?? cur.tracker.tasks[taskId] ?? {};
+        const comment: TaskComment = {
+          id: newCommentId(),
+          at: new Date().toISOString(),
+          text: next.comments!.trim(),
+        };
+        out.tracker = {
+          ...(out.tracker ?? cur.tracker),
+          tasks: {
+            ...(out.tracker ?? cur.tracker).tasks,
+            [taskId]: { ...prev, comments: [...(prev.comments ?? []), comment] },
+          },
+          risks: (out.tracker ?? cur.tracker).risks,
+        };
+      }
+    }
+
+    return out;
+  });
+}
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {

@@ -2,24 +2,39 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { DropZone } from "@/components/DropZone";
+import { LoggedInHome } from "@/components/LoggedInHome";
 import { SiteShell } from "@/components/SiteShell";
 import { Swimlane } from "@/components/Swimlane";
 import { sampleMap } from "@/content/sample-map";
+import { useWidth } from "@/hooks/use-width";
+import { useAuth } from "@/lib/auth";
+import { layoutMap } from "@/lib/import/swimlane-layout";
+import type { SavedProject } from "@/lib/saved-projects";
+
+type HomeSearch = { home?: "signed-in" };
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): HomeSearch => ({
+    ...(typeof search["home"] === "string" && search["home"] === "signed-in"
+      ? { home: "signed-in" as const }
+      : {}),
+  }),
   head: () => ({
     meta: [
-      { title: "EZRP — from workshop notes to an ERP plan you can run" },
+      { title: "EZRP — map the change from workshop notes to a plan you can run" },
       {
         name: "description",
         content:
-          "Drop your workshop notes and get current-state process maps, a scope and an implementation plan you can track, for your ERP programme.",
+          "Drop your workshop notes and get current-state process maps, a scope and an implementation plan you can track — for finance, HCM, PPM and enterprise change.",
       },
-      { property: "og:title", content: "EZRP — from workshop notes to an ERP plan you can run" },
+      {
+        property: "og:title",
+        content: "EZRP — map the change from workshop notes to a plan you can run",
+      },
       {
         property: "og:description",
         content:
-          "Current-state swimlanes with pain points and gaps, a scope built from them, and a plan you can track through go-live.",
+          "Current-state swimlanes with pain points and gaps, a scope built from them, and a plan you can track through go-live. ERP and beyond.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -28,9 +43,89 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+/** Enough session shape for the portfolio stage column. DEV preview only. */
+const previewData = (data: Record<string, unknown>): SavedProject["data"] =>
+  data as SavedProject["data"];
+
+/** Fixture list for `?home=signed-in` in local DEV only. */
+const PREVIEW_PROJECTS: SavedProject[] = [
+  {
+    id: "preview-1",
+    name: "Northbank Water · Procure to pay",
+    data: previewData({ scope: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-11-02T00:00:00.000Z",
+    updatedAt: "2026-12-08T00:00:00.000Z",
+  },
+  {
+    id: "preview-2",
+    name: "Atlas Vista · Hire to retire",
+    data: previewData({ plan: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-10-12T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
+  },
+  {
+    id: "preview-3",
+    name: "Metro Health · Close the books",
+    data: previewData({
+      plan: { status: "done", data: {} },
+      tracker: { tasks: { kickoff: {} }, risks: {} },
+    }),
+    meta: {},
+    createdAt: "2026-09-20T00:00:00.000Z",
+    updatedAt: "2026-11-28T00:00:00.000Z",
+  },
+  {
+    id: "preview-4",
+    name: "Harbour Trust · Record to report",
+    data: previewData({ benefits: { status: "done", data: {} } }),
+    meta: {},
+    createdAt: "2026-08-04T00:00:00.000Z",
+    updatedAt: "2026-11-18T00:00:00.000Z",
+  },
+  {
+    id: "preview-5",
+    name: "Southline Rail · Source to pay",
+    data: {},
+    meta: {},
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-11-02T00:00:00.000Z",
+  },
+];
+
 type Stage = "map" | "scope" | "plan";
 
+function MarketingHero() {
+  return (
+    <div className="px-5 pb-14 md:px-12 lg:pb-16">
+      <div className="mx-auto grid max-w-[1248px] items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pt-14">
+        <div className="text-center lg:text-left">
+          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
+            Map the change · ERP and beyond
+          </p>
+          <h1 className="mx-auto my-5 max-w-[640px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px] lg:mx-0 xl:text-[50px]">
+            Your workshop notes, turned into{" "}
+            <em className="not-italic text-[#ffb48f]">process maps, a scope and a plan</em> you can
+            run.
+          </h1>
+          <p className="mx-auto max-w-[560px] text-[17px] leading-relaxed text-[#c9cee0] lg:mx-0">
+            For teams changing finance, HCM, PPM or the wider operating model. Drop in what you
+            already have and work through it yourself.
+          </p>
+        </div>
+        <DropZone hero />
+      </div>
+    </div>
+  );
+}
+
 function Home() {
+  const auth = useAuth();
+  const { home: homePreview } = Route.useSearch();
+  const showSignedInPreview = import.meta.env.DEV && homePreview === "signed-in";
+  // One flag for the hero and the body. Product home is LoggedInHome only.
+  const productHome = showSignedInPreview || auth.status === "signed-in";
   const [stage, setStage] = useState<Stage>("map");
   const pick = (v: Stage) => {
     setStage(v);
@@ -38,32 +133,37 @@ function Home() {
       .getElementById("what-comes-out")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  // Guests keep the marketing page while auth resolves. A stored session is
+  // already "signed-in" on the client, so it never takes this branch.
+  if (productHome) {
+    return (
+      <SiteShell
+        homeMode="product"
+        hero={
+          showSignedInPreview ? (
+            <LoggedInHome
+              userId="preview"
+              name="Trevin"
+              deletionRequestedAt={null}
+              previewProjects={PREVIEW_PROJECTS}
+            />
+          ) : auth.status === "signed-in" ? (
+            <LoggedInHome
+              userId={auth.userId}
+              name={auth.name}
+              deletionRequestedAt={auth.deletionRequestedAt}
+            />
+          ) : null
+        }
+      >
+        {null}
+      </SiteShell>
+    );
+  }
   return (
-    <SiteShell
-      hero={
-        <div className="px-5 pb-10 md:px-12 lg:pb-12">
-          <div className="mx-auto grid max-w-[1248px] items-center gap-8 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pt-10">
-            <div className="text-center lg:text-left">
-              <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#ffb48f]">
-                ERP scoping and implementation · self-serve
-              </p>
-              <h1 className="mx-auto my-4 max-w-[640px] font-display text-[34px] font-medium leading-[1.12] tracking-[-0.015em] md:text-[44px] lg:mx-0 xl:text-[50px]">
-                Your workshop notes, turned into{" "}
-                <em className="text-[#ffb48f]">process maps, a scope and an ERP plan</em> you can
-                run.
-              </h1>
-              <p className="mx-auto max-w-[560px] text-[17px] text-[#c9cee0] lg:mx-0">
-                For finance and operations teams getting ready for a new ERP. Drop in what you
-                already have and work through it yourself.
-              </p>
-            </div>
-            <DropZone hero />
-          </div>
-        </div>
-      }
-    >
+    <SiteShell homeMode="guest" hero={<MarketingHero />}>
       <div className="mx-auto max-w-[1344px] px-5 md:px-12">
-        <div className="grid gap-[22px] pt-10 md:grid-cols-3">
+        <div className="grid gap-6 pt-14 md:grid-cols-3 md:gap-7">
           <StepCard
             on={stage === "map"}
             onPick={() => pick("map")}
@@ -72,7 +172,7 @@ function Home() {
             time="About 2 minutes"
             to="/map"
             title="See how things work today"
-            body="Swimlane maps of each process. Pain points and gaps are marked, and every step traces back to your notes."
+            body="Process swimlanes plus stakeholders, personas and change impact. Pain points and gaps are marked, and every step traces back to your notes."
           >
             <MiniLanes />
           </StepCard>
@@ -114,23 +214,23 @@ function Home() {
 
         <section
           id="what-comes-out"
-          className="mt-[72px] grid scroll-mt-28 items-center gap-11 lg:grid-cols-[330px_minmax(0,1fr)]"
+          className="mt-24 grid scroll-mt-28 items-center gap-14 lg:grid-cols-[330px_minmax(0,1fr)]"
         >
           <div>
-            <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               What comes out · {stage === "map" ? "Map" : stage === "scope" ? "Scope" : "Plan"}
             </p>
-            <h2 className="mt-2.5 font-display text-[34px] font-medium leading-[1.15]">
+            <h2 className="mt-3 font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.024em]">
               {PREVIEW[stage].title}
             </h2>
-            <ul className="mt-5 flex flex-col gap-[13px] text-[14.5px]">
+            <ul className="mt-7 flex flex-col gap-4 text-[14.5px]">
               {PREVIEW[stage].bullets.map(([swatch, head, rest]) => (
                 <Bullet key={head} swatch={swatch}>
-                  <b>{head}</b> {rest}
+                  <b className="font-semibold">{head}</b> {rest}
                 </Bullet>
               ))}
             </ul>
-            <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Preview a stage">
+            <div className="mt-7 flex gap-1.5" role="tablist" aria-label="Preview a stage">
               {(["map", "scope", "plan"] as const).map((v) => (
                 <button
                   key={v}
@@ -138,7 +238,7 @@ function Home() {
                   role="tab"
                   aria-selected={stage === v}
                   onClick={() => setStage(v)}
-                  className={`rounded-full border px-3 py-1 text-[13px] font-medium capitalize ${
+                  className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium capitalize ${
                     stage === v
                       ? "border-foreground bg-foreground text-background"
                       : "border-border text-muted-foreground hover:text-foreground"
@@ -149,15 +249,11 @@ function Home() {
               ))}
             </div>
           </div>
-          <div className="relative h-[430px] overflow-hidden rounded-[14px] border border-border bg-white text-[#1a1a1a] shadow-[0_30px_60px_-40px_rgba(8,18,44,.4)]">
-            {stage === "map" && (
-              <div className="pointer-events-none absolute left-6 top-[22px] origin-top-left scale-[0.635]">
-                <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
-              </div>
-            )}
+          <div className="relative h-[470px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
+            {stage === "map" && <SampleMapPreview />}
             {stage === "scope" && <ScopePreview />}
             {stage === "plan" && <PlanPreview />}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-b from-transparent to-white to-[62%]" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-white to-[62%]" />
             <span className="absolute bottom-4 left-6 right-6 z-[2] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
               <span>Sample: Northbank Water (fictional) · {PREVIEW[stage].caption}</span>
               <Link to={PREVIEW[stage].to} className="font-medium text-foreground underline">
@@ -198,25 +294,25 @@ function StepCard({
       onClick={onPick}
       aria-pressed={on}
       data-to={to}
-      className={`relative block w-full rounded-[14px] border bg-white px-[26px] pb-6 pt-[26px] text-left text-[oklch(0.19_0.055_265)] transition hover:border-primary/50 ${
-        on ? "border-primary/60 ring-1 ring-primary/30" : "border-border"
+      className={`relative block w-full rounded-2xl border bg-white px-7 pb-7 pt-7 text-left text-[oklch(0.19_0.055_265)] transition hover:border-primary/40 ${
+        on ? "border-primary/50" : "border-border/80"
       }`}
     >
-      <div className="flex items-center gap-2.5 text-sm font-semibold">
-        <i className="grid size-6 place-items-center rounded-full bg-[oklch(0.19_0.055_265)] font-mono text-[11px] font-medium not-italic text-[#f6f1ea]">
+      <div className="flex items-center gap-2.5 text-sm font-medium">
+        <i className="grid size-6 place-items-center rounded-full bg-[oklch(0.19_0.055_265)] text-[11px] font-medium not-italic text-[#f6f1ea]">
           {n}
         </i>
         {name}
-        <span className="ml-auto font-mono text-[11.5px] font-normal text-muted-foreground">
-          {time}
-        </span>
+        <span className="ml-auto text-[12px] font-normal text-muted-foreground">{time}</span>
       </div>
-      <h3 className="mb-2 mt-4 font-display text-[25px] font-medium leading-[1.2]">{title}</h3>
-      <p className="min-h-[66px] text-[14.5px] text-muted-foreground">{body}</p>
-      <div className="mt-[18px] flex h-[108px] flex-col items-center justify-center gap-[9px] overflow-hidden rounded-[10px] bg-muted px-[22px]">
+      <h3 className="mb-2 mt-5 font-display text-[24px] font-semibold leading-[1.2] tracking-[-0.02em]">
+        {title}
+      </h3>
+      <p className="min-h-[66px] text-[14.5px] leading-relaxed text-muted-foreground">{body}</p>
+      <div className="mt-5 flex h-[108px] flex-col items-center justify-center gap-[9px] overflow-hidden rounded-xl bg-muted/70 px-[22px]">
         {children}
       </div>
-      <span className="mt-3 block text-[13px] font-medium text-primary">
+      <span className="mt-4 block text-[13px] font-medium text-primary">
         {on ? "Previewing below" : "See what you get"} ↓
       </span>
     </button>
@@ -449,19 +545,43 @@ function Bullet({ swatch, children }: { swatch: string; children: React.ReactNod
   );
 }
 
-/** A thumbnail swimlane: five lanes, a few steps, pain points, a gap and a decision. */
+/**
+ * Homepage Map preview: scale the full five-lane Northbank sample to the card
+ * width so Supplier → Bank never clip to ~3 columns on typical laptop widths.
+ */
+function SampleMapPreview() {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const mapW = layoutMap(sampleMap.lanes, sampleMap.steps, sampleMap.flows, 0).width;
+  // left-6 inset (24px) + a little breathing room so the Bank column stays inside.
+  const inset = 32;
+  // Cap scale so early pain, Bank and decision stay above the fade on wide cards.
+  const scale = width > 0 ? Math.min(0.45, (width - inset) / mapW) : 0.38;
+  return (
+    <div ref={box} className="absolute inset-0">
+      <div
+        className="pointer-events-none absolute left-4 top-[18px] origin-top-left"
+        style={{ transform: `scale(${scale})` }}
+      >
+        <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
+      </div>
+    </div>
+  );
+}
+
+/** A thumbnail swimlane: five lanes, each with a step, plus pain, gap and decisions. */
 function MiniLanes() {
   const lanes = [0, 42.6, 85.2, 127.8, 170.4];
+  // One early box per lane, then a pink pain and a yellow diamond so the card matches the preview.
   const boxes: [number, number, string, string][] = [
-    [0, 12, "#fff", "#b0b0b0"],
-    [1, 23, "#fff", "#b0b0b0"],
-    [1, 34, "#ffc6c6", "#ff6464"],
-    [0, 34, "#fff5ed", "#fe9f4d"],
-    [1, 45, "#fff", "#b0b0b0"],
-    [2, 56, "#fff", "#b0b0b0"],
-    [2, 67, "#fff6b6", "#ffdc4a"],
-    [1, 78, "#ffc6c6", "#ff6464"],
-    [1, 89, "#fff", "#b0b0b0"],
+    [0, 14, "#fff", "#b0b0b0"],
+    [1, 14, "#fff", "#b0b0b0"],
+    [1, 28, "#ffc6c6", "#ff6464"],
+    [4, 28, "#fff", "#b0b0b0"],
+    [2, 42, "#fff", "#b0b0b0"],
+    [3, 42, "#fff6b6", "#ffdc4a"],
+    [4, 56, "#fff5ed", "#fe9f4d"],
+    [2, 70, "#fff6b6", "#ffdc4a"],
+    [1, 84, "#ffc6c6", "#ff6464"],
   ];
   return (
     <svg width="210" height="104" viewBox="0 0 210 104" aria-hidden="true">
@@ -471,19 +591,36 @@ function MiniLanes() {
           <rect x={x} y="0" width="39.6" height="8" rx="2.5" fill="#c6dcff" />
         </g>
       ))}
-      {boxes.map(([c, y, fill, stroke], i) => (
-        <rect
-          key={i}
-          x={lanes[c]! + 5.5}
-          y={y}
-          width="28.5"
-          height="7"
-          rx="1.8"
-          fill={fill}
-          stroke={stroke}
-          strokeWidth="0.9"
-        />
-      ))}
+      {boxes.map(([c, y, fill, stroke], i) => {
+        const x = lanes[c]! + 5.5;
+        // Decision in Financial controller: draw a diamond, not a rounded rect.
+        if (c === 3 && y === 42) {
+          const cx = x + 14.25;
+          const cy = y + 5;
+          return (
+            <polygon
+              key={i}
+              points={`${cx},${cy - 5} ${cx + 14},${cy} ${cx},${cy + 5} ${cx - 14},${cy}`}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth="0.9"
+            />
+          );
+        }
+        return (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width="28.5"
+            height="7"
+            rx="1.8"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="0.9"
+          />
+        );
+      })}
     </svg>
   );
 }

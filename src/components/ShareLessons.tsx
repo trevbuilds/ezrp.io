@@ -27,13 +27,14 @@ const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: st
 };
 
 /**
- * End of the journey: what this project could teach other teams. On by
- * default; the person sees exactly what would leave and can untick anything
- * or turn sharing off. Lessons are made once and kept, like every AI output.
+ * End of the journey: what this project could teach other teams. Explicit
+ * opt-in only ("help us learn from my data"). The person sees exactly what
+ * would leave and can untick anything. Lessons are made once and kept, like
+ * every AI output. Separate from the admin web harvest of public pages.
  */
 export function ShareLessons() {
   const s = useSession();
-  const on = s.shareLessons !== false;
+  const on = s.shareLessons === true;
   const p = s.lessons;
   const working = p?.status === "working";
   const ready = readyForLessons(s);
@@ -41,7 +42,7 @@ export function ShareLessons() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Made once, when there is enough to learn from and sharing is on.
+  // Made once, when there is enough to learn from and the person has opted in.
   useEffect(() => {
     if (on && ready && s.benefits.status === "done" && (!p || (p.status === "idle" && !p.stopped)))
       void startLessons();
@@ -71,6 +72,7 @@ export function ShareLessons() {
       const { submitLessons } = await import("@/lib/library/lessons.functions");
       const res = await submitLessons({
         data: {
+          consent: true,
           lessons: picked.map(({ title, body, kind, target, stream, au, basis }) => ({
             title,
             body,
@@ -103,11 +105,13 @@ export function ShareLessons() {
     <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a] print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
-          <h2 className="text-lg font-semibold">Share what this project taught us</h2>
+          <h2 className="text-lg font-semibold">Help us learn from my data</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Anonymised lessons help the next team. Your files, maps and names never leave this
-            project: only the lessons below are sent, with anything identifying taken out, and each
-            is checked against published practice and reviewed before it reaches the Library.
+            Opt in to send anonymised lessons that help the next team. Your files, maps and names
+            never leave this project: only the lessons below are sent, with anything identifying
+            taken out, and each is checked against published practice and reviewed before it
+            reaches the Library. This is not the public web harvest — we never scrape your work
+            without this consent.
           </p>
         </div>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
@@ -117,13 +121,13 @@ export function ShareLessons() {
             checked={on}
             onChange={(e) => setSession({ shareLessons: e.target.checked })}
           />
-          Share anonymised lessons
+          Help us learn from my data
         </label>
       </div>
 
       {!on ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          Sharing is off for this project. Nothing is sent.
+          Learning from this project is off. Nothing is sent until you opt in.
         </p>
       ) : (
         <>

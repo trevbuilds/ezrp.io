@@ -1,4 +1,4 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -11,9 +11,21 @@ import {
   StepChips,
 } from "@/components/delivery";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import {
+  decisionKey,
   dispositionLabel,
   DISPOSITIONS,
   inputsNow,
@@ -37,6 +49,13 @@ import {
   extKindLabel,
 } from "@/lib/import/phase2";
 import { useLens, toggleLens } from "@/lib/import/lens";
+import {
+  optConnectView,
+  optDesignTab,
+  optSearchStr,
+  withSearch,
+  type DesignTabId,
+} from "@/lib/import/programme-url";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
@@ -45,7 +64,29 @@ import { stopGenerating } from "@/lib/import/versions";
 
 import "@/components/service-design.css";
 
+type DesignSearch = {
+  scenario?: string | undefined;
+  tab?: DesignTabId | undefined;
+  stream?: string | undefined;
+  view?: "visual" | "detail" | undefined;
+  decision?: string | undefined;
+};
+
 export const Route = createFileRoute("/design")({
+  validateSearch: (search: Record<string, unknown>): DesignSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const tab = optDesignTab(search);
+    const stream = optSearchStr(search, "stream");
+    const view = optConnectView(search);
+    const decision = optSearchStr(search, "decision");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(tab ? { tab } : {}),
+      ...(stream ? { stream } : {}),
+      ...(view ? { view } : {}),
+      ...(decision ? { decision } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Service blueprints and integrations — EZRP" },
@@ -76,14 +117,55 @@ const BORDER: Record<Disposition, string> = {
   retire: "oklch(0.55 0.2 27)",
 };
 
+/** Soft fills behind compact status chips on the Visual diagram. */
+const FILL: Record<Disposition, string> = {
+  adopt: "oklch(0.95 0.04 155)",
+  configure: "oklch(0.95 0.02 255)",
+  integrate: "oklch(0.95 0.03 200)",
+  retain: "oklch(0.95 0.02 280)",
+  decide: "oklch(0.96 0.05 90)",
+  retire: "oklch(0.95 0.04 27)",
+};
+
+type ConnectView = "visual" | "detail";
+
 function DesignPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const lens = useLens();
   const streams = lens.shown;
-  const [stream, setStream] = useState<string>(streams[0] ?? "");
   const hash = useLocation({ select: (l: { hash: string }) => l.hash });
-  const on: ScopeTab = hash === "ctx" || hash === "ig" ? hash : "bp";
+  // Prefer `?tab=`; keep legacy `#ctx` / `#ig` hashes working.
+  const on: ScopeTab =
+    search.tab ?? (hash === "ctx" || hash === "ig" ? hash : "bp");
+  const stream =
+    (search.stream && streams.includes(search.stream) ? search.stream : null) ??
+    streams[0] ??
+    "";
+  const connectView: ConnectView = search.view ?? "visual";
+
+  const patchSearch = (patch: Record<string, string | undefined | null>) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            tab: prev.tab,
+            stream: prev.stream,
+            view: prev.view,
+            decision: prev.decision,
+          },
+          patch,
+        ),
+      resetScroll: false,
+    });
+  };
+  const setStream = (v: string) => patchSearch({ stream: v || null, decision: null });
+  const setConnectView = (v: ConnectView) =>
+    patchSearch({ view: v === "visual" ? null : v, tab: "ctx" });
 
   useEffect(() => {
     if (!done.length) return;
@@ -92,8 +174,25 @@ function DesignPage() {
   }, []);
 
   useEffect(() => {
-    if ((!stream || !streams.includes(stream)) && streams[0]) setStream(streams[0]);
-  }, [stream, streams]);
+    if (!streams[0]) return;
+    if (search.stream && streams.includes(search.stream)) return;
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            tab: prev.tab,
+            stream: prev.stream,
+            view: prev.view,
+            decision: prev.decision,
+          },
+          { stream: streams[0]! },
+        ),
+      replace: true,
+      resetScroll: false,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streams.join("|"), search.stream]);
   const big = lens.zoom === "big" && streams.length > 1;
 
   useEffect(() => {
@@ -176,8 +275,10 @@ function DesignPage() {
   };
 
   return (
-    <SiteShell>
-      <div className="ezd ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezd ezrp-stream px-4 ${done.length ? "w-full max-w-none py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -202,7 +303,7 @@ function DesignPage() {
                 </>
               }
             />
-            <div className="h-5" />
+            <div className="h-3" />
             <ScopeTabs on={on} zoom={on === "bp"} />
 
             {/* ---------------------------------------------------------- blueprint */}
@@ -287,7 +388,19 @@ function DesignPage() {
                   <DecideSteps steps={bp.data.decide!} />
                 )}
                 {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
-                  <DecisionTable decisions={bp.data.decisions!} info={info} />
+                  <DecisionTable
+                    stream={stream}
+                    decisions={bp.data.decisions!}
+                    info={info}
+                    focus={search.decision}
+                    onFocus={(key) =>
+                      patchSearch({
+                        decision: key ?? null,
+                        tab: "bp",
+                        stream: stream || null,
+                      })
+                    }
+                  />
                 )}
               </>
             )}
@@ -301,6 +414,24 @@ function DesignPage() {
                     {systems.length} systems from your maps · solid = agreed hand-off · dashed =
                     still to decide
                   </span>
+                  {(systems.length > 0 || s.connects.status === "working") && (
+                    <div
+                      className="view-toggle ml-auto"
+                      role="group"
+                      aria-label="Diagram view"
+                    >
+                      {(["visual", "detail"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={connectView === v}
+                          onClick={() => setConnectView(v)}
+                        >
+                          {v === "visual" ? "Visual" : "Detail"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {s.connects.status === "done" && (
                     <Versions
                       what="this"
@@ -343,12 +474,13 @@ function DesignPage() {
                     extensions={connects ? (connects.extensions ?? undefined) : []}
                     layers={connects?.layers}
                     allSystems={connects?.systems ?? []}
+                    view={connectView}
                   />
                 )}
                 <div className="legend">
                   {(["adopt", "integrate", "retain", "decide", "retire"] as const).map((d) => (
                     <span key={d}>
-                      <i style={{ borderColor: BORDER[d] }} />
+                      <i style={{ borderColor: BORDER[d], background: FILL[d] }} />
                       {d === "adopt" ? "Adopt (standard)" : dispositionLabel[d]}
                     </span>
                   ))}
@@ -376,7 +508,7 @@ function DesignPage() {
             )}
 
             {s.connects.status === "done" && (
-              <div className="mt-10">
+              <div className="mt-6">
                 <NextBanner
                   title="Next: the plan"
                   sub="Every integration, decision and moment that matters becomes a task, a test or a risk across the five gates."
@@ -491,7 +623,7 @@ function BlueprintGrid({
       <div className="bp" style={{ "--n": n } as CSSProperties}>
         <div />
         {stages.map((st, i) => (
-          <div key={i} className="st">
+          <div key={i} id={`bp-stage-${i}`} className="st" style={{ scrollMarginTop: 96 }}>
             <small>STAGE {i + 1}</small>
             <b>{st.name}</b>
             <span>{st.goal}</span>
@@ -530,7 +662,7 @@ function BlueprintGrid({
                 {st.today}
               </span>{" "}
               {(st.steps ?? []).length > 0 && (
-                <StepChips steps={st.steps} info={info.get(st.map)} />
+                <StepChips steps={st.steps} info={info.get(st.map)} mapId={st.map || undefined} />
               )}
             </div>
           ) : (
@@ -593,12 +725,69 @@ function DecideSteps({ steps }: { steps: FutureStep[] }) {
 
 /** Each open design choice, with what we'd recommend from the evidence we have. */
 function DecisionTable({
+  stream,
   decisions,
   info,
+  focus,
+  onFocus,
 }: {
+  stream: string;
   decisions: DesignDecision[];
   info: ReturnType<typeof stepIndex>;
+  focus?: string | undefined;
+  onFocus?: ((key: string | undefined) => void) | undefined;
 }) {
+  const s = useSession();
+  const mapName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of s.runs) if (r.status === "done") m.set(r.id, r.map.name ?? r.name);
+    return m;
+  }, [s.runs]);
+  const stages = s.blueprints[stream]?.data?.stages ?? [];
+  const openKey = focus ?? null;
+  const setOpenKey = (key: string | null) => onFocus?.(key ?? undefined);
+  const [altDraft, setAltDraft] = useState("");
+
+  useEffect(() => {
+    if (!openKey) {
+      setAltDraft("");
+      return;
+    }
+    const d = decisions.find((x) => decisionKey(stream, x) === openKey);
+    const choice = d ? s.decisionChoice?.[openKey] : undefined;
+    setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+  }, [openKey, stream, decisions, s.decisionChoice]);
+
+  const setChoice = (
+    key: string,
+    status: "accepted" | "alternative",
+    note?: string,
+  ) => {
+    const trimmed = note?.trim();
+    const entry =
+      status === "alternative"
+        ? trimmed
+          ? ({ status, note: trimmed } as const)
+          : ({ status } as const)
+        : ({ status } as const);
+    setSession((cur) => ({
+      decisionChoice: {
+        ...cur.decisionChoice,
+        [key]: entry,
+      },
+    }));
+  };
+
+  const scrollToStage = (stageName: string) => {
+    const i = stages.findIndex((st) => st.name === stageName);
+    if (i < 0) return;
+    document.getElementById(`bp-stage-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const open = openKey
+    ? decisions.find((d) => decisionKey(stream, d) === openKey) ?? null
+    : null;
+
   return (
     <>
       <div className="sech">
@@ -606,23 +795,173 @@ function DecisionTable({
         <span>From what your files tell us. Yours to confirm.</span>
       </div>
       <div className="decs">
-        {decisions.map((d, i) => (
-          <div key={i} className="dec">
-            <div className="dq">
-              {d.stage && <small>{d.stage}</small>}
-              <b>{d.question}</b>
+        {decisions.map((d, i) => {
+          const key = decisionKey(stream, d);
+          const choice = s.decisionChoice?.[key];
+          const sourceName = d.map ? mapName.get(d.map) : undefined;
+          return (
+            <div
+              key={i}
+              role="button"
+              tabIndex={0}
+              className={`dec text-left transition hover:border-[oklch(0.19_0.055_265)]/50 ${
+                choice ? "ring-1 ring-[oklch(0.19_0.055_265)]/25" : ""
+              }`}
+              onClick={() => {
+                setOpenKey(key);
+                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                setOpenKey(key);
+                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+              }}
+            >
+              <div className="dq">
+                {d.stage && (
+                  <small
+                    className="cursor-pointer underline-offset-2 hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollToStage(d.stage);
+                    }}
+                  >
+                    {d.stage}
+                  </small>
+                )}
+                <b>{d.question}</b>
+                {choice && (
+                  <span className="mt-1.5 inline-block rounded-full bg-[oklch(0.19_0.055_265)]/8 px-2 py-0.5 text-[11px] font-medium text-[oklch(0.19_0.055_265)]">
+                    {choice.status === "accepted"
+                      ? "Accepted our suggestion"
+                      : `Your choice${choice.note ? `: ${choice.note}` : ""}`}
+                  </span>
+                )}
+              </div>
+              <div className="dr">
+                <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
+                <p>
+                  <em>We'd suggest</em> {d.recommendation}
+                </p>
+                {d.why && <p className="why2">{d.why}</p>}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {(d.steps ?? []).length > 0 && (
+                    <StepChips
+                      steps={d.steps}
+                      info={info.get(d.map)}
+                      mapId={d.map || undefined}
+                    />
+                  )}
+                  {d.map && (
+                    <Link
+                      to="/map"
+                      search={{ map: d.map }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                      title="Open the source map"
+                    >
+                      Source{sourceName ? `: ${sourceName}` : ""}
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="dr">
-              <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
-              <p>
-                <em>We'd suggest</em> {d.recommendation}
-              </p>
-              {d.why && <p className="why2">{d.why}</p>}
-              {(d.steps ?? []).length > 0 && <StepChips steps={d.steps} info={info.get(d.map)} />}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
+
+      <Dialog
+        open={!!open}
+        onOpenChange={(next) => {
+          if (!next) setOpenKey(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {open && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-xl leading-snug">
+                  {open.question}
+                </DialogTitle>
+                <DialogDescription>
+                  {open.stage ? `${open.stage} · ` : ""}
+                  {CONF[open.confidence] ?? open.confidence}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <p>
+                  <em className="not-italic font-semibold">We'd suggest</em> {open.recommendation}
+                </p>
+                {open.why && <p className="text-muted-foreground">{open.why}</p>}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(open.steps ?? []).length > 0 && (
+                    <StepChips
+                      steps={open.steps}
+                      info={info.get(open.map)}
+                      mapId={open.map || undefined}
+                    />
+                  )}
+                  {open.map && (
+                    <Link
+                      to="/map"
+                      search={{ map: open.map }}
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                    >
+                      Source{mapName.get(open.map) ? `: ${mapName.get(open.map)}` : ""}
+                    </Link>
+                  )}
+                </div>
+                {open.stage && (
+                  <button
+                    type="button"
+                    className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                    onClick={() => {
+                      scrollToStage(open.stage);
+                      setOpenKey(null);
+                    }}
+                  >
+                    Jump to stage on the blueprint
+                  </button>
+                )}
+                <div>
+                  <label htmlFor="dec-alt" className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Your alternative (optional)
+                  </label>
+                  <Textarea
+                    id="dec-alt"
+                    value={altDraft}
+                    onChange={(e) => setAltDraft(e.target.value)}
+                    placeholder="If you choose differently, write it here"
+                    className="mt-1.5 min-h-[72px]"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setChoice(decisionKey(stream, open), "alternative", altDraft);
+                    setOpenKey(null);
+                  }}
+                >
+                  Choose differently
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setChoice(decisionKey(stream, open), "accepted");
+                    setOpenKey(null);
+                  }}
+                >
+                  Accept recommendation
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -670,10 +1009,12 @@ function Wire({
   sys,
   ints,
   side,
+  compact,
 }: {
   sys: SystemNode;
   ints: Integration[];
   side: "left" | "right";
+  compact?: boolean;
 }) {
   const mine = ints.filter((i) => i.from === sys.id || i.to === sys.id);
   if (!mine.length) return <div className="wire" />;
@@ -683,17 +1024,22 @@ function Wire({
   const headEnd = side === "left" ? fromSys : toSys;
   const headStart = side === "left" ? toSys : fromSys;
   const dashed = mine.every((i) => !i.agreed);
-  const label = mine
-    .map((i) => i.label || i.what)
-    .slice(0, 2)
-    .join(", ");
-  const id = `ah-${sys.id}`;
+  const short = (i: Integration) => {
+    const raw = (i.label || i.what || "").trim();
+    if (!compact) return raw;
+    const first = raw.split(/[·|;,—–-]/)[0]?.trim() || raw;
+    return first.length > 28 ? `${first.slice(0, 26)}…` : first;
+  };
+  const label = mine.map(short).filter(Boolean).slice(0, compact ? 1 : 2).join(", ");
+  const id = `ah-${sys.id}${compact ? "-v" : ""}`;
   return (
     <div className="wire" title={mine.map((i) => `${i.id}: ${i.what}`).join("\n")}>
-      <div className="mb-1 leading-tight">
-        {label}
-        {dashed ? " (decide)" : ""}
-      </div>
+      {label && (
+        <div className={`mb-1 leading-tight${compact ? " wire-short" : ""}`}>
+          {label}
+          {!compact && dashed ? " (decide)" : ""}
+        </div>
+      )}
       <svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden>
         <defs>
           <marker
@@ -726,16 +1072,31 @@ function Wire({
   );
 }
 
-function SysBox({ x }: { x: SystemNode }) {
+function SysBox({ x, compact }: { x: SystemNode; compact?: boolean }) {
   const c = BORDER[x.disposition] ?? "#999";
+  const fill = FILL[x.disposition] ?? "#f5f5f5";
+  const status = dispositionLabel[x.disposition] ?? x.disposition;
+  const tip = [x.role, x.note].filter(Boolean).join(" — ");
+  if (compact) {
+    return (
+      <Commentable kind="system" id={x.id} label={x.name}>
+        <div className="sysb compact" style={{ borderColor: c }} title={tip || undefined}>
+          <b>{x.name}</b>
+          <small style={{ color: c, background: fill }}>{status}</small>
+        </div>
+      </Commentable>
+    );
+  }
   return (
-    <div className="sysb" style={{ borderColor: c }} title={x.note}>
-      <b>{x.name}</b>
-      {x.role}
-      <br />
-      <small style={{ color: c }}>{dispositionLabel[x.disposition] ?? x.disposition}</small>
-      {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
-    </div>
+    <Commentable kind="system" id={x.id} label={x.name}>
+      <div className="sysb" style={{ borderColor: c }} title={x.note}>
+        <b>{x.name}</b>
+        {x.role}
+        <br />
+        <small style={{ color: c }}>{status}</small>
+        {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
+      </div>
+    </Commentable>
   );
 }
 
@@ -746,6 +1107,7 @@ function ContextDiagram({
   extensions,
   layers,
   allSystems,
+  view,
 }: {
   systems: SystemNode[];
   ints: Integration[];
@@ -753,8 +1115,10 @@ function ContextDiagram({
   extensions?: Extension[] | undefined;
   layers?: Layer[] | undefined;
   allSystems: SystemNode[];
+  view: ConnectView;
 }) {
   const s = useSession();
+  const compact = view === "visual";
   const modules = (s.scope.data?.modules ?? []).filter((m) => m?.name);
   // Keep the two sides roughly even even when the model puts most on one side.
   let left = systems.filter((x) => x.side === "in");
@@ -766,13 +1130,13 @@ function ContextDiagram({
     ({ "--c": c, "--r": typeof r === "number" ? r + 1 : r }) as CSSProperties;
 
   return (
-    <div className="ctx">
+    <div className={`ctx${compact ? " visual" : " detail"}`}>
       {left.flatMap((x, i) => [
         <div key={x.id} className="cell" style={at(1, i)}>
-          <SysBox x={x} />
+          <SysBox x={x} compact={compact} />
         </div>,
         <div key={`${x.id}-w`} className="cell wirecell" style={at(2, i)}>
-          <Wire sys={x} ints={ints} side="left" />
+          <Wire sys={x} ints={ints} side="left" compact={compact} />
         </div>,
       ])}
       <div className="cell core" style={at(3, `1 / span ${rows}`)}>
@@ -781,12 +1145,16 @@ function ContextDiagram({
         <div className="mods">
           {modules.length
             ? modules.map((m) => (
-                <div key={m.id}>
+                <div key={m.id} title={compact ? m.why : undefined}>
                   <b>{m.name}</b>
-                  <span className="line-clamp-2 text-muted-foreground">{m.why}</span>
+                  {!compact && (
+                    <span className="line-clamp-2 text-muted-foreground">{m.why}</span>
+                  )}
                 </div>
               ))
-            : [1, 2, 3, 4, 5, 6].map((k) => <div key={k} className="h-14 opacity-50" />)}
+            : [1, 2, 3, 4, 5, 6].map((k) => (
+                <div key={k} className={compact ? "h-8 opacity-50" : "h-14 opacity-50"} />
+              ))}
         </div>
         {(extensions?.length ?? 0) > 0 && (
           <>
@@ -798,18 +1166,25 @@ function ContextDiagram({
                   <div key={x.id} title={x.why}>
                     <small>{extKindLabel[x.kind] ?? x.kind}</small>
                     <b>{x.name}</b>
-                    <span className="line-clamp-3 text-muted-foreground">{x.why}</span>
+                    {!compact && (
+                      <span className="line-clamp-3 text-muted-foreground">{x.why}</span>
+                    )}
                   </div>
                 ))}
             </div>
           </>
         )}
-        {standards && (
+        {standards && !compact && (
           <div className="mt-3 rounded-[9px] bg-[#eef0ea] px-3 py-2.5 text-[12.5px]">
             <b>Configuration standards</b> · {standards}
           </div>
         )}
-        {!extensions && (
+        {standards && compact && (
+          <div className="std-chip" title={standards}>
+            Standards set
+          </div>
+        )}
+        {!extensions && !compact && (
           <p className="mt-3 text-[12px] text-muted-foreground">
             Made before non-standard modules and layers were added. Regenerate to see them.
           </p>
@@ -817,36 +1192,45 @@ function ContextDiagram({
       </div>
       {right.flatMap((x, i) => [
         <div key={`${x.id}-w`} className="cell wirecell" style={at(4, i)}>
-          <Wire sys={x} ints={ints} side="right" />
+          <Wire sys={x} ints={ints} side="right" compact={compact} />
         </div>,
         <div key={x.id} className="cell" style={at(5, i)}>
-          <SysBox x={x} />
+          <SysBox x={x} compact={compact} />
         </div>,
       ])}
       {(layers ?? [])
         .filter((l) => l?.name)
         .map((l, i) => (
-          <div key={l.id} className="cell layer" style={at(1, rows + i)}>
+          <div key={l.id} className="cell layer" style={at(1, rows + i)} title={compact ? l.what : undefined}>
             <div className="lname">
               <b>{l.name}</b>
-              <span>{l.what}</span>
+              {!compact && <span>{l.what}</span>}
             </div>
             <div className="lparts">
               {(l.parts ?? []).map((p) => {
-                const sys = allSystems.find((x) => x.id === p);
-                const decide = !sys && /\(decide\)/i.test(p);
+                const decide = /\(decide\)/i.test(p);
+                const bare = p.replace(/\s*\(decide\)/i, "").trim();
+                const sys = allSystems.find((x) => x.id === bare || x.id === p);
+                const label = sys ? sys.name : bare === "erp" ? "ERP" : bare;
                 return (
                   <span
                     key={p}
                     className={decide ? "decide" : ""}
-                    style={sys ? { borderColor: BORDER[sys.disposition] } : undefined}
+                    style={
+                      sys && !decide
+                        ? {
+                            borderColor: BORDER[sys.disposition],
+                            background: compact ? FILL[sys.disposition] : undefined,
+                          }
+                        : undefined
+                    }
                   >
-                    {sys ? sys.name : p.replace(/\s*\(decide\)/i, "")}
+                    {label}
                     {decide && <small>decide</small>}
                   </span>
                 );
               })}
-              {l.note && <em>{l.note}</em>}
+              {!compact && l.note && <em>{l.note}</em>}
             </div>
           </div>
         ))}
@@ -910,12 +1294,14 @@ function IntegrationTable({
                 <b>{name(i.from)}</b> <span className="arrow">→</span> <b>{name(i.to)}</b>
               </td>
               <td>
-                {i.what}
-                {i.decision && (
-                  <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
-                    Ask: {i.decision}
-                  </span>
-                )}
+                <Commentable kind="integration" id={i.id} label={i.what} className="pr-8">
+                  {i.what}
+                  {i.decision && (
+                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
+                      Ask: {i.decision}
+                    </span>
+                  )}
+                </Commentable>
               </td>
               <td className="note">{i.today}</td>
               <td>{i.pattern}</td>
@@ -939,7 +1325,11 @@ function IntegrationTable({
                 )}
               </td>
               <td>
-                <StepChips steps={i.steps ?? []} info={info.get(i.map)} />
+                <StepChips
+                  steps={i.steps ?? []}
+                  info={info.get(i.map)}
+                  mapId={i.map || undefined}
+                />
                 {mapName(i.map) && (
                   <span className="mt-1 block text-[11px] text-muted-foreground">
                     {mapName(i.map)}

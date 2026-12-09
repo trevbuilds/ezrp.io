@@ -99,6 +99,8 @@ const payrollFlow: Flow = {
       layer: "Payroll",
       blurb: "The recorded pay cycle — the process automation is applied to.",
       slug: "payroll",
+      callout:
+        "In Australia the pay run is also a statutory event: Single Touch Payroll lodges with the ATO on or before payday, and superannuation contributions ride the same cycle. Locales names the state layer (payroll tax, long service leave) without embedding rates.",
       steps: [
         { label: "Input cut-off", note: "The period is locked." },
         { label: "Calculation", note: "Gross, deductions, tax and employer cost." },
@@ -128,6 +130,11 @@ const payrollFlow: Flow = {
         { label: "Payments", note: "The disbursement channel.", slug: "payments" },
         { label: "EFT files", note: "The bank file format.", slug: "eft-files" },
         { label: "ABA", note: "The Australian bank file.", slug: "aba" },
+        {
+          label: "Superannuation",
+          note: "Employer contributions calculated and paid to nominated funds.",
+          slug: "superannuation",
+        },
         { label: "General ledger", note: "Cost, liability and accrual postings.", slug: "general-ledger" },
         { label: "Bank reconciliation", note: "Payments matched back to statements.", slug: "bank-reconciliation" },
         { label: "Single Touch Payroll", note: "Pay event reporting to the ATO.", slug: "single-touch-payroll" },
