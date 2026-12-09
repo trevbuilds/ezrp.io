@@ -246,13 +246,18 @@ export async function recordSpend(
     detail?.meta ??
     (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);
   try {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("usage_events" as never)
       .insert(
         (meta
           ? { subject: meter, kind, cost: milli, meta }
           : { subject: meter, kind, cost: milli }) as never,
       );
+    // Supabase returns errors instead of throwing — check them or spend silently vanishes.
+    if (error) {
+      console.error("couldn't record AI spend", error.message);
+      return;
+    }
     if (spendCache) {
       spendCache.all += milli / 1000;
       if (meter !== SITE_METER) {
