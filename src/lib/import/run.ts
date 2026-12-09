@@ -214,16 +214,12 @@ export function startOutline(): Promise<void> {
         constraints: constraintsFromFiles(cur.constraints, outline.company),
       }));
       const n = all.length;
-      void import("@/lib/notifications-ready").then(({ reportReady }) =>
-        reportReady(
-          "import_ready",
-          n === 1 ? "Your import is ready · 1 process found" : `Your import is ready · ${n} processes found`,
-          {
-            body: "Open the map to choose what to draw.",
-            href: "/map",
-          },
-        ),
-      );
+      void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+        const headline =
+          n === 1 ? "Import ready · 1 process found" : `Import ready · ${n} processes found`;
+        const notice = withProjectContext(getSession(), headline);
+        reportReady("import_ready", notice.title, { ...notice, href: "/map" });
+      });
     })
     .catch((err: unknown) => {
       outlinePromise = null;
@@ -582,19 +578,15 @@ export async function startMaps() {
     (r) => fresh.some((f) => f.id === r.id) && r.status === "done",
   ).length;
   if (done > 0) {
-    void import("@/lib/notifications-ready").then(({ reportReady }) =>
-      reportReady(
-        "map_ready",
-        done === 1 ? "Your map is ready" : `${done} maps are ready`,
-        {
-          body:
-            done < planned
-              ? `${done} of ${planned} finished. Open the map to review.`
-              : "Open the map to review the drawings.",
-          href: "/map",
-        },
-      ),
-    );
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const headline = done === 1 ? "Map ready" : `${done} maps ready`;
+      const notice = withProjectContext(
+        getSession(),
+        headline,
+        done < planned ? `${done} of ${planned} finished` : undefined,
+      );
+      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+    });
   }
 }
 
@@ -615,16 +607,11 @@ export async function redrawMaps(ids: string[]) {
     (r) => plannedIds.includes(r.id) && r.status === "done",
   ).length;
   if (done > 0) {
-    void import("@/lib/notifications-ready").then(({ reportReady }) =>
-      reportReady(
-        "map_ready",
-        done === 1 ? "Your redrawn map is ready" : `${done} redrawn maps are ready`,
-        {
-          body: "Open the map to review the new drawings.",
-          href: "/map",
-        },
-      ),
-    );
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const headline = done === 1 ? "Redrawn map ready" : `${done} redrawn maps ready`;
+      const notice = withProjectContext(getSession(), headline);
+      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+    });
   }
 }
 

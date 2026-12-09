@@ -340,7 +340,11 @@ function BenefitPage() {
                               </select>
                             </td>
                             <td className="py-3">
-                              <StepChips steps={b.steps ?? []} info={info.get(b.map)} />
+                              <StepChips
+                                steps={b.steps ?? []}
+                                info={info.get(b.map)}
+                                mapId={b.map || undefined}
+                              />
                             </td>
                           </tr>
                         );

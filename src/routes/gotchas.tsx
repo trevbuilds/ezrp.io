@@ -222,8 +222,22 @@ function GotchasPage() {
                         <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
                           Lands on your map
                         </p>
-                        <StepChips steps={g.steps ?? []} info={info.get(g.map)} />
-                        <p className="text-xs text-muted-foreground">{mapName.get(g.map) ?? ""}</p>
+                        <StepChips
+                          steps={g.steps ?? []}
+                          info={info.get(g.map)}
+                          mapId={g.map || undefined}
+                        />
+                        {g.map ? (
+                          <Link
+                            to="/map"
+                            search={{ map: g.map }}
+                            className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                          >
+                            {mapName.get(g.map) ?? "Open source map"}
+                          </Link>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{mapName.get(g.map) ?? ""}</p>
+                        )}
                         {g.source && (
                           <a
                             href={`https://www.google.com/search?q=${encodeURIComponent(g.search || g.source)}`}
