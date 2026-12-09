@@ -170,6 +170,80 @@ export const MapSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * BA elicitation layers beyond the process swimlanes. Optional on maps drawn
+   * before stakeholders / personas / change / workshops / requirements were
+   * first-class; UI falls back to whoIsInvolved and changeImpact when absent.
+   */
+  stakeholders: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        area: z.string(),
+        raci: z.enum(["R", "A", "C", "I", ""]),
+        impact: Severity,
+        does: z.string(),
+        note: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  personas: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        role: z.string(),
+        represents: z.string(),
+        today: z.string(),
+        needs: z.string(),
+        change: z.string(),
+        attitude: z.enum(["champion", "neutral", "resistant", ""]),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  impacts: z
+    .array(
+      z.object({
+        id: z.string(),
+        who: z.string(),
+        area: z.string(),
+        severity: Severity,
+        today: z.string(),
+        tomorrow: z.string(),
+        training: z.string(),
+        readiness: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  workshops: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        purpose: z.string(),
+        phase: z.enum(["initiation", "planning", "elicitation", "validation", ""]),
+        attendees: z.string(),
+        outputs: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  requirements: z
+    .array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        kind: z.enum(["functional", "nonfunctional", "constraint", ""]),
+        status: z.enum(["draft", "assumed", "confirmed", ""]),
+        from: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 export type ProcessMap = z.infer<typeof MapSchema>;
 export type Flow = { from: string; to: string; label: string };
@@ -178,6 +252,11 @@ export type Lane = ProcessMap["lanes"][number];
 export type MapPain = ProcessMap["whereItGoesWrong"][number];
 export type MapQuestion = Exclude<ProcessMap["openQuestions"][number], string>;
 export type MapAssumption = NonNullable<ProcessMap["assumptions"]>[number];
+export type MapStakeholder = NonNullable<ProcessMap["stakeholders"]>[number];
+export type MapPersona = NonNullable<ProcessMap["personas"]>[number];
+export type MapImpact = NonNullable<ProcessMap["impacts"]>[number];
+export type MapWorkshop = NonNullable<ProcessMap["workshops"]>[number];
+export type MapRequirement = NonNullable<ProcessMap["requirements"]>[number];
 
 /** A map as it streams in: any field may be missing yet. */
 export type PartialMap = Partial<ProcessMap>;
@@ -209,6 +288,66 @@ export function asAssumptions(
 ): MapAssumption[] {
   return (raw ?? []).filter(
     (a): a is MapAssumption => !!a && typeof a.text === "string" && !!a.text.trim(),
+  );
+}
+
+/** Prefer structured stakeholders; else lift whoIsInvolved into the same shape. */
+export function asStakeholders(map: PartialMap | null | undefined): MapStakeholder[] {
+  const structured = (map?.stakeholders ?? []).filter(
+    (s): s is MapStakeholder => !!s && typeof s.name === "string" && !!s.name.trim(),
+  );
+  if (structured.length) return structured;
+  return (map?.whoIsInvolved ?? [])
+    .filter((w) => w && typeof w.role === "string" && w.role.trim())
+    .map((w, i) => ({
+      id: `who-${i + 1}`,
+      name: w.role.trim(),
+      area: w.where?.trim() ?? "",
+      raci: "" as const,
+      impact: "" as const,
+      does: w.does?.trim() ?? "",
+      note: "",
+      sources: [],
+    }));
+}
+
+export function asPersonas(map: PartialMap | null | undefined): MapPersona[] {
+  return (map?.personas ?? []).filter(
+    (p): p is MapPersona => !!p && typeof p.name === "string" && !!p.name.trim(),
+  );
+}
+
+export function asImpacts(map: PartialMap | null | undefined): MapImpact[] {
+  const structured = (map?.impacts ?? []).filter(
+    (x): x is MapImpact => !!x && typeof x.who === "string" && !!x.who.trim(),
+  );
+  if (structured.length) return structured;
+  const summary = map?.changeImpact?.trim();
+  if (!summary) return [];
+  return [
+    {
+      id: "impact-summary",
+      who: "People in this process",
+      area: "",
+      severity: "",
+      today: "",
+      tomorrow: summary,
+      training: "",
+      readiness: "",
+      sources: [],
+    },
+  ];
+}
+
+export function asWorkshops(map: PartialMap | null | undefined): MapWorkshop[] {
+  return (map?.workshops ?? []).filter(
+    (w): w is MapWorkshop => !!w && typeof w.name === "string" && !!w.name.trim(),
+  );
+}
+
+export function asRequirements(map: PartialMap | null | undefined): MapRequirement[] {
+  return (map?.requirements ?? []).filter(
+    (r): r is MapRequirement => !!r && typeof r.text === "string" && !!r.text.trim(),
   );
 }
 
@@ -298,6 +437,65 @@ export const mapJsonSchema = obj({
   records: strs,
   notCovered: str,
   openQuestions: strs,
+  stakeholders: arr(
+    obj({
+      id: str,
+      name: str,
+      area: str,
+      raci: en(["R", "A", "C", "I", ""]),
+      impact: en(Severity.options),
+      does: str,
+      note: str,
+      sources: strs,
+    }),
+  ),
+  personas: arr(
+    obj({
+      id: str,
+      name: str,
+      role: str,
+      represents: str,
+      today: str,
+      needs: str,
+      change: str,
+      attitude: en(["champion", "neutral", "resistant", ""]),
+      sources: strs,
+    }),
+  ),
+  impacts: arr(
+    obj({
+      id: str,
+      who: str,
+      area: str,
+      severity: en(Severity.options),
+      today: str,
+      tomorrow: str,
+      training: str,
+      readiness: str,
+      sources: strs,
+    }),
+  ),
+  workshops: arr(
+    obj({
+      id: str,
+      name: str,
+      purpose: str,
+      phase: en(["initiation", "planning", "elicitation", "validation", ""]),
+      attendees: str,
+      outputs: str,
+      sources: strs,
+    }),
+  ),
+  requirements: arr(
+    obj({
+      id: str,
+      text: str,
+      kind: en(["functional", "nonfunctional", "constraint", ""]),
+      status: en(["draft", "assumed", "confirmed", ""]),
+      from: str,
+      sources: strs,
+    }),
+  ),
 });
 
 // ---------------------------------------------------------------- tidy-up
@@ -363,5 +561,10 @@ export const counts = (map: PartialMap) => {
     /** Open gaps only — closed (validated) gaps stay on the diagram separately. */
     gaps: steps.filter((s) => s.kind === "gap" && !s.closed).length,
     roles: (map.lanes ?? []).length,
+    stakeholders: asStakeholders(map).length,
+    personas: asPersonas(map).length,
+    impacts: asImpacts(map).length,
+    workshops: asWorkshops(map).length,
+    requirements: asRequirements(map).length,
   };
 };

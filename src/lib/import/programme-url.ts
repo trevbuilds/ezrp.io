@@ -16,6 +16,7 @@ export function optSearchStr(
 export const PLAN_SECTIONS = [
   "milestones",
   "workstreams",
+  "analysis",
   "decisions",
   "dependencies",
   "risks",

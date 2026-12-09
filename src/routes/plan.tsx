@@ -51,6 +51,7 @@ import {
   removeResourceLine,
   resourceTotals,
   setResourceLine,
+  suggestAnalysisFromMaps,
   suggestCutoverFromPlan,
   suggestDependenciesFromPlan,
   suggestMilestonesFromGates,
@@ -355,6 +356,24 @@ function PlanPage() {
                 <Panel>
                   <WorkstreamMatrix plan={plan} tracker={s.tracker} />
                 </Panel>
+              </SectionAnchor>
+
+              <SectionAnchor
+                id="analysis"
+                title="Analysis & elicitation"
+                aside={
+                  brief.analysis.length
+                    ? `${brief.analysis.length}`
+                    : "Workshops, RACI, personas, requirements"
+                }
+              >
+                <BriefLinesPanel
+                  briefKey="analysis"
+                  lines={brief.analysis}
+                  onSuggest={suggestAnalysisFromMaps}
+                  suggestLabel="Suggest from maps"
+                  empty="Add BA initiation, planning and elicitation lines, or suggest from map stakeholders, workshops and requirements."
+                />
               </SectionAnchor>
 
               <SectionAnchor

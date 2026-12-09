@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
-import type { PlanBrief } from "./brief";
+import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
   Connects,
@@ -176,7 +176,7 @@ const initial: Session = {
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
   resources: [],
-  brief: { milestones: [], dependencies: [], cutover: [] },
+  brief: emptyBrief(),
   scenarios: [],
 };
 
@@ -237,7 +237,7 @@ export function settle(saved: Session): Session {
     ),
     resources: saved.resources ?? [],
     modulesOut: saved.modulesOut ?? [],
-    brief: saved.brief ?? { milestones: [], dependencies: [], cutover: [] },
+    brief: cleanBrief(saved.brief),
     scenarios: (saved.scenarios ?? []).map((sc) => ({
       ...sc,
       scope: phase(sc.scope),
@@ -249,7 +249,7 @@ export function settle(saved: Session): Session {
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
       ),
       resources: sc.resources ?? [],
-      brief: sc.brief ?? { milestones: [], dependencies: [], cutover: [] },
+      brief: cleanBrief(sc.brief),
       leftOut: sc.leftOut ?? [],
       modulesOut: sc.modulesOut ?? [],
       tracker: sc.tracker ?? { tasks: {}, risks: {} },
