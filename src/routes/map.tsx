@@ -1,6 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { openProject } from "@/lib/saved-projects";
-import { doSteer, mapNames, readSteer, type Steer } from "@/lib/import/steer";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { StepChatBody, type ChatLine } from "@/components/StepChat";
 import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -1477,33 +1476,17 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
   );
 }
 
-type ChatLine = {
-  from: "us" | "you";
-  text: string;
-  /** A change waiting for the person's yes. */
-  steer?: Steer;
-  /** What happened to that proposal. */
-  settled?: "done" | "cancelled";
-  /** A project to open, after maps were moved into it. */
-  openId?: string;
-};
 const MISSED_KEY = "Added after the first draw";
 
 /**
- * "Did we miss anything?": asks the maps' own open questions, takes the
- * answers (or anything else), adds them to the context and redraws.
+ * "Did we miss anything?": the chat every step has, held in the page here.
+ * It asks the maps' own open questions, keeps answers and facts as context
+ * and redraws, and carries out changes behind a "Do it".
  */
 function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   const done = runs.filter((r) => r.status === "done");
-  const [lines, setLines] = useState<ChatLine[]>([
-    {
-      from: "us",
-      text: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
-    },
-  ]);
   const [asked, setAsked] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<{ run: MapRun; q: string } | null>(null);
-  const [text, setText] = useState("");
 
   const questions = done
     .flatMap((r) => (r.map.openQuestions ?? []).filter(Boolean).map((q) => ({ run: r, q })))
@@ -1511,16 +1494,9 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
     .sort((a, b) => Number(b.run.id === focus) - Number(a.run.id === focus))
     .slice(0, 3);
 
-  const [thinking, setThinking] = useState(false);
-  const navigate = useNavigate();
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [lines.length, thinking]);
-
   // A fact or an answer: kept as context, and the map it's about is redrawn.
-  const keepAsNote = (answer: string, reply?: string) => {
-    const entry = replyTo ? `${replyTo.run.name}: Q: ${replyTo.q} A: ${answer}` : answer;
+  const keepAsNote = (answer: string, reply?: string, to = replyTo) => {
+    const entry = to ? `${to.run.name}: Q: ${to.q} A: ${answer}` : answer;
     setSession((cur) => {
       const prev = cur.intake.more[MISSED_KEY] ?? "";
       return {
@@ -1532,7 +1508,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
     });
     // Redraw only the map the answer is about. A general note is kept as
     // context; every map then shows as out of date, to regenerate by choice.
-    const targets = replyTo ? [replyTo.run] : focus ? done.filter((r) => r.id === focus) : [];
+    const targets = to ? [to.run] : focus ? done.filter((r) => r.id === focus) : [];
     for (const r of targets) retryMap(r.id);
     return targets.length === 1
       ? `Thanks. Redrawing "${targets[0]!.name}" with that. The last version is kept.`
@@ -1540,217 +1516,66 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
           "Thanks, added to your context. Open a map to redraw it with this, or use Regenerate at the top for the maps it affects.";
   };
 
-  const send = async () => {
-    const answer = text.trim();
-    if (!answer || thinking) return;
-    setText("");
-    if (replyTo) {
-      const reply = keepAsNote(answer);
-      setLines((cur) => [
-        ...cur,
-        { from: "us", text: replyTo.q },
-        { from: "you", text: answer },
-        { from: "us", text: reply },
-      ]);
-      setAsked((cur) => [...cur, replyTo.q]);
-      setReplyTo(null);
-      return;
-    }
-    setLines((cur) => [...cur, { from: "you", text: answer }]);
-    setThinking(true);
-    let steer: Steer | null = null;
-    try {
-      steer = await readSteer(answer);
-    } catch {
-      steer = null;
-    } finally {
-      setThinking(false);
-    }
-    if (!steer || steer.action === "note" || (!steer.maps.length && !steer.sources.length)) {
-      const reply = keepAsNote(answer, steer?.action === "note" ? steer.reply : undefined);
-      setLines((cur) => [...cur, { from: "us", text: reply }]);
-      return;
-    }
-    setLines((cur) => [
-      ...cur,
-      { from: "us", text: steer.reply || "Here's what I'd change.", steer },
-    ]);
-  };
-
-  const decide = async (index: number, go: boolean) => {
-    const line = lines[index];
-    if (!line?.steer || line.settled) return;
-    setLines((cur) =>
-      cur.map((l, i) => (i === index ? { ...l, settled: go ? "done" : "cancelled" } : l)),
-    );
-    if (!go) {
-      setLines((cur) => [...cur, { from: "us", text: "Left it as it was." }]);
-      return;
-    }
-    try {
-      const out = await doSteer(line.steer);
-      setLines((cur) => [
-        ...cur,
-        { from: "us", text: out.text, ...(out.openId ? { openId: out.openId } : {}) },
-      ]);
-    } catch (err) {
-      setLines((cur) => [
-        ...cur,
-        {
-          from: "us",
-          text: `That didn't work: ${err instanceof Error ? err.message : String(err)}. Nothing was changed.`,
-        },
-      ]);
-    }
+  // Answering one of the maps' questions needs no reading: keep it and redraw.
+  const intercept = (answer: string): ChatLine[] | null => {
+    if (!replyTo) return null;
+    const reply = keepAsNote(answer, undefined, replyTo);
+    setAsked((cur) => [...cur, replyTo.q]);
+    setReplyTo(null);
+    return [
+      { from: "us", text: replyTo.q },
+      { from: "you", text: answer },
+      { from: "us", text: reply },
+    ];
   };
 
   return (
     <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[12rem]">
-      <p className="shrink-0 text-sm font-medium">Did we miss anything?</p>
-      <div ref={scroller} className="mt-2 min-h-0 flex-1 overflow-y-auto">
-        <ul className="space-y-2 text-sm">
-          {lines.map((l, i) => (
-            <li
-              key={i}
-              className={`rounded-lg px-3 py-2 ${
-                l.from === "you"
-                  ? "ml-6 bg-primary text-primary-foreground"
-                  : "mr-6 bg-background text-foreground"
-              }`}
-            >
-              {l.text}
-              {l.steer && <SteerCard steer={l.steer} />}
-              {l.steer && !l.settled && (
-                <span className="mt-2 flex gap-2">
-                  <Button type="button" size="sm" onClick={() => void decide(i, true)}>
-                    Do it
-                  </Button>
-                  <Button
+      <StepChatBody
+        step="map"
+        inlined
+        title="Did we miss anything?"
+        className="flex-1"
+        onNote={(text, reply) => keepAsNote(text, reply, null)}
+        intercept={intercept}
+        {...(replyTo ? { placeholder: "Your answer", submitLabel: "Add and redraw this map" } : {})}
+        extra={
+          <>
+            {questions.length > 0 && !replyTo && (
+              <div className="mt-3 space-y-1.5">
+                <p className="text-xs text-muted-foreground">Open questions from your maps</p>
+                {questions.map((x) => (
+                  <button
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void decide(i, false)}
+                    key={x.q}
+                    onClick={() => setReplyTo(x)}
+                    className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
                   >
-                    Cancel
-                  </Button>
-                </span>
-              )}
-              {l.openId && (
+                    {x.q}
+                    <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
+                      {x.run.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {replyTo && (
+              <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Answering: </span>
+                {replyTo.q}{" "}
                 <button
                   type="button"
-                  onClick={() => {
-                    void openProject(l.openId!).then(() => navigate({ to: "/map" }));
-                  }}
-                  className="mt-1.5 block text-xs font-medium text-primary underline underline-offset-2"
+                  onClick={() => setReplyTo(null)}
+                  className="text-muted-foreground underline hover:text-foreground"
                 >
-                  Open the new project
+                  cancel
                 </button>
-              )}
-            </li>
-          ))}
-          {thinking && (
-            <li className="mr-6 rounded-lg bg-background px-3 py-2">
-              <Activity
-                compact
-                words={[
-                  "Reading that",
-                  "Mulling it over",
-                  "Checking your maps",
-                  "Joining the dots",
-                ]}
-              />
-            </li>
-          )}
-        </ul>
-        {questions.length > 0 && !replyTo && (
-          <div className="mt-3 space-y-1.5">
-            <p className="text-xs text-muted-foreground">Open questions from your maps</p>
-            {questions.map((x) => (
-              <button
-                type="button"
-                key={x.q}
-                onClick={() => setReplyTo(x)}
-                className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
-              >
-                {x.q}
-                <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
-                  {x.run.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-        {replyTo && (
-          <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
-            <span className="text-muted-foreground">Answering: </span>
-            {replyTo.q}{" "}
-            <button
-              type="button"
-              onClick={() => setReplyTo(null)}
-              className="text-muted-foreground underline hover:text-foreground"
-            >
-              cancel
-            </button>
-          </p>
-        )}
-      </div>
-      <form
-        className="sticky bottom-0 z-10 -mx-3 -mb-3 mt-2 shrink-0 rounded-b-xl border-t border-border bg-surface px-3 pb-3 pt-2 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.15)]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          rows={2}
-          placeholder={
-            replyTo ? "Your answer" : 'Add a fact, or ask for a change: "remove the safety files"'
-          }
-          className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
-        />
-        <Button type="submit" size="sm" className="mt-2 w-full" disabled={!text.trim() || thinking}>
-          {replyTo ? "Add and redraw this map" : "Send"}
-        </Button>
-      </form>
+              </p>
+            )}
+          </>
+        }
+      />
     </div>
-  );
-}
-
-/** What a proposed change touches, so the person knows what "Do it" does. */
-function SteerCard({ steer }: { steer: Steer }) {
-  const maps = steer.labels ?? mapNames(steer.maps);
-  const verb =
-    steer.action === "remove_sources"
-      ? "Take out"
-      : steer.action === "remove_maps"
-        ? "Take out"
-        : steer.action === "split"
-          ? `Move to "${steer.newProject || "a new project"}"`
-          : "Redraw";
-  return (
-    <span className="mt-2 block rounded-md border border-border bg-surface px-2.5 py-2 text-xs">
-      <span className="font-medium">{verb}</span>
-      <span className="mt-1 block space-y-0.5 text-muted-foreground">
-        {maps.map((m) => (
-          <span key={m} className="block">
-            Map: {m}
-          </span>
-        ))}
-        {steer.sources.map((src) => (
-          <span key={src} className="block">
-            Source: {src}
-          </span>
-        ))}
-      </span>
-    </span>
   );
 }
 
