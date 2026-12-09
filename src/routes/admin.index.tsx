@@ -51,8 +51,8 @@ function AdminOverview() {
   }).length;
 
   return (
-    <div className="space-y-8">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-5">
+      <div className="grid gap-2.5 sm:grid-cols-3">
         <Stat label="Accounts" value={String(userTotal)} note="Signed-up people on the site" />
         <Stat
           label="Recent sign-ins"
@@ -66,76 +66,84 @@ function AdminOverview() {
         />
       </div>
 
-      <section>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-xl font-medium">Recent users</h2>
-          <Link to="/admin/users" className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-            All users
-          </Link>
-        </div>
-        <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-white">
-          {users.length === 0 && (
-            <li className="px-4 py-5 text-sm text-muted-foreground">No accounts yet.</li>
-          )}
-          {users.map((u) => (
-            <li key={u.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <Link
-                  to="/admin/users/$userId"
-                  params={{ userId: u.id }}
-                  className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
-                >
-                  {u.email ?? "No email"}
-                </Link>
-                <p className="truncate text-xs text-muted-foreground">
-                  {u.displayName || "No display name"}
-                  {u.eventCount ? ` · ${u.eventCount} AI events` : ""}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-medium">Recent users</h2>
+            <Link
+              to="/admin/users"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              All users
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
+            {users.length === 0 && (
+              <li className="px-3.5 py-4 text-sm text-muted-foreground">No accounts yet.</li>
+            )}
+            {users.map((u) => (
+              <li
+                key={u.id}
+                className="flex flex-col gap-1 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <Link
+                    to="/admin/users/$userId"
+                    params={{ userId: u.id }}
+                    className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
+                  >
+                    {u.email ?? "No email"}
+                  </Link>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {u.displayName || "No display name"}
+                    {u.eventCount ? ` · ${u.eventCount} AI events` : ""}
+                  </p>
+                </div>
+                <p className="shrink-0 text-xs text-muted-foreground">
+                  Last sign-in {formatAdminWhen(u.lastSignInAt)}
                 </p>
-              </div>
-              <p className="shrink-0 text-xs text-muted-foreground">
-                Last sign-in {formatAdminWhen(u.lastSignInAt)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-xl font-medium">Latest activity</h2>
-          <Link
-            to="/admin/activity"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-          >
-            Full feed
-          </Link>
-        </div>
-        <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-white">
-          {activity.length === 0 && (
-            <li className="px-4 py-5 text-sm text-muted-foreground">Nothing recorded yet.</li>
-          )}
-          {activity.map((row) => (
-            <li key={row.id} className="px-4 py-3">
-              <p className="text-sm font-semibold">{row.label}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {row.email ?? row.displayName ?? "Unknown"}
-                {" · "}
-                {formatAdminWhen(row.at)}
-                {row.detail ? ` · ${row.detail}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-medium">Latest activity</h2>
+            <Link
+              to="/admin/activity"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Full feed
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
+            {activity.length === 0 && (
+              <li className="px-3.5 py-4 text-sm text-muted-foreground">Nothing recorded yet.</li>
+            )}
+            {activity.map((row) => (
+              <li key={row.id} className="px-3.5 py-2.5">
+                <p className="text-sm font-semibold">{row.label}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {row.email ?? row.displayName ?? "Unknown"}
+                  {" · "}
+                  {formatAdminWhen(row.at)}
+                  {row.detail ? ` · ${row.detail}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-xl border border-border bg-white px-4 py-3">
+    <div className="rounded-xl border border-border bg-white px-3.5 py-2.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-2xl font-medium">{value}</p>
+      <p className="mt-0.5 font-display text-2xl font-medium">{value}</p>
       <p className="mt-0.5 text-[12px] text-muted-foreground">{note}</p>
     </div>
   );
