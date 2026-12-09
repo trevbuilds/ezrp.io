@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { HarvestWebSearch } from "@/components/HarvestWebSearch";
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
@@ -272,6 +273,12 @@ function HarvestAdminPage() {
         {error ? <p className="basis-full text-sm text-destructive">{error}</p> : null}
         {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
       </section>
+
+      <HarvestWebSearch
+        defaultPack={packFilter}
+        onBudget={setBudget}
+        onAdded={() => loadQueue(status)}
+      />
 
       <section>
         <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
