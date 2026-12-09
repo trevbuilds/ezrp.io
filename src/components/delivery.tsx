@@ -78,11 +78,14 @@ export function NextBanner({
   sub,
   to,
   label,
+  search,
 }: {
   title: string;
   sub: string;
   to: "/scope" | "/gotchas" | "/design" | "/plan" | "/deliver" | "/benefit";
   label: string;
+  /** Only for /scope: open the fit and gap view rather than the scope statement. */
+  search?: { view: "fit" };
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.055_265)] px-5 py-3.5 text-[#f6f1ea] print:hidden">
@@ -91,7 +94,7 @@ export function NextBanner({
         <p className="text-sm text-[#f6f1ea]/75">{sub}</p>
       </div>
       <Button asChild>
-        <Link to={to}>
+        <Link to={to} {...(search ? { search } : {})}>
           {label} <ArrowRight />
         </Link>
       </Button>

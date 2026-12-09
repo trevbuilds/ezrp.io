@@ -10,6 +10,7 @@ import {
   Panel,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ChangeBar } from "@/components/ChangeControl";
 import {
   BriefLinesPanel,
   DecisionsPanel,
@@ -265,6 +266,7 @@ function DeliverPage() {
             </>
           }
         />
+        <ChangeBar area="deliver" />
 
         <GateStepper plan={plan} tracker={tr} dates={gates} here={here} />
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
+import type { ChangeControl } from "./change";
 import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
@@ -138,6 +139,8 @@ export type Session = {
   lessonsLeftOut?: string[];
   /** What was sent to the Library, and what became of each lesson. */
   lessonsShared?: SharedRecord;
+  /** Baselines of scope and plan, and the change requests raised against them. */
+  change?: ChangeControl;
   /**
    * Named future-state scenarios. Maps / intake stay shared; each scenario
    * holds its own scope, design, plan and resource/cost lines. Top-level

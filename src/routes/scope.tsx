@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { MapsScope } from "@/components/MapsScope";
+import { ScopeStatement } from "@/components/ScopeStatement";
 import { SiteShell } from "@/components/SiteShell";
 import { guideBySlug } from "@/content/guides";
 import { moduleLabel } from "@/content/labels";
@@ -21,6 +22,8 @@ type ScopeSearch = {
   peek?: "lines" | "maps" | undefined;
   /** Focus a scope line from programme search. */
   line?: string | undefined;
+  /** "fit" opens fit and gap; otherwise the scope statement. */
+  view?: "fit" | undefined;
 };
 
 export const Route = createFileRoute("/scope")({
@@ -36,7 +39,9 @@ export const Route = createFileRoute("/scope")({
     const peek = peekRaw === "lines" || peekRaw === "maps" ? peekRaw : undefined;
     const line =
       typeof search["line"] === "string" && search["line"] ? search["line"] : undefined;
+    const view = search["view"] === "fit" ? ("fit" as const) : undefined;
     return {
+      ...(view ? { view } : {}),
       ...(scenario ? { scenario } : {}),
       ...(pick ? { pick } : {}),
       ...(mod ? { mod } : {}),
@@ -65,7 +70,11 @@ export const Route = createFileRoute("/scope")({
   component: ScopePage,
 });
 
-/** With maps in this tab, scope comes from them; otherwise from library picks. */
+/**
+ * With maps in this tab, scope comes from them: the scope statement first
+ * (what Scope produces and what's in and out), fit and gap at ?view=fit.
+ * Otherwise scope comes from library picks.
+ */
 function ScopePage() {
   const search = Route.useSearch();
   useProgrammeScenario(search.scenario);
@@ -74,7 +83,11 @@ function ScopePage() {
     return (
       <SiteShell wide>
         <div className="ezrp-stream w-full max-w-none px-4 py-4 md:px-6">
-          <MapsScope />
+          {search.view === "fit" || search.mod || search.peek || search.line ? (
+            <MapsScope />
+          ) : (
+            <ScopeStatement />
+          )}
         </div>
       </SiteShell>
     );

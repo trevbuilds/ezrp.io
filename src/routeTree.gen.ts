@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BenefitRouteImport } from './routes/benefit'
+import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
@@ -70,6 +71,11 @@ const AdminRoute = AdminRouteImport.update({
 const BenefitRoute = BenefitRouteImport.update({
   id: '/benefit',
   path: '/benefit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangesRoute = ChangesRouteImport.update({
+  id: '/changes',
+  path: '/changes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeliverRoute = DeliverRouteImport.update({
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
@@ -347,6 +354,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
@@ -395,6 +403,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
@@ -446,6 +455,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/benefit'
+    | '/changes'
     | '/deliver'
     | '/design'
     | '/disclaimer'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/benefit'
+    | '/changes'
     | '/deliver'
     | '/design'
     | '/disclaimer'
@@ -541,6 +552,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/benefit'
+    | '/changes'
     | '/deliver'
     | '/design'
     | '/disclaimer'
@@ -591,6 +603,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   BenefitRoute: typeof BenefitRoute
+  ChangesRoute: typeof ChangesRoute
   DeliverRoute: typeof DeliverRoute
   DesignRoute: typeof DesignRoute
   DisclaimerRoute: typeof DisclaimerRoute
@@ -648,6 +661,13 @@ declare module '@tanstack/react-router' {
       path: '/benefit'
       fullPath: '/benefit'
       preLoaderRoute: typeof BenefitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changes': {
+      id: '/changes'
+      path: '/changes'
+      fullPath: '/changes'
+      preLoaderRoute: typeof ChangesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deliver': {
@@ -1013,6 +1033,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   BenefitRoute: BenefitRoute,
+  ChangesRoute: ChangesRoute,
   DeliverRoute: DeliverRoute,
   DesignRoute: DesignRoute,
   DisclaimerRoute: DisclaimerRoute,

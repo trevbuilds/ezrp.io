@@ -11,6 +11,7 @@ import {
   Panel,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ChangeBar } from "@/components/ChangeControl";
 import {
   BriefLinesPanel,
   DecisionsPanel,
@@ -284,6 +285,7 @@ function PlanPage() {
             </>
           }
         />
+        <ChangeBar area="plan" />
 
         {compare && compare.length > 1 && (
           <ScenarioCompare

@@ -136,7 +136,9 @@ export function MapsScope() {
           mod?: string;
           peek?: ScopePeek;
           line?: string;
+          view?: "fit";
         } = {};
+        if (prev.view) out.view = prev.view;
         if (prev.scenario) out.scenario = prev.scenario;
         if (prev.pick) out.pick = prev.pick;
         if (prev.line) out.line = prev.line;
@@ -158,7 +160,9 @@ export function MapsScope() {
           mod?: string;
           peek?: ScopePeek;
           line?: string;
+          view?: "fit";
         } = {};
+        if (prev.view) out.view = prev.view;
         if (prev.scenario) out.scenario = prev.scenario;
         if (prev.pick) out.pick = prev.pick;
         if (prev.mod) out.mod = prev.mod;
