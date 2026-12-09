@@ -12,6 +12,7 @@ import {
 } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -980,20 +981,24 @@ function SysBox({ x, compact }: { x: SystemNode; compact?: boolean }) {
   const tip = [x.role, x.note].filter(Boolean).join(" — ");
   if (compact) {
     return (
-      <div className="sysb compact" style={{ borderColor: c }} title={tip || undefined}>
-        <b>{x.name}</b>
-        <small style={{ color: c, background: fill }}>{status}</small>
-      </div>
+      <Commentable kind="system" id={x.id} label={x.name}>
+        <div className="sysb compact" style={{ borderColor: c }} title={tip || undefined}>
+          <b>{x.name}</b>
+          <small style={{ color: c, background: fill }}>{status}</small>
+        </div>
+      </Commentable>
     );
   }
   return (
-    <div className="sysb" style={{ borderColor: c }} title={x.note}>
-      <b>{x.name}</b>
-      {x.role}
-      <br />
-      <small style={{ color: c }}>{status}</small>
-      {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
-    </div>
+    <Commentable kind="system" id={x.id} label={x.name}>
+      <div className="sysb" style={{ borderColor: c }} title={x.note}>
+        <b>{x.name}</b>
+        {x.role}
+        <br />
+        <small style={{ color: c }}>{status}</small>
+        {x.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{x.note}</span>}
+      </div>
+    </Commentable>
   );
 }
 
@@ -1191,12 +1196,14 @@ function IntegrationTable({
                 <b>{name(i.from)}</b> <span className="arrow">→</span> <b>{name(i.to)}</b>
               </td>
               <td>
-                {i.what}
-                {i.decision && (
-                  <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
-                    Ask: {i.decision}
-                  </span>
-                )}
+                <Commentable kind="integration" id={i.id} label={i.what} className="pr-8">
+                  {i.what}
+                  {i.decision && (
+                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
+                      Ask: {i.decision}
+                    </span>
+                  )}
+                </Commentable>
               </td>
               <td className="note">{i.today}</td>
               <td>{i.pattern}</td>

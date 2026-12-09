@@ -13,6 +13,7 @@ import {
   WorkstreamMatrix,
 } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -449,13 +450,15 @@ function SlicedTasks({
               return (
                 <tr key={t.id} className="border-t border-[#eef0f4] align-top">
                   <td className="px-5 py-2.5">
-                    {t.title}
-                    {t.kind === "decision" && (
-                      <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
-                        Decision
-                      </span>
-                    )}
-                    <span className="block text-xs text-muted-foreground">{t.workstream}</span>
+                    <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
+                      {t.title}
+                      {t.kind === "decision" && (
+                        <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
+                          Decision
+                        </span>
+                      )}
+                      <span className="block text-xs text-muted-foreground">{t.workstream}</span>
+                    </Commentable>
                   </td>
                   {allGates && <td className="px-2 py-2.5 text-[#4a4a4a]">{t.gate}</td>}
                   <td className="px-2 py-2.5 text-[#4a4a4a]">{projectOf(t, s.runs)}</td>

@@ -29,7 +29,7 @@ import {
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
 import { setSession, useSession } from "@/lib/import/session";
-import { ChatPanel } from "./ChatPanel";
+import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
 import { PrintMasthead } from "./PrintMasthead";
@@ -128,7 +128,7 @@ export function SiteShell({
         </div>
       </footer>
       <div className="print:hidden">
-        <ChatPanel />
+        <StepChat />
         <GeneratingBar />
       </div>
     </div>
