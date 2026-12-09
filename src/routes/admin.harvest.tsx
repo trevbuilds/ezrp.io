@@ -18,6 +18,8 @@ export const Route = createFileRoute("/admin/harvest")({
   head: () => ({
     meta: [{ title: "Harvest — Admin — EZRP" }, { name: "robots", content: "noindex" }],
   }),
+  validateSearch: (search: Record<string, unknown>): { s?: string } =>
+    typeof search["s"] === "string" ? { s: search["s"] } : {},
   component: HarvestAdminPage,
 });
 
@@ -30,6 +32,8 @@ const TABS: { id: QueueStatus; label: string }[] = [
 ];
 
 function HarvestAdminPage() {
+  const { s: sectionParam } = Route.useSearch();
+  const sec = sectionParam ?? "queue";
   const [seeds, setSeeds] = useState<HarvestSeedRow[]>([]);
   const [budget, setBudget] = useState<HarvestBudget | null>(null);
   const [status, setStatus] = useState<QueueStatus>("pending");
@@ -271,12 +275,15 @@ function HarvestAdminPage() {
         {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
       </section>
 
-      <HarvestWebSearch
-        defaultPack={packFilter}
-        onBudget={setBudget}
-        onAdded={() => loadQueue(status)}
-      />
+      {sec === "search" && (
+        <HarvestWebSearch
+          defaultPack={packFilter}
+          onBudget={setBudget}
+          onAdded={() => loadQueue(status)}
+        />
+      )}
 
+      {sec === "seeds" && (
       <section>
         <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -501,7 +508,9 @@ function HarvestAdminPage() {
           </Button>
         </div>
       </section>
+      )}
 
+      {sec === "queue" && (
       <section>
         <h3 className="font-display text-lg font-medium">Review queue</h3>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -633,6 +642,7 @@ function HarvestAdminPage() {
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

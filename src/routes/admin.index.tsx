@@ -12,10 +12,14 @@ export const Route = createFileRoute("/admin/")({
   head: () => ({
     meta: [{ title: "Admin — EZRP" }, { name: "robots", content: "noindex" }],
   }),
+  validateSearch: (search: Record<string, unknown>): { s?: string } =>
+    typeof search["s"] === "string" ? { s: search["s"] } : {},
   component: AdminOverview,
 });
 
 function AdminOverview() {
+  const { s } = Route.useSearch();
+  const sec = s ?? "live";
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userTotal, setUserTotal] = useState(0);
   const [live, setLive] = useState<AdminLiveActivity | null>(null);
@@ -154,6 +158,7 @@ function AdminOverview() {
       )}
       {backfillNote && <p className="text-sm text-muted-foreground">{backfillNote}</p>}
 
+      {sec === "live" && (
       <section>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-display text-lg font-medium">Live</h2>
@@ -207,13 +212,10 @@ function AdminOverview() {
           ))}
         </ul>
       </section>
+      )}
 
-      <div
-        className={`grid items-start gap-5 ${
-          totals ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]" : ""
-        }`}
-      >
-        {totals && (
+      <div className="grid items-start gap-5">
+        {sec === "rates" && totals && (
           <section className="rounded-xl border border-border bg-white p-3.5">
             <h2 className="font-display text-lg font-medium">Claude rate table</h2>
             <p className="mt-1 text-xs leading-snug text-muted-foreground">
@@ -268,6 +270,7 @@ function AdminOverview() {
           </section>
         )}
 
+        {sec === "users" && (
         <section>
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-display text-lg font-medium">Recent users</h2>
@@ -299,6 +302,7 @@ function AdminOverview() {
             ))}
           </ul>
         </section>
+        )}
       </div>
     </div>
   );
