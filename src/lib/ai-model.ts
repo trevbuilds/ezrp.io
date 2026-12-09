@@ -69,6 +69,46 @@ export function vendorFamily(id: AvailableModel): string {
   return "long-context";
 }
 
+/**
+ * Claude API id that a brand pick (or Auto + task) resolves to.
+ * Auto with no task returns null — resolution is per job.
+ */
+export function underlyingModelId(
+  choice: ModelChoice,
+  task?: string | null,
+): AvailableModel | null {
+  if (choice === "auto") {
+    const mode = task?.trim();
+    return mode ? autoModelFor(mode) : null;
+  }
+  return isAvailableModel(choice) ? choice : null;
+}
+
+/** Brand plus Claude id for admin / picker labels, e.g. "Sharp · claude-sonnet-5-5". */
+export function brandWithUnderlying(id: AvailableModel | string): string {
+  if (id === "auto") return "Auto";
+  const brand = brandForModel(id);
+  if (isAvailableModel(id)) return `${brand} · ${id}`;
+  return brand;
+}
+
+/**
+ * What the person picked, and what Claude id that means right now.
+ * Auto without a task: "Auto · resolves per job".
+ * Auto with a task: "Auto → Sharp · claude-sonnet-5-5".
+ */
+export function selectionWithUnderlying(
+  choice: ModelChoice,
+  task?: string | null,
+): string {
+  if (choice === "auto") {
+    const resolved = underlyingModelId("auto", task);
+    if (resolved) return `Auto → ${brandWithUnderlying(resolved)}`;
+    return "Auto · resolves per job";
+  }
+  return brandWithUnderlying(choice);
+}
+
 export function isAvailableModel(value: string): value is AvailableModel {
   return (AVAILABLE_MODELS as readonly string[]).includes(value);
 }

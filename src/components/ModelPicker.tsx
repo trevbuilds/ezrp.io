@@ -2,6 +2,8 @@ import {
   AVAILABLE_MODELS,
   MODEL_BRANDS,
   recommendModel,
+  selectionWithUnderlying,
+  underlyingModelId,
   type Expertise,
   type ModelChoice,
 } from "@/lib/ai-model";
@@ -17,7 +19,7 @@ const OPTIONS: { id: ModelChoice; brand: string; blurb: string }[] = [
 
 /**
  * Compact model chooser for profile (and later map chrome).
- * Shows brand names; values stay Claude API ids / Auto.
+ * Shows brand names plus the Claude API id each pick resolves to.
  * “Best for you” / “Recommended” shifts with expertise + optional task.
  */
 export function ModelPicker({
@@ -35,6 +37,7 @@ export function ModelPicker({
   task?: string | null;
 }) {
   const tip = recommendModel({ expertise, task });
+  const selectedLabel = selectionWithUnderlying(value, task);
 
   return (
     <fieldset disabled={disabled} className="space-y-2">
@@ -46,6 +49,7 @@ export function ModelPicker({
         {OPTIONS.map((opt) => {
           const active = value === opt.id;
           const highlighted = tip.choice === opt.id;
+          const underlying = underlyingModelId(opt.id, task);
           return (
             <label
               key={opt.id}
@@ -71,10 +75,21 @@ export function ModelPicker({
                 ) : null}
               </span>
               <span className="mt-0.5 text-xs text-muted-foreground">{opt.blurb}</span>
+              <span className="mt-1 font-mono text-[10.5px] text-muted-foreground">
+                {opt.id === "auto"
+                  ? underlying
+                    ? `→ ${underlying}`
+                    : "resolves per job"
+                  : opt.id}
+              </span>
             </label>
           );
         })}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Selected:{" "}
+        <span className="font-medium text-foreground">{selectedLabel}</span>
+      </p>
     </fieldset>
   );
 }
