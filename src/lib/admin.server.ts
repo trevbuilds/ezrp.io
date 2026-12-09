@@ -2,8 +2,9 @@
  * Who may open /admin. Allowlist only — never a profiles column.
  *
  * Prefer EZRP_ADMINS (comma-separated emails). When that secret is empty,
- * fall back to the Library reviewer list (LIBRARY_REVIEWERS), same default
- * as lessons.server: trevin@nimaladasa.org.
+ * fall back to the Library reviewer list (LIBRARY_REVIEWERS), which defaults
+ * to DEFAULT_OWNER_EMAILS (trevin@nimaladasa.org and yasin.nimaladasa@gmail.com).
+ * Matching is case-insensitive.
  */
 
 import { isReviewerEmail } from "@/lib/library/lessons.server";
