@@ -8,8 +8,7 @@ import {
   AVAILABLE_MODELS,
   MODEL_BRANDS,
   autoModelFor,
-  brandForModel,
-  vendorFamily,
+  brandWithUnderlying,
   type AiModelConfig,
   type AiModelStrategy,
   type AiTaskType,
@@ -94,11 +93,12 @@ function AdminModelsPage() {
       <div>
         <h2 className="font-display text-xl font-medium">Models</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Site defaults when a person picks Auto. Brand names:{" "}
+          Site defaults when a person picks Auto. Brands map to Claude ids:{" "}
           {AVAILABLE_MODELS.map((m, i) => (
             <span key={m}>
               {i ? ", " : ""}
-              {MODEL_BRANDS[m].brand} ({vendorFamily(m)})
+              <span className="font-medium text-foreground">{MODEL_BRANDS[m].brand}</span>{" "}
+              <span className="font-mono text-[11px]">{m}</span>
             </span>
           ))}
           . Env vars still override.
@@ -149,7 +149,7 @@ function AdminModelsPage() {
                 <div>
                   <p className="text-sm font-medium">{TASK_LABELS[task]}</p>
                   <p className="text-xs text-muted-foreground">
-                    Auto → {brandForModel(auto)}
+                    Auto → {brandWithUnderlying(auto)}
                   </p>
                 </div>
                 {strategy === "manual" ? (
@@ -165,12 +165,14 @@ function AdminModelsPage() {
                   >
                     {AVAILABLE_MODELS.map((m) => (
                       <option key={m} value={m}>
-                        {MODEL_BRANDS[m].brand}
+                        {MODEL_BRANDS[m].brand} · {m}
                       </option>
                     ))}
                   </select>
                 ) : (
-                  <span className="text-sm text-muted-foreground">{brandForModel(auto)}</span>
+                  <span className="font-mono text-xs text-muted-foreground sm:text-sm">
+                    {brandWithUnderlying(auto)}
+                  </span>
                 )}
               </li>
             );
