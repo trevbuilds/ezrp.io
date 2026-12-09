@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   decisionKey,
   dispositionLabel,
@@ -48,6 +49,13 @@ import {
   extKindLabel,
 } from "@/lib/import/phase2";
 import { useLens, toggleLens } from "@/lib/import/lens";
+import {
+  optConnectView,
+  optDesignTab,
+  optSearchStr,
+  withSearch,
+  type DesignTabId,
+} from "@/lib/import/programme-url";
 import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
@@ -56,7 +64,29 @@ import { stopGenerating } from "@/lib/import/versions";
 
 import "@/components/service-design.css";
 
+type DesignSearch = {
+  scenario?: string | undefined;
+  tab?: DesignTabId | undefined;
+  stream?: string | undefined;
+  view?: "visual" | "detail" | undefined;
+  decision?: string | undefined;
+};
+
 export const Route = createFileRoute("/design")({
+  validateSearch: (search: Record<string, unknown>): DesignSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const tab = optDesignTab(search);
+    const stream = optSearchStr(search, "stream");
+    const view = optConnectView(search);
+    const decision = optSearchStr(search, "decision");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(tab ? { tab } : {}),
+      ...(stream ? { stream } : {}),
+      ...(view ? { view } : {}),
+      ...(decision ? { decision } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Service blueprints and integrations — EZRP" },
@@ -101,13 +131,41 @@ type ConnectView = "visual" | "detail";
 
 function DesignPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const lens = useLens();
   const streams = lens.shown;
-  const [stream, setStream] = useState<string>(streams[0] ?? "");
-  const [connectView, setConnectView] = useState<ConnectView>("visual");
   const hash = useLocation({ select: (l: { hash: string }) => l.hash });
-  const on: ScopeTab = hash === "ctx" || hash === "ig" ? hash : "bp";
+  // Prefer `?tab=`; keep legacy `#ctx` / `#ig` hashes working.
+  const on: ScopeTab =
+    search.tab ?? (hash === "ctx" || hash === "ig" ? hash : "bp");
+  const stream =
+    (search.stream && streams.includes(search.stream) ? search.stream : null) ??
+    streams[0] ??
+    "";
+  const connectView: ConnectView = search.view ?? "visual";
+
+  const patchSearch = (patch: Record<string, string | undefined | null>) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            tab: prev.tab,
+            stream: prev.stream,
+            view: prev.view,
+            decision: prev.decision,
+          },
+          patch,
+        ),
+      resetScroll: false,
+    });
+  };
+  const setStream = (v: string) => patchSearch({ stream: v || null, decision: null });
+  const setConnectView = (v: ConnectView) =>
+    patchSearch({ view: v === "visual" ? null : v, tab: "ctx" });
 
   useEffect(() => {
     if (!done.length) return;
@@ -116,8 +174,25 @@ function DesignPage() {
   }, []);
 
   useEffect(() => {
-    if ((!stream || !streams.includes(stream)) && streams[0]) setStream(streams[0]);
-  }, [stream, streams]);
+    if (!streams[0]) return;
+    if (search.stream && streams.includes(search.stream)) return;
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            tab: prev.tab,
+            stream: prev.stream,
+            view: prev.view,
+            decision: prev.decision,
+          },
+          { stream: streams[0]! },
+        ),
+      replace: true,
+      resetScroll: false,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streams.join("|"), search.stream]);
   const big = lens.zoom === "big" && streams.length > 1;
 
   useEffect(() => {
@@ -313,7 +388,19 @@ function DesignPage() {
                   <DecideSteps steps={bp.data.decide!} />
                 )}
                 {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
-                  <DecisionTable stream={stream} decisions={bp.data.decisions!} info={info} />
+                  <DecisionTable
+                    stream={stream}
+                    decisions={bp.data.decisions!}
+                    info={info}
+                    focus={search.decision}
+                    onFocus={(key) =>
+                      patchSearch({
+                        decision: key ?? null,
+                        tab: "bp",
+                        stream: stream || null,
+                      })
+                    }
+                  />
                 )}
               </>
             )}
@@ -641,10 +728,14 @@ function DecisionTable({
   stream,
   decisions,
   info,
+  focus,
+  onFocus,
 }: {
   stream: string;
   decisions: DesignDecision[];
   info: ReturnType<typeof stepIndex>;
+  focus?: string | undefined;
+  onFocus?: ((key: string | undefined) => void) | undefined;
 }) {
   const s = useSession();
   const mapName = useMemo(() => {
@@ -653,8 +744,19 @@ function DecisionTable({
     return m;
   }, [s.runs]);
   const stages = s.blueprints[stream]?.data?.stages ?? [];
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openKey = focus ?? null;
+  const setOpenKey = (key: string | null) => onFocus?.(key ?? undefined);
   const [altDraft, setAltDraft] = useState("");
+
+  useEffect(() => {
+    if (!openKey) {
+      setAltDraft("");
+      return;
+    }
+    const d = decisions.find((x) => decisionKey(stream, x) === openKey);
+    const choice = d ? s.decisionChoice?.[openKey] : undefined;
+    setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+  }, [openKey, stream, decisions, s.decisionChoice]);
 
   const setChoice = (
     key: string,

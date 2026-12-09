@@ -193,6 +193,7 @@ function Journey({ dark }: { dark: boolean }) {
   const picks = useStoredPicks();
   const pick = useStoredPick();
   const s = useSession();
+  const scenario = s.activeScenarioId;
   const steps = [
     {
       n: 1,
@@ -236,7 +237,13 @@ function Journey({ dark }: { dark: boolean }) {
           )}
           <Link
             to={step.to}
-            {...(step.to === "/scope" && !fromMaps && pick ? { search: { pick } } : {})}
+            search={
+              step.to === "/scope" && !fromMaps && pick
+                ? { ...(scenario ? { scenario } : {}), pick }
+                : scenario
+                  ? { scenario }
+                  : {}
+            }
             aria-label={step.label}
             className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] text-[14.5px] font-medium transition ${
               step.on ? "pr-[14px]" : "pr-[9px] lg:pr-[14px]"

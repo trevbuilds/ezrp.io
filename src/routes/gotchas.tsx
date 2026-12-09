@@ -29,14 +29,20 @@ import {
   type Gotcha,
   type GotchaKind,
 } from "@/lib/import/phase2";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { optSearchStr } from "@/lib/import/programme-url";
 import { focusSearchTarget } from "@/lib/import/search-focus";
 
-type GotchaSearch = { g?: string | undefined };
+type GotchaSearch = { scenario?: string | undefined; g?: string | undefined };
 
 export const Route = createFileRoute("/gotchas")({
   validateSearch: (search: Record<string, unknown>): GotchaSearch => {
-    const g = typeof search["g"] === "string" && search["g"] ? search["g"] : undefined;
-    return g ? { g } : {};
+    const scenario = optSearchStr(search, "scenario");
+    const g = optSearchStr(search, "g");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(g ? { g } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -81,6 +87,7 @@ const PLAN_HINT: Record<Gotcha["planAs"], string> = {
 function GotchasPage() {
   const s = useSession();
   const focus = Route.useSearch();
+  useProgrammeScenario(focus.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const data = s.gotchas.data;
   const working = s.gotchas.status === "working";
