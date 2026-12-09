@@ -75,12 +75,12 @@ function AdminOverview() {
           note={`7 days ${formatAdminMoney(totals?.claudeUsd7d ?? 0, aud)}`}
         />
         <Stat
-          label="In progress"
-          value={String(live?.items.filter((i) => i.kind !== "spend").length ?? 0)}
+          label="Missing $"
+          value={String(totals?.unmatchedCreditCalls ?? 0)}
           note={
-            live?.harvestPending
-              ? `${live.harvestPending} harvest waiting`
-              : "Maps, outlines, harvest"
+            totals
+              ? `${totals.aiSpendCalls} $ rows · ${totals.aiCreditCalls} credits · full history`
+              : "Full history"
           }
         />
       </div>

@@ -196,6 +196,12 @@ export type AdminOverviewTotals = {
   claudeUsd7d: number;
   /** Site/ops meter (harvest, lessons) included in totals. */
   claudeUsdSite: number;
+  /** App credit AI calls across full history (u:/v: subjects). */
+  aiCreditCalls: number;
+  /** Claude $ rows across full history ($: subjects). */
+  aiSpendCalls: number;
+  /** Credit AI calls with no matched $: row in the spend window — undercount signal. */
+  unmatchedCreditCalls: number;
   rates: import("@/lib/ai-model").AdminMoneyRates;
 };
 
@@ -227,6 +233,56 @@ type DollarEventRow = {
   at: string;
   meta: unknown;
 };
+
+type UsageEventRow = {
+  id: number;
+  subject: string;
+  kind: string;
+  cost: number;
+  at: string;
+  meta: unknown;
+};
+
+/** Kinds that burn Anthropic tokens and should leave a `$:` spend row. */
+const AI_SPEND_KINDS = new Set([
+  "org",
+  "outline",
+  "map",
+  "read-file",
+  "chat",
+  "scope",
+  "gotchas",
+  "plan",
+  "connects",
+  "blueprint",
+  "benefits",
+  "lessons",
+  "harvest",
+]);
+
+const USAGE_PAGE = 1000;
+
+/**
+ * Page through usage_events until exhausted so admin totals cover full history,
+ * not a recent-window / single-page cap.
+ */
+async function fetchAllUsageEvents(
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+): Promise<UsageEventRow[]> {
+  const out: UsageEventRow[] = [];
+  for (let from = 0; ; from += USAGE_PAGE) {
+    const to = from + USAGE_PAGE - 1;
+    const { data, error } = await page(from, to);
+    if (error) throw new Error(error.message || "Couldn't load usage events.");
+    const rows = (data ?? []) as UsageEventRow[];
+    out.push(...rows);
+    if (rows.length < USAGE_PAGE) break;
+  }
+  return out;
+}
 
 function parseSpendMeta(raw: unknown): import("@/lib/ai-model").SpendMeta | null {
   if (!raw || typeof raw !== "object") return null;
@@ -484,25 +540,31 @@ export const listAdminUsers = createServerFn({ method: "GET" })
               .in("user_id", ids)
           : Promise.resolve({ data: [] as { user_id: string; plan: string; balance: number }[] }),
         ids.length
-          ? supabaseAdmin
-              .from("usage_events" as never)
-              .select("subject")
-              .in(
-                "subject",
-                ids.map((id) => `u:${id}`),
-              )
-              .limit(20000)
-          : Promise.resolve({ data: [] as { subject: string }[] }),
+          ? fetchAllUsageEvents((from, to) =>
+              supabaseAdmin
+                .from("usage_events" as never)
+                .select("id, subject, kind, cost, at, meta")
+                .in(
+                  "subject",
+                  ids.map((id) => `u:${id}`),
+                )
+                .order("at", { ascending: false })
+                .range(from, to),
+            ).then((rows) => ({ data: rows }))
+          : Promise.resolve({ data: [] as UsageEventRow[] }),
         ids.length
-          ? supabaseAdmin
-              .from("usage_events" as never)
-              .select("subject, cost, meta")
-              .in(
-                "subject",
-                ids.map((id) => `$:u:${id}`),
-              )
-              .limit(20000)
-          : Promise.resolve({ data: [] as { subject: string; cost: number; meta: unknown }[] }),
+          ? fetchAllUsageEvents((from, to) =>
+              supabaseAdmin
+                .from("usage_events" as never)
+                .select("id, subject, kind, cost, at, meta")
+                .in(
+                  "subject",
+                  ids.map((id) => `$:u:${id}`),
+                )
+                .order("at", { ascending: false })
+                .range(from, to),
+            ).then((rows) => ({ data: rows }))
+          : Promise.resolve({ data: [] as UsageEventRow[] }),
       ]);
 
     const nameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
@@ -901,8 +963,8 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       { data: profile },
       { data: balance },
       { data: ledger },
-      { data: events },
-      { data: dollarEvents },
+      events,
+      dollarEvents,
       { data: scopes },
       { data: projects },
       { data: requests },
@@ -920,18 +982,23 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(300),
-      supabaseAdmin
-        .from("usage_events" as never)
-        .select("id, kind, cost, at, meta")
-        .eq("subject", subject)
-        .order("at", { ascending: false })
-        .limit(500),
-      supabaseAdmin
-        .from("usage_events" as never)
-        .select("id, kind, cost, at, meta")
-        .eq("subject", dollarSubject)
-        .order("at", { ascending: false })
-        .limit(500),
+      // Full credit + Claude $ history for this person (not a 500-row recent window).
+      fetchAllUsageEvents((from, to) =>
+        supabaseAdmin
+          .from("usage_events" as never)
+          .select("id, subject, kind, cost, at, meta")
+          .eq("subject", subject)
+          .order("at", { ascending: false })
+          .range(from, to),
+      ),
+      fetchAllUsageEvents((from, to) =>
+        supabaseAdmin
+          .from("usage_events" as never)
+          .select("id, subject, kind, cost, at, meta")
+          .eq("subject", dollarSubject)
+          .order("at", { ascending: false })
+          .range(from, to),
+      ),
       supabaseAdmin
         .from("saved_scopes")
         .select("id, name, picks, created_at, updated_at")
@@ -977,7 +1044,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
     const runIndex = indexProjectRuns(projectRows);
     const projectSummaries = projectRows.map((p) => ({ id: p.id, name: p.name }));
 
-    const claudePool = ((dollarEvents ?? []) as DollarEventRow[]).map((row) => {
+    const claudePool = (dollarEvents as DollarEventRow[]).map((row) => {
       const meta = parseSpendMeta(row.meta);
       const artefact =
         artefactFromMeta(meta, projectSummaries) ?? artefactFromRuns(row.kind, row.at, runIndex);
@@ -999,7 +1066,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
     );
     const claudeUsdTotal = claudePool.reduce((sum, row) => sum + row.claude.usd, 0);
 
-    const creditRaw = ((events ?? []) as {
+    const creditRaw = (events as {
       id: number;
       kind: string;
       cost: number;
@@ -1220,13 +1287,26 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
     await assertAdmin(context.claims as Record<string, unknown>);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { adminMoneyRates, eventCostUsd } = await import("@/lib/ai-model");
-    const { data, error } = await supabaseAdmin
-      .from("usage_events" as never)
-      .select("subject, cost, at, meta")
-      .like("subject", "$:%")
-      .order("at", { ascending: false })
-      .limit(20000);
-    if (error) throw new Error("Couldn't load Claude spend totals.");
+
+    // Full history — no recent-window filter; page past PostgREST caps.
+    const [dollarRows, creditRows] = await Promise.all([
+      fetchAllUsageEvents((from, to) =>
+        supabaseAdmin
+          .from("usage_events" as never)
+          .select("id, subject, kind, cost, at, meta")
+          .like("subject", "$:%")
+          .order("at", { ascending: false })
+          .range(from, to),
+      ),
+      fetchAllUsageEvents((from, to) =>
+        supabaseAdmin
+          .from("usage_events" as never)
+          .select("id, subject, kind, cost, at, meta")
+          .or("subject.like.u:%,subject.like.v:%")
+          .order("at", { ascending: false })
+          .range(from, to),
+      ),
+    ]);
 
     const now = Date.now();
     const day = now - 24 * 3600_000;
@@ -1235,12 +1315,7 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
     let claudeUsd24h = 0;
     let claudeUsd7d = 0;
     let claudeUsdSite = 0;
-    for (const row of (data ?? []) as {
-      subject?: string;
-      cost: number;
-      at: string;
-      meta: unknown;
-    }[]) {
+    for (const row of dollarRows) {
       const usd = claudeCostFromRow(eventCostUsd, row).usd;
       claudeUsdTotal += usd;
       if (row.subject === "$:site") claudeUsdSite += usd;
@@ -1248,11 +1323,30 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
       if (t >= week) claudeUsd7d += usd;
       if (t >= day) claudeUsd24h += usd;
     }
+
+    const dollarPool = dollarRows
+      .filter((r) => AI_SPEND_KINDS.has(r.kind))
+      .map((row) => ({
+        id: row.id,
+        at: row.at,
+        kind: row.kind,
+        used: false,
+        claude: claudeCostFromRow(eventCostUsd, row),
+      }));
+    const aiCredits = creditRows.filter((r) => AI_SPEND_KINDS.has(r.kind));
+    let unmatchedCreditCalls = 0;
+    for (const credit of aiCredits) {
+      if (!matchClaudeSpend(credit.at, credit.kind, dollarPool)) unmatchedCreditCalls += 1;
+    }
+
     return {
       claudeUsdTotal,
       claudeUsd24h,
       claudeUsd7d,
       claudeUsdSite,
+      aiCreditCalls: aiCredits.length,
+      aiSpendCalls: dollarRows.length,
+      unmatchedCreditCalls,
       rates: adminMoneyRates(),
     };
   });
