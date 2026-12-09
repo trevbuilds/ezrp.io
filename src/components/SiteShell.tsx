@@ -91,8 +91,11 @@ export function SiteShell({
   hero,
   wide = false,
   homeMode,
+  hideProjectBar = false,
 }: {
   children: ReactNode;
+  /** Admin pages: keep the active-project bar out of the way. */
+  hideProjectBar?: boolean;
   hero?: ReactNode;
   /** Full-width pages (the live maps) stretch the header to match. */
   wide?: boolean;
@@ -110,7 +113,7 @@ export function SiteShell({
         </div>
       ) : (
         <div className="print:hidden">
-          <Header wide={wide} showProjectBar={!product} product={product} />
+          <Header wide={wide} showProjectBar={!product && !hideProjectBar} product={product} />
         </div>
       )}
       {product && hero ? hero : null}
