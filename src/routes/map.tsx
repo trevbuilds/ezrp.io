@@ -390,10 +390,11 @@ function FitWarning({ fit, ok }: { fit: ErpFit; ok: boolean }) {
           : `Only part of these files looks like ERP work${fit.about ? ` (mainly ${fit.about.replace(/\.$/, "")})` : ""}.`}
       </p>
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-        {fit.why ? `${fit.why} ` : ""}This tool is built for ERP programmes: finance, procurement,
-        assets, projects, payroll and the systems around them. It maps those processes and scopes,
-        plans and tracks the move to a new ERP. Other kinds of work can still be mapped, but the
-        scope, gotchas and plan assume an ERP, so expect them to fit less well.
+        {fit.why ? `${fit.why} ` : ""}This tool is built for enterprise change: finance,
+        procurement, HCM, payroll, assets, projects and the systems around them. It maps those
+        processes and scopes, plans and tracks the move. Other kinds of work can still be mapped,
+        but the scope, gotchas and plan assume that kind of programme, so expect them to fit less
+        well.
       </p>
       {hard && (
         <div className="mt-3 flex flex-wrap items-center gap-3">

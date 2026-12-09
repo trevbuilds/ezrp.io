@@ -35,15 +35,27 @@ import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
 const library = [
-  { to: "/guides", label: "Guides", note: "How each ERP process works, step by step" },
-  { to: "/explore", label: "The ERP map", note: "Every module and value stream on one page" },
+  { to: "/guides", label: "Guides", note: "How each process works, step by step" },
+  {
+    to: "/explore",
+    label: "Map the change",
+    note: "Finance, HCM and PPM modules on one page",
+  },
   {
     to: "/locales",
     label: "Australia and other locales",
     note: "ABA files, super, Single Touch Payroll, awards",
   },
-  { to: "/framework", label: "The five-gate framework", note: "Mobilise to benefits owned" },
-  { to: "/start", label: "Start from your industry", note: "Scope from a few answers" },
+  {
+    to: "/framework",
+    label: "The five-gate framework",
+    note: "Mobilise to benefits owned — ERP and beyond",
+  },
+  {
+    to: "/start",
+    label: "Start from your industry",
+    note: "Pick a domain pack and scope from a few answers",
+  },
 ] as const;
 
 export const TALK_TO_TREV = "mailto:trevin@nimaladasa.org?subject=EZRP%3A%20talk%20it%20through";
@@ -93,7 +105,7 @@ export function SiteShell({
       <main>{children}</main>
       <footer className="mt-16 border-t border-border">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>Easy Resource Planning · ERP scoping and implementation, self-serve</span>
+          <span>Easy Resource Planning · map the change · ERP and beyond</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
             <Link to="/disclaimer" className="hover:text-foreground">
               Privacy
