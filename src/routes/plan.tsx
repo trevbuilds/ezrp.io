@@ -17,16 +17,17 @@ import {
   PlanSectionShell,
   RisksPanel,
   SectionAnchor,
+  type SectionId,
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   buildPlan,
   cleanPlan,
   dueDates,
-  findTask,
   fmtMonth,
   CONSTRAINT_FIELDS,
   gateDates,
@@ -38,6 +39,11 @@ import {
   toIso,
 } from "@/lib/import/phase2";
 import {
+  optPlanSection,
+  optSearchStr,
+  withSearch,
+} from "@/lib/import/programme-url";
+import {
   addResourceLine,
   cleanBrief,
   clearResourceRate,
@@ -46,6 +52,7 @@ import {
   removeResourceLine,
   resourceTotals,
   setResourceLine,
+  suggestAnalysisFromMaps,
   suggestCutoverFromPlan,
   suggestDependenciesFromPlan,
   suggestMilestonesFromGates,
@@ -60,19 +67,28 @@ import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopAll } from "@/lib/import/versions";
 
-type PlanSearch = { task?: string | undefined; risk?: string | undefined };
+type PlanSearch = {
+  scenario?: string | undefined;
+  section?: SectionId | undefined;
+  task?: string | undefined;
+  risk?: string | undefined;
+  decision?: string | undefined;
+};
 
 export const Route = createFileRoute("/plan")({
   validateSearch: (search: Record<string, unknown>): PlanSearch => {
-    const task =
-      typeof search["task"] === "string" && search["task"].trim()
-        ? search["task"].trim()
-        : undefined;
-    const risk =
-      typeof search["risk"] === "string" && search["risk"].trim()
-        ? search["risk"].trim()
-        : undefined;
-    return { ...(task ? { task } : {}), ...(risk ? { risk } : {}) };
+    const scenario = optSearchStr(search, "scenario");
+    const section = optPlanSection(search);
+    const task = optSearchStr(search, "task");
+    const risk = optSearchStr(search, "risk");
+    const decision = optSearchStr(search, "decision");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(section ? { section } : {}),
+      ...(task ? { task } : {}),
+      ...(risk ? { risk } : {}),
+      ...(decision ? { decision } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -99,6 +115,7 @@ function PlanPage() {
   const s = useSession();
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const working =
     s.plan.status === "working" || s.scope.status === "working" || s.connects.status === "working";
@@ -111,6 +128,23 @@ function PlanPage() {
     () => (plan?.tasks ?? []).filter((t) => t.kind === "decision"),
     [plan],
   );
+
+  const patchSearch = (patch: Record<string, string | undefined | null>) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            section: prev.section,
+            task: prev.task,
+            risk: prev.risk,
+            decision: prev.decision,
+          },
+          patch,
+        ),
+      resetScroll: false,
+    });
+  };
 
   useEffect(() => {
     // Read the live session: on a fresh page load the first render is the empty
@@ -133,14 +167,22 @@ function PlanPage() {
     focusSearchTarget(`risk:${search.risk}`);
   }, [search.risk, plan]);
 
-  // Outside system cards and Decisions links: focus the decision row.
   useEffect(() => {
-    if (!search.task || !plan) return;
-    const t = findTask(plan, search.task);
-    if (!t || t.kind !== "decision") return;
-    document.getElementById("decisions")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    focusSearchTarget(`task:${t.id}`);
-  }, [search.task, plan]);
+    if (!search.decision) return;
+    focusSearchTarget(`decision:${search.decision}`);
+  }, [search.decision, plan]);
+
+  // Deep-link section into view once.
+  useEffect(() => {
+    if (!search.section) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(search.section!)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [search.section, plan]);
 
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -291,7 +333,10 @@ function PlanPage() {
           <>
             <GateStepper plan={plan} tracker={s.tracker} dates={gates} />
 
-            <PlanSectionShell>
+            <PlanSectionShell
+              {...(search.section ? { section: search.section } : {})}
+              onSection={(id) => patchSearch({ section: id })}
+            >
               <SectionAnchor
                 id="milestones"
                 title="Milestones"
@@ -317,11 +362,40 @@ function PlanPage() {
               </SectionAnchor>
 
               <SectionAnchor
+                id="analysis"
+                title="Analysis & elicitation"
+                aside={
+                  brief.analysis.length
+                    ? `${brief.analysis.length}`
+                    : "Workshops, RACI, personas, requirements"
+                }
+              >
+                <BriefLinesPanel
+                  briefKey="analysis"
+                  lines={brief.analysis}
+                  onSuggest={suggestAnalysisFromMaps}
+                  suggestLabel="Suggest from maps"
+                  empty="Add BA initiation, planning and elicitation lines, or suggest from map stakeholders, workshops and requirements."
+                />
+              </SectionAnchor>
+
+              <SectionAnchor
                 id="decisions"
                 title="Decisions"
                 aside={`${decisions.length}`}
               >
-                <DecisionsPanel decisions={decisions} tracker={s.tracker} />
+                <DecisionsPanel
+                  decisions={decisions}
+                  tracker={s.tracker}
+                  focus={search.decision}
+                  onFocus={(id) =>
+                    patchSearch({
+                      decision: id ?? null,
+                      section: "decisions",
+                      task: null,
+                    })
+                  }
+                />
               </SectionAnchor>
 
               <SectionAnchor
@@ -387,13 +461,10 @@ function PlanPage() {
                   focus={search.task}
                   linkPath="/plan"
                   onFocusChange={(id) =>
-                    void navigate({
-                      search: {
-                        ...(id ? { task: id } : {}),
-                        ...(search.risk ? { risk: search.risk } : {}),
-                      },
-                      replace: true,
-                      resetScroll: false,
+                    patchSearch({
+                      task: id ?? null,
+                      section: "tasks",
+                      decision: null,
                     })
                   }
                 />

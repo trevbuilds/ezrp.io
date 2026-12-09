@@ -529,8 +529,55 @@ export function digestMaps(runs: MapRun[]): string {
           return `  - ${w.title}: ${w.text}${extra ? ` (${extra})` : ""}`;
         })
         .join("\n");
+      const stakeholders = (m.stakeholders ?? [])
+        .filter((s) => s?.name)
+        .map(
+          (s) =>
+            `  - ${s.name}${s.area ? ` (${s.area})` : ""}${s.raci ? ` [${s.raci}]` : ""}${
+              s.impact ? ` impact:${s.impact}` : ""
+            }${s.does ? `: ${s.does}` : ""}`,
+        )
+        .join("\n");
+      const personas = (m.personas ?? [])
+        .filter((p) => p?.name)
+        .map(
+          (p) =>
+            `  - ${p.name}${p.role ? ` · ${p.role}` : ""}${p.change ? `: ${p.change}` : ""}`,
+        )
+        .join("\n");
+      const impacts = (m.impacts ?? [])
+        .filter((i) => i?.who)
+        .map(
+          (i) =>
+            `  - ${i.who}${i.severity ? ` (${i.severity})` : ""}${
+              i.tomorrow ? `: ${i.tomorrow}` : ""
+            }`,
+        )
+        .join("\n");
+      const workshops = (m.workshops ?? [])
+        .filter((w) => w?.name)
+        .map(
+          (w) =>
+            `  - [${w.phase || "workshop"}] ${w.name}${w.purpose ? `: ${w.purpose}` : ""}`,
+        )
+        .join("\n");
+      const requirements = (m.requirements ?? [])
+        .filter((req) => req?.text)
+        .map(
+          (req) =>
+            `  - ${req.text}${req.from ? ` (from ${req.from})` : ""}${
+              req.status ? ` [${req.status}]` : ""
+            }`,
+        )
+        .join("\n");
       return `## Map "${r.id}": ${m.name ?? r.name} (${m.valueStream ?? ""})\n${steps}${
         wrong ? `\n Where it goes wrong:\n${wrong}` : ""
+      }${m.changeImpact ? `\n Change impact: ${m.changeImpact}` : ""}${
+        stakeholders ? `\n Stakeholders:\n${stakeholders}` : ""
+      }${personas ? `\n Personas:\n${personas}` : ""}${
+        impacts ? `\n Impacts:\n${impacts}` : ""
+      }${workshops ? `\n Workshops:\n${workshops}` : ""}${
+        requirements ? `\n Requirements:\n${requirements}` : ""
       }${m.systems?.length ? `\n Systems today: ${m.systems.join(", ")}` : ""}`;
     })
     .join("\n\n");

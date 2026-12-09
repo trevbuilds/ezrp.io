@@ -3,6 +3,7 @@
  * milestones, decisions, dependencies, risks, cutover/comms.
  * Brief lines persist per scenario via session.brief.
  * Left section nav scrolls the stack; decisions/deps/risks carry status.
+ * Active section can live in `?section=` for share and browser history.
  */
 
 import { Check, Plus, Trash2 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
   type TaskStatus,
   type Tracker,
 } from "@/lib/import/phase2";
+import { PLAN_SECTIONS, type PlanSectionId } from "@/lib/import/programme-url";
 import {
   addBriefLine,
   removeBriefLine,
@@ -42,18 +44,21 @@ import {
   toggleBriefDone,
 } from "@/lib/import/scenarios";
 
-const SECTIONS = [
-  { id: "milestones", label: "Milestones" },
-  { id: "workstreams", label: "Workstreams" },
-  { id: "decisions", label: "Decisions" },
-  { id: "dependencies", label: "Dependencies" },
-  { id: "risks", label: "Risks" },
-  { id: "resources", label: "Resources" },
-  { id: "cutover", label: "Cutover" },
-  { id: "tasks", label: "Tasks" },
-] as const;
+const SECTION_LABEL: Record<PlanSectionId, string> = {
+  milestones: "Milestones",
+  workstreams: "Workstreams",
+  analysis: "Analysis",
+  decisions: "Decisions",
+  dependencies: "Dependencies",
+  risks: "Risks",
+  resources: "Resources",
+  cutover: "Cutover",
+  tasks: "Tasks",
+};
 
-export type SectionId = (typeof SECTIONS)[number]["id"];
+const SECTIONS = PLAN_SECTIONS.map((id) => ({ id, label: SECTION_LABEL[id] }));
+
+export type SectionId = PlanSectionId;
 
 const DEP_STATUS_CLS: Record<DepStatus, string> = {
   Open: "bg-[#fff1c2] text-[#7a5a00]",
@@ -106,11 +111,19 @@ function useActiveSection(ids: string[]) {
 
 export function SectionNav({
   hide,
+  section,
+  onSection,
 }: {
   hide?: Partial<Record<SectionId, boolean>>;
+  /** URL-backed section (`?section=`). When set, wins over scroll spy for highlight. */
+  section?: SectionId | undefined;
+  /** Push section into the address bar and scroll. */
+  onSection?: ((id: SectionId) => void) | undefined;
 }) {
   const items = SECTIONS.filter((s) => !hide?.[s.id]);
-  const active = useActiveSection(items.map((s) => s.id));
+  const observed = useActiveSection(items.map((s) => s.id));
+  const active =
+    section && items.some((s) => s.id === section) ? section : observed;
   return (
     <nav
       aria-label="Plan sections"
@@ -121,7 +134,16 @@ export function SectionNav({
         return (
           <a
             key={s.id}
-            href={`#${s.id}`}
+            href={`?section=${s.id}#${s.id}`}
+            onClick={(e) => {
+              if (!onSection) return;
+              e.preventDefault();
+              onSection(s.id);
+              document.getElementById(s.id)?.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+              });
+            }}
             className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium lg:w-full ${
               on
                 ? "bg-[oklch(0.19_0.055_265)] text-white"
@@ -139,14 +161,22 @@ export function SectionNav({
 /** Left nav + stacked section content (Plan and Deliver share this shell). */
 export function PlanSectionShell({
   hide,
+  section,
+  onSection,
   children,
 }: {
   hide?: Partial<Record<SectionId, boolean>>;
+  section?: SectionId | undefined;
+  onSection?: ((id: SectionId) => void) | undefined;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
-      <SectionNav {...(hide ? { hide } : {})} />
+      <SectionNav
+        {...(hide ? { hide } : {})}
+        {...(section ? { section } : {})}
+        {...(onSection ? { onSection } : {})}
+      />
       <div className="min-w-0 flex-1 space-y-8">{children}</div>
     </div>
   );
@@ -181,6 +211,8 @@ export function SectionAnchor({
 const HINTS: Record<BriefKey, string> = {
   milestones: "Gate outcomes and checkpoints for this scenario",
   dependencies: "What must land before other work can move",
+  analysis:
+    "BA initiation, planning and elicitation: workshops, RACI, personas, requirements, change impact",
   cutover: "Go-live weekend, go/no-go, stakeholder and hypercare comms",
 };
 
@@ -362,10 +394,15 @@ export function DecisionsPanel({
   decisions,
   tracker,
   track,
+  focus,
+  onFocus,
 }: {
   decisions: PlanTask[];
   tracker: Tracker;
   track?: boolean;
+  /** Deep-link focus from `?decision=`. */
+  focus?: string | undefined;
+  onFocus?: ((id: string | undefined) => void) | undefined;
 }) {
   if (!decisions.length) {
     return (
@@ -384,12 +421,31 @@ export function DecisionsPanel({
           const dec = decisionStatusOf(tracker, t.id);
           const made = dec === "Made";
           const st = statusOf(tracker, t.id);
+          const lit = focus === t.id;
           return (
             <li
               key={t.id}
-              data-search-id={`task:${t.id}`}
+              data-search-id={`decision:${t.id}`}
+              role={onFocus ? "button" : undefined}
+              tabIndex={onFocus ? 0 : undefined}
+              onClick={
+                onFocus
+                  ? () => onFocus(focus === t.id ? undefined : t.id)
+                  : undefined
+              }
+              onKeyDown={
+                onFocus
+                  ? (e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      onFocus(focus === t.id ? undefined : t.id);
+                    }
+                  : undefined
+              }
               className={`flex flex-wrap items-start gap-3 py-2.5 text-sm first:pt-0 last:pb-0 ${
                 made ? "opacity-55" : ""
+              } ${lit ? "rounded-md ring-2 ring-[oklch(0.19_0.055_265)]/35" : ""} ${
+                onFocus ? "cursor-pointer" : ""
               }`}
             >
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -405,6 +461,7 @@ export function DecisionsPanel({
                   <input
                     value={tracker.tasks[t.id]?.choice ?? ""}
                     onChange={(e) => setTask(t.id, { choice: e.target.value })}
+                    onClick={(e) => e.stopPropagation()}
                     placeholder="Choice made…"
                     className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-[#4a4a4a] hover:border-border focus:border-border"
                     aria-label={`Choice for ${t.title}`}
@@ -432,7 +489,10 @@ export function DecisionsPanel({
                   </ul>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex flex-wrap items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <select
                   value={dec}
                   onChange={(e) =>
@@ -560,9 +620,11 @@ export function briefCounts(brief: PlanBrief) {
   return {
     milestones: brief.milestones.length,
     dependencies: brief.dependencies.length,
+    analysis: brief.analysis.length,
     cutover: brief.cutover.length,
     cutoverOpen: brief.cutover.filter((x) => !x.done).length,
     milestonesOpen: brief.milestones.filter((x) => !x.done).length,
+    analysisOpen: brief.analysis.filter((x) => !x.done).length,
     dependenciesOpen: brief.dependencies.filter(
       (x) => !x.done && x.status !== "Addressed",
     ).length,

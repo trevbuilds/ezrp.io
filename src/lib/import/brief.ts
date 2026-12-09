@@ -1,6 +1,7 @@
 /**
  * Lean programme brief lines that sit beside the generated task list:
- * milestones, dependencies, and cutover/comms. Persisted per scenario.
+ * milestones, dependencies, BA analysis/elicitation, and cutover/comms.
+ * Persisted per scenario.
  *
  * Keep this module free of session/phase2 imports to avoid cycles.
  */
@@ -26,6 +27,11 @@ export type BriefLine = {
 export type PlanBrief = {
   milestones: BriefLine[];
   dependencies: BriefLine[];
+  /**
+   * BA initiation, planning and elicitation: workshops, RACI, personas,
+   * requirements packs, assumptions reviews, change-impact follow-ups.
+   */
+  analysis: BriefLine[];
   /** Cutover weekend work, go/no-go, stakeholder and go-live communications. */
   cutover: BriefLine[];
 };
@@ -35,6 +41,7 @@ export type BriefKey = keyof PlanBrief;
 export const emptyBrief = (): PlanBrief => ({
   milestones: [],
   dependencies: [],
+  analysis: [],
   cutover: [],
 });
 
@@ -43,6 +50,7 @@ export function cleanBrief(raw: PlanBrief | null | undefined): PlanBrief {
   return {
     milestones: (b.milestones ?? []).filter((x) => x?.id),
     dependencies: (b.dependencies ?? []).filter((x) => x?.id),
+    analysis: (b.analysis ?? []).filter((x) => x?.id),
     cutover: (b.cutover ?? []).filter((x) => x?.id),
   };
 }
