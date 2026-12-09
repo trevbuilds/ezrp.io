@@ -10,8 +10,12 @@ import {
 } from "react";
 
 import { Activity } from "@/components/Activity";
+import { ModelPicker } from "@/components/ModelPicker";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_PREFS, getPrefs, savePrefs, type Prefs } from "@/lib/account";
+import type { ModelChoice } from "@/lib/ai-model";
 import { aiFetch } from "@/lib/allowance";
+import { useAuth } from "@/lib/auth";
 import { openProject } from "@/lib/saved-projects";
 import { useSession } from "@/lib/import/session";
 import {
@@ -245,6 +249,10 @@ export function StepChatBody({
   const s = useSession();
   const hasWork = s.runs.some((r) => r.status === "done");
   const focused = useChatPin();
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [prefsReady, setPrefsReady] = useState(false);
 
   useEffect(() => {
     if (!inlined) return;
@@ -255,6 +263,41 @@ export function StepChatBody({
       inlineListeners.forEach((l) => l());
     };
   }, [inlined]);
+
+  useEffect(() => {
+    if (!userId) {
+      setPrefs(DEFAULT_PREFS);
+      setPrefsReady(false);
+      return;
+    }
+    let cancelled = false;
+    setPrefsReady(false);
+    void getPrefs()
+      .then((p) => {
+        if (!cancelled) {
+          setPrefs(p);
+          setPrefsReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPrefs(DEFAULT_PREFS);
+          setPrefsReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const setModel = (aiModel: ModelChoice) => {
+    const next = { ...prefs, aiModel };
+    setPrefs(next);
+    if (!userId) return;
+    void savePrefs(next).catch(() => {
+      /* keep local choice; next open reloads from server */
+    });
+  };
 
   const lastText = lines[lines.length - 1]?.text;
   useEffect(() => {
@@ -504,6 +547,19 @@ export function StepChatBody({
               Clear
             </button>
           </p>
+        )}
+        {userId && (
+          <div className="mb-2">
+            <ModelPicker
+              variant="compact"
+              name={`step-chat-model-${step}`}
+              value={(prefs.aiModel ?? "auto") as ModelChoice}
+              onChange={setModel}
+              expertise={prefs.expertise ?? "beginner"}
+              task="chat"
+              disabled={!prefsReady}
+            />
+          </div>
         )}
         <textarea
           value={text}
