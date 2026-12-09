@@ -171,8 +171,30 @@ export type Plan = {
 
 export const TASK_STATUSES = ["Not started", "On track", "Waiting", "At risk", "Done"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
-export type TaskTrack = { status?: TaskStatus; who?: string; due?: string };
-export type RiskTrack = { who?: string; closed?: boolean };
+
+/** Decision tasks on Plan/Deliver: still open, or made with a recorded choice. */
+export const DECISION_STATUSES = ["Open", "Made"] as const;
+export type DecisionStatus = (typeof DECISION_STATUSES)[number];
+
+/** Risk tracker lifecycle beyond a binary closed flag. */
+export const RISK_STATUSES = ["Open", "Mitigating", "Closed"] as const;
+export type RiskStatus = (typeof RISK_STATUSES)[number];
+
+export type TaskTrack = {
+  status?: TaskStatus;
+  who?: string;
+  due?: string;
+  /** Decision tasks: Open or Made. */
+  decision?: DecisionStatus;
+  /** Decision tasks: the choice captured when Made. */
+  choice?: string;
+};
+export type RiskTrack = {
+  who?: string;
+  /** Legacy binary — kept in sync with status === "Closed". */
+  closed?: boolean;
+  status?: RiskStatus;
+};
 export type Tracker = { tasks: Record<string, TaskTrack>; risks: Record<string, RiskTrack> };
 
 export type Phase<T> = Kept<T>;
@@ -730,6 +752,24 @@ export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<stri
 export const statusOf = (tr: Tracker, id: string): TaskStatus =>
   tr.tasks[id]?.status ?? "Not started";
 
+/** Decision Open/Made — falls back to Done → Made for older trackers. */
+export function decisionStatusOf(tr: Tracker, id: string): DecisionStatus {
+  const t = tr.tasks[id];
+  if (t?.decision) return t.decision;
+  return statusOf(tr, id) === "Done" ? "Made" : "Open";
+}
+
+/** Risk Open / Mitigating / Closed — falls back to closed boolean. */
+export function riskStatusOf(tr: Tracker, id: string): RiskStatus {
+  const r = tr.risks[id];
+  if (r?.status) return r.status;
+  return r?.closed ? "Closed" : "Open";
+}
+
+export function isRiskOpen(tr: Tracker, id: string): boolean {
+  return riskStatusOf(tr, id) !== "Closed";
+}
+
 /** The first gate with work still open: where the programme is. */
 export function currentGate(plan: Plan, tr: Tracker): number {
   for (let g = 1; g <= 5; g++)
@@ -738,21 +778,44 @@ export function currentGate(plan: Plan, tr: Tracker): number {
 }
 
 export function setTask(id: string, patch: TaskTrack) {
-  setSession((cur) => ({
-    tracker: {
-      ...cur.tracker,
-      tasks: { ...cur.tracker.tasks, [id]: { ...cur.tracker.tasks[id], ...patch } },
-    },
-  }));
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[id] ?? {};
+    const next: TaskTrack = { ...prev, ...patch };
+    // Keep decision status and workflow status aligned when either moves.
+    if (patch.decision === "Made" && patch.status === undefined) next.status = "Done";
+    if (patch.decision === "Open" && patch.status === undefined && prev.status === "Done")
+      next.status = "Not started";
+    if (patch.status === "Done" && patch.decision === undefined) next.decision = "Made";
+    if (
+      patch.status &&
+      patch.status !== "Done" &&
+      patch.decision === undefined &&
+      prev.decision === "Made"
+    )
+      next.decision = "Open";
+    if (patch.choice !== undefined && !patch.choice.trim()) delete next.choice;
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: { ...cur.tracker.tasks, [id]: next },
+      },
+    };
+  });
 }
 
 export function setRisk(id: string, patch: RiskTrack) {
-  setSession((cur) => ({
-    tracker: {
-      ...cur.tracker,
-      risks: { ...cur.tracker.risks, [id]: { ...cur.tracker.risks[id], ...patch } },
-    },
-  }));
+  setSession((cur) => {
+    const prev = cur.tracker.risks[id] ?? {};
+    const next: RiskTrack = { ...prev, ...patch };
+    if (patch.status !== undefined) next.closed = patch.status === "Closed";
+    else if (patch.closed !== undefined) next.status = patch.closed ? "Closed" : "Open";
+    return {
+      tracker: {
+        ...cur.tracker,
+        risks: { ...cur.tracker.risks, [id]: next },
+      },
+    };
+  });
 }
 
 /**
@@ -830,7 +893,7 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
           tr.risks[r.id]?.who ?? "",
           r.from,
           r.mitigation,
-          tr.risks[r.id]?.closed ? "Closed" : "Open",
+          riskStatusOf(tr, r.id),
         ]),
       ] as (string | number)[][],
     },

@@ -14,9 +14,9 @@ import {
 import {
   BriefLinesPanel,
   DecisionsPanel,
+  PlanSectionShell,
   RisksPanel,
   SectionAnchor,
-  SectionNav,
   briefCounts,
 } from "@/components/PlanSections";
 import { ScenarioBar } from "@/components/ScenarioBar";
@@ -27,11 +27,13 @@ import { Button } from "@/components/ui/button";
 import {
   cleanPlan,
   currentGate,
+  decisionStatusOf,
   dueDates,
   fmtMonth,
   fmtShort,
   GATES,
   gateDates,
+  isRiskOpen,
   planSheets,
   projectOf,
   roleOf,
@@ -130,11 +132,13 @@ function DeliverPage() {
   const dueOf = (id: string) => tr.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "");
   const gateDate = gates[here - 1]!;
   const days = Math.max(0, Math.ceil((gateDate.getTime() - Date.now()) / DAY));
-  const openRisks = plan.risks.filter((r) => !tr.risks[r.id]?.closed);
+  const openRisks = plan.risks.filter((r) => isRiskOpen(tr, r.id));
   const high = openRisks.filter((r) => r.level === "high").length;
   const noOwner = openRisks.filter((r) => !tr.risks[r.id]?.who?.trim()).length;
   const allDecisions = plan.tasks.filter((t) => t.kind === "decision");
-  const decisions = gateTasks.filter((t) => t.kind === "decision" && statusOf(tr, t.id) !== "Done");
+  const decisions = gateTasks.filter(
+    (t) => t.kind === "decision" && decisionStatusOf(tr, t.id) === "Open",
+  );
   const overdue = decisions.filter((t) => {
     const d = dueOf(t.id);
     return d && d < toIso(new Date());
@@ -225,9 +229,7 @@ function DeliverPage() {
           </Kpi>
         </div>
 
-        <SectionNav />
-
-        <div className="space-y-8">
+        <PlanSectionShell>
           <SectionAnchor
             id="milestones"
             title="Milestones"
@@ -270,6 +272,7 @@ function DeliverPage() {
               briefKey="dependencies"
               lines={brief.dependencies}
               track
+              tasks={plan.tasks}
               onSuggest={() => suggestDependenciesFromPlan(plan)}
               suggestLabel="Suggest from plan"
               empty="Add dependencies, or pull likely blockers from Data and Integrations."
@@ -326,7 +329,7 @@ function DeliverPage() {
           <SectionAnchor id="tasks" title="Tasks" aside={`${plan.tasks.length}`}>
             <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
           </SectionAnchor>
-        </div>
+        </PlanSectionShell>
 
         {plan.thread.steps.length > 0 && (
           <Panel title="Follow one thread, from a pain point to go-live">

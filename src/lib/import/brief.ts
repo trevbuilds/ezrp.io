@@ -5,6 +5,10 @@
  * Keep this module free of session/phase2 imports to avoid cycles.
  */
 
+/** How a dependency is being addressed. */
+export const DEP_STATUSES = ["Open", "Addressing", "Addressed"] as const;
+export type DepStatus = (typeof DEP_STATUSES)[number];
+
 export type BriefLine = {
   id: string;
   text: string;
@@ -13,6 +17,10 @@ export type BriefLine = {
   note?: string;
   /** Deliver tracking — closed when the line is done. */
   done?: boolean;
+  /** Dependencies: Open / Addressing / Addressed. */
+  status?: DepStatus;
+  /** Dependencies: plan task id that resolves this dependency. */
+  taskId?: string;
 };
 
 export type PlanBrief = {

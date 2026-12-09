@@ -14,9 +14,9 @@ import {
 import {
   BriefLinesPanel,
   DecisionsPanel,
+  PlanSectionShell,
   RisksPanel,
   SectionAnchor,
-  SectionNav,
 } from "@/components/PlanSections";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { Commentable } from "@/components/StepChat";
@@ -266,9 +266,8 @@ function PlanPage() {
         {plan && plan.tasks.length > 0 && (
           <>
             <GateStepper plan={plan} tracker={s.tracker} dates={gates} />
-            <SectionNav />
 
-            <div className="space-y-8">
+            <PlanSectionShell>
               <SectionAnchor
                 id="milestones"
                 title="Milestones"
@@ -313,6 +312,7 @@ function PlanPage() {
                 <BriefLinesPanel
                   briefKey="dependencies"
                   lines={brief.dependencies}
+                  tasks={plan.tasks}
                   onSuggest={() => suggestDependenciesFromPlan(plan)}
                   suggestLabel="Suggest from plan"
                   empty="Add dependencies, or pull likely blockers from Data and Integrations."
@@ -451,7 +451,7 @@ function PlanPage() {
                   })}
                 </div>
               </SectionAnchor>
-            </div>
+            </PlanSectionShell>
 
             {!working && (
               <NextBanner

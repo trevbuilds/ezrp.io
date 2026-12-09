@@ -2,22 +2,36 @@
  * Lean Plan / Deliver subsections beyond the flat task list:
  * milestones, decisions, dependencies, risks, cutover/comms.
  * Brief lines persist per scenario via session.brief.
+ * Left section nav scrolls the stack; decisions/deps/risks carry status.
  */
 
 import { Check, Plus, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Panel, levelCls, statusCls } from "@/components/delivery";
 import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
-import type { BriefKey, BriefLine, PlanBrief } from "@/lib/import/brief";
 import {
+  DEP_STATUSES,
+  type BriefKey,
+  type BriefLine,
+  type DepStatus,
+  type PlanBrief,
+} from "@/lib/import/brief";
+import {
+  DECISION_STATUSES,
+  RISK_STATUSES,
+  decisionStatusOf,
+  isRiskOpen,
+  riskStatusOf,
   setRisk,
   setTask,
   statusOf,
   TASK_STATUSES,
+  type DecisionStatus,
   type Plan,
   type PlanTask,
+  type RiskStatus,
   type TaskStatus,
   type Tracker,
 } from "@/lib/import/phase2";
@@ -35,31 +49,106 @@ const SECTIONS = [
   { id: "dependencies", label: "Dependencies" },
   { id: "risks", label: "Risks" },
   { id: "resources", label: "Resources" },
-  { id: "cutover", label: "Cutover & comms" },
+  { id: "cutover", label: "Cutover" },
   { id: "tasks", label: "Tasks" },
 ] as const;
+
+export type SectionId = (typeof SECTIONS)[number]["id"];
+
+const DEP_STATUS_CLS: Record<DepStatus, string> = {
+  Open: "bg-[#fff1c2] text-[#7a5a00]",
+  Addressing: "bg-[#e6eefc] text-[#3f5d8c]",
+  Addressed: "bg-[#e7f6ec] text-[#1f7a45]",
+};
+
+const DECISION_STATUS_CLS: Record<DecisionStatus, string> = {
+  Open: "bg-[#fff1c2] text-[#7a5a00]",
+  Made: "bg-[#e7f6ec] text-[#1f7a45]",
+};
+
+const RISK_STATUS_CLS: Record<RiskStatus, string> = {
+  Open: "bg-[#ffe1e1] text-[#b42323]",
+  Mitigating: "bg-[#fff1c2] text-[#7a5a00]",
+  Closed: "bg-[#e7f6ec] text-[#1f7a45]",
+};
+
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState(ids[0] ?? "");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<string, number>();
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          seen.set(e.target.id, e.intersectionRatio);
+        }
+        let best = ids[0] ?? "";
+        let bestR = -1;
+        for (const id of ids) {
+          const r = seen.get(id) ?? 0;
+          if (r > bestR) {
+            bestR = r;
+            best = id;
+          }
+        }
+        if (bestR > 0) setActive(best);
+      },
+      { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) obs.observe(el);
+    }
+    return () => obs.disconnect();
+  }, [ids.join("|")]);
+  return active;
+}
 
 export function SectionNav({
   hide,
 }: {
-  hide?: Partial<Record<(typeof SECTIONS)[number]["id"], boolean>>;
+  hide?: Partial<Record<SectionId, boolean>>;
 }) {
   const items = SECTIONS.filter((s) => !hide?.[s.id]);
+  const active = useActiveSection(items.map((s) => s.id));
   return (
     <nav
       aria-label="Plan sections"
-      className="flex flex-wrap gap-x-4 gap-y-1 border-b border-border/70 pb-3 text-[13px] text-muted-foreground"
+      className="flex shrink-0 gap-1 overflow-x-auto pb-1 print:hidden lg:sticky lg:top-24 lg:w-40 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0 lg:self-start"
     >
-      {items.map((s) => (
-        <a
-          key={s.id}
-          href={`#${s.id}`}
-          className="hover:text-foreground"
-        >
-          {s.label}
-        </a>
-      ))}
+      {items.map((s) => {
+        const on = active === s.id;
+        return (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium lg:w-full ${
+              on
+                ? "bg-[oklch(0.19_0.055_265)] text-white"
+                : "text-muted-foreground hover:bg-[oklch(0.96_0.005_250)] hover:text-foreground"
+            }`}
+          >
+            {s.label}
+          </a>
+        );
+      })}
     </nav>
+  );
+}
+
+/** Left nav + stacked section content (Plan and Deliver share this shell). */
+export function PlanSectionShell({
+  hide,
+  children,
+}: {
+  hide?: Partial<Record<SectionId, boolean>>;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
+      <SectionNav {...(hide ? { hide } : {})} />
+      <div className="min-w-0 flex-1 space-y-8">{children}</div>
+    </div>
   );
 }
 
@@ -102,6 +191,7 @@ export function BriefLinesPanel({
   onSuggest,
   suggestLabel,
   empty,
+  tasks,
 }: {
   briefKey: BriefKey;
   lines: BriefLine[];
@@ -110,8 +200,11 @@ export function BriefLinesPanel({
   onSuggest?: (() => void) | undefined;
   suggestLabel?: string | undefined;
   empty?: string | undefined;
+  /** Plan tasks — used on Dependencies to link resolving work. */
+  tasks?: PlanTask[] | undefined;
 }) {
-  const open = lines.filter((l) => !l.done).length;
+  const open = lines.filter((l) => !l.done && l.status !== "Addressed").length;
+  const deps = briefKey === "dependencies";
   return (
     <Panel className="!p-0 overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#eef0f4] px-4 py-3">
@@ -123,7 +216,7 @@ export function BriefLinesPanel({
             {suggestLabel ?? "Suggest"}
           </Button>
         )}
-        {track && lines.length > 0 && (
+        {(track || deps) && lines.length > 0 && (
           <span className="ml-auto text-xs text-muted-foreground">
             {open} open · {lines.length - open} done
           </span>
@@ -141,6 +234,7 @@ export function BriefLinesPanel({
               briefKey={briefKey}
               row={row}
               {...(track ? { track: true } : {})}
+              {...(tasks ? { tasks } : {})}
             />
           ))}
         </ul>
@@ -153,17 +247,22 @@ function BriefRow({
   briefKey,
   row,
   track,
+  tasks,
 }: {
   briefKey: BriefKey;
   row: BriefLine;
   track?: boolean;
+  tasks?: PlanTask[];
 }) {
-  const done = !!row.done;
+  const deps = briefKey === "dependencies";
+  const depStatus: DepStatus = row.status ?? (row.done ? "Addressed" : "Open");
+  const done = !!row.done || depStatus === "Addressed";
+  const linked = tasks?.find((t) => t.id === row.taskId);
   return (
     <li
       className={`flex flex-wrap items-start gap-2 px-4 py-2.5 text-sm ${done ? "opacity-55" : ""}`}
     >
-      {track && (
+      {track && !deps && (
         <button
           type="button"
           onClick={() => toggleBriefDone(briefKey, row.id)}
@@ -187,6 +286,46 @@ function BriefRow({
           }`}
         />
         <div className="flex flex-wrap gap-2">
+          {deps && (
+            <select
+              value={depStatus}
+              onChange={(e) =>
+                setBriefLine(briefKey, row.id, { status: e.target.value as DepStatus })
+              }
+              className={`rounded-full border-0 px-2 py-0.5 text-xs ${DEP_STATUS_CLS[depStatus]}`}
+              aria-label={`Status of ${row.text || "dependency"}`}
+            >
+              {DEP_STATUSES.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          )}
+          {deps && tasks && tasks.length > 0 && (
+            <select
+              value={row.taskId ?? ""}
+              onChange={(e) => setBriefLine(briefKey, row.id, { taskId: e.target.value })}
+              className="max-w-[16rem] rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-[#4a4a4a] hover:border-border focus:border-border"
+              aria-label="Resolving work"
+            >
+              <option value="">Link resolving work…</option>
+              {tasks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.id} · {t.title.length > 48 ? `${t.title.slice(0, 48)}…` : t.title}
+                </option>
+              ))}
+            </select>
+          )}
+          {deps && linked && (
+            <a
+              href={`#tasks`}
+              className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+              title={linked.title}
+            >
+              {linked.id}
+            </a>
+          )}
           <input
             value={row.owner ?? ""}
             onChange={(e) => setBriefLine(briefKey, row.id, { owner: e.target.value })}
@@ -237,53 +376,76 @@ export function DecisionsPanel({
       </Panel>
     );
   }
+  const open = decisions.filter((t) => decisionStatusOf(tracker, t.id) === "Open").length;
   return (
-    <Panel aside={`${decisions.length}`}>
+    <Panel aside={`${open} open · ${decisions.length}`}>
       <ul className="divide-y divide-[#eef0f4]">
         {decisions.map((t) => {
+          const dec = decisionStatusOf(tracker, t.id);
+          const made = dec === "Made";
           const st = statusOf(tracker, t.id);
-          const done = st === "Done";
           return (
             <li
               key={t.id}
               className={`flex flex-wrap items-start gap-3 py-2.5 text-sm first:pt-0 last:pb-0 ${
-                done ? "opacity-55" : ""
+                made ? "opacity-55" : ""
               }`}
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
-                  <p className={`font-medium ${done ? "line-through" : ""}`}>{t.title}</p>
+                  <p className={`font-medium ${made ? "line-through" : ""}`}>{t.title}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     Gate {t.gate} · {t.workstream}
                     {t.owner ? ` · ${t.owner}` : ""}
                     {t.from ? ` · from ${t.from}` : ""}
                   </p>
                 </Commentable>
-              </div>
-              {track ? (
-                <div className="flex flex-wrap items-center gap-2">
+                {made && (
                   <input
-                    value={tracker.tasks[t.id]?.who ?? ""}
-                    onChange={(e) => setTask(t.id, { who: e.target.value })}
-                    placeholder="Who"
-                    className="w-28 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs hover:border-border focus:border-border"
+                    value={tracker.tasks[t.id]?.choice ?? ""}
+                    onChange={(e) => setTask(t.id, { choice: e.target.value })}
+                    placeholder="Choice made…"
+                    className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-[#4a4a4a] hover:border-border focus:border-border"
+                    aria-label={`Choice for ${t.title}`}
                   />
-                  <select
-                    value={st}
-                    onChange={(e) => setTask(t.id, { status: e.target.value as TaskStatus })}
-                    className={`rounded-full border-0 px-2 py-0.5 text-xs ${statusCls[st] ?? ""}`}
-                    aria-label={`Status of ${t.title}`}
-                  >
-                    {TASK_STATUSES.map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <span className="rounded-full bg-[#fff1c2] px-2 py-0.5 text-[11px] text-[#7a5a00]">
-                  Decision
-                </span>
-              )}
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={dec}
+                  onChange={(e) =>
+                    setTask(t.id, { decision: e.target.value as DecisionStatus })
+                  }
+                  className={`rounded-full border-0 px-2 py-0.5 text-xs ${DECISION_STATUS_CLS[dec]}`}
+                  aria-label={`Decision status of ${t.title}`}
+                >
+                  {DECISION_STATUSES.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+                {track && (
+                  <>
+                    <input
+                      value={tracker.tasks[t.id]?.who ?? ""}
+                      onChange={(e) => setTask(t.id, { who: e.target.value })}
+                      placeholder="Who"
+                      className="w-28 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs hover:border-border focus:border-border"
+                    />
+                    <select
+                      value={st}
+                      onChange={(e) => setTask(t.id, { status: e.target.value as TaskStatus })}
+                      className={`rounded-full border-0 px-2 py-0.5 text-xs ${statusCls[st] ?? ""}`}
+                      aria-label={`Workflow status of ${t.title}`}
+                    >
+                      {TASK_STATUSES.map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
             </li>
           );
         })}
@@ -301,7 +463,7 @@ export function RisksPanel({
   tracker: Tracker;
   track?: boolean;
 }) {
-  const open = plan.risks.filter((r) => !tracker.risks[r.id]?.closed).length;
+  const open = plan.risks.filter((r) => isRiskOpen(tracker, r.id)).length;
   if (!plan.risks.length) {
     return (
       <Panel>
@@ -310,31 +472,37 @@ export function RisksPanel({
     );
   }
   return (
-    <Panel aside={track ? `${open} open` : `${plan.risks.length}`}>
+    <Panel aside={`${open} open · ${plan.risks.length}`}>
       <ul className="space-y-3 text-sm">
         {plan.risks.map((r) => {
-          const closed = !!tracker.risks[r.id]?.closed;
+          const st = riskStatusOf(tracker, r.id);
+          const closed = st === "Closed";
           return (
             <li
               key={r.id}
               className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
             >
               <Commentable kind="risk" id={r.id} label={r.title} className="pr-8">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
                   >
                     {r.level}
                   </span>
-                  {track && (
-                    <button
-                      type="button"
-                      onClick={() => setRisk(r.id, { closed: !closed })}
-                      className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
-                    >
-                      {closed ? "Reopen" : "Close"}
-                    </button>
-                  )}
+                  <select
+                    value={st}
+                    onChange={(e) =>
+                      setRisk(r.id, { status: e.target.value as RiskStatus })
+                    }
+                    className={`rounded-full border-0 px-2 py-0.5 text-xs ${RISK_STATUS_CLS[st]}`}
+                    aria-label={`Status of risk ${r.title}`}
+                  >
+                    {RISK_STATUSES.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
                   {r.id} {r.title}
@@ -372,6 +540,8 @@ export function briefCounts(brief: PlanBrief) {
     cutover: brief.cutover.length,
     cutoverOpen: brief.cutover.filter((x) => !x.done).length,
     milestonesOpen: brief.milestones.filter((x) => !x.done).length,
-    dependenciesOpen: brief.dependencies.filter((x) => !x.done).length,
+    dependenciesOpen: brief.dependencies.filter(
+      (x) => !x.done && x.status !== "Addressed",
+    ).length,
   };
 }
