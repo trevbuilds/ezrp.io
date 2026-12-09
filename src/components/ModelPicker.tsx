@@ -18,7 +18,8 @@ const OPTIONS: { id: ModelChoice; brand: string; blurb: string }[] = [
 ];
 
 /**
- * Compact model chooser for profile (and later map chrome).
+ * Model chooser for profile and Ask-or-change chat chrome.
+ * Full: radio cards with blurbs. Compact: a single select for the chat panel.
  * Shows brand names plus the Claude API id each pick resolves to.
  * “Best for you” / “Recommended” shifts with expertise + optional task.
  */
@@ -28,6 +29,8 @@ export function ModelPicker({
   disabled,
   expertise = "beginner",
   task = null,
+  variant = "full",
+  name = "ai-model",
 }: {
   value: ModelChoice;
   onChange: (next: ModelChoice) => void;
@@ -35,9 +38,58 @@ export function ModelPicker({
   expertise?: Expertise;
   /** Current job context when known (map, harvest, multi-doc, …). */
   task?: string | null;
+  /** Compact fits the chat composer; full is the profile grid. */
+  variant?: "full" | "compact";
+  /** Radio group / select id when more than one picker is on the page. */
+  name?: string;
 }) {
   const tip = recommendModel({ expertise, task });
   const selectedLabel = selectionWithUnderlying(value, task);
+
+  if (variant === "compact") {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <label htmlFor={name} className="text-xs font-medium text-foreground">
+          Model
+        </label>
+        <select
+          id={name}
+          name={name}
+          value={value}
+          disabled={disabled}
+          aria-label="AI model"
+          onChange={(e) => {
+            const next = e.target.value;
+            if (next === "auto" || AVAILABLE_MODELS.includes(next as (typeof AVAILABLE_MODELS)[number])) {
+              onChange(next as ModelChoice);
+            }
+          }}
+          className="h-8 min-w-[9.5rem] flex-1 rounded-md border border-border bg-background px-2 text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {OPTIONS.map((opt) => {
+            const underlying = underlyingModelId(opt.id, task);
+            const recommended = tip.choice === opt.id ? ` · ${tip.label}` : "";
+            const resolve =
+              opt.id === "auto"
+                ? underlying
+                  ? ` → ${MODEL_BRANDS[underlying].brand}`
+                  : ""
+                : "";
+            return (
+              <option key={opt.id} value={opt.id}>
+                {opt.brand}
+                {resolve}
+                {recommended}
+              </option>
+            );
+          })}
+        </select>
+        <p className="w-full truncate text-[11px] leading-snug text-muted-foreground">
+          {selectedLabel}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <fieldset disabled={disabled} className="space-y-2">
@@ -62,7 +114,7 @@ export function ModelPicker({
               <span className="flex items-center gap-2">
                 <input
                   type="radio"
-                  name="ai-model"
+                  name={name}
                   className="sr-only"
                   checked={active}
                   onChange={() => onChange(opt.id)}

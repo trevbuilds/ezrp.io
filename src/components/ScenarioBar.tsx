@@ -21,7 +21,7 @@ import {
 import { useSession } from "@/lib/import/session";
 
 /** Compact chips + tools for the header project bar — beside the project name. */
-export function ScenarioPicker() {
+export function ScenarioPicker({ className = "" }: { className?: string }) {
   const s = useSession();
   const selectScenario = useScenarioSearchNavigate();
   const scenarios = s.scenarios ?? [];
@@ -60,7 +60,11 @@ export function ScenarioPicker() {
   const cloneLabel = scenarios.find((x) => x.id === cloneFrom)?.name ?? active?.name;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Scenario">
+    <div
+      className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}
+      role="group"
+      aria-label="Scenario"
+    >
       <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:inline">
         Scenario
       </span>
@@ -102,7 +106,7 @@ export function ScenarioPicker() {
               className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
                 on
                   ? "bg-[#1a1a1a] text-white"
-                  : "bg-white text-[#3a3a3a] hover:bg-[#f4f5f7]"
+                  : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
               }`}
               title={sc.name}
               aria-pressed={on}

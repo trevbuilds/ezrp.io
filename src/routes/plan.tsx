@@ -34,6 +34,7 @@ import {
   planSheets,
   restorePhase,
   stampPhase,
+  syncOutsideDecisions,
   toIso,
 } from "@/lib/import/phase2";
 import {
@@ -154,6 +155,8 @@ function PlanPage() {
       cur.runs.some((r) => r.status === "done")
     )
       void buildPlan();
+    else if (cur.plan.data && (cur.scope.data?.outside ?? []).some((o) => o?.name))
+      syncOutsideDecisions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -215,14 +218,6 @@ function PlanPage() {
   return (
     <SiteShell wide>
       <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
-        {compare && compare.length > 1 && (
-          <ScenarioCompare
-            rows={compare}
-            {...(s.activeScenarioId ? { activeId: s.activeScenarioId } : {})}
-            onClose={() => setCompare(null)}
-          />
-        )}
-
         <PageHead
           eyebrow="Plan"
           title={`${name}: the plan`}
@@ -250,10 +245,11 @@ function PlanPage() {
               {scenarioCount > 1 && (
                 <Button
                   size="sm"
-                  variant="outline"
-                  onClick={() => setCompare(compareScenarios())}
+                  variant={compare ? "secondary" : "outline"}
+                  aria-expanded={!!compare}
+                  onClick={() => setCompare((cur) => (cur ? null : compareScenarios()))}
                 >
-                  <Columns2 /> Compare
+                  <Columns2 /> {compare ? "Hide compare" : "Compare"}
                 </Button>
               )}
               <Versions
@@ -288,6 +284,14 @@ function PlanPage() {
             </>
           }
         />
+
+        {compare && compare.length > 1 && (
+          <ScenarioCompare
+            rows={compare}
+            {...(s.activeScenarioId ? { activeId: s.activeScenarioId } : {})}
+            onClose={() => setCompare(null)}
+          />
+        )}
 
         {s.plan.status === "error" && (
           <ErrorNote
@@ -636,16 +640,32 @@ function ScenarioCompare({
   activeId?: string;
   onClose: () => void;
 }) {
+  // Controlled open details: Hide collapses the panel (unmounts via onClose).
+  // Native <details open> keeps the chrome; the Hide control always wins.
   return (
-    <Panel
-      title="Compare scenarios"
-      aside={
-        <button type="button" onClick={onClose} className="text-sm text-muted-foreground underline">
+    <details
+      open
+      className="group rounded-xl border border-border/80 bg-white text-[#1a1a1a]"
+      onToggle={(e) => {
+        if (!(e.currentTarget as HTMLDetailsElement).open) onClose();
+      }}
+    >
+      <summary className="flex list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" aria-hidden />
+        <span className="text-base font-semibold tracking-[-0.02em]">Compare scenarios</span>
+        <button
+          type="button"
+          className="ml-auto text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }}
+        >
           Hide
         </button>
-      }
-    >
-      <div className="overflow-x-auto">
+      </summary>
+      <div className="overflow-x-auto border-t border-[#eef0f4] px-4 pb-4 pt-1">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
             <tr>
@@ -691,7 +711,7 @@ function ScenarioCompare({
           </tbody>
         </table>
       </div>
-    </Panel>
+    </details>
   );
 }
 

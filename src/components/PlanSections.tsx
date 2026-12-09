@@ -467,6 +467,27 @@ export function DecisionsPanel({
                     aria-label={`Choice for ${t.title}`}
                   />
                 )}
+                {(tracker.tasks[t.id]?.comments?.length ?? 0) > 0 && (
+                  <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+                    {[...(tracker.tasks[t.id]?.comments ?? [])]
+                      .slice(-3)
+                      .reverse()
+                      .map((c) => (
+                        <li key={c.id}>
+                          <span className="tabular-nums text-[#8a8a8a]">
+                            {new Date(c.at).toLocaleString("en-AU", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {" · "}
+                          {c.text}
+                        </li>
+                      ))}
+                  </ul>
+                )}
               </div>
               <div
                 className="flex flex-wrap items-center gap-2"
