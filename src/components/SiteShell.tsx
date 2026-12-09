@@ -90,14 +90,17 @@ export function SiteShell({
   children,
   hero,
   wide = false,
+  homeMode,
 }: {
   children: ReactNode;
   hero?: ReactNode;
   /** Full-width pages (the live maps) stretch the header to match. */
   wide?: boolean;
+  /** Homepage only: product home vs guest marketing. Drives nothing visual. */
+  homeMode?: "product" | "guest";
 }) {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" data-home-mode={homeMode}>
       <PrintMasthead />
       {hero ? (
         <div className="ezrp-hero text-[#f6f1ea] print:hidden">
