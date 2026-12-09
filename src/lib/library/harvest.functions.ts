@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { DomainPackId } from "@/content/packs";
+import { HARVEST_PACK_IDS, type HarvestPackId } from "@/content/packs";
 
 /**
  * Admin server functions for the Library web harvest queue.
@@ -14,7 +14,7 @@ async function assertAdmin(claims: Record<string, unknown>) {
   requireAdmin(claims);
 }
 
-const Pack = z.enum(["finance", "hcm", "ppm"]);
+const Pack = z.enum(HARVEST_PACK_IDS);
 const Facet = z.enum(["au", "global"]).nullable();
 const Status = z.enum(["pending", "accepted", "rejected"]);
 
@@ -56,7 +56,7 @@ export const addHarvestSeed = createServerFn({ method: "POST" })
     await assertAdmin(context.claims as Record<string, unknown>);
     const { addSeed, listSeeds } = await import("./harvest.server");
     await addSeed({
-      pack: data.pack as DomainPackId,
+      pack: data.pack as HarvestPackId,
       kind: data.kind,
       value: data.value,
       label: data.label,
@@ -79,7 +79,7 @@ export const runLibraryHarvest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.claims as Record<string, unknown>);
     const { runHarvest } = await import("./harvest.server");
-    const opts: { pack?: DomainPackId; limit?: number } = {};
+    const opts: { pack?: HarvestPackId; limit?: number } = {};
     if (data?.pack) opts.pack = data.pack;
     if (data?.limit != null) opts.limit = data.limit;
     return runHarvest(opts);

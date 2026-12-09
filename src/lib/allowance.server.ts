@@ -231,8 +231,17 @@ export async function recordSpend(
   usd: number,
   detail?: RecordSpendDetail,
 ): Promise<void> {
-  if (!meter || !(usd > 0)) return;
-  const milli = Math.max(1, Math.round(usd * 1000));
+  if (!meter) return;
+  const hasDetail = Boolean(
+    detail?.meta ||
+      detail?.model ||
+      (detail?.usage &&
+        ((detail.usage.input_tokens ?? 0) > 0 || (detail.usage.output_tokens ?? 0) > 0)),
+  );
+  // Always persist when we have model/token detail, even if cost rounds to ~0 —
+  // otherwise OCR / harvest / admin calls vanish from the admin spend total.
+  if (!(usd > 0) && !hasDetail) return;
+  const milli = Math.max(1, Math.round(Math.max(usd, 0) * 1000));
   const meta =
     detail?.meta ??
     (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);

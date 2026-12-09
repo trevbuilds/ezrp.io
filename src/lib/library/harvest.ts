@@ -3,12 +3,12 @@
  * Server logic lives in harvest.server.ts.
  */
 
-import type { DomainPackId } from "@/content/packs";
+import type { HarvestPackId } from "@/content/packs";
 import type { HarvestFacet, HarvestSeedKind } from "@/content/harvest-seeds";
 
 export type HarvestSeedRow = {
   id: string;
-  pack: DomainPackId;
+  pack: HarvestPackId;
   kind: HarvestSeedKind;
   value: string;
   label: string;
@@ -19,7 +19,7 @@ export type HarvestSeedRow = {
 
 export type HarvestItemRow = {
   id: string;
-  pack: DomainPackId;
+  pack: HarvestPackId;
   seed_id: string | null;
   page_id: string;
   proposed_slug: string | null;
