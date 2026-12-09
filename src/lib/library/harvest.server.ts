@@ -42,8 +42,8 @@ export type {
 
 const CACHE_TTL_MS = 7 * 24 * 3600_000;
 const MAX_RAW_CHARS = 40_000;
-const MAX_PAGES_PER_RUN = 12;
-const MAX_QUERY_RESOLVES_PER_RUN = 4;
+const MAX_PAGES_PER_RUN = 24;
+const MAX_QUERY_RESOLVES_PER_RUN = 6;
 
 function weeklyCapUsd(): number {
   const n = Number(process.env["HARVEST_WEEKLY_BUDGET_USD"] ?? 3);
@@ -105,12 +105,8 @@ export async function harvestBudget(): Promise<HarvestBudget> {
   };
 }
 
+/** Insert any DEFAULT_HARVEST_SEEDS missing from the DB (idempotent upsert). */
 async function ensureDefaultSeeds(): Promise<void> {
-  const { count, error } = await supabaseAdmin
-    .from("library_harvest_seeds" as never)
-    .select("id", { count: "exact", head: true });
-  if (error) throw new Error(error.message);
-  if ((count ?? 0) > 0) return;
   const rows = DEFAULT_HARVEST_SEEDS.map((s) => ({
     pack: s.pack,
     kind: s.kind,
@@ -119,9 +115,10 @@ async function ensureDefaultSeeds(): Promise<void> {
     facet: s.facet,
     enabled: true,
   }));
+  // Upsert on (pack, kind, value) so expanding the catalogue lands without wiping admin toggles.
   const { error: insertError } = await supabaseAdmin
     .from("library_harvest_seeds" as never)
-    .insert(rows as never);
+    .upsert(rows as never, { onConflict: "pack,kind,value", ignoreDuplicates: true });
   if (insertError && !/duplicate|unique/i.test(insertError.message)) {
     throw new Error(insertError.message);
   }
