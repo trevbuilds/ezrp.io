@@ -9,7 +9,7 @@ import {
   stepNumbers,
 } from "./phase2";
 import { getSession } from "./session";
-import { isStale } from "./versions";
+import { isStale, type Kept } from "./versions";
 
 /**
  * After a map edit, what downstream work was built from those maps — and
@@ -21,7 +21,7 @@ export type ImpactArea = {
   key: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits";
   label: string;
   stream?: string;
-  /** Already out of date vs the edited maps. */
+  /** Already out of date vs the edited maps (or never fingerprinted). */
   stale: boolean;
   /** Human lines that cite this map / the edited step numbers. */
   citations: string[];
@@ -39,8 +39,21 @@ function citesSteps(refs: string[] | undefined, labels: Set<string>, mapId: stri
 }
 
 /**
+ * True when regenerating would use different map inputs than what this
+ * output was made from. Missing fingerprints count as needing a review —
+ * title/note edits land in the digests, so we must not skip them.
+ */
+function needsReview(p: Kept<unknown> | undefined, now: string): boolean {
+  if (!p?.data || p.status !== "done") return false;
+  if (!p.inputs) return true;
+  return isStale(p, now);
+}
+
+/**
  * Build the impact preview for edits on one map. Only areas that already
  * exist are listed; nothing regenerates until the person confirms.
+ * Returns an empty array when nothing downstream exists or nothing would
+ * change — callers should still tell the person ("No downstream impact").
  */
 export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactArea[] {
   const s = getSession();
@@ -57,7 +70,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
     const lines = s.scope.data.lines.filter((l) =>
       citesSteps(l.steps, labels, runId, l.map),
     );
-    const stale = isStale(s.scope, inputsNow("scope"));
+    const stale = needsReview(s.scope, inputsNow("scope"));
     if (stale || lines.length) {
       out.push({
         key: "scope",
@@ -73,7 +86,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
     const items = s.gotchas.data.gotchas.filter((g) =>
       citesSteps(g.steps, labels, runId, g.map),
     );
-    const stale = isStale(s.gotchas, inputsNow("gotchas"));
+    const stale = needsReview(s.gotchas, inputsNow("gotchas"));
     if (stale || items.length) {
       out.push({
         key: "gotchas",
@@ -89,7 +102,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
     const ints = (s.connects.data.integrations ?? []).filter((i) =>
       citesSteps(i.steps, labels, runId, i.map),
     );
-    const stale = isStale(s.connects, inputsNow("connects"));
+    const stale = needsReview(s.connects, inputsNow("connects"));
     if (stale || ints.length) {
       out.push({
         key: "connects",
@@ -102,7 +115,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
   }
 
   if (s.plan.data && s.plan.status === "done") {
-    const stale = isStale(s.plan, inputsNow("plan"));
+    const stale = needsReview(s.plan, inputsNow("plan"));
     if (stale) {
       out.push({
         key: "plan",
@@ -118,7 +131,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
 
   const bp = s.blueprints[stream];
   if (bp?.data && bp.status === "done") {
-    const stale = isStale(bp, inputsNow("blueprint", stream));
+    const stale = needsReview(bp, inputsNow("blueprint", stream));
     if (stale) {
       out.push({
         key: "blueprint",
@@ -137,7 +150,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
     const items = s.benefits.data.benefits.filter((b) =>
       citesSteps(b.steps, labels, runId, b.map),
     );
-    const stale = isStale(s.benefits, benefitsInputsNow());
+    const stale = needsReview(s.benefits, benefitsInputsNow());
     if (stale || items.length) {
       out.push({
         key: "benefits",
