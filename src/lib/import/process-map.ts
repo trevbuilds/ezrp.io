@@ -90,6 +90,16 @@ export const MapSchema = z.object({
       tag: z.string(),
       pain: z.string(),
       severity: Severity,
+      /**
+       * How an existing pain will be addressed in the future state
+       * (strategies / options). Person-authored; not produced by the model.
+       */
+      strategies: z.string().optional(),
+      /**
+       * How an existing note (or the step overall) will be addressed /
+       * resolved in the future state. Person-authored.
+       */
+      resolution: z.string().optional(),
       /** Where the work goes next. On the step, so arrows draw as each step arrives. */
       next: z.array(z.object({ to: z.string(), label: z.string() })).optional(),
       sources: z.array(z.string()),

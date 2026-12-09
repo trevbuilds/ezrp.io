@@ -406,7 +406,9 @@ const tooltip = (s: Step) =>
   [
     s.title,
     s.detail,
+    s.resolution && `How addressed: ${s.resolution}`,
     s.pain && `Pain point: ${s.pain}`,
+    s.strategies && `Strategies / options: ${s.strategies}`,
     s.sources.length ? `Source: ${s.sources.join(", ")}` : "",
   ]
     .filter(Boolean)
