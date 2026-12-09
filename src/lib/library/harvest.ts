@@ -15,6 +15,30 @@ export type HarvestSeedRow = {
   facet: HarvestFacet;
   enabled: boolean;
   created_at: string;
+  /** Distinct content versions recorded for this seed (0 if never harvested). */
+  version_count: number;
+  /** Most recent harvest timestamp for this seed, if any. */
+  last_fetched_at: string | null;
+  /** Latest version flagged as a content change vs the prior snapshot. */
+  latest_changed: boolean;
+  /** Latest harvest status for the seed's most recent version. */
+  latest_status: "ok" | "paywall" | "error" | "skipped" | null;
+};
+
+export type HarvestVersionRow = {
+  id: string;
+  seed_id: string;
+  page_id: string;
+  version: number;
+  url: string;
+  title: string;
+  raw_text: string;
+  content_hash: string;
+  status: "ok" | "paywall" | "error" | "skipped";
+  http_status: number | null;
+  error: string | null;
+  changed: boolean;
+  fetched_at: string;
 };
 
 export type HarvestItemRow = {
@@ -56,6 +80,7 @@ export type HarvestRunSummary = {
   errors: number;
   classified: number;
   queued: number;
+  updated: number;
   skippedBudget: boolean;
   skipped: string[];
   budget: HarvestBudget;

@@ -226,6 +226,70 @@ export type Database = {
         }
         Relationships: []
       }
+      library_harvest_versions: {
+        Row: {
+          changed: boolean
+          content_hash: string
+          error: string | null
+          fetched_at: string
+          http_status: number | null
+          id: string
+          page_id: string
+          raw_text: string
+          seed_id: string
+          status: string
+          title: string
+          url: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          changed?: boolean
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          page_id: string
+          raw_text?: string
+          seed_id: string
+          status: string
+          title?: string
+          url: string
+          version: number
+        }
+        Update: {
+          changed?: boolean
+          content_hash?: string
+          error?: string | null
+          fetched_at?: string
+          http_status?: number | null
+          id?: string
+          page_id?: string
+          raw_text?: string
+          seed_id?: string
+          status?: string
+          title?: string
+          url?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_harvest_versions_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "library_harvest_pages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_harvest_versions_seed_id_fkey"
+            columns: ["seed_id"]
+            isOneToOne: false
+            referencedRelation: "library_harvest_seeds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       library_lessons: {
         Row: {
           au_only: boolean
