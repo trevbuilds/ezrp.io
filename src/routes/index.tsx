@@ -101,6 +101,7 @@ function Home() {
   const auth = useAuth();
   const { home: homePreview } = Route.useSearch();
   const showSignedInPreview = import.meta.env.DEV && homePreview === "signed-in";
+  const signedIn = showSignedInPreview || auth.status === "signed-in";
   const [stage, setStage] = useState<Stage>("map");
   const pick = (v: Stage) => {
     setStage(v);
@@ -125,109 +126,112 @@ function Home() {
   ) : (
     <MarketingHero />
   );
+  // Signed-in home is LoggedInHome only — no guest marketing mid-page underneath.
   return (
     <SiteShell hero={hero}>
-      <div className="mx-auto max-w-[1344px] px-5 md:px-12">
-        <div className="grid gap-6 pt-14 md:grid-cols-3 md:gap-7">
-          <StepCard
-            on={stage === "map"}
-            onPick={() => pick("map")}
-            n={1}
-            name="Map"
-            time="About 2 minutes"
-            to="/map"
-            title="See how things work today"
-            body="Process swimlanes plus stakeholders, personas and change impact. Pain points and gaps are marked, and every step traces back to your notes."
-          >
-            <MiniLanes />
-          </StepCard>
-          <StepCard
-            on={stage === "scope"}
-            onPick={() => pick("scope")}
-            n={2}
-            name="Scope"
-            time="About 10 minutes"
-            to="/scope"
-            title="Know what you are buying"
-            body="Your maps become a scope: modules, fit and gap, and what stays as it is. Chosen a vendor? We flag the gotchas."
-          >
-            <div className="flex h-4 w-full gap-0.5 overflow-hidden rounded-full">
-              <i className="block w-[64%] bg-[oklch(0.55_0.12_155)]" />
-              <i className="block w-[22%] bg-[oklch(0.48_0.07_255)]" />
-              <i className="block w-[9%] bg-primary" />
-              <i className="block w-[5%] bg-[#c9c4bb]" />
-            </div>
-            <div className="flex w-full gap-3.5 text-[11px] text-muted-foreground">
-              <span>Fits as standard</span>
-              <span>Configure</span>
-              <span>Gap</span>
-            </div>
-          </StepCard>
-          <StepCard
-            on={stage === "plan"}
-            onPick={() => pick("plan")}
-            n={3}
-            name="Plan"
-            time="For the life of the project"
-            to="/build"
-            title="Run the implementation here"
-            body="A five-gate plan with tasks, owners and risks. Track it from mobilising to benefits owned."
-          >
-            <Gates />
-          </StepCard>
-        </div>
+      {signedIn ? null : (
+        <div className="mx-auto max-w-[1344px] px-5 md:px-12">
+          <div className="grid gap-6 pt-14 md:grid-cols-3 md:gap-7">
+            <StepCard
+              on={stage === "map"}
+              onPick={() => pick("map")}
+              n={1}
+              name="Map"
+              time="About 2 minutes"
+              to="/map"
+              title="See how things work today"
+              body="Process swimlanes plus stakeholders, personas and change impact. Pain points and gaps are marked, and every step traces back to your notes."
+            >
+              <MiniLanes />
+            </StepCard>
+            <StepCard
+              on={stage === "scope"}
+              onPick={() => pick("scope")}
+              n={2}
+              name="Scope"
+              time="About 10 minutes"
+              to="/scope"
+              title="Know what you are buying"
+              body="Your maps become a scope: modules, fit and gap, and what stays as it is. Chosen a vendor? We flag the gotchas."
+            >
+              <div className="flex h-4 w-full gap-0.5 overflow-hidden rounded-full">
+                <i className="block w-[64%] bg-[oklch(0.55_0.12_155)]" />
+                <i className="block w-[22%] bg-[oklch(0.48_0.07_255)]" />
+                <i className="block w-[9%] bg-primary" />
+                <i className="block w-[5%] bg-[#c9c4bb]" />
+              </div>
+              <div className="flex w-full gap-3.5 text-[11px] text-muted-foreground">
+                <span>Fits as standard</span>
+                <span>Configure</span>
+                <span>Gap</span>
+              </div>
+            </StepCard>
+            <StepCard
+              on={stage === "plan"}
+              onPick={() => pick("plan")}
+              n={3}
+              name="Plan"
+              time="For the life of the project"
+              to="/build"
+              title="Run the implementation here"
+              body="A five-gate plan with tasks, owners and risks. Track it from mobilising to benefits owned."
+            >
+              <Gates />
+            </StepCard>
+          </div>
 
-        <section
-          id="what-comes-out"
-          className="mt-24 grid scroll-mt-28 items-center gap-14 lg:grid-cols-[330px_minmax(0,1fr)]"
-        >
-          <div>
-            <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              What comes out · {stage === "map" ? "Map" : stage === "scope" ? "Scope" : "Plan"}
-            </p>
-            <h2 className="mt-3 font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.024em]">
-              {PREVIEW[stage].title}
-            </h2>
-            <ul className="mt-7 flex flex-col gap-4 text-[14.5px]">
-              {PREVIEW[stage].bullets.map(([swatch, head, rest]) => (
-                <Bullet key={head} swatch={swatch}>
-                  <b className="font-semibold">{head}</b> {rest}
-                </Bullet>
-              ))}
-            </ul>
-            <div className="mt-7 flex gap-1.5" role="tablist" aria-label="Preview a stage">
-              {(["map", "scope", "plan"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={stage === v}
-                  onClick={() => setStage(v)}
-                  className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium capitalize ${
-                    stage === v
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {v}
-                </button>
-              ))}
+          <section
+            id="what-comes-out"
+            className="mt-24 grid scroll-mt-28 items-center gap-14 lg:grid-cols-[330px_minmax(0,1fr)]"
+          >
+            <div>
+              <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                What comes out · {stage === "map" ? "Map" : stage === "scope" ? "Scope" : "Plan"}
+              </p>
+              <h2 className="mt-3 font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.024em]">
+                {PREVIEW[stage].title}
+              </h2>
+              <ul className="mt-7 flex flex-col gap-4 text-[14.5px]">
+                {PREVIEW[stage].bullets.map(([swatch, head, rest]) => (
+                  <Bullet key={head} swatch={swatch}>
+                    <b className="font-semibold">{head}</b> {rest}
+                  </Bullet>
+                ))}
+              </ul>
+              <div className="mt-7 flex gap-1.5" role="tablist" aria-label="Preview a stage">
+                {(["map", "scope", "plan"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={stage === v}
+                    onClick={() => setStage(v)}
+                    className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium capitalize ${
+                      stage === v
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="relative h-[470px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
-            {stage === "map" && <SampleMapPreview />}
-            {stage === "scope" && <ScopePreview />}
-            {stage === "plan" && <PlanPreview />}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-white to-[62%]" />
-            <span className="absolute bottom-4 left-6 right-6 z-[2] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
-              <span>Sample: Northbank Water (fictional) · {PREVIEW[stage].caption}</span>
-              <Link to={PREVIEW[stage].to} className="font-medium text-foreground underline">
-                {PREVIEW[stage].cta}
-              </Link>
-            </span>
-          </div>
-        </section>
-      </div>
+            <div className="relative h-[470px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
+              {stage === "map" && <SampleMapPreview />}
+              {stage === "scope" && <ScopePreview />}
+              {stage === "plan" && <PlanPreview />}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[100px] bg-gradient-to-b from-transparent to-white to-[62%]" />
+              <span className="absolute bottom-4 left-6 right-6 z-[2] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
+                <span>Sample: Northbank Water (fictional) · {PREVIEW[stage].caption}</span>
+                <Link to={PREVIEW[stage].to} className="font-medium text-foreground underline">
+                  {PREVIEW[stage].cta}
+                </Link>
+              </span>
+            </div>
+          </section>
+        </div>
+      )}
     </SiteShell>
   );
 }
