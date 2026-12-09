@@ -378,7 +378,7 @@ function AdminUserDetailPage() {
         title="Claude API spend"
         count={claudeSpend.length}
         empty="No Claude dollar spend recorded for this person yet."
-        note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · older rows without tokens use recorded milli-$`}
+        note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · app-attributed (may lag Anthropic Console) · older rows without tokens use recorded milli-$`}
       >
         <ul className="divide-y divide-border rounded-xl border border-border bg-white">
           {claudeSpend.map((e) => (

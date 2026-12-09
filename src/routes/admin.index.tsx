@@ -67,7 +67,7 @@ function AdminOverview() {
         <Stat
           label="API spend (all)"
           value={formatAdminMoney(totals?.claudeUsdTotal ?? 0, aud)}
-          note={`Ops ${formatAdminMoney(totals?.claudeUsdSite ?? 0, aud)}`}
+          note={`Ops ${formatAdminMoney(totals?.claudeUsdSite ?? 0, aud)} · app-attributed`}
         />
         <Stat
           label="Last 24 hours"
@@ -143,7 +143,10 @@ function AdminOverview() {
         <section className="rounded-xl border border-border bg-white p-3.5">
           <h2 className="font-display text-lg font-medium">Claude rate table</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            A$ per million tokens (from USD list prices × {aud}). Override with{" "}
+            App-attributed spend only (ezrp.io calls that logged tokens). Anthropic
+            Console can be higher — Cursor, Lovable and Claude Code on the same org
+            key are outside this ledger. A$ per million tokens (USD list × {aud}).
+            Override with{" "}
             {totals.rates.envKeys.map((k, i) => (
               <span key={k}>
                 {i ? ", " : ""}

@@ -88,7 +88,7 @@ Return one entry per figure (not per slice), with n as the figure number.
 type Line =
   | { type: "delta"; text: string }
   | { type: "thinking" }
-  | { type: "done"; stopReason: string | null }
+  | { type: "done"; stopReason: string | null; usage?: Usage | null }
   | { type: "error"; message: string };
 
 export const Route = createFileRoute("/api/read-file")({
@@ -244,20 +244,29 @@ export const Route = createFileRoute("/api/read-file")({
               }
               flush(true);
               if (stopReason === "refusal") throw new Error(`We couldn't read ${fileName}.`);
-              send({ type: "done", stopReason });
+              // Record before done/close — spend after close was dropped on serverless.
+              await recordSpend(allowed.meter, "read-file", costUsd(model, usage), {
+                model,
+                usage,
+              });
+              send({ type: "done", stopReason, usage });
             } catch (err) {
               console.error("read-file failed", err);
               flush(true);
+              await recordSpend(allowed.meter, "read-file", costUsd(model, usage), {
+                model,
+                usage,
+              }).catch(() => {});
               send({
                 type: "error",
                 message: err instanceof Error ? err.message : "Something went wrong.",
               });
             } finally {
-              controller.close();
-              await recordSpend(allowed.meter, "read-file", costUsd(model, usage), {
-                model,
-                usage,
-              });
+              try {
+                controller.close();
+              } catch {
+                /* already closed */
+              }
             }
           },
         });

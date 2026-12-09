@@ -282,11 +282,27 @@ export async function resolveModel(
   return autoModelFor(mode);
 }
 
-/** US dollars per million tokens: input, cache write (5 min), cache read, output. */
+/**
+ * US dollars per million tokens: input, cache write (5 min), cache read, output.
+ * Keys are live Anthropic API ids (Sonnet/Opus/Haiku 5.5). Aliases cover older
+ * env overrides and Console-billed snapshots so admin rates stay accurate.
+ */
 const PRICES: Record<string, [number, number, number, number]> = {
   [SONNET]: [2, 2.5, 0.1, 10],
   [HAIKU]: [0.1, 0.125, 0.01, 0.5],
   [OPUS]: [4, 5, 0.2, 20],
+  // Previous-generation aliases (still billed if env/AI_MODEL points at them).
+  "claude-haiku-4-5": [1, 1.25, 0.1, 5],
+  "claude-haiku-4-5-20251001": [1, 1.25, 0.1, 5],
+  "claude-sonnet-4-5": [3, 3.75, 0.3, 15],
+  "claude-sonnet-4-5-20250929": [3, 3.75, 0.3, 15],
+  "claude-opus-4-5": [5, 6.25, 0.5, 25],
+  "claude-opus-4-1": [15, 18.75, 1.5, 75],
+  // Retired 3.5 ids — keep priced so a stale env override still meters.
+  "claude-3-5-haiku-latest": [0.8, 1, 0.08, 4],
+  "claude-3-5-haiku-20241022": [0.8, 1, 0.08, 4],
+  "claude-3-5-sonnet-latest": [3, 3.75, 0.3, 15],
+  "claude-3-5-sonnet-20241022": [3, 3.75, 0.3, 15],
 };
 
 const DEFAULT_WEB_SEARCH_USD = 0.01;
@@ -372,9 +388,16 @@ export function ratesFor(model: string): ClaudeRates {
 
 /** Rate table the admin UI shows; usdToAud always set so displays stay A$. */
 export function adminMoneyRates(): AdminMoneyRates {
+  // Catalogue first (Haiku/Sonnet/Opus 5.5), then any live env override not in that set.
   const models = AVAILABLE_MODELS.map((m) => ratesFor(m));
-  const active = modelFor("map");
-  if (!models.some((m) => m.model === active)) models.unshift(ratesFor(active));
+  const seen = new Set(models.map((m) => m.model));
+  for (const mode of ["map", "harvest", "default"] as const) {
+    const active = modelFor(mode === "default" ? "chat" : mode);
+    if (!seen.has(active)) {
+      models.push(ratesFor(active));
+      seen.add(active);
+    }
+  }
   const fx = envNumber("ADMIN_USD_TO_AUD");
   return {
     models,
