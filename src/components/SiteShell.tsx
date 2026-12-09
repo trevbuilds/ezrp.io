@@ -131,7 +131,8 @@ export function SiteShell({
 
 /**
  * The journey is the menu: Map, then Scope, then Plan, with reference
- * material tucked under Library. On the homepage it sits on the navy hero.
+ * material tucked under Library. Admin is a sibling control for owners.
+ * On the homepage it sits on the navy hero.
  */
 function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean }) {
   return (
@@ -167,6 +168,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
         </div>
         <div className="ml-auto flex items-center gap-3 text-[14.5px] sm:gap-4">
           <LibraryMenu dark={dark} />
+          <AdminNavLink dark={dark} />
           <NotificationsBell dark={dark} />
           <AccountMenu dark={dark} />
         </div>
@@ -694,7 +696,6 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
   const { open, setOpen, ref, pathname } = useDismissableMenu();
   const here = library.some((item) => pathname.startsWith(item.to));
   const reviewer = useIsReviewer();
-  const admin = useIsAdmin();
   return (
     <div ref={ref} className="relative">
       <button
@@ -740,18 +741,6 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
               </span>
             </Link>
           )}
-          {admin && (
-            <Link
-              to="/admin"
-              role="menuitem"
-              className="block rounded-lg px-3 py-2.5 transition hover:bg-muted"
-            >
-              <b className="block text-[14.5px] font-semibold">Admin</b>
-              <span className="block text-[12.5px] text-muted-foreground">
-                Users, activity, usage requests and harvest
-              </span>
-            </Link>
-          )}
           <hr className="mx-1 my-1.5 border-border" />
           <a
             href={FEEDBACK_URL}
@@ -765,5 +754,29 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Top-level Admin entry — owners/admins only; never under Library. */
+function AdminNavLink({ dark = false }: { dark?: boolean }) {
+  const admin = useIsAdmin();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (!admin) return null;
+  const here = pathname.startsWith("/admin");
+  return (
+    <Link
+      to="/admin"
+      className={`py-1.5 text-[14.5px] font-medium transition ${
+        dark
+          ? here
+            ? "text-[#f6f1ea]"
+            : "text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
+          : here
+            ? "text-foreground"
+            : "text-foreground/85 hover:text-foreground"
+      }`}
+    >
+      Admin
+    </Link>
   );
 }
