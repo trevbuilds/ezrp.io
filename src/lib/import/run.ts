@@ -2,7 +2,7 @@ import { getAuthState } from "@/lib/auth";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { Constraints } from "./phase2";
-import { mergeStepEdits } from "./map-edits";
+import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
   getSession,
   pickedSheets,
@@ -299,17 +299,8 @@ export function mapInputsNow(run: Pick<MapRun, "name">): string | null {
 }
 
 /** Earlier drawings plus the current one, newest first. */
-function mapHistory(run: MapRun): Version<PartialMap>[] {
-  const old = run.history ?? [];
-  if (run.status !== "done" || !run.map.steps?.length) return old;
-  return [
-    {
-      at: run.madeAt ?? new Date().toISOString(),
-      data: run.map,
-      ...(run.inputs ? { inputs: run.inputs } : {}),
-    },
-    ...old,
-  ].slice(0, 3);
+function mapHistory(run: MapRun, note?: string): Version<PartialMap>[] {
+  return pushMapSnapshot(run, note);
 }
 
 /**
@@ -419,25 +410,7 @@ export function putMapBack(id: string) {
 
 /** Puts an earlier drawing back, and keeps the current one in the history. */
 export function restoreMap(id: string, index: number) {
-  const run = getSession().runs.find((r) => r.id === id);
-  const pick = run?.history?.[index];
-  if (!run || !pick) return;
-  const rest = (run.history ?? []).filter((_, i) => i !== index);
-  const cur = mapHistory({ ...run, history: rest });
-  setSession((s) => ({
-    runs: s.runs.map((r) => {
-      if (r.id !== id) return r;
-      const { error: _e, inputs: _i, ...keep } = r;
-      return {
-        ...keep,
-        status: "done",
-        map: pick.data,
-        madeAt: pick.at,
-        ...(pick.inputs ? { inputs: pick.inputs } : {}),
-        history: cur,
-      };
-    }),
-  }));
+  restoreMapVersion(id, index);
 }
 
 async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
@@ -500,7 +473,7 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
     // Keep gap edits the person made on the previous drawing when we can match
     // them (by id, sources or title). Unmatched edits remain in Versions.
     const previous = history[0]?.data;
-    const map = mergeStepEdits(previous, drawn);
+    const map = mergeMapEdits(previous, drawn);
     const madeAt = new Date().toISOString();
     setSession((cur) => ({
       runs: cur.runs.map((r) => {
