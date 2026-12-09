@@ -82,6 +82,7 @@ export const runLibraryHarvest = createServerFn({ method: "POST" })
         pack: Pack.optional(),
         /** Omit or raise to cover all enabled seeds (budget still gates). */
         limit: z.number().int().min(1).max(500).optional(),
+        runId: z.string().max(60).optional(),
       })
       .optional()
       .parse(d),
@@ -89,7 +90,8 @@ export const runLibraryHarvest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.claims as Record<string, unknown>);
     const { runHarvest } = await import("./harvest.server");
-    const opts: { pack?: HarvestPackId; limit?: number } = {};
+    const opts: { pack?: HarvestPackId; limit?: number; runId?: string } = {};
+    if (data?.runId) opts.runId = data.runId;
     if (data?.pack) opts.pack = data.pack;
     if (data?.limit != null) opts.limit = data.limit;
     return runHarvest(opts);
@@ -156,4 +158,62 @@ export const addHarvestWebResults = createServerFn({ method: "POST" })
       ...(data.query ? { query: data.query } : {}),
       urls: data.urls,
     });
+  });
+
+export type HarvestProgress = {
+  started: boolean;
+  seeds: number | null;
+  resolving: string | null;
+  done: number;
+  total: number | null;
+  spent: number | null;
+  cap: number | null;
+  finished: boolean;
+  recent: { at: string; message: string; outcome: string | null }[];
+};
+
+/** Poll while a run is going: reads that run's log rows only. */
+export const getHarvestProgress = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ runId: z.string().min(1).max(60) }).parse(d))
+  .handler(async ({ data, context }): Promise<HarvestProgress> => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("usage_events" as never)
+      .select("at, meta")
+      .eq("subject", "log:sys")
+      .eq("kind", "log:harvest")
+      .contains("meta", { run: data.runId } as never)
+      .order("id", { ascending: true })
+      .limit(1000);
+    const list = (rows ?? []) as unknown as { at: string; meta: Record<string, unknown> }[];
+    const out: HarvestProgress = {
+      started: list.length > 0,
+      seeds: null,
+      resolving: null,
+      done: 0,
+      total: null,
+      spent: null,
+      cap: null,
+      finished: false,
+      recent: [],
+    };
+    for (const r of list) {
+      const m = r.meta;
+      if (typeof m["spent"] === "number") out.spent = m["spent"];
+      if (typeof m["cap"] === "number") out.cap = m["cap"];
+      if (m["step"] === "start") out.seeds = Number(m["seeds"] ?? 0);
+      if (m["step"] === "resolve") out.resolving = String(m["label"] ?? "");
+      if (m["step"] === "plan") out.total = Number(m["total"] ?? 0);
+      if (m["step"] === "page") out.done = Number(m["done"] ?? out.done);
+      if (m["step"] === "done") out.finished = true;
+      out.recent.push({
+        at: r.at,
+        message: String(m["message"] ?? ""),
+        outcome: typeof m["outcome"] === "string" ? m["outcome"] : null,
+      });
+    }
+    out.recent = out.recent.slice(-12).reverse();
+    return out;
   });

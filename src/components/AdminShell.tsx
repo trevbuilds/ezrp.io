@@ -8,7 +8,7 @@ import { useIsAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 
 type Item = {
-  to: "/admin" | "/admin/users" | "/admin/activity" | "/admin/usage" | "/admin/harvest" | "/admin/models";
+  to: "/admin" | "/admin/live" | "/admin/users" | "/admin/activity" | "/admin/usage" | "/admin/harvest" | "/admin/models";
   label: string;
   exact?: boolean;
   /** Sections shown one at a time, picked with ?s=. The first is the default. */
@@ -26,6 +26,7 @@ const NAV: Item[] = [
       { id: "users", label: "Recent users" },
     ],
   },
+  { to: "/admin/live", label: "Live log" },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/activity", label: "Activity" },
   { to: "/admin/usage", label: "Requests" },

@@ -1716,3 +1716,135 @@ export const grantAdminUsage = createServerFn({ method: "POST" })
       plan: done?.plan ?? plan,
     };
   });
+
+export type AdminFeedItem = {
+  /** Unique within a response. */
+  key: string;
+  at: string;
+  /** ai | harvest | signup | project | review | request | other */
+  type: string;
+  title: string;
+  detail: string;
+  who: string | null;
+  costUsd: number | null;
+};
+
+/**
+ * Live system feed for the admin: merges recent rows from the tables that
+ * already record activity. Plain reads, no AI. Poll it; each call looks back
+ * at most `hours` (default 24) and returns the newest 200 events.
+ */
+export const getAdminLiveFeed = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ hours: z.number().min(1).max(168).optional() }).optional().parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ items: AdminFeedItem[]; now: string }> => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - (data?.hours ?? 24) * 3600_000).toISOString();
+    const db = supabaseAdmin as unknown as {
+      from: (t: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+
+    const [events, profiles, projects, items, requests] = await Promise.all([
+      db
+        .from("usage_events")
+        .select("id, subject, kind, cost, at, meta")
+        .gte("at", since)
+        .order("id", { ascending: false })
+        .limit(250),
+      db.from("profiles").select("id, display_name, created_at").gte("created_at", since).limit(50),
+      db
+        .from("saved_projects")
+        .select("id, name, user_id, updated_at")
+        .gte("updated_at", since)
+        .order("updated_at", { ascending: false })
+        .limit(50),
+      db
+        .from("library_harvest_items")
+        .select("id, proposed_topic, status, pack, created_at, reviewed_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      db
+        .from("usage_requests")
+        .select("id, email, status, credits, created_at")
+        .gte("created_at", since)
+        .limit(50),
+    ]);
+
+    type Ev = { id: number; subject: string; kind: string; cost: number; at: string; meta: Record<string, unknown> | null };
+    const evs = (events.data ?? []) as Ev[];
+    const userIds = new Set<string>();
+    for (const e of evs) {
+      const m = e.subject.match(/^(?:\$:)?u:(.+)$/);
+      if (m?.[1]) userIds.add(m[1]);
+    }
+    for (const p of (projects.data ?? []) as { user_id: string }[]) userIds.add(p.user_id);
+    const names = new Map<string, string>();
+    if (userIds.size) {
+      const { data: prof } = await db
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", [...userIds]);
+      for (const r of (prof ?? []) as { id: string; display_name: string }[])
+        names.set(r.id, r.display_name || r.id.slice(0, 8));
+    }
+    const whoOf = (subject: string): string | null => {
+      if (subject === "log:sys" || subject === "$:site") return "system";
+      const m = subject.match(/^(?:\$:)?u:(.+)$/);
+      if (m?.[1]) return names.get(m[1]) ?? m[1].slice(0, 8);
+      if (subject.startsWith("v:") || subject.startsWith("$:v:") || subject.startsWith("$:g")) return "guest";
+      return null;
+    };
+
+    const out: AdminFeedItem[] = [];
+    for (const e of evs) {
+      const meta = e.meta ?? {};
+      if (e.kind.startsWith("log:")) {
+        const type = e.kind.slice(4);
+        out.push({
+          key: `e${e.id}`,
+          at: e.at,
+          type: type === "harvest" ? "harvest" : "other",
+          title: String(meta["message"] ?? e.kind),
+          detail: "",
+          who: "system",
+          costUsd: null,
+        });
+        continue;
+      }
+      const dollars = e.subject.startsWith("$:");
+      // Dollar rows carry the real cost; credit rows (u:/v:) are app credits and
+      // would double-count the same call, so only show the $ rows as calls.
+      if (!dollars) continue;
+      const model = typeof meta["model"] === "string" ? meta["model"] : "";
+      out.push({
+        key: `e${e.id}`,
+        at: e.at,
+        type: e.kind === "harvest" ? "harvest" : "ai",
+        title: `AI call: ${e.kind}`,
+        detail: model ? model.replace(/^claude-/, "") : "",
+        who: whoOf(e.subject),
+        costUsd: e.cost / 1000,
+      });
+    }
+    for (const p of (profiles.data ?? []) as { id: string; display_name: string; created_at: string }[]) {
+      out.push({ key: `p${p.id}`, at: p.created_at, type: "signup", title: "New sign-up", detail: p.display_name || "", who: p.display_name || null, costUsd: null });
+    }
+    for (const p of (projects.data ?? []) as { id: string; name: string; user_id: string; updated_at: string }[]) {
+      out.push({ key: `s${p.id}${p.updated_at}`, at: p.updated_at, type: "project", title: "Project saved", detail: p.name || "Untitled", who: names.get(p.user_id) ?? p.user_id.slice(0, 8), costUsd: null });
+    }
+    for (const i of (items.data ?? []) as { id: string; proposed_topic: string; status: string; pack: string; created_at: string; reviewed_at: string | null }[]) {
+      out.push({ key: `h${i.id}`, at: i.created_at, type: "review", title: "Harvest item queued", detail: `${i.proposed_topic} (${i.pack})`, who: "system", costUsd: null });
+      if (i.reviewed_at && i.status !== "pending") {
+        out.push({ key: `hr${i.id}`, at: i.reviewed_at, type: "review", title: `Harvest item ${i.status}`, detail: i.proposed_topic, who: "admin", costUsd: null });
+      }
+    }
+    for (const r of (requests.data ?? []) as { id: string; email: string | null; status: string; credits: number | null; created_at: string }[]) {
+      out.push({ key: `r${r.id}`, at: r.created_at, type: "request", title: "Usage request", detail: `${r.email ?? "unknown"} · ${r.status}${r.credits ? ` · ${r.credits} credits` : ""}`, who: null, costUsd: null });
+    }
+    out.sort((a, b) => (a.at < b.at ? 1 : -1));
+    return { items: out.slice(0, 200), now: new Date().toISOString() };
+  });
