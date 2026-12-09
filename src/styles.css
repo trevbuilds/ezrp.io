@@ -742,3 +742,63 @@
     opacity: 1;
   }
 }
+
+/*
+ * Lean PDF / print: strip interactive chrome (handled with print:hidden on
+ * nav, sidebars, buttons and status bars) and keep a tight document layout.
+ * Branding, company, project and sources come from PrintMasthead.
+ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #1a1a1a !important;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+
+  /* Closed <details> still print their body so "About this map" and sections land. */
+  details > *:not(summary) {
+    display: block !important;
+  }
+
+  details > summary {
+    list-style: none;
+  }
+
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .csm,
+  .ezd .bpwrap,
+  .ezd .igwrap,
+  .ezrp-stream {
+    overflow: visible !important;
+  }
+
+  .csm {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Avoid clipped swimlanes / wide tables. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto {
+    overflow: visible !important;
+  }
+}

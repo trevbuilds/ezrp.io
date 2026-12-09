@@ -191,6 +191,35 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
         />
       </Expander>
 
+      {(data.scenarios?.length ?? 0) > 0 ? (
+        <Expander
+          title="Scenarios"
+          summary={`${data.scenarios!.length} future${data.scenarios!.length === 1 ? "" : "s"}`}
+        >
+          <ul className="space-y-2 text-sm">
+            {data.scenarios!.map((sc) => {
+              const days = (sc.resources ?? []).reduce((a, r) => a + (Number(r.days) || 0), 0);
+              const cost = (sc.resources ?? []).reduce(
+                (a, r) => a + (Number(r.days) || 0) * (Number(r.rate) || 0),
+                0,
+              );
+              const on = sc.id === data.activeScenarioId;
+              return (
+                <li key={sc.id}>
+                  <span className="font-medium">{sc.name}</span>
+                  {on ? <span className="text-muted-foreground"> · active</span> : null}
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {sc.plan?.data?.tasks?.length ?? 0} tasks · {days} days
+                    {cost ? ` · $${Math.round(cost).toLocaleString("en-AU")}` : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Expander>
+      ) : null}
+
       <Expander title="Plan" summary={phaseSummary(data.plan?.status, data.plan?.data?.tasks?.length, "task")}>
         {!data.plan?.data ? (
           <p className="text-sm text-muted-foreground">No plan yet.</p>

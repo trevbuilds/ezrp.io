@@ -1273,7 +1273,7 @@ function Results({ s }: { s: Session }) {
         </section>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-5 print:block xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
         <aside
           ref={rail}

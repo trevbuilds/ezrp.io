@@ -10,6 +10,7 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
@@ -117,6 +118,7 @@ function GotchasPage() {
           <NeedsMaps />
         ) : (
           <>
+            <ScenarioBar />
             <PageHead
               eyebrow="Scope"
               title={vendor ? `Gotchas to check on ${vendor}` : "Questions to put to every vendor"}

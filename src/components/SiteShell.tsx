@@ -32,6 +32,7 @@ import { setSession, useSession } from "@/lib/import/session";
 import { ChatPanel } from "./ChatPanel";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
+import { PrintMasthead } from "./PrintMasthead";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 
@@ -95,16 +96,19 @@ export function SiteShell({
 }) {
   return (
     <div className="min-h-screen">
+      <PrintMasthead />
       {hero ? (
-        <div className="ezrp-hero text-[#f6f1ea]">
+        <div className="ezrp-hero text-[#f6f1ea] print:hidden">
           <Header dark />
           {hero}
         </div>
       ) : (
-        <Header wide={wide} />
+        <div className="print:hidden">
+          <Header wide={wide} />
+        </div>
       )}
       <main>{children}</main>
-      <footer className="mt-16 border-t border-border">
+      <footer className="mt-16 border-t border-border print:hidden">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
           <span>Easy Resource Planning · map the change · ERP and beyond</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
@@ -123,8 +127,10 @@ export function SiteShell({
           </div>
         </div>
       </footer>
-      <ChatPanel />
-      <GeneratingBar />
+      <div className="print:hidden">
+        <ChatPanel />
+        <GeneratingBar />
+      </div>
     </div>
   );
 }

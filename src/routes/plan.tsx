@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
   Panel,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,17 @@ import {
   toIso,
   type PlanTask,
 } from "@/lib/import/phase2";
+import {
+  addResourceLine,
+  clearResourceRate,
+  compareScenarios,
+  fmtAud,
+  removeResourceLine,
+  resourceTotals,
+  setResourceLine,
+  suggestResourcesFromPlan,
+  type ScenarioTotals,
+} from "@/lib/import/scenarios";
 import { getSession, setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
@@ -73,6 +85,9 @@ function PlanPage() {
     s.plan.status === "working" || s.scope.status === "working" || s.connects.status === "working";
   const plan = cleanPlan(s.plan.data);
   const [open, setOpen] = useState<number[]>([1, 2]);
+  const [compare, setCompare] = useState<ScenarioTotals[] | null>(null);
+  const resources = s.resources ?? [];
+  const totals = useMemo(() => resourceTotals(resources), [resources]);
 
   useEffect(() => {
     // Read the live session: on a fresh page load the first render is the empty
@@ -102,6 +117,8 @@ function PlanPage() {
     (g) => !s.leftOut.includes(g.id),
   ).length;
   const name = plan?.name || s.scope.data?.title || "Your programme";
+  const scenarioName =
+    (s.scenarios ?? []).find((x) => x.id === s.activeScenarioId)?.name ?? "Base case";
 
   if (!done.length)
     return (
@@ -126,8 +143,9 @@ function PlanPage() {
           title={`${name}: the plan`}
           sub={
             <>
-              Built from {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and{" "}
-              {gotchaCount} gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
+              Scenario <span className="text-foreground">{scenarioName}</span> · built from{" "}
+              {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and {gotchaCount}{" "}
+              gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
               <select
                 value={s.intake.golive || "Not set yet"}
                 onChange={(e) =>
@@ -178,6 +196,19 @@ function PlanPage() {
           }
         />
 
+        <ScenarioBar
+          showCompare
+          onCompare={() => setCompare(compareScenarios())}
+        />
+
+        {compare && compare.length > 1 && (
+          <ScenarioCompare
+            rows={compare}
+            {...(s.activeScenarioId ? { activeId: s.activeScenarioId } : {})}
+            onClose={() => setCompare(null)}
+          />
+        )}
+
         {s.plan.status === "error" && (
           <ErrorNote
             text={s.plan.error ?? "Couldn't build the plan."}
@@ -185,6 +216,10 @@ function PlanPage() {
           />
         )}
         <ConstraintsPanel shaped={plan?.shaped ?? []} />
+        <ResourcesPanel
+          totals={totals}
+          canSuggest={!!plan?.tasks.length}
+        />
 
         {s.scope.status === "working" && (
           <AiWorking
@@ -358,6 +393,206 @@ function PlanPage() {
         )}
       </div>
     </SiteShell>
+  );
+}
+
+function ResourcesPanel({
+  totals,
+  canSuggest,
+}: {
+  totals: { days: number; cost: number; roles: number };
+  canSuggest: boolean;
+}) {
+  const s = useSession();
+  const rows = s.resources ?? [];
+  return (
+    <details className="group rounded-xl border border-border bg-white text-[#1a1a1a]">
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-4">
+        <ChevronDown className="size-4 self-center transition group-open:rotate-180" />
+        <span className="font-display text-xl font-bold">Resources and cost</span>
+        <span className="text-sm text-muted-foreground">
+          {rows.length
+            ? `${totals.roles} roles · ${totals.days} days · ${fmtAud(totals.cost)}`
+            : "Effort and rates for this scenario — compare totals across futures"}
+        </span>
+      </summary>
+      <div className="border-t border-[#eef0f4] px-5 py-4">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => addResourceLine()}>
+            <Plus className="size-3.5" /> Add line
+          </Button>
+          {canSuggest && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => suggestResourcesFromPlan()}>
+              Suggest from plan roles
+            </Button>
+          )}
+        </div>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Add roles with person-days and an optional daily rate (AUD). Totals stay with this
+            scenario when you switch futures.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+                <tr>
+                  <th className="py-2 pr-2 font-normal">Role</th>
+                  <th className="px-2 py-2 font-normal">Days</th>
+                  <th className="px-2 py-2 font-normal">Rate (AUD/day)</th>
+                  <th className="px-2 py-2 font-normal">Cost</th>
+                  <th className="px-2 py-2 font-normal">Note</th>
+                  <th className="py-2 pl-2 font-normal" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const days = Number(r.days) || 0;
+                  const rate = Number(r.rate) || 0;
+                  return (
+                    <tr key={r.id} className="border-t border-[#eef0f4] align-top">
+                      <td className="py-2 pr-2">
+                        <input
+                          value={r.role}
+                          onChange={(e) => setResourceLine(r.id, { role: e.target.value })}
+                          placeholder="e.g. Functional consultant"
+                          className="w-full min-w-[10rem] rounded border border-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={r.days || ""}
+                          onChange={(e) =>
+                            setResourceLine(r.id, { days: Number(e.target.value) || 0 })
+                          }
+                          className="w-20 rounded border border-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          value={r.rate ?? ""}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === "") clearResourceRate(r.id);
+                            else setResourceLine(r.id, { rate: Number(v) || 0 });
+                          }}
+                          placeholder="—"
+                          className="w-24 rounded border border-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                        />
+                      </td>
+                      <td className="px-2 py-2 tabular-nums text-[#4a4a4a]">
+                        {rate ? fmtAud(days * rate) : "—"}
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={r.note ?? ""}
+                          onChange={(e) => setResourceLine(r.id, { note: e.target.value })}
+                          placeholder="Optional"
+                          className="w-full min-w-[8rem] rounded border border-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
+                        />
+                      </td>
+                      <td className="py-2 pl-2">
+                        <button
+                          type="button"
+                          onClick={() => removeResourceLine(r.id)}
+                          className="rounded p-1 text-muted-foreground hover:bg-[#f4f5f7]"
+                          aria-label="Remove resource line"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-[#eef0f4] font-medium">
+                  <td className="py-2.5 pr-2">Total</td>
+                  <td className="px-2 py-2.5 tabular-nums">{totals.days}</td>
+                  <td className="px-2 py-2.5" />
+                  <td className="px-2 py-2.5 tabular-nums">{fmtAud(totals.cost)}</td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function ScenarioCompare({
+  rows,
+  activeId,
+  onClose,
+}: {
+  rows: ScenarioTotals[];
+  activeId?: string;
+  onClose: () => void;
+}) {
+  return (
+    <Panel
+      title="Compare scenarios"
+      aside={
+        <button type="button" onClick={onClose} className="text-sm text-muted-foreground underline">
+          Hide
+        </button>
+      }
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
+            <tr>
+              <th className="py-2 pr-3 font-normal">Scenario</th>
+              <th className="px-2 py-2 font-normal">Tasks</th>
+              <th className="px-2 py-2 font-normal">Decisions</th>
+              <th className="px-2 py-2 font-normal">Risks</th>
+              <th className="px-2 py-2 font-normal">Scope</th>
+              <th className="px-2 py-2 font-normal">Integrations</th>
+              <th className="px-2 py-2 font-normal">Effort (days)</th>
+              <th className="px-2 py-2 font-normal">Cost</th>
+              <th className="px-2 py-2 font-normal">Fixed date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const on = r.id === activeId;
+              return (
+                <tr
+                  key={r.id}
+                  className={`border-t border-[#eef0f4] ${on ? "bg-[#f7f8fa]" : ""}`}
+                >
+                  <td className="py-2.5 pr-3">
+                    <span className="font-medium">{r.name}</span>
+                    {on && (
+                      <span className="ml-2 text-xs text-muted-foreground">open</span>
+                    )}
+                    {r.note && (
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{r.note}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.tasks}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.decisions}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.risks}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.scopeLines}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.integrations}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{r.effortDays}</td>
+                  <td className="px-2 py-2.5 tabular-nums">{fmtAud(r.cost)}</td>
+                  <td className="px-2 py-2.5 text-[#4a4a4a]">{r.fixedDate ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
 
