@@ -11,6 +11,7 @@ import {
   StepChips,
 } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
+import { Commentable } from "@/components/StepChat";
 import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -28,8 +29,21 @@ import {
   type Gotcha,
   type GotchaKind,
 } from "@/lib/import/phase2";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { optSearchStr } from "@/lib/import/programme-url";
+import { focusSearchTarget } from "@/lib/import/search-focus";
+
+type GotchaSearch = { scenario?: string | undefined; g?: string | undefined };
 
 export const Route = createFileRoute("/gotchas")({
+  validateSearch: (search: Record<string, unknown>): GotchaSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const g = optSearchStr(search, "g");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(g ? { g } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Gotchas to check — EZRP" },
@@ -72,6 +86,8 @@ const PLAN_HINT: Record<Gotcha["planAs"], string> = {
 
 function GotchasPage() {
   const s = useSession();
+  const focus = Route.useSearch();
+  useProgrammeScenario(focus.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const data = s.gotchas.data;
   const working = s.gotchas.status === "working";
@@ -108,9 +124,16 @@ function GotchasPage() {
   const byMap = new Map<string, number>();
   for (const g of gotchas) byMap.set(g.map, (byMap.get(g.map) ?? 0) + 1);
 
+  useEffect(() => {
+    if (!focus.g || working) return;
+    focusSearchTarget(`gotcha:${focus.g}`);
+  }, [focus.g, working, gotchas.length]);
+
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -157,7 +180,7 @@ function GotchasPage() {
 
             <ScopeTabs on="gotchas" />
 
-            <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-5 py-3 text-sm">
+            <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
               configuration will do. Check it against the source named on the card, and with your
               implementer. Leave out any that don&rsquo;t apply.
@@ -181,17 +204,22 @@ function GotchasPage() {
               <GenerateCard what="the gotchas" onGenerate={() => void startGotchas()} />
             )}
 
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-              <div className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_16rem]">
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
                   return (
+                    <Commentable
+                      key={g.id}
+                      kind="gotcha"
+                      id={g.id}
+                      label={g.title}
+                      className={out ? "opacity-55" : ""}
+                    >
                     <article
                       data-stream
-                      key={g.id}
-                      className={`grid gap-5 rounded-xl border border-border bg-white p-5 text-[#1a1a1a] md:grid-cols-[1fr_15rem] ${
-                        out ? "opacity-55" : ""
-                      }`}
+                      data-search-id={`gotcha:${g.id}`}
+                      className="grid gap-3 rounded-xl border border-border bg-white p-3.5 pr-10 text-[#1a1a1a] md:grid-cols-[1fr_11rem]"
                     >
                       <div>
                         {g.kind && (
@@ -218,8 +246,22 @@ function GotchasPage() {
                         <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
                           Lands on your map
                         </p>
-                        <StepChips steps={g.steps ?? []} info={info.get(g.map)} />
-                        <p className="text-xs text-muted-foreground">{mapName.get(g.map) ?? ""}</p>
+                        <StepChips
+                          steps={g.steps ?? []}
+                          info={info.get(g.map)}
+                          mapId={g.map || undefined}
+                        />
+                        {g.map ? (
+                          <Link
+                            to="/map"
+                            search={{ map: g.map }}
+                            className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                          >
+                            {mapName.get(g.map) ?? "Open source map"}
+                          </Link>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{mapName.get(g.map) ?? ""}</p>
+                        )}
                         {g.source && (
                           <a
                             href={`https://www.google.com/search?q=${encodeURIComponent(g.search || g.source)}`}
@@ -278,12 +320,13 @@ function GotchasPage() {
                         )}
                       </div>
                     </article>
+                    </Commentable>
                   );
                 })}
               </div>
 
               <aside className="space-y-4 lg:sticky lg:top-24">
-                <div className="rounded-xl border border-border bg-white p-5 text-sm text-[#1a1a1a]">
+                <div className="rounded-xl border border-border bg-white p-4 text-sm text-[#1a1a1a]">
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
                     Where they land
                   </p>

@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,8 @@ import {
   type BenefitStatus,
   type BenefitTrack,
 } from "@/lib/import/benefits";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { optSearchStr, withSearch } from "@/lib/import/programme-url";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { useWidth } from "@/hooks/use-width";
@@ -40,7 +43,21 @@ import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
  * measure, baseline, target and owner, tracked month by month from go-live.
  * Follows the 09 mock-up.
  */
+type BenefitSearch = {
+  scenario?: string | undefined;
+  /** Selected benefit id. */
+  b?: string | undefined;
+};
+
 export const Route = createFileRoute("/benefit")({
+  validateSearch: (search: Record<string, unknown>): BenefitSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const b = optSearchStr(search, "b");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(b ? { b } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Benefit — EZRP" },
@@ -73,6 +90,9 @@ const ORANGE = "oklch(0.57 0.17 40)";
 
 function BenefitPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const data = s.benefits.data;
   const working = s.benefits.status === "working";
@@ -81,7 +101,17 @@ function BenefitPage() {
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const live = goLive(s.intake.golive, s.constraints?.date);
   const nowMonth = monthsSince(live);
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked =
+    (search.b && benefits.some((b) => b.id === search.b) ? search.b : null) ??
+    benefits[0]?.id ??
+    null;
+  const setPicked = (id: string | null) => {
+    void navigate({
+      search: (prev) =>
+        withSearch({ scenario: prev.scenario, b: prev.b }, { b: id ?? null }),
+      resetScroll: false,
+    });
+  };
   const sel = benefits.find((b) => b.id === picked) ?? benefits[0];
 
   useEffect(() => {
@@ -109,8 +139,10 @@ function BenefitPage() {
     );
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide={done.length > 0}>
+      <div
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
+      >
         {!done.length ? (
           <NeedsMaps />
         ) : (
@@ -173,7 +205,7 @@ function BenefitPage() {
               <GenerateCard what="the benefits" onGenerate={() => void startBenefits()} />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label="Benefits tracked" value={`${benefits.length}`}>
                 From {pains} pain point{pains === 1 ? "" : "s"} and {gaps} gap
                 {gaps === 1 ? "" : "s"}
@@ -192,9 +224,9 @@ function BenefitPage() {
             </div>
 
             {benefits.length > 0 && (
-              <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-semibold">
+              <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-base font-semibold">
                     Benefits register{" "}
                     <span className="text-sm font-normal text-muted-foreground">
                       baseline from your maps · owners are roles until you name people · pick a row
@@ -249,18 +281,20 @@ function BenefitPage() {
                               {b.id}
                             </td>
                             <td className="py-3 pr-3">
-                              <Editable
-                                className="font-semibold"
-                                value={b.title}
-                                label="Benefit"
-                                onSave={(v) => editBenefit(b.id, { title: v })}
-                              />
-                              <Editable
-                                className="text-[12.5px] text-muted-foreground"
-                                value={b.measure}
-                                label="Measure"
-                                onSave={(v) => editBenefit(b.id, { measure: v })}
-                              />
+                              <Commentable kind="benefit" id={b.id} label={b.title} className="pr-8">
+                                <Editable
+                                  className="font-semibold"
+                                  value={b.title}
+                                  label="Benefit"
+                                  onSave={(v) => editBenefit(b.id, { title: v })}
+                                />
+                                <Editable
+                                  className="text-[12.5px] text-muted-foreground"
+                                  value={b.measure}
+                                  label="Measure"
+                                  onSave={(v) => editBenefit(b.id, { measure: v })}
+                                />
+                              </Commentable>
                             </td>
                             <td className="py-3 pr-3">
                               <NumberCell
@@ -336,7 +370,11 @@ function BenefitPage() {
                               </select>
                             </td>
                             <td className="py-3">
-                              <StepChips steps={b.steps ?? []} info={info.get(b.map)} />
+                              <StepChips
+                                steps={b.steps ?? []}
+                                info={info.get(b.map)}
+                                mapId={b.map || undefined}
+                              />
                             </td>
                           </tr>
                         );
@@ -348,15 +386,15 @@ function BenefitPage() {
             )}
 
             {benefits.length > 0 && (
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-                <div className="space-y-6">
+              <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="space-y-3">
                   <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
                   {sel && (
                     <BenefitDetail key={sel.id} b={sel} t={track[sel.id]} nowMonth={nowMonth} />
                   )}
                 </div>
                 <aside className="space-y-4">
-                  <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+                  <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
                     <h2 className="text-lg font-semibold">
                       Needs attention{" "}
                       <span className="text-sm font-normal text-muted-foreground">
@@ -458,7 +496,7 @@ function Tile({
 }) {
   const pct = of ? (100 * Number(value)) / of : 0;
   return (
-    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <div className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
       <p className="mt-1 font-display text-3xl">
         {value}
@@ -522,7 +560,7 @@ function PainToPayoff({
   const node = "rounded-[9px] border px-3 py-2 text-[13px]";
   const tag = "block font-mono text-[10.5px] opacity-70";
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         From pain to payoff{" "}
         <span className="text-sm font-normal text-muted-foreground">
@@ -676,7 +714,7 @@ function BenefitDetail({
   );
 
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         <span
           contentEditable
@@ -831,7 +869,7 @@ function ReviewRhythm({ nowMonth }: { nowMonth: number }) {
     },
   ];
   return (
-    <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
         Review rhythm{" "}
         <span className="text-sm font-normal text-muted-foreground">

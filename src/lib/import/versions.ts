@@ -16,6 +16,8 @@ export type Version<T> = {
   inputs?: string;
   /** Plain facts about what it was made from, so versions can say what changed. */
   basis?: string[];
+  /** Short label for in-place edits ("Closed gap", "Updated pain"), when set. */
+  note?: string;
 };
 
 /**
@@ -216,6 +218,32 @@ export async function generate<T, R = T>(opts: {
   show();
   const finished = (p: Kept<T>) =>
     opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+  const draftLabel =
+    opts.mode === "scope"
+      ? "scope"
+      : opts.mode === "gotchas"
+        ? "gotchas"
+        : opts.mode === "plan"
+          ? "plan"
+          : opts.mode === "connects"
+            ? "integrations"
+            : opts.mode === "blueprint"
+              ? "blueprint"
+              : opts.mode === "benefits"
+                ? "benefits"
+                : opts.mode === "lessons"
+                  ? "lessons"
+                  : "draft";
+  const draftHref =
+    opts.mode === "scope" || opts.mode === "gotchas"
+      ? "/scope"
+      : opts.mode === "plan" || opts.mode === "connects"
+        ? "/plan"
+        : opts.mode === "benefits"
+          ? "/benefit"
+          : opts.mode === "blueprint"
+            ? "/design"
+            : "/map";
   try {
     const final = await streamJson(
       {
@@ -241,6 +269,11 @@ export async function generate<T, R = T>(opts: {
       ctl.signal,
     );
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+      const notice = withProjectContext(s, `${label} draft ready`);
+      reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+    });
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
@@ -260,6 +293,15 @@ export async function generate<T, R = T>(opts: {
       const partial = parsePartialJson<R>(err.text);
       if (partial) {
         finished({ data: parse(partial), status: "done", cut: err.message });
+        void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+          const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+          const notice = withProjectContext(
+            s,
+            `${label} draft ready`,
+            "Part of the draft came through before the length limit",
+          );
+          reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+        });
         return;
       }
     }

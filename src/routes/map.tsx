@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { openProject } from "@/lib/saved-projects";
-import { doSteer, mapNames, readSteer, type Steer } from "@/lib/import/steer";
+import { StepChatBody, type ChatLine } from "@/components/StepChat";
 import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -25,7 +24,13 @@ import {
 import { jurisdictions } from "@/content/jurisdictions";
 import { guessFromNotes, VENDORS } from "@/lib/import/guesses";
 import { GOLIVE, ROLES } from "@/lib/import/intake-options";
-import { counts, drawable, type Company, type ErpFit } from "@/lib/import/process-map";
+import {
+  asQuestions,
+  counts,
+  drawable,
+  type Company,
+  type ErpFit,
+} from "@/lib/import/process-map";
 import {
   lookupOrg,
   onFinding,
@@ -52,22 +57,44 @@ import {
   type Session,
 } from "@/lib/import/session";
 import { describeSheet, makeCellLookup, sheetsToText, type Workbook } from "@/lib/import/workbook";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
+import { withSearch } from "@/lib/import/programme-url";
+
+type MapSearch = {
+  scenario?: string | undefined;
+  map?: string | undefined;
+  step?: string | undefined;
+};
 
 export const Route = createFileRoute("/map")({
+  validateSearch: (search: Record<string, unknown>): MapSearch => {
+    const scenario =
+      typeof search["scenario"] === "string" && search["scenario"].trim()
+        ? search["scenario"].trim()
+        : undefined;
+    const map = typeof search["map"] === "string" && search["map"] ? search["map"] : undefined;
+    const step =
+      typeof search["step"] === "string" && search["step"] ? search["step"].trim() : undefined;
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(map ? { map } : {}),
+      ...(step ? { step } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Map your current state — EZRP" },
       {
         name: "description",
         content:
-          "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from.",
+          "Drop your workshop notes and get current-state swimlanes plus stakeholders, personas, change impact, workshops and requirements — every step traced to the notes.",
       },
       { property: "og:title", content: "Map your current state — EZRP" },
       { property: "og:type", content: "website" },
       {
         property: "og:description",
         content:
-          "Drop your workshop notes and get current-state swimlane maps back, with pain points, gaps and every step traced to the row it came from.",
+          "Drop your workshop notes and get current-state swimlanes plus stakeholders, personas, change impact, workshops and requirements — every step traced to the notes.",
       },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -77,11 +104,11 @@ export const Route = createFileRoute("/map")({
 
 function MapPage() {
   const s = useSession();
+  // Wide once notes are in: outline, gaps and maps all use the same real estate.
+  const wide = s.runs.length > 0 || s.workbooks.length > 0;
   return (
-    <SiteShell wide={s.runs.length > 0}>
-      <div
-        className={`mx-auto px-5 ${s.runs.length ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}
-      >
+    <SiteShell wide={wide}>
+      <div className={wide ? "w-full max-w-none px-4 py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}>
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
         {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>
@@ -118,12 +145,13 @@ function Empty() {
   return (
     <div className="max-w-3xl">
       <p className="label-xs">Map · current state</p>
-      <h1 className="mt-2 font-display text-4xl font-bold">
+      <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.028em]">
         Start with the notes you already have.
       </h1>
-      <p className="mt-3 text-muted-foreground">
+      <p className="mt-4 max-w-2xl text-muted-foreground leading-relaxed">
         Drop in workshop notes or interview write-ups and we&rsquo;ll draw how the work happens
-        today, lane by lane, with the pain points and the gaps.
+        today — process swimlanes plus stakeholders, personas, change impact, workshops and
+        requirements — with the pain points and the gaps.
       </p>
       <div className="mt-6">
         <DropZone />
@@ -236,18 +264,18 @@ function Questions({ s }: { s: Session }) {
   return (
     <div>
       {fit && fit.erp !== "yes" && <FitWarning fit={fit} ok={!!s.fitOk} />}
-      <h1 className="font-display text-3xl font-bold md:text-4xl">
+      <h1 className="font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
         A few questions while we read your files
       </h1>
-      <p className="mt-2 max-w-3xl text-muted-foreground">
+      <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
         We guess what we can and fill it in. Fix anything that is wrong. Reading carries on while
         you answer, and you can skip straight to the maps.
       </p>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <ReadingPanel s={s} />
 
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Card n={1} time="About 20 seconds" title="Who you are">
             <Field label="Your role" why={fromFiles("role", intake.role)}>
               <Chips options={ROLES} value={intake.role} onChange={(role) => set({ role })} />
@@ -388,10 +416,11 @@ function FitWarning({ fit, ok }: { fit: ErpFit; ok: boolean }) {
           : `Only part of these files looks like ERP work${fit.about ? ` (mainly ${fit.about.replace(/\.$/, "")})` : ""}.`}
       </p>
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-        {fit.why ? `${fit.why} ` : ""}This tool is built for ERP programmes: finance, procurement,
-        assets, projects, payroll and the systems around them. It maps those processes and scopes,
-        plans and tracks the move to a new ERP. Other kinds of work can still be mapped, but the
-        scope, gotchas and plan assume an ERP, so expect them to fit less well.
+        {fit.why ? `${fit.why} ` : ""}This tool is built for enterprise change: finance,
+        procurement, HCM, payroll, assets, projects and the systems around them. It maps those
+        processes and scopes, plans and tracks the move. Other kinds of work can still be mapped,
+        but the scope, gotchas and plan assume that kind of programme, so expect them to fit less
+        well.
       </p>
       {hard && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -681,14 +710,14 @@ function Processes({ s }: { s: Session }) {
           work is done.
         </p>
       )}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {streamsOf(procs).map((g) => {
           const ids = g.procs.filter((p) => !mapped(s.runs, p)).map((p) => p.id);
           const all = ids.length > 0 && ids.every((id) => s.chosen.includes(id));
           return (
             <section key={g.stream}>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display text-lg font-bold">
+              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-display text-base font-semibold tracking-[-0.02em]">
                   {g.stream}{" "}
                   <span className="font-sans text-sm font-normal text-muted-foreground">
                     {g.procs.filter((p) => s.chosen.includes(p.id)).length} of {g.procs.length}{" "}
@@ -711,14 +740,14 @@ function Processes({ s }: { s: Session }) {
                   </button>
                 )}
               </div>
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
                 {g.procs.map((p) =>
                   p?.name ? (
                     <button
                       type="button"
                       key={p.id}
                       onClick={() => toggle(p.id)}
-                      className={`rounded-lg border p-3 text-left text-sm transition ${
+                      className={`rounded-lg border p-2.5 text-left text-sm transition ${
                         s.chosen.includes(p.id)
                           ? "border-primary bg-primary/5"
                           : "border-border hover:border-primary/50"
@@ -952,12 +981,14 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="flex gap-5 rounded-xl border border-border bg-surface p-5 md:p-6">
-      <span className="font-display text-4xl leading-none text-primary">{n}</span>
+    <section className="flex gap-5 rounded-2xl border border-border/80 bg-surface/60 p-6 md:p-7">
+      <span className="font-display text-3xl font-semibold leading-none tracking-[-0.03em] text-primary">
+        {n}
+      </span>
       <div className="min-w-0 flex-1 space-y-4">
         <div>
           <p className="label-xs">{time}</p>
-          <h2 className="mt-1 font-display text-2xl">{title}</h2>
+          <h2 className="mt-1.5 font-display text-2xl font-semibold tracking-[-0.02em]">{title}</h2>
         </div>
         {children}
       </div>
@@ -1044,7 +1075,21 @@ function useRailFit() {
 }
 
 function Results({ s }: { s: Session }) {
-  const [view, setView] = useState<string | null>(null);
+  const navigate = useNavigate({ from: Route.fullPath });
+  const focus = Route.useSearch();
+  useProgrammeScenario(focus.scenario);
+  // Open map is URL-backed (`?map=` / `?step=`) so back/forward and share work.
+  const view = focus.map && s.runs.some((r) => r.id === focus.map) ? focus.map : null;
+  const setView = (id: string | null) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          { scenario: prev.scenario, map: prev.map, step: prev.step },
+          id ? { map: id, step: null } : { map: null, step: null },
+        ),
+      resetScroll: false,
+    });
+  };
   const [adding, setAdding] = useState(false);
   // The overview folds away when a map is opened, to give the map the room.
   const [ovOpen, setOvOpen] = useState(true);
@@ -1107,7 +1152,7 @@ function Results({ s }: { s: Session }) {
           <ChevronDown
             className={`size-4 self-center text-muted-foreground transition ${ovOpen ? "rotate-180" : ""}`}
           />
-          <span className="font-display text-lg font-bold text-[#1a1a1a]">
+          <span className="font-display text-lg font-semibold tracking-[-0.02em] text-[#1a1a1a]">
             How your processes tie together
           </span>
           {!ovOpen && (
@@ -1190,7 +1235,7 @@ function Results({ s }: { s: Session }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-display text-2xl font-bold">
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.024em]">
             {running ? "Drawing your maps" : "Your current-state maps"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -1262,7 +1307,7 @@ function Results({ s }: { s: Session }) {
         </section>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-5 print:block xl:grid-cols-[300px_minmax(0,1fr)]">
         {/* ------------------------------------------------ left rail */}
         <aside
           ref={rail}
@@ -1380,6 +1425,26 @@ function Results({ s }: { s: Session }) {
                     preparedAt={s.startedAt ?? new Date().toISOString()}
                     lookup={lookup}
                     live={shown.status !== "done"}
+                    focusNum={
+                      shown.status === "done" && focus.map === shown.id ? (focus.step ?? null) : null
+                    }
+                    onFocusHandled={() => {
+                      if (!focus.step) return;
+                      void navigate({
+                        search: (prev) =>
+                          withSearch(
+                            {
+                              scenario: prev.scenario,
+                              map: prev.map,
+                              step: prev.step,
+                            },
+                            { step: null },
+                          ),
+                        replace: true,
+                        resetScroll: false,
+                      });
+                    }}
+                    {...(shown.status === "done" ? { runId: shown.id } : {})}
                   />
                 </>
               )}
@@ -1398,13 +1463,13 @@ function Results({ s }: { s: Session }) {
                     className="min-w-0"
                     style={{ flex: `${span} 1 ${span * 26}rem` }}
                   >
-                    <h2 className="mb-3 flex items-baseline gap-3 font-display text-xl font-bold">
+                    <h2 className="mb-4 flex items-baseline gap-3 font-display text-xl font-semibold tracking-[-0.02em]">
                       {g.stream}
                       <span className="font-sans text-sm font-normal text-muted-foreground">
                         {ready.length} map{ready.length === 1 ? "" : "s"}
                       </span>
                     </h2>
-                    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
+                    <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
                       {ready.map((r) => (
                         <MapSummary key={r.id} run={r} onOpen={() => setView(r.id)} />
                       ))}
@@ -1428,14 +1493,14 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
   const { lanes, steps, flows } = useMemo(() => drawable(m), [m]);
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-border bg-white text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
+      className={`overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a] ${onOpen ? "" : "mb-4"}`}
     >
       {onOpen && steps.length > 0 && (
         <button
           type="button"
           onClick={onOpen}
           aria-label={`Open the map: ${m.name ?? run.name}`}
-          className="relative block h-64 w-full overflow-hidden border-b border-border bg-white"
+          className="relative block h-64 w-full overflow-hidden border-b border-border/70 bg-white"
         >
           {/* One scale for every thumbnail, so the cards read as a set. */}
           <div className="pointer-events-none flex justify-center pt-3" style={{ zoom: 0.33 }}>
@@ -1444,13 +1509,15 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
           <span className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />
         </button>
       )}
-      <div className="p-5">
+      <div className="p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {m.valueStream || "Process"}
             </p>
-            <h3 className="mt-1 font-display text-xl font-bold">{m.name ?? run.name}</h3>
+            <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em]">
+              {m.name ?? run.name}
+            </h3>
           </div>
           {onOpen && (
             <Button size="sm" onClick={onOpen} className="shrink-0">
@@ -1474,50 +1541,31 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
   );
 }
 
-type ChatLine = {
-  from: "us" | "you";
-  text: string;
-  /** A change waiting for the person's yes. */
-  steer?: Steer;
-  /** What happened to that proposal. */
-  settled?: "done" | "cancelled";
-  /** A project to open, after maps were moved into it. */
-  openId?: string;
-};
 const MISSED_KEY = "Added after the first draw";
 
 /**
- * "Did we miss anything?": asks the maps' own open questions, takes the
- * answers (or anything else), adds them to the context and redraws.
+ * "Did we miss anything?": the chat every step has, held in the page here.
+ * It asks the maps' own open questions, keeps answers and facts as context
+ * and redraws, and carries out changes behind a "Do it".
  */
 function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   const done = runs.filter((r) => r.status === "done");
-  const [lines, setLines] = useState<ChatLine[]>([
-    {
-      from: "us",
-      text: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
-    },
-  ]);
   const [asked, setAsked] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<{ run: MapRun; q: string } | null>(null);
-  const [text, setText] = useState("");
 
   const questions = done
-    .flatMap((r) => (r.map.openQuestions ?? []).filter(Boolean).map((q) => ({ run: r, q })))
+    .flatMap((r) =>
+      asQuestions(r.map.openQuestions)
+        .filter((q) => (q.status ?? "open") === "open")
+        .map((q) => ({ run: r, q: q.text })),
+    )
     .filter((x) => !asked.includes(x.q))
     .sort((a, b) => Number(b.run.id === focus) - Number(a.run.id === focus))
     .slice(0, 3);
 
-  const [thinking, setThinking] = useState(false);
-  const navigate = useNavigate();
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [lines.length, thinking]);
-
   // A fact or an answer: kept as context, and the map it's about is redrawn.
-  const keepAsNote = (answer: string, reply?: string) => {
-    const entry = replyTo ? `${replyTo.run.name}: Q: ${replyTo.q} A: ${answer}` : answer;
+  const keepAsNote = (answer: string, reply?: string, to = replyTo) => {
+    const entry = to ? `${to.run.name}: Q: ${to.q} A: ${answer}` : answer;
     setSession((cur) => {
       const prev = cur.intake.more[MISSED_KEY] ?? "";
       return {
@@ -1529,7 +1577,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
     });
     // Redraw only the map the answer is about. A general note is kept as
     // context; every map then shows as out of date, to regenerate by choice.
-    const targets = replyTo ? [replyTo.run] : focus ? done.filter((r) => r.id === focus) : [];
+    const targets = to ? [to.run] : focus ? done.filter((r) => r.id === focus) : [];
     for (const r of targets) retryMap(r.id);
     return targets.length === 1
       ? `Thanks. Redrawing "${targets[0]!.name}" with that. The last version is kept.`
@@ -1537,217 +1585,66 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
           "Thanks, added to your context. Open a map to redraw it with this, or use Regenerate at the top for the maps it affects.";
   };
 
-  const send = async () => {
-    const answer = text.trim();
-    if (!answer || thinking) return;
-    setText("");
-    if (replyTo) {
-      const reply = keepAsNote(answer);
-      setLines((cur) => [
-        ...cur,
-        { from: "us", text: replyTo.q },
-        { from: "you", text: answer },
-        { from: "us", text: reply },
-      ]);
-      setAsked((cur) => [...cur, replyTo.q]);
-      setReplyTo(null);
-      return;
-    }
-    setLines((cur) => [...cur, { from: "you", text: answer }]);
-    setThinking(true);
-    let steer: Steer | null = null;
-    try {
-      steer = await readSteer(answer);
-    } catch {
-      steer = null;
-    } finally {
-      setThinking(false);
-    }
-    if (!steer || steer.action === "note" || (!steer.maps.length && !steer.sources.length)) {
-      const reply = keepAsNote(answer, steer?.action === "note" ? steer.reply : undefined);
-      setLines((cur) => [...cur, { from: "us", text: reply }]);
-      return;
-    }
-    setLines((cur) => [
-      ...cur,
-      { from: "us", text: steer.reply || "Here's what I'd change.", steer },
-    ]);
-  };
-
-  const decide = async (index: number, go: boolean) => {
-    const line = lines[index];
-    if (!line?.steer || line.settled) return;
-    setLines((cur) =>
-      cur.map((l, i) => (i === index ? { ...l, settled: go ? "done" : "cancelled" } : l)),
-    );
-    if (!go) {
-      setLines((cur) => [...cur, { from: "us", text: "Left it as it was." }]);
-      return;
-    }
-    try {
-      const out = await doSteer(line.steer);
-      setLines((cur) => [
-        ...cur,
-        { from: "us", text: out.text, ...(out.openId ? { openId: out.openId } : {}) },
-      ]);
-    } catch (err) {
-      setLines((cur) => [
-        ...cur,
-        {
-          from: "us",
-          text: `That didn't work: ${err instanceof Error ? err.message : String(err)}. Nothing was changed.`,
-        },
-      ]);
-    }
+  // Answering one of the maps' questions needs no reading: keep it and redraw.
+  const intercept = (answer: string): ChatLine[] | null => {
+    if (!replyTo) return null;
+    const reply = keepAsNote(answer, undefined, replyTo);
+    setAsked((cur) => [...cur, replyTo.q]);
+    setReplyTo(null);
+    return [
+      { from: "us", text: replyTo.q },
+      { from: "you", text: answer },
+      { from: "us", text: reply },
+    ];
   };
 
   return (
     <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[12rem]">
-      <p className="shrink-0 text-sm font-medium">Did we miss anything?</p>
-      <div ref={scroller} className="mt-2 min-h-0 flex-1 overflow-y-auto">
-        <ul className="space-y-2 text-sm">
-          {lines.map((l, i) => (
-            <li
-              key={i}
-              className={`rounded-lg px-3 py-2 ${
-                l.from === "you"
-                  ? "ml-6 bg-primary text-primary-foreground"
-                  : "mr-6 bg-background text-foreground"
-              }`}
-            >
-              {l.text}
-              {l.steer && <SteerCard steer={l.steer} />}
-              {l.steer && !l.settled && (
-                <span className="mt-2 flex gap-2">
-                  <Button type="button" size="sm" onClick={() => void decide(i, true)}>
-                    Do it
-                  </Button>
-                  <Button
+      <StepChatBody
+        step="map"
+        inlined
+        title="Did we miss anything?"
+        className="flex-1"
+        onNote={(text, reply) => keepAsNote(text, reply, null)}
+        intercept={intercept}
+        {...(replyTo ? { placeholder: "Your answer", submitLabel: "Add and redraw this map" } : {})}
+        extra={
+          <>
+            {questions.length > 0 && !replyTo && (
+              <div className="mt-3 space-y-1.5">
+                <p className="text-xs text-muted-foreground">Open questions from your maps</p>
+                {questions.map((x) => (
+                  <button
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void decide(i, false)}
+                    key={x.q}
+                    onClick={() => setReplyTo(x)}
+                    className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
                   >
-                    Cancel
-                  </Button>
-                </span>
-              )}
-              {l.openId && (
+                    {x.q}
+                    <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
+                      {x.run.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {replyTo && (
+              <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Answering: </span>
+                {replyTo.q}{" "}
                 <button
                   type="button"
-                  onClick={() => {
-                    void openProject(l.openId!).then(() => navigate({ to: "/map" }));
-                  }}
-                  className="mt-1.5 block text-xs font-medium text-primary underline underline-offset-2"
+                  onClick={() => setReplyTo(null)}
+                  className="text-muted-foreground underline hover:text-foreground"
                 >
-                  Open the new project
+                  cancel
                 </button>
-              )}
-            </li>
-          ))}
-          {thinking && (
-            <li className="mr-6 rounded-lg bg-background px-3 py-2">
-              <Activity
-                compact
-                words={[
-                  "Reading that",
-                  "Mulling it over",
-                  "Checking your maps",
-                  "Joining the dots",
-                ]}
-              />
-            </li>
-          )}
-        </ul>
-        {questions.length > 0 && !replyTo && (
-          <div className="mt-3 space-y-1.5">
-            <p className="text-xs text-muted-foreground">Open questions from your maps</p>
-            {questions.map((x) => (
-              <button
-                type="button"
-                key={x.q}
-                onClick={() => setReplyTo(x)}
-                className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-left text-xs hover:border-primary/60"
-              >
-                {x.q}
-                <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
-                  {x.run.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-        {replyTo && (
-          <p className="mt-3 rounded-lg bg-background px-3 py-2 text-xs">
-            <span className="text-muted-foreground">Answering: </span>
-            {replyTo.q}{" "}
-            <button
-              type="button"
-              onClick={() => setReplyTo(null)}
-              className="text-muted-foreground underline hover:text-foreground"
-            >
-              cancel
-            </button>
-          </p>
-        )}
-      </div>
-      <form
-        className="sticky bottom-0 z-10 -mx-3 -mb-3 mt-2 shrink-0 rounded-b-xl border-t border-border bg-surface px-3 pb-3 pt-2 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.15)]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          rows={2}
-          placeholder={
-            replyTo ? "Your answer" : 'Add a fact, or ask for a change: "remove the safety files"'
-          }
-          className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
-        />
-        <Button type="submit" size="sm" className="mt-2 w-full" disabled={!text.trim() || thinking}>
-          {replyTo ? "Add and redraw this map" : "Send"}
-        </Button>
-      </form>
+              </p>
+            )}
+          </>
+        }
+      />
     </div>
-  );
-}
-
-/** What a proposed change touches, so the person knows what "Do it" does. */
-function SteerCard({ steer }: { steer: Steer }) {
-  const maps = steer.labels ?? mapNames(steer.maps);
-  const verb =
-    steer.action === "remove_sources"
-      ? "Take out"
-      : steer.action === "remove_maps"
-        ? "Take out"
-        : steer.action === "split"
-          ? `Move to "${steer.newProject || "a new project"}"`
-          : "Redraw";
-  return (
-    <span className="mt-2 block rounded-md border border-border bg-surface px-2.5 py-2 text-xs">
-      <span className="font-medium">{verb}</span>
-      <span className="mt-1 block space-y-0.5 text-muted-foreground">
-        {maps.map((m) => (
-          <span key={m} className="block">
-            Map: {m}
-          </span>
-        ))}
-        {steer.sources.map((src) => (
-          <span key={src} className="block">
-            Source: {src}
-          </span>
-        ))}
-      </span>
-    </span>
   );
 }
 

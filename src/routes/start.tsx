@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SiteShell } from "@/components/SiteShell";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { blurbFor } from "@/content/blurbs";
@@ -33,7 +34,15 @@ import {
   type OrgSize,
   type OrgType,
 } from "@/content/context";
+import {
+  isDomainPackId,
+  moduleSetFor,
+  resolvePack,
+  streamSetFor,
+  type DomainPackId,
+} from "@/content/packs";
 import { parsePicks, serialisePicks } from "@/content/scope";
+import { useDomainPackSync } from "@/hooks/use-domain-pack";
 
 type StartSearch = {
   /** Modules the client actually plans to change, as slugs. */
@@ -46,6 +55,8 @@ type StartSearch = {
   orgType?: string | undefined;
   /** How the areas picker is sliced: by module, or by value stream. */
   by?: string | undefined;
+  /** Domain pack: finance (default), hcm or ppm. */
+  pack?: string | undefined;
 };
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -59,6 +70,7 @@ export const Route = createFileRoute("/start")({
     size: str(search["size"]),
     orgType: str(search["orgType"]),
     by: str(search["by"]),
+    pack: str(search["pack"]),
   }),
   head: () => ({
     meta: [
@@ -66,12 +78,16 @@ export const Route = createFileRoute("/start")({
       {
         name: "description",
         content:
-          "Answer four questions about your organisation and get a starting scope: the modules that dominate in your sector, the controls that intensify, and the obligations that apply where you operate.",
+          "Answer a few questions about your organisation and get a starting scope for finance, HCM or PPM change: the modules that dominate in your sector, the controls that intensify, and the obligations that apply where you operate.",
       },
       { property: "og:title", content: "Start here — EZRP" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:description", content: "Answer four questions about your organisation and get a starting scope: the modules that dominate in your sector, the controls that intensify, and the obligations that apply where you operate." },
+      {
+        property: "og:description",
+        content:
+          "Answer a few questions about your organisation and get a starting scope for finance, HCM or PPM change: the modules that dominate in your sector, the controls that intensify, and the obligations that apply where you operate.",
+      },
     ],
   }),
   component: StartPage,
@@ -90,6 +106,10 @@ function StartPage() {
       replace: true,
       resetScroll: false,
     });
+
+  useDomainPackSync(search.pack, (pack) => set({ pack }));
+  const packId: DomainPackId = isDomainPackId(search.pack) ? search.pack : "finance";
+  const pack = resolvePack(packId);
 
   const industry = search.industry as Industry | undefined;
   const dial = industry ? dialUpFor(industry) : undefined;
@@ -148,15 +168,25 @@ function StartPage() {
   return (
     <SiteShell>
       <section className="mx-auto max-w-4xl px-5 pt-12 pb-6">
-        <p className="label-xs">Start here</p>
+        <p className="label-xs">Start here · map the change</p>
         <h1 className="mt-3 text-3xl font-bold md:text-4xl">
           The thesis is universal. The dial-ups are not.
         </h1>
         <p className="mt-4 max-w-2xl text-base text-muted-foreground">
           What dominates for a water utility is not what dominates for a consultancy, and a listed
-          company carries obligations a family business does not. Four questions, then a starting
-          scope you can argue with.
+          company carries obligations a family business does not. Pick a domain pack, answer a few
+          questions, then take a starting scope you can argue with — finance, HCM, PPM or beyond.
         </p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <p className="label-xs">Domain pack</p>
+          <DomainPackSwitch
+            value={packId}
+            onChange={(id) => set({ pack: id === "finance" ? undefined : id })}
+          />
+        </div>
+        <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
+
         <p className="panel mt-5 max-w-2xl rounded-lg border-l-2 border-primary p-4 text-sm text-muted-foreground">
           Australian obligations split federal vs state. Pick Australia below to open the states;
           or open{" "}
@@ -242,6 +272,7 @@ function StartPage() {
             onPick={(v) => set({ size: v })}
           />
           <AreasPicker
+            packId={packId}
             changing={changing}
             toggleOne={toggleChanging}
             setMany={setChanging}
@@ -484,12 +515,21 @@ function glimpse(slug: string) {
 const erpModules = pillars.filter((module) => module.domain && module.domain !== "Delivery");
 
 /** Streams grouped by the band their primary module sits in. */
-const streamsByBand: Array<{ band: Band; streams: Stream[] }> = erpBands()
-  .map((band) => ({
-    band,
-    streams: topStreams.filter((stream) => bandByModule[stream.primaryModule] === band),
-  }))
-  .filter((entry) => entry.streams.length > 0);
+function streamsGrouped(packId: DomainPackId): Array<{ band: Band; streams: Stream[] }> {
+  const pack = resolvePack(packId);
+  const allowed = streamSetFor(pack);
+  return erpBands()
+    .filter((band) => pack.bands.includes(band))
+    .map((band) => ({
+      band,
+      streams: topStreams.filter(
+        (stream) =>
+          bandByModule[stream.primaryModule] === band &&
+          (allowed.size === 0 || allowed.has(stream.slug)),
+      ),
+    }))
+    .filter((entry) => entry.streams.length > 0);
+}
 
 /** Every topic on a stream, including its sub-streams — the selectable leaves. */
 function topicsOnStream(stream: Stream) {
@@ -503,12 +543,14 @@ function topicsOnStream(stream: Stream) {
 }
 
 function AreasPicker({
+  packId,
   changing,
   toggleOne,
   setMany,
   by,
   setBy,
 }: {
+  packId: DomainPackId;
   changing: string[];
   toggleOne: (slug: string) => void;
   setMany: (slugs: string[]) => void;
@@ -517,6 +559,10 @@ function AreasPicker({
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const picked = new Set(changing);
+  const pack = resolvePack(packId);
+  const moduleFocus = moduleSetFor(pack);
+  const modules = erpModules.filter((module) => moduleFocus.has(module.slug));
+  const streamsByBand = streamsGrouped(packId);
 
   const toggleOpen = (key: string) => {
     const next = new Set(open);
@@ -567,7 +613,7 @@ function AreasPicker({
 
         {by === "module" ? (
           <div className="mt-3 space-y-1">
-            {erpModules.map((module) => {
+            {modules.map((module) => {
               const kids = childrenOf(module.slug);
               const childPicked = kids.some((kid) => picked.has(kid.slug));
               const isOpen = open.has(module.slug) || childPicked;
@@ -602,6 +648,11 @@ function AreasPicker({
                 </Row>
               );
             })}
+            {modules.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No modules registered for this pack yet.
+              </p>
+            )}
           </div>
         ) : (
           <div className="mt-3 space-y-4">

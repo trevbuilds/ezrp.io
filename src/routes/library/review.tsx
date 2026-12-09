@@ -36,12 +36,20 @@ function ReviewPage() {
   return (
     <SiteShell>
       <div className="mx-auto max-w-[1344px] px-5 py-8 md:px-12">
-        <p className="label-xs">Library</p>
+        <p className="label-xs">Library · user-data learning</p>
         <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Review queue</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Lessons learned from programmes, already generalised, de-identified, checked against
-          published sources and compared with the Library. Accept, edit or reject each one. Nothing
-          appears in the Library until you accept it.
+          Opt-in lessons from programmes (&ldquo;help us learn from my data&rdquo;), already
+          generalised, de-identified, checked against published sources and compared with the
+          Library. Accept, edit or reject each one. Nothing appears in the Library until you accept
+          it. Separate from the{" "}
+          <Link
+            to="/admin/harvest"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            public web harvest
+          </Link>{" "}
+          queue — this path never includes work without the person&rsquo;s consent.
         </p>
         {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
           <div className="mt-8 rounded-xl border border-border bg-white p-6">

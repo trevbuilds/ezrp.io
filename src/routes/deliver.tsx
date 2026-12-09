@@ -1,43 +1,84 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Download, Printer } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import {
   GateStepper,
-  levelCls,
   NeedsMaps,
   NextBanner,
   PageHead,
   Panel,
-  statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import {
+  BriefLinesPanel,
+  DecisionsPanel,
+  PlanSectionShell,
+  RisksPanel,
+  SectionAnchor,
+  briefCounts,
+  type SectionId,
+} from "@/components/PlanSections";
+import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { SiteShell } from "@/components/SiteShell";
+import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
 import { Button } from "@/components/ui/button";
+import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   cleanPlan,
   currentGate,
+  decisionStatusOf,
   dueDates,
   fmtMonth,
   fmtShort,
   GATES,
   gateDates,
+  isRiskOpen,
   planSheets,
-  projectOf,
-  roleOf,
-  ROLES,
-  type Plan,
-  setRisk,
-  setTask,
   statusOf,
-  TASK_STATUSES,
   toIso,
-  type TaskStatus,
 } from "@/lib/import/phase2";
+import {
+  optPlanSection,
+  optSearchStr,
+  withSearch,
+} from "@/lib/import/programme-url";
+import { focusSearchTarget } from "@/lib/import/search-focus";
+import {
+  cleanBrief,
+  fmtAud,
+  resourceTotals,
+  suggestAnalysisFromMaps,
+  suggestCutoverFromPlan,
+  suggestDependenciesFromPlan,
+  suggestMilestonesFromGates,
+} from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 
+type DeliverSearch = {
+  scenario?: string | undefined;
+  section?: SectionId | undefined;
+  task?: string | undefined;
+  decision?: string | undefined;
+  risk?: string | undefined;
+};
+
 export const Route = createFileRoute("/deliver")({
+  validateSearch: (search: Record<string, unknown>): DeliverSearch => {
+    const scenario = optSearchStr(search, "scenario");
+    const section = optPlanSection(search);
+    const task = optSearchStr(search, "task");
+    const decision = optSearchStr(search, "decision");
+    const risk = optSearchStr(search, "risk");
+    return {
+      ...(scenario ? { scenario } : {}),
+      ...(section ? { section } : {}),
+      ...(task ? { task } : {}),
+      ...(decision ? { decision } : {}),
+      ...(risk ? { risk } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Deliver — EZRP" },
@@ -63,8 +104,49 @@ const DAY = 24 * 3600 * 1000;
 
 function DeliverPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
+  useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const plan = cleanPlan(s.plan.data);
+
+  const patchSearch = (patch: Record<string, string | undefined | null>) => {
+    void navigate({
+      search: (prev) =>
+        withSearch(
+          {
+            scenario: prev.scenario,
+            section: prev.section,
+            task: prev.task,
+            decision: prev.decision,
+            risk: prev.risk,
+          },
+          patch,
+        ),
+      resetScroll: false,
+    });
+  };
+
+  useEffect(() => {
+    if (!search.decision) return;
+    focusSearchTarget(`decision:${search.decision}`);
+  }, [search.decision, plan]);
+
+  useEffect(() => {
+    if (!search.risk) return;
+    focusSearchTarget(`risk:${search.risk}`);
+  }, [search.risk, plan]);
+
+  useEffect(() => {
+    if (!search.section) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(search.section!)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [search.section, plan]);
   const from = new Date(s.startedAt ?? Date.now());
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -113,18 +195,46 @@ function DeliverPage() {
   const dueOf = (id: string) => tr.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "");
   const gateDate = gates[here - 1]!;
   const days = Math.max(0, Math.ceil((gateDate.getTime() - Date.now()) / DAY));
-  const openRisks = plan.risks.filter((r) => !tr.risks[r.id]?.closed);
+  const openRisks = plan.risks.filter((r) => isRiskOpen(tr, r.id));
   const high = openRisks.filter((r) => r.level === "high").length;
   const noOwner = openRisks.filter((r) => !tr.risks[r.id]?.who?.trim()).length;
-  const decisions = gateTasks.filter((t) => t.kind === "decision" && statusOf(tr, t.id) !== "Done");
+  const allDecisions = plan.tasks.filter((t) => t.kind === "decision");
+  const decisions = gateTasks.filter(
+    (t) => t.kind === "decision" && decisionStatusOf(tr, t.id) === "Open",
+  );
   const overdue = decisions.filter((t) => {
     const d = dueOf(t.id);
     return d && d < toIso(new Date());
   }).length;
+  const brief = cleanBrief(s.brief);
+  const counts = briefCounts(brief);
+  const res = resourceTotals(s.resources);
+
+  const report: StatusReportModel = {
+    name,
+    organisation: s.intake.organisation?.trim() ?? "",
+    vendor,
+    asOf: new Date(),
+    gates,
+    here,
+    plan,
+    tracker: tr,
+    brief,
+    dueOf,
+    allDone,
+    gateDone,
+    gateTotal: gateTasks.length,
+    openRisks,
+    highRisks: high,
+    noOwnerRisks: noOwner,
+    openDecisions: decisions,
+    overdueDecisions: overdue,
+  };
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide>
+      {/* Interactive Deliver tracker — hidden when printing the status pack. */}
+      <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6 print:hidden">
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}
@@ -181,57 +291,154 @@ function DeliverPage() {
           </Kpi>
         </div>
 
-        <Panel title="Workstreams by gate" aside="tasks done of total">
-          <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
-        </Panel>
+        <PlanSectionShell
+          {...(search.section ? { section: search.section } : {})}
+          onSection={(id) => patchSearch({ section: id })}
+        >
+          <SectionAnchor
+            id="milestones"
+            title="Milestones"
+            aside={
+              counts.milestones
+                ? `${counts.milestonesOpen} open · ${counts.milestones}`
+                : "Gate outcomes for this scenario"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="milestones"
+              lines={brief.milestones}
+              track
+              onSuggest={suggestMilestonesFromGates}
+              suggestLabel="Suggest from gates"
+              empty="Add milestones, or suggest from the five gates."
+            />
+          </SectionAnchor>
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
-
-          <aside className="space-y-4 xl:sticky xl:top-24">
-            <Panel title="Risks" aside={`${openRisks.length} open`}>
-              <ul className="space-y-3 text-sm">
-                {plan.risks.map((r) => {
-                  const closed = !!tr.risks[r.id]?.closed;
-                  return (
-                    <li
-                      key={r.id}
-                      className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs capitalize ${levelCls[r.level] ?? ""}`}
-                        >
-                          {r.level}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setRisk(r.id, { closed: !closed })}
-                          className="text-xs text-muted-foreground underline hover:text-foreground"
-                        >
-                          {closed ? "Reopen" : "Close"}
-                        </button>
-                      </div>
-                      <p className={`mt-1 font-medium ${closed ? "line-through" : ""}`}>
-                        {r.id} {r.title}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        Owner:
-                        <input
-                          value={tr.risks[r.id]?.who ?? ""}
-                          onChange={(e) => setRisk(r.id, { who: e.target.value })}
-                          placeholder={r.owner ? `${r.owner} (name)` : "No owner yet"}
-                          className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-border"
-                        />
-                      </p>
-                      <p className="text-xs text-muted-foreground">from {r.from}</p>
-                    </li>
-                  );
-                })}
-              </ul>
+          <SectionAnchor id="workstreams" title="Workstreams" aside="tasks done of total">
+            <Panel>
+              <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
             </Panel>
-          </aside>
-        </div>
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="analysis"
+            title="Analysis & elicitation"
+            aside={
+              counts.analysis
+                ? `${counts.analysisOpen} open · ${counts.analysis}`
+                : "Workshops, RACI, personas, requirements"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="analysis"
+              lines={brief.analysis}
+              track
+              onSuggest={suggestAnalysisFromMaps}
+              suggestLabel="Suggest from maps"
+              empty="Add BA initiation, planning and elicitation lines, or suggest from map layers."
+            />
+          </SectionAnchor>
+
+          <SectionAnchor id="decisions" title="Decisions" aside={`${allDecisions.length}`}>
+            <DecisionsPanel
+              decisions={allDecisions}
+              tracker={tr}
+              track
+              focus={search.decision}
+              onFocus={(id) =>
+                patchSearch({
+                  decision: id ?? null,
+                  section: "decisions",
+                  task: null,
+                })
+              }
+            />
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="dependencies"
+            title="Dependencies"
+            aside={
+              counts.dependencies
+                ? `${counts.dependenciesOpen} open · ${counts.dependencies}`
+                : "What must land first"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="dependencies"
+              lines={brief.dependencies}
+              track
+              tasks={plan.tasks}
+              onSuggest={() => suggestDependenciesFromPlan(plan)}
+              suggestLabel="Suggest from plan"
+              empty="Add dependencies, or pull likely blockers from Data and Integrations."
+            />
+          </SectionAnchor>
+
+          <SectionAnchor id="risks" title="Risks" aside={`${openRisks.length} open`}>
+            <RisksPanel plan={plan} tracker={tr} track />
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="resources"
+            title="Resources & cost"
+            aside={
+              res.roles
+                ? `${res.roles} roles · ${res.days} days · ${fmtAud(res.cost)}`
+                : "Edit on Plan for this scenario"
+            }
+          >
+            <Panel>
+              {res.roles === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No resource lines on this scenario yet. Add them on Plan — they stay with this
+                  future when you switch scenarios.
+                </p>
+              ) : (
+                <p className="text-sm text-[#4a4a4a]">
+                  {res.roles} roles · {res.days} person-days · {fmtAud(res.cost)} estimated. Totals
+                  differ per scenario.
+                </p>
+              )}
+            </Panel>
+          </SectionAnchor>
+
+          <SectionAnchor
+            id="cutover"
+            title="Cutover & comms"
+            aside={
+              counts.cutover
+                ? `${counts.cutoverOpen} open · ${counts.cutover}`
+                : "Go-live weekend and stakeholder comms"
+            }
+          >
+            <BriefLinesPanel
+              briefKey="cutover"
+              lines={brief.cutover}
+              track
+              onSuggest={() => suggestCutoverFromPlan(plan)}
+              suggestLabel="Suggest from plan"
+              empty="Add cutover and communications lines, or suggest from Cutover workstream tasks."
+            />
+          </SectionAnchor>
+
+          <SectionAnchor id="tasks" title="Tasks" aside={`${plan.tasks.length}`}>
+            <ProgrammeTasks
+              plan={plan}
+              tracker={tr}
+              dueOf={dueOf}
+              focus={search.task}
+              linkPath="/deliver"
+              onFocusChange={(id) =>
+                patchSearch({
+                  task: id ?? null,
+                  section: "tasks",
+                  decision: null,
+                })
+              }
+            />
+          </SectionAnchor>
+        </PlanSectionShell>
 
         {plan.thread.steps.length > 0 && (
           <Panel title="Follow one thread, from a pain point to go-live">
@@ -263,236 +470,18 @@ function DeliverPage() {
           label="Track the benefits"
         />
       </div>
+
+      <StatusReportDeck model={report} />
     </SiteShell>
   );
 }
 
 function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <div className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
       <p className="mt-1 font-display text-2xl">{value}</p>
       <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>
     </div>
-  );
-}
-
-type Slice = "programme" | "project" | "role" | "person";
-const SLICES: { id: Slice; label: string }[] = [
-  { id: "programme", label: "Programme" },
-  { id: "project", label: "Project" },
-  { id: "role", label: "Role" },
-  { id: "person", label: "Person" },
-];
-
-/**
- * The tracker's task list, sliced: the whole programme, one project (value
- * stream), one role (BA, tester, developer…) or one named person, for this
- * gate or every gate.
- */
-function SlicedTasks({
-  plan,
-  here,
-  dueOf,
-}: {
-  plan: Plan;
-  here: number;
-  dueOf: (id: string) => string;
-}) {
-  const s = useSession();
-  const tr = s.tracker;
-  const [slice, setSlice] = useState<Slice>("programme");
-  const [group, setGroup] = useState<string | null>(null);
-  const [allGates, setAllGates] = useState(false);
-  const today = toIso(new Date());
-
-  const keyOf = (t: Plan["tasks"][number]): string =>
-    slice === "project"
-      ? projectOf(t, s.runs)
-      : slice === "role"
-        ? roleOf(t)
-        : slice === "person"
-          ? tr.tasks[t.id]?.who?.trim() || "No one named yet"
-          : "Programme";
-
-  const inGate = plan.tasks.filter((t) => allGates || t.gate === here);
-  const groups = new Map<string, Plan["tasks"]>();
-  for (const t of inGate) {
-    const k = keyOf(t);
-    groups.set(k, [...(groups.get(k) ?? []), t]);
-  }
-  const order =
-    slice === "role"
-      ? [...groups.keys()].sort(
-          (a, b) =>
-            (ROLES as readonly string[]).indexOf(a) - (ROLES as readonly string[]).indexOf(b),
-        )
-      : [...groups.keys()].sort(
-          (a, b) =>
-            Number(a === "Programme" || a === "No one named yet") -
-              Number(b === "Programme" || b === "No one named yet") ||
-            groups.get(b)!.length - groups.get(a)!.length,
-        );
-  const picked = group && groups.has(group) ? group : null;
-  const shown = (picked ? groups.get(picked)! : inGate)
-    .slice()
-    .sort((a, b) => a.gate - b.gate || dueOf(a.id).localeCompare(dueOf(b.id)));
-
-  const stats = (ts: Plan["tasks"]) => {
-    const done = ts.filter((t) => statusOf(tr, t.id) === "Done").length;
-    const risk = ts.filter((t) => statusOf(tr, t.id) === "At risk").length;
-    const late = ts.filter((t) => {
-      const d = dueOf(t.id);
-      return statusOf(tr, t.id) !== "Done" && d && d < today;
-    }).length;
-    return { done, risk, late };
-  };
-
-  const pill = (on: boolean) =>
-    `rounded-full px-3 py-1 text-[13px] font-medium transition ${
-      on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-    }`;
-
-  return (
-    <Panel
-      title={picked ? picked : allGates ? "Every gate" : `This gate: ${GATES[here - 1]}`}
-      aside={`${shown.length} tasks`}
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div
-          className="flex rounded-full border border-border p-0.5"
-          role="group"
-          aria-label="View by"
-        >
-          {SLICES.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={pill(slice === x.id)}
-              aria-pressed={slice === x.id}
-              onClick={() => {
-                setSlice(x.id);
-                setGroup(null);
-              }}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
-        <div
-          className="flex rounded-full border border-border p-0.5"
-          role="group"
-          aria-label="Gates"
-        >
-          <button type="button" className={pill(!allGates)} onClick={() => setAllGates(false)}>
-            This gate
-          </button>
-          <button type="button" className={pill(allGates)} onClick={() => setAllGates(true)}>
-            All gates
-          </button>
-        </div>
-      </div>
-
-      {slice !== "programme" && (
-        <div className="mb-4 grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr))]">
-          {order.map((k) => {
-            const ts = groups.get(k)!;
-            const st = stats(ts);
-            const on = picked === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setGroup(on ? null : k)}
-                aria-pressed={on}
-                className={`min-w-0 rounded-lg border px-3 py-2 text-left text-sm transition ${
-                  on ? "border-primary bg-[#fff6ef]" : "border-[#e6e1d8] hover:border-primary"
-                }`}
-              >
-                <span className="block truncate font-semibold">{k}</span>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-[#e3e8f0]">
-                  <span
-                    className="block h-full bg-primary"
-                    style={{ width: `${(st.done / ts.length) * 100}%` }}
-                  />
-                </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {st.done} of {ts.length} done
-                  {st.late ? ` · ${st.late} late` : ""}
-                  {st.risk ? ` · ${st.risk} at risk` : ""}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
-            <tr>
-              <th className="px-5 py-2 font-normal">Task</th>
-              {allGates && <th className="px-2 py-2 font-normal">Gate</th>}
-              <th className="px-2 py-2 font-normal">Project</th>
-              <th className="px-2 py-2 font-normal">Role</th>
-              <th className="px-2 py-2 font-normal">Who</th>
-              <th className="px-2 py-2 font-normal">Due</th>
-              <th className="px-2 py-2 font-normal">Status</th>
-              <th className="px-5 py-2 font-normal">Comes from</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((t) => {
-              const st = statusOf(tr, t.id);
-              return (
-                <tr key={t.id} className="border-t border-[#eef0f4] align-top">
-                  <td className="px-5 py-2.5">
-                    {t.title}
-                    {t.kind === "decision" && (
-                      <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
-                        Decision
-                      </span>
-                    )}
-                    <span className="block text-xs text-muted-foreground">{t.workstream}</span>
-                  </td>
-                  {allGates && <td className="px-2 py-2.5 text-[#4a4a4a]">{t.gate}</td>}
-                  <td className="px-2 py-2.5 text-[#4a4a4a]">{projectOf(t, s.runs)}</td>
-                  <td className="px-2 py-2.5 text-[#4a4a4a]">{roleOf(t)}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      value={tr.tasks[t.id]?.who ?? ""}
-                      onChange={(e) => setTask(t.id, { who: e.target.value })}
-                      placeholder={t.owner || "Name"}
-                      className="w-36 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="date"
-                      value={dueOf(t.id)}
-                      onChange={(e) => setTask(t.id, { due: e.target.value })}
-                      className="rounded border border-transparent bg-transparent px-1 py-0.5 text-sm hover:border-border focus:border-border"
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <select
-                      value={st}
-                      onChange={(e) => setTask(t.id, { status: e.target.value as TaskStatus })}
-                      className={`rounded-full border-0 px-2 py-0.5 text-xs ${statusCls[st] ?? ""}`}
-                      aria-label={`Status of ${t.title}`}
-                    >
-                      {TASK_STATUSES.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-5 py-2.5 font-mono text-xs text-[#6b6b6b]">{t.from}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
   );
 }

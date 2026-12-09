@@ -90,29 +90,278 @@ export const MapSchema = z.object({
       tag: z.string(),
       pain: z.string(),
       severity: Severity,
+      /**
+       * How an existing pain will be addressed in the future state
+       * (strategies / options). Person-authored; not produced by the model.
+       */
+      strategies: z.string().optional(),
+      /**
+       * How an existing note (or the step overall) will be addressed /
+       * resolved in the future state. Person-authored.
+       */
+      resolution: z.string().optional(),
       /** Where the work goes next. On the step, so arrows draw as each step arrives. */
       next: z.array(z.object({ to: z.string(), label: z.string() })).optional(),
       sources: z.array(z.string()),
+      /**
+       * Person edited this step on the map. Not produced by the model; kept
+       * so a redraw can re-apply the change.
+       */
+      edited: z.boolean().optional(),
+      /** Title before the first edit, used to match after a redraw renumbers ids. */
+      wasTitle: z.string().optional(),
+      /** This task used to be a gap the person filled during validation. */
+      filledFromGap: z.boolean().optional(),
+      /**
+       * Gap marked validated — not needed. Stays on the diagram (solid), but
+       * leaves the open “Gaps to validate” count.
+       */
+      closed: z.boolean().optional(),
     }),
   ),
   /** Maps saved before arrows moved onto the steps. */
   flows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })).optional(),
   howItWorksToday: z.array(z.object({ stepId: z.string(), text: z.string() })),
-  whereItGoesWrong: z.array(z.object({ title: z.string(), text: z.string() })),
+  whereItGoesWrong: z.array(
+    z.object({
+      title: z.string(),
+      text: z.string(),
+      /** Options or strategies recorded while validating the pain. */
+      strategies: z.string().optional(),
+      notes: z.string().optional(),
+      /** Validated / closed — no longer an open pain to work. */
+      closed: z.boolean().optional(),
+      edited: z.boolean().optional(),
+    }),
+  ),
   changeImpact: z.string(),
   whoIsInvolved: z.array(z.object({ role: z.string(), where: z.string(), does: z.string() })),
   systems: z.array(z.string()),
   records: z.array(z.string()),
   notCovered: z.string(),
-  openQuestions: z.array(z.string()),
+  /**
+   * AI still emits plain strings; after a person edits one we keep an object.
+   * Readers should go through `asQuestions`.
+   */
+  openQuestions: z.array(
+    z.union([
+      z.string(),
+      z.object({
+        text: z.string(),
+        answer: z.string().optional(),
+        notes: z.string().optional(),
+        status: z.enum(["open", "addressed", "answered"]).optional(),
+        edited: z.boolean().optional(),
+      }),
+    ]),
+  ),
+  /**
+   * Assumed facts the map rests on. Optional: older drawings and the AI schema
+   * may omit it; the UI always offers an empty section to fill.
+   */
+  assumptions: z
+    .array(
+      z.object({
+        text: z.string(),
+        strategies: z.string().optional(),
+        notes: z.string().optional(),
+        status: z.enum(["assumed", "confirmed", "challenged"]).optional(),
+        edited: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  /**
+   * BA elicitation layers beyond the process swimlanes. Optional on maps drawn
+   * before stakeholders / personas / change / workshops / requirements were
+   * first-class; UI falls back to whoIsInvolved and changeImpact when absent.
+   */
+  stakeholders: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        area: z.string(),
+        raci: z.enum(["R", "A", "C", "I", ""]),
+        impact: Severity,
+        does: z.string(),
+        note: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  personas: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        role: z.string(),
+        represents: z.string(),
+        today: z.string(),
+        needs: z.string(),
+        change: z.string(),
+        attitude: z.enum(["champion", "neutral", "resistant", ""]),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  impacts: z
+    .array(
+      z.object({
+        id: z.string(),
+        who: z.string(),
+        area: z.string(),
+        severity: Severity,
+        today: z.string(),
+        tomorrow: z.string(),
+        training: z.string(),
+        readiness: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  workshops: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        purpose: z.string(),
+        phase: z.enum(["initiation", "planning", "elicitation", "validation", ""]),
+        attendees: z.string(),
+        outputs: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  requirements: z
+    .array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        kind: z.enum(["functional", "nonfunctional", "constraint", ""]),
+        status: z.enum(["draft", "assumed", "confirmed", ""]),
+        from: z.string(),
+        sources: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 export type ProcessMap = z.infer<typeof MapSchema>;
 export type Flow = { from: string; to: string; label: string };
 export type Step = ProcessMap["steps"][number];
 export type Lane = ProcessMap["lanes"][number];
+export type MapPain = ProcessMap["whereItGoesWrong"][number];
+export type MapQuestion = Exclude<ProcessMap["openQuestions"][number], string>;
+export type MapAssumption = NonNullable<ProcessMap["assumptions"]>[number];
+export type MapStakeholder = NonNullable<ProcessMap["stakeholders"]>[number];
+export type MapPersona = NonNullable<ProcessMap["personas"]>[number];
+export type MapImpact = NonNullable<ProcessMap["impacts"]>[number];
+export type MapWorkshop = NonNullable<ProcessMap["workshops"]>[number];
+export type MapRequirement = NonNullable<ProcessMap["requirements"]>[number];
 
 /** A map as it streams in: any field may be missing yet. */
 export type PartialMap = Partial<ProcessMap>;
+
+const normKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Coerce AI strings and edited objects into one shape. */
+export function asQuestions(
+  raw: ProcessMap["openQuestions"] | undefined | null,
+): MapQuestion[] {
+  return (raw ?? [])
+    .map((q): MapQuestion | null => {
+      if (typeof q === "string") {
+        const text = q.trim();
+        return text ? { text } : null;
+      }
+      if (q && typeof q.text === "string" && q.text.trim()) return { ...q, text: q.text.trim() };
+      return null;
+    })
+    .filter((q): q is MapQuestion => !!q);
+}
+
+export function asPains(raw: ProcessMap["whereItGoesWrong"] | undefined | null): MapPain[] {
+  return (raw ?? []).filter((p): p is MapPain => !!p && typeof p.title === "string" && !!p.title.trim());
+}
+
+export function asAssumptions(
+  raw: ProcessMap["assumptions"] | undefined | null,
+): MapAssumption[] {
+  return (raw ?? []).filter(
+    (a): a is MapAssumption => !!a && typeof a.text === "string" && !!a.text.trim(),
+  );
+}
+
+/** Prefer structured stakeholders; else lift whoIsInvolved into the same shape. */
+export function asStakeholders(map: PartialMap | null | undefined): MapStakeholder[] {
+  const structured = (map?.stakeholders ?? []).filter(
+    (s): s is MapStakeholder => !!s && typeof s.name === "string" && !!s.name.trim(),
+  );
+  if (structured.length) return structured;
+  return (map?.whoIsInvolved ?? [])
+    .filter((w) => w && typeof w.role === "string" && w.role.trim())
+    .map((w, i) => ({
+      id: `who-${i + 1}`,
+      name: w.role.trim(),
+      area: w.where?.trim() ?? "",
+      raci: "" as const,
+      impact: "" as const,
+      does: w.does?.trim() ?? "",
+      note: "",
+      sources: [],
+    }));
+}
+
+export function asPersonas(map: PartialMap | null | undefined): MapPersona[] {
+  return (map?.personas ?? []).filter(
+    (p): p is MapPersona => !!p && typeof p.name === "string" && !!p.name.trim(),
+  );
+}
+
+export function asImpacts(map: PartialMap | null | undefined): MapImpact[] {
+  const structured = (map?.impacts ?? []).filter(
+    (x): x is MapImpact => !!x && typeof x.who === "string" && !!x.who.trim(),
+  );
+  if (structured.length) return structured;
+  const summary = map?.changeImpact?.trim();
+  if (!summary) return [];
+  return [
+    {
+      id: "impact-summary",
+      who: "People in this process",
+      area: "",
+      severity: "",
+      today: "",
+      tomorrow: summary,
+      training: "",
+      readiness: "",
+      sources: [],
+    },
+  ];
+}
+
+export function asWorkshops(map: PartialMap | null | undefined): MapWorkshop[] {
+  return (map?.workshops ?? []).filter(
+    (w): w is MapWorkshop => !!w && typeof w.name === "string" && !!w.name.trim(),
+  );
+}
+
+export function asRequirements(map: PartialMap | null | undefined): MapRequirement[] {
+  return (map?.requirements ?? []).filter(
+    (r): r is MapRequirement => !!r && typeof r.text === "string" && !!r.text.trim(),
+  );
+}
+
+export function questionKey(q: MapQuestion | string) {
+  return normKey(typeof q === "string" ? q : q.text);
+}
+
+export function painKey(p: Pick<MapPain, "title">) {
+  return normKey(p.title);
+}
+
+export function assumptionKey(a: Pick<MapAssumption, "text">) {
+  return normKey(a.text);
+}
 
 // ---------------------------------------------------------------- JSON Schema for the API
 
@@ -188,6 +437,65 @@ export const mapJsonSchema = obj({
   records: strs,
   notCovered: str,
   openQuestions: strs,
+  stakeholders: arr(
+    obj({
+      id: str,
+      name: str,
+      area: str,
+      raci: en(["R", "A", "C", "I", ""]),
+      impact: en(Severity.options),
+      does: str,
+      note: str,
+      sources: strs,
+    }),
+  ),
+  personas: arr(
+    obj({
+      id: str,
+      name: str,
+      role: str,
+      represents: str,
+      today: str,
+      needs: str,
+      change: str,
+      attitude: en(["champion", "neutral", "resistant", ""]),
+      sources: strs,
+    }),
+  ),
+  impacts: arr(
+    obj({
+      id: str,
+      who: str,
+      area: str,
+      severity: en(Severity.options),
+      today: str,
+      tomorrow: str,
+      training: str,
+      readiness: str,
+      sources: strs,
+    }),
+  ),
+  workshops: arr(
+    obj({
+      id: str,
+      name: str,
+      purpose: str,
+      phase: en(["initiation", "planning", "elicitation", "validation", ""]),
+      attendees: str,
+      outputs: str,
+      sources: strs,
+    }),
+  ),
+  requirements: arr(
+    obj({
+      id: str,
+      text: str,
+      kind: en(["functional", "nonfunctional", "constraint", ""]),
+      status: en(["draft", "assumed", "confirmed", ""]),
+      from: str,
+      sources: strs,
+    }),
+  ),
 });
 
 // ---------------------------------------------------------------- tidy-up
@@ -250,7 +558,13 @@ export const counts = (map: PartialMap) => {
   return {
     steps: steps.filter((s) => s.kind !== "gap").length,
     pains: steps.filter((s) => s.pain).length,
-    gaps: steps.filter((s) => s.kind === "gap").length,
+    /** Open gaps only — closed (validated) gaps stay on the diagram separately. */
+    gaps: steps.filter((s) => s.kind === "gap" && !s.closed).length,
     roles: (map.lanes ?? []).length,
+    stakeholders: asStakeholders(map).length,
+    personas: asPersonas(map).length,
+    impacts: asImpacts(map).length,
+    workshops: asWorkshops(map).length,
+    requirements: asRequirements(map).length,
   };
 };

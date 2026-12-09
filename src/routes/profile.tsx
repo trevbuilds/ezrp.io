@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ModelPicker } from "@/components/ModelPicker";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
   type Prefs,
 } from "@/lib/account";
 import { refreshAuth, signOut, useAuth } from "@/lib/auth";
+import type { ModelChoice } from "@/lib/ai-model";
 import { ROLES } from "@/lib/import/intake-options";
 import { forgetProjectOnSignOut } from "@/lib/saved-projects";
 
@@ -207,6 +209,48 @@ function DefaultsPanel() {
     >
       <fieldset disabled={!loaded} className="space-y-4">
         <div>
+          <p className="text-sm font-medium">Your experience with ERP programmes</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Shapes the short “Best for you” / “Recommended” hint on the model picker.
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {(
+              [
+                { id: "beginner" as const, label: "Getting started" },
+                { id: "experienced" as const, label: "Experienced" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => set({ expertise: opt.id })}
+                className={`rounded-full border px-3 py-1 text-sm transition ${
+                  prefs.expertise === opt.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border hover:border-primary/60"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-sm font-medium">AI model</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Auto routes by job. Zippy is quick, Sharp covers most programme work, Atlas takes hard
+            edge cases, Vista holds long reads and multi-doc synthesis.
+          </p>
+          <div className="mt-2">
+            <ModelPicker
+              value={(prefs.aiModel ?? "auto") as ModelChoice}
+              onChange={(aiModel) => set({ aiModel })}
+              expertise={prefs.expertise ?? "beginner"}
+              disabled={!loaded}
+            />
+          </div>
+        </div>
+        <div>
           <p className="text-sm font-medium">Your role</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {ROLES.map((r) => (
@@ -259,10 +303,12 @@ function DefaultsPanel() {
             onChange={(e) => set({ shareLessons: e.target.checked })}
           />
           <span>
-            <b className="font-medium">Share anonymised lessons with the Library</b>
+            <b className="font-medium">Help us learn from my data</b>
             <span className="block text-muted-foreground">
+              Default for new projects only — you still confirm per project. Off until you tick it.
               At the end of a project you see exactly what would be shared and can untick anything.
-              Names, organisations and figures are taken out first.
+              Names, organisations and figures are taken out first. We never scrape your work
+              without this consent; public web harvest is a separate ops queue.
             </span>
           </span>
         </label>
@@ -390,8 +436,10 @@ function DataPanel() {
           , then removed for good.
         </li>
         <li>
-          Lessons you choose to share are anonymised before they leave the project and hold nothing
-          that links them to you, so they stay in the Library if you delete your account.
+          Lessons you opt in to share (&ldquo;help us learn from my data&rdquo;) are anonymised
+          before they leave the project and hold nothing that links them to you, so they stay in the
+          Library if you delete your account. Without that opt-in, nothing from your project is
+          harvested.
         </li>
       </ul>
     </Panel>

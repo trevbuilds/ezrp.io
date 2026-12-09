@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { BenefitTrack, Benefits } from "./benefits";
+import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
   Connects,
@@ -9,12 +10,22 @@ import type {
   Phase,
   Plan,
   Scope,
+  ScopeNoteEntry,
   Tracker,
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
 import type { Outline, PartialMap } from "./process-map";
+import {
+  ensureScenarios,
+  syncActiveFromProjection,
+  type ResourceLine,
+  type Scenario,
+} from "./scenarios";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
+
+export type { ResourceLine, Scenario } from "./scenarios";
+export type { BriefLine, PlanBrief } from "./brief";
 
 /**
  * The working session: notes, maps, scope, plan and tracker. Kept in this
@@ -22,6 +33,8 @@ import type { PickedSheet, Workbook } from "./workbook";
  * tab closes: a client's notes never leave the browser except as text sent to
  * draw the maps.
  */
+
+export type DecisionChoice = Record<string, { status: "accepted" | "alternative"; note?: string }>;
 
 export type Intake = {
   role: string;
@@ -78,6 +91,14 @@ export type Session = {
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
   gotchaAs?: Record<string, "decision" | "test" | "task" | "risk">;
+  /**
+   * Choices on future-state design recommendations, keyed by decisionKey(stream, decision).
+   * `accepted` keeps our recommendation; `alternative` stores their own wording in `note`.
+   * Mirrored per active scenario.
+   */
+  decisionChoice?: DecisionChoice;
+  /** Module ids left out of the active scenario's programme. */
+  modulesOut?: string[];
   /** The person chose to carry on with files that don't look ERP related. */
   fitOk?: boolean;
   /** Sources taken out of the project, with when. What came only from them was removed from the maps. */
@@ -94,6 +115,11 @@ export type Session = {
   project?: ProjectMeta;
   plan: Phase<Plan>;
   tracker: Tracker;
+  /**
+   * Durable fit-gap Actions / Comments log for the active scenario (newest
+   * first). Survives beyond the short Versions history stack.
+   */
+  scopeNotes?: ScopeNoteEntry[];
   /** Systems, their disposition and the integrations between them. */
   connects: Phase<Connects>;
   /** Future-state service blueprints, by value stream. */
@@ -103,12 +129,27 @@ export type Session = {
   benefitTrack: Record<string, BenefitTrack>;
   /** Lessons this project could teach the Library, made once and kept. */
   lessons?: Phase<Lessons>;
-  /** Off only when the person turns sharing off; on by default. */
+  /**
+   * Explicit opt-in: help the Library learn from anonymised lessons from this
+   * project. Undefined/false means off — never treat silence as consent.
+   */
   shareLessons?: boolean;
   /** Lesson ids the person unticked. */
   lessonsLeftOut?: string[];
   /** What was sent to the Library, and what became of each lesson. */
   lessonsShared?: SharedRecord;
+  /**
+   * Named future-state scenarios. Maps / intake stay shared; each scenario
+   * holds its own scope, design, plan and resource/cost lines. Top-level
+   * scope/plan/… fields are the active scenario's projection.
+   */
+  scenarios?: Scenario[];
+  /** Which scenario the top-level future-state fields currently show. */
+  activeScenarioId?: string;
+  /** Resource and cost lines for the active scenario (mirrored in scenarios[]). */
+  resources?: ResourceLine[];
+  /** Milestones, dependencies, cutover/comms for the active scenario. */
+  brief?: PlanBrief;
 };
 
 export const emptyIntake: Intake = {
@@ -133,12 +174,16 @@ const initial: Session = {
   scope: { data: null, status: "idle" },
   gotchas: { data: null, status: "idle" },
   leftOut: [],
+  modulesOut: [],
   plan: { data: null, status: "idle" },
   tracker: { tasks: {}, risks: {} },
   connects: { data: null, status: "idle" },
   blueprints: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
+  resources: [],
+  brief: emptyBrief(),
+  scenarios: [],
 };
 
 /** A project with nothing in it yet. */
@@ -170,7 +215,7 @@ export function settle(saved: Session): Session {
     }
     return { data: null, status: "idle", ...(p.history ? { history: p.history } : {}) };
   };
-  return {
+  const phased: Session = {
     ...saved,
     outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
     runs: saved.runs.map((r) => {
@@ -196,7 +241,28 @@ export function settle(saved: Session): Session {
     blueprints: Object.fromEntries(
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
+    resources: saved.resources ?? [],
+    modulesOut: saved.modulesOut ?? [],
+    brief: cleanBrief(saved.brief),
+    scenarios: (saved.scenarios ?? []).map((sc) => ({
+      ...sc,
+      scope: phase(sc.scope),
+      gotchas: phase(sc.gotchas),
+      plan: phase(sc.plan),
+      connects: phase(sc.connects),
+      benefits: phase(sc.benefits),
+      blueprints: Object.fromEntries(
+        Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
+      ),
+      resources: sc.resources ?? [],
+      brief: cleanBrief(sc.brief),
+      leftOut: sc.leftOut ?? [],
+      modulesOut: sc.modulesOut ?? [],
+      tracker: sc.tracker ?? { tasks: {}, risks: {} },
+      benefitTrack: sc.benefitTrack ?? {},
+    })),
   };
+  return ensureScenarios(phased);
 }
 
 /** What was saved in this tab, if anything. */
@@ -238,7 +304,11 @@ export function getSession(): Session {
 
 export function setSession(update: Partial<Session> | ((s: Session) => Partial<Session>)) {
   const patch = typeof update === "function" ? update(state) : update;
-  state = { ...state, ...patch };
+  let next: Session = { ...state, ...patch };
+  // Explicit scenarios writes (create / switch / rename) are already complete.
+  // Other edits update the active projection, then sync back into the list.
+  next = "scenarios" in patch ? ensureScenarios(next) : syncActiveFromProjection(next, patch);
+  state = next;
   save();
   for (const l of listeners) l();
 }
