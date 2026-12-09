@@ -140,7 +140,7 @@ export function ScenarioBar({
         )}
       </div>
       <p className="basis-full text-xs text-muted-foreground">
-        Maps stay shared. Scope, design, plan and cost diverge per scenario.
+        Maps stay shared. Scope, design, plan, brief and cost diverge per scenario.
       </p>
     </div>
   );
