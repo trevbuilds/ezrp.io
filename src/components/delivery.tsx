@@ -33,8 +33,10 @@ export function PageHead({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-3xl">
         {eyebrow && <p className="label-xs">{eyebrow}</p>}
-        <h1 className="mt-1 font-display text-3xl font-bold md:text-4xl">{title}</h1>
-        {sub && <p className="mt-2 text-muted-foreground">{sub}</p>}
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
+          {title}
+        </h1>
+        {sub && <p className="mt-3 leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -53,10 +55,12 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-border bg-white p-5 text-[#1a1a1a] ${className}`}>
+    <section
+      className={`rounded-2xl border border-border/80 bg-white p-6 text-[#1a1a1a] ${className}`}
+    >
       {title && (
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
           {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
         </div>
       )}
@@ -97,8 +101,8 @@ export function Working({ text }: { text: string }) {
 
 export function NeedsMaps() {
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-border bg-surface p-8 text-center">
-      <p className="font-display text-2xl">Start with your maps</p>
+    <div className="mx-auto max-w-xl rounded-2xl border border-border/80 bg-surface/60 p-10 text-center">
+      <p className="font-display text-2xl font-semibold tracking-[-0.02em]">Start with your maps</p>
       <p className="mt-2 text-sm text-muted-foreground">
         Scope, gotchas and the plan are all built from your current-state maps, so every line traces
         back to how the work happens today.
