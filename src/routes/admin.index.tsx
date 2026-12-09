@@ -75,11 +75,20 @@ function AdminOverview() {
     try {
       const { backfillMissingAdminSpend } = await import("@/lib/admin.functions");
       const result = await backfillMissingAdminSpend({ data: { dryRun: false } });
+      const parts: string[] = [];
+      if (result.inserted > 0) {
+        parts.push(
+          `Backfilled ${result.inserted} spend row${result.inserted === 1 ? "" : "s"} (${result.anthropic === "used" ? "Anthropic usage" : "artefact/kind estimates"})`,
+        );
+      }
+      if (result.upgraded > 0) {
+        parts.push(`upgraded ${result.upgraded} undersized estimate${result.upgraded === 1 ? "" : "s"}`);
+      }
       setBackfillNote(
-        result.inserted > 0
-          ? `Backfilled ${result.inserted} spend row${result.inserted === 1 ? "" : "s"} (${result.anthropic === "used" ? "Anthropic usage" : "kind estimates"}).`
-          : result.unmatched === 0
-            ? "Nothing missing — every AI credit already has a $ row."
+        parts.length
+          ? `${parts.join("; ")}.`
+          : result.unmatched === 0 && result.unmatchedArtefacts === 0
+            ? "Nothing missing — credits and saved artefacts already have $ rows."
             : "No rows written.",
       );
       await reload();
@@ -115,20 +124,23 @@ function AdminOverview() {
         />
         <Stat
           label="Missing $"
-          value={String(totals?.unmatchedCreditCalls ?? 0)}
+          value={String(
+            (totals?.unmatchedCreditCalls ?? 0) + (totals?.unmatchedArtefacts ?? 0),
+          )}
           note={
             totals
-              ? `${totals.aiSpendCalls} $ rows · ${totals.aiCreditCalls} credits · full history`
+              ? `${totals.unmatchedCreditCalls} credits · ${totals.unmatchedArtefacts} artefacts · ${totals.aiSpendCalls} $ rows`
               : "Full history"
           }
         />
       </div>
 
-      {(totals?.unmatchedCreditCalls ?? 0) > 0 && (
+      {(totals?.unmatchedCreditCalls ?? 0) + (totals?.unmatchedArtefacts ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white px-3.5 py-3 text-sm">
           <p className="min-w-0 flex-1 text-muted-foreground">
-            AI credits with no matching Claude $ row — usually dropped when spend was logged after
-            the stream closed. Backfill attributes estimated (or Anthropic) spend to each user.
+            Credits or saved artefacts (owner maps/phases) with no Claude $ row — spend was often
+            dropped when logged after the stream closed, and owner plan skips credit events so
+            credit-only matching missed them. Backfill attributes estimated (or Anthropic) spend.
           </p>
           <button
             type="button"

@@ -1,5 +1,6 @@
 /**
- * Ops one-shot: backfill missing `$:` usage_events for unmatched AI credits.
+ * Ops one-shot: backfill missing `$:` usage_events for unmatched AI credits
+ * and for saved artefacts (owner maps/phases) that never got a spend row.
  *
  *   bun scripts/backfill-missing-spend.ts           # dry run
  *   bun scripts/backfill-missing-spend.ts --apply    # write rows
@@ -22,9 +23,14 @@ console.log(
       mode: apply ? "apply" : "dry-run",
       scanned: result.scanned,
       unmatched: result.unmatched,
+      unmatchedArtefacts: result.unmatchedArtefacts,
       inserted: result.inserted,
+      upgraded: result.upgraded,
       skipped: result.skipped,
       anthropic: result.anthropic,
+      previewUsd: Number(
+        (result.rows.reduce((s, r) => s + r.costMilli, 0) / 1000).toFixed(3),
+      ),
       rows: result.rows.map((r) => ({
         creditId: r.creditId,
         subject: r.subject,
@@ -35,6 +41,7 @@ console.log(
         model: r.meta.model,
         project_id: r.meta.project_id,
         process_name: r.meta.process_name,
+        artefact_backfill_key: r.meta.artefact_backfill_key,
       })),
     },
     null,
