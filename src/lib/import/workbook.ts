@@ -19,7 +19,17 @@
  * PDFs and pictures, which are sent to be read and are not kept.
  */
 
-import { MAX_PDF_BYTES, pagesToRows, prepareImage, readWithAi, toBase64, type Part } from "./ai-read";
+import {
+  isSkipImagesAbort,
+  MAX_PDF_BYTES,
+  pagesToRows,
+  prepareImage,
+  ReadCancelled,
+  readWithAi,
+  throwIfAborted,
+  toBase64,
+  type Part,
+} from "./ai-read";
 import { readBpmn, readDrawio, readVsdx } from "./diagram";
 import { readPptx } from "./slides";
 import { looksLikeTranscript, parseTranscript } from "./transcript";
@@ -54,9 +64,40 @@ export const ACCEPTED = [
 /** The kinds of file we take, for the drop zone. */
 export const ACCEPTED_LABELS = ["XLSX", "CSV", "DOCX", "PDF", "PPTX", "VTT", "VSDX", "PNG"];
 
-type Progress = (message: string) => void;
+/** Stages shown while a file is being read into a workbook. */
+export type ReadStage = "extract" | "ocr" | "map";
 
-export async function readWorkbook(file: File, onProgress?: Progress): Promise<Workbook> {
+export type ReadProgress = {
+  message: string;
+  stage: ReadStage;
+  /** Progress through this file, 0–1, when we can estimate it. */
+  fileFraction?: number;
+  imageIndex?: number;
+  imageCount?: number;
+};
+
+export type ReadOptions = {
+  onProgress?: (progress: ReadProgress) => void;
+  signal?: AbortSignal;
+  /** When true, skip AI reading of pictures (standalone or embedded). */
+  skipImages?: boolean;
+};
+
+/** Hard ceiling so embedded-image OCR cannot strand the drop zone forever. */
+const OCR_HARD_MS = 45_000;
+
+type Progress = ReadOptions["onProgress"];
+
+function report(onProgress: Progress, progress: ReadProgress) {
+  onProgress?.(progress);
+}
+
+export async function readWorkbook(file: File, onProgressOrOpts?: Progress | ReadOptions): Promise<Workbook> {
+  const opts: ReadOptions =
+    typeof onProgressOrOpts === "function" ? { onProgress: onProgressOrOpts } : (onProgressOrOpts ?? {});
+  const { onProgress, signal, skipImages = false } = opts;
+  throwIfAborted(signal);
+
   const name = file.name;
   const lower = name.toLowerCase();
   const ext = lower.split(".").pop() ?? "";
@@ -70,7 +111,10 @@ export async function readWorkbook(file: File, onProgress?: Progress): Promise<W
   if (old[ext]) throw new Error(`${name} is an older format we can't open. ${old[ext]}, then try again.`);
 
   if (ext === "csv" || ext === "tsv") {
+    report(onProgress, { stage: "extract", fileFraction: 0.2, message: `Extracting ${name}…` });
     const text = await file.text();
+    throwIfAborted(signal);
+    report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
     return {
       fileName: name,
       kind: "csv",
@@ -78,29 +122,71 @@ export async function readWorkbook(file: File, onProgress?: Progress): Promise<W
     };
   }
   if (ext === "vtt" || ext === "srt") {
-    return { fileName: name, kind: "transcript", sheets: [transcriptSheet(name, await file.text())] };
-  }
-  if (ext === "txt" || ext === "md" || ext === "text") return readPlainText(name, await file.text());
-  if (ext === "bpmn") return diagramBook(name, readBpmn(await file.text()));
-  if (ext === "drawio" || ext === "xml") {
+    report(onProgress, { stage: "extract", fileFraction: 0.3, message: `Extracting ${name}…` });
     const text = await file.text();
-    if (/<definitions\b|<bpmn\d?:definitions\b/.test(text)) return diagramBook(name, readBpmn(text));
-    if (/<mxfile\b|<mxGraphModel\b/.test(text)) return diagramBook(name, await readDrawio(text));
+    throwIfAborted(signal);
+    report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+    return { fileName: name, kind: "transcript", sheets: [transcriptSheet(name, text)] };
+  }
+  if (ext === "txt" || ext === "md" || ext === "text") {
+    report(onProgress, { stage: "extract", fileFraction: 0.3, message: `Extracting ${name}…` });
+    const text = await file.text();
+    throwIfAborted(signal);
+    report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+    return readPlainText(name, text);
+  }
+  if (ext === "bpmn") {
+    report(onProgress, { stage: "extract", fileFraction: 0.4, message: `Extracting ${name}…` });
+    const text = await file.text();
+    throwIfAborted(signal);
+    report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+    return diagramBook(name, readBpmn(text));
+  }
+  if (ext === "drawio" || ext === "xml") {
+    report(onProgress, { stage: "extract", fileFraction: 0.4, message: `Extracting ${name}…` });
+    const text = await file.text();
+    throwIfAborted(signal);
+    if (/<definitions\b|<bpmn\d?:definitions\b/.test(text)) {
+      report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+      return diagramBook(name, readBpmn(text));
+    }
+    if (/<mxfile\b|<mxGraphModel\b/.test(text)) {
+      const book = diagramBook(name, await readDrawio(text));
+      throwIfAborted(signal);
+      report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+      return book;
+    }
     throw new Error(`${name} isn't a draw.io or BPMN diagram we can read.`);
   }
-  if (["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(ext)) return readPicture(file, onProgress);
-  if (ext === "pdf") return readPdf(file, onProgress);
+  if (["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(ext)) {
+    if (skipImages || isSkipImagesAbort(signal)) {
+      throw new Error(`${name} was skipped because pictures are turned off for this drop.`);
+    }
+    return readPicture(file, onProgress, signal);
+  }
+  if (ext === "pdf") return readPdf(file, onProgress, signal);
 
+  report(onProgress, { stage: "extract", fileFraction: 0.1, message: `Opening ${name}…` });
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (ext === "docx") return readDocxFile(name, bytes, onProgress);
-  if (ext === "pptx") return readPptxFile(name, bytes, onProgress);
-  if (ext === "vsdx") return diagramBook(name, await readVsdx(bytes));
+  throwIfAborted(signal);
+  if (ext === "docx") return readDocxFile(name, bytes, onProgress, signal, skipImages);
+  if (ext === "pptx") return readPptxFile(name, bytes, onProgress, signal, skipImages);
+  if (ext === "vsdx") {
+    const book = diagramBook(name, await readVsdx(bytes));
+    throwIfAborted(signal);
+    report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+    return book;
+  }
   if (ext !== "xlsx" && ext !== "xlsm") {
     throw new Error(
       `${name} isn't a file we can read. Try Excel, CSV, Word, PDF, PowerPoint, a transcript (.vtt, .txt), Visio, draw.io, BPMN or a picture.`,
     );
   }
-  return { fileName: name, kind: "xlsx", sheets: (await readXlsx(bytes)).map((s) => ({ ...s, kind: "table" })) };
+  report(onProgress, { stage: "extract", fileFraction: 0.4, message: `Extracting ${name}…` });
+  const sheets = (await readXlsx(bytes)).map((s) => ({ ...s, kind: "table" as const }));
+  throwIfAborted(signal);
+  report(onProgress, { stage: "extract", fileFraction: 1, message: `Extracted ${name}` });
+  return { fileName: name, kind: "xlsx", sheets };
 }
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, "").slice(0, 40) || "Notes";
@@ -149,14 +235,24 @@ function diagramBook(name: string, pages: { name: string; rows: string[][]; refs
 
 // ---------------------------------------------------------------- read by the AI model
 
-async function readPdf(file: File, onProgress?: Progress): Promise<Workbook> {
+async function readPdf(file: File, onProgress?: Progress, signal?: AbortSignal): Promise<Workbook> {
   if (file.size > MAX_PDF_BYTES) {
     throw new Error(`${file.name} is over 20 MB. Split it, or save just the pages about the process.`);
   }
-  onProgress?.(`Reading ${file.name}…`);
+  report(onProgress, { stage: "ocr", fileFraction: 0.05, message: `Reading ${file.name}…` });
   const data = toBase64(new Uint8Array(await file.arrayBuffer()));
-  const result = await readWithAi([{ mediaType: "application/pdf", data }], "document", file.name, (n) =>
-    onProgress?.(`Reading ${file.name} · page ${Math.max(1, n)}`),
+  throwIfAborted(signal);
+  const result = await readWithAi(
+    [{ mediaType: "application/pdf", data }],
+    "document",
+    file.name,
+    (n) =>
+      report(onProgress, {
+        stage: "ocr",
+        fileFraction: Math.min(0.95, 0.1 + Math.max(1, n) * 0.08),
+        message: `Reading ${file.name} · page ${Math.max(1, n)}`,
+      }),
+    signal,
   );
   const { rows, refs } = pagesToRows(result.pages, "p");
   const notes: string[] = [];
@@ -166,16 +262,32 @@ async function readPdf(file: File, onProgress?: Progress): Promise<Workbook> {
     notes.push(
       `${skipped === 1 ? "1 page" : `${skipped} pages`} with nothing about the process (covers, contents, appendices) ${skipped === 1 ? "was" : "were"} skipped.`,
     );
+  report(onProgress, { stage: "ocr", fileFraction: 1, message: `Finished reading ${file.name}` });
   return { fileName: file.name, kind: "pdf", sheets: [{ name: baseName(file.name), kind: "scan", rows, refs }], notes };
 }
 
-async function readPicture(file: File, onProgress?: Progress): Promise<Workbook> {
-  onProgress?.(`Reading ${file.name}…`);
+async function readPicture(file: File, onProgress?: Progress, signal?: AbortSignal): Promise<Workbook> {
+  report(onProgress, {
+    stage: "ocr",
+    fileFraction: 0.1,
+    imageIndex: 1,
+    imageCount: 1,
+    message: `Reading ${file.name}…`,
+  });
   const typed = file.type ? file : new Blob([file], { type: mimeOf(file.name) });
-  const parts = await prepareImage(typed, "Figure 1");
-  const result = await readWithAi(parts, "figures", file.name);
+  const parts = await prepareImage(typed, "Figure 1", signal);
+  throwIfAborted(signal);
+  report(onProgress, {
+    stage: "ocr",
+    fileFraction: 0.4,
+    imageIndex: 1,
+    imageCount: 1,
+    message: `Reading ${file.name} with the model…`,
+  });
+  const result = await readWithAi(parts, "figures", file.name, undefined, signal);
   const { rows, refs } = pagesToRows(result.pages, "fig");
   if (!rows.length) throw new Error(`${file.name} doesn't seem to show anything about a process.`);
+  report(onProgress, { stage: "ocr", fileFraction: 1, message: `Finished reading ${file.name}` });
   return { fileName: file.name, kind: "image", sheets: [{ name: baseName(file.name), kind: "scan", rows, refs }] };
 }
 
@@ -186,6 +298,8 @@ async function readFigures(
   entries: ZipEntry[],
   folder: string,
   onProgress?: Progress,
+  signal?: AbortSignal,
+  skipImages = false,
 ): Promise<{ sheet: Sheet | null; notes: string[] }> {
   const { pictures, unreadable } = embeddedImages(entries, folder);
   const notes: string[] = [];
@@ -195,44 +309,140 @@ async function readFigures(
     );
   const take = pictures.slice(0, 4);
   if (!take.length) return { sheet: null, notes };
+  if (skipImages || isSkipImagesAbort(signal)) {
+    notes.push(
+      take.length === 1
+        ? "The embedded picture was skipped; the text was kept."
+        : `${take.length} embedded pictures were skipped; the text was kept.`,
+    );
+    return { sheet: null, notes };
+  }
   if (pictures.length > take.length)
     notes.push(`Only the ${take.length} largest of ${pictures.length} pictures were read.`);
-  onProgress?.(`Looking at ${take.length === 1 ? "the picture" : `${take.length} pictures`} in ${name}…`);
+
+  // Local controller so a hard timeout can stop OCR without cancelling the
+  // whole import; the person's Cancel still flows through `signal`.
+  const local = new AbortController();
+  const onParentAbort = () => {
+    if (isSkipImagesAbort(signal)) local.abort("skip-images");
+    else local.abort(signal?.reason ?? new ReadCancelled());
+  };
+  if (signal) {
+    if (signal.aborted) onParentAbort();
+    else signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+  const timer = setTimeout(() => local.abort("skip-images"), OCR_HARD_MS);
+  const active = local.signal;
+
+  const skippedNote = () => {
+    const timedOut =
+      local.signal.aborted &&
+      local.signal.reason === "skip-images" &&
+      !(signal && isSkipImagesAbort(signal));
+    return timedOut
+      ? "Reading pictures took too long, so they were skipped; the text was kept."
+      : "Pictures were skipped; the text was kept.";
+  };
+
   try {
     const parts: Part[] = [];
     for (const [i, e] of take.entries()) {
+      if (isSkipImagesAbort(active) || isSkipImagesAbort(signal)) break;
+      throwIfAborted(active);
+      report(onProgress, {
+        stage: "ocr",
+        fileFraction: 0.45 + (i / take.length) * 0.35,
+        imageIndex: i + 1,
+        imageCount: take.length,
+        message:
+          take.length === 1
+            ? `Looking at the picture in ${name}…`
+            : `Looking at picture ${i + 1} of ${take.length} in ${name}…`,
+      });
       if (parts.reduce((a, p) => a + p.data.length, 0) > 16_000_000) break;
       const blob = new Blob([new Uint8Array(await readEntryBytes(bytes, e))], { type: mimeOf(e.name) });
-      parts.push(...(await prepareImage(blob, `Figure ${i + 1}`)));
+      try {
+        parts.push(...(await prepareImage(blob, `Figure ${i + 1}`, active)));
+      } catch (err) {
+        if (isSkipImagesAbort(active) || isSkipImagesAbort(signal)) break;
+        if (err instanceof ReadCancelled) throw err;
+        notes.push(
+          `Figure ${i + 1} couldn't be opened (${err instanceof Error ? err.message : "error"}); the rest continued.`,
+        );
+      }
     }
-    const result = await readWithAi(parts, "figures", name);
+    if (isSkipImagesAbort(active) || isSkipImagesAbort(signal)) {
+      notes.push(skippedNote());
+      return { sheet: null, notes };
+    }
+    if (!parts.length) return { sheet: null, notes };
+    report(onProgress, {
+      stage: "ocr",
+      fileFraction: 0.85,
+      imageIndex: take.length,
+      imageCount: take.length,
+      message: `Reading pictures in ${name} with the model…`,
+    });
+    const result = await readWithAi(parts, "figures", name, undefined, active);
     const { rows, refs } = pagesToRows(result.pages, "fig");
     return {
       sheet: rows.length ? { name: `${baseName(name).slice(0, 32)} – pictures`, kind: "scan", rows, refs } : null,
       notes,
     };
   } catch (err) {
+    if (isSkipImagesAbort(active) || isSkipImagesAbort(signal)) {
+      notes.push(skippedNote());
+      return { sheet: null, notes };
+    }
+    if (err instanceof ReadCancelled) throw err;
     notes.push(`The pictures couldn't be read (${err instanceof Error ? err.message : "error"}); the text was.`);
     return { sheet: null, notes };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onParentAbort);
   }
 }
 
-// ---------------------------------------------------------------- docx
-
-async function readDocxFile(name: string, bytes: Uint8Array, onProgress?: Progress): Promise<Workbook> {
-  const { rows, entries } = await readDocx(bytes);
-  const figures = await readFigures(name, bytes, entries, "word/media/", onProgress);
-  const extra = figures.sheet ? [figures.sheet] : [];
+function docxWorkbook(
+  name: string,
+  rows: string[][],
+  extra: Sheet[],
+  notes: string[] | undefined,
+): Workbook {
   // A Teams or Otter transcript saved as Word.
   if (rows.every((r) => r.length === 1) && looksLikeTranscript(rows.map((r) => r[0]!))) {
     return {
       fileName: name,
       kind: "transcript",
       sheets: [transcriptSheet(name, rows.map((r) => r[0]).join("\n")), ...extra],
-      notes: figures.notes,
+      notes,
     };
   }
-  return { fileName: name, kind: "docx", sheets: [documentSheet(name, rows), ...extra], notes: figures.notes };
+  return { fileName: name, kind: "docx", sheets: [documentSheet(name, rows), ...extra], notes };
+}
+
+// ---------------------------------------------------------------- docx
+
+async function readDocxFile(
+  name: string,
+  bytes: Uint8Array,
+  onProgress?: Progress,
+  signal?: AbortSignal,
+  skipImages = false,
+): Promise<Workbook> {
+  report(onProgress, { stage: "extract", fileFraction: 0.2, message: `Extracting text from ${name}…` });
+  const { rows, entries } = await readDocx(bytes);
+  throwIfAborted(signal);
+  report(onProgress, { stage: "extract", fileFraction: 0.4, message: `Extracted text from ${name}` });
+
+  const figures = await readFigures(name, bytes, entries, "word/media/", onProgress, signal, skipImages);
+  const extra = figures.sheet ? [figures.sheet] : [];
+  report(onProgress, {
+    stage: figures.sheet || figures.notes.length ? "ocr" : "extract",
+    fileFraction: 1,
+    message: `Ready to map ${name}`,
+  });
+  return docxWorkbook(name, rows, extra, figures.notes);
 }
 
 /**
@@ -279,9 +489,23 @@ export async function readDocx(bytes: Uint8Array): Promise<{ rows: string[][]; e
 
 // ---------------------------------------------------------------- pptx
 
-async function readPptxFile(name: string, bytes: Uint8Array, onProgress?: Progress): Promise<Workbook> {
+async function readPptxFile(
+  name: string,
+  bytes: Uint8Array,
+  onProgress?: Progress,
+  signal?: AbortSignal,
+  skipImages = false,
+): Promise<Workbook> {
+  report(onProgress, { stage: "extract", fileFraction: 0.2, message: `Extracting slides from ${name}…` });
   const { rows, refs, entries } = await readPptx(bytes);
-  const figures = await readFigures(name, bytes, entries, "ppt/media/", onProgress);
+  throwIfAborted(signal);
+  report(onProgress, { stage: "extract", fileFraction: 0.4, message: `Extracted slides from ${name}` });
+  const figures = await readFigures(name, bytes, entries, "ppt/media/", onProgress, signal, skipImages);
+  report(onProgress, {
+    stage: figures.sheet || figures.notes.length ? "ocr" : "extract",
+    fileFraction: 1,
+    message: `Ready to map ${name}`,
+  });
   return {
     fileName: name,
     kind: "pptx",
