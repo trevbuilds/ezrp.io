@@ -1351,6 +1351,47 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * One-shot repair: insert `$:` spend for AI credit rows that never got
+ * recordSpend (pre-stream-fix). Idempotent via meta.credit_event_id.
+ */
+export const backfillMissingAdminSpend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        dryRun: z.boolean().optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { backfillMissingSpend } = await import("@/lib/spend-backfill.server");
+    const result = await backfillMissingSpend({
+      dryRun: data?.dryRun === true,
+      useAnthropic: true,
+    });
+    return {
+      scanned: result.scanned,
+      unmatched: result.unmatched,
+      inserted: result.inserted,
+      skipped: result.skipped,
+      anthropic: result.anthropic,
+      preview: result.rows.slice(0, 40).map((r) => ({
+        creditId: r.creditId,
+        subject: r.subject,
+        kind: r.kind,
+        at: r.at,
+        costMilli: r.costMilli,
+        source: r.meta.backfill_source,
+        model: r.meta.model ?? null,
+        projectId: r.meta.project_id ?? null,
+        processName: r.meta.process_name ?? null,
+      })),
+    };
+  });
+
 /** In-progress maps/outlines from saved projects, plus harvest queue + recent spend. */
 export const getAdminLiveActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
