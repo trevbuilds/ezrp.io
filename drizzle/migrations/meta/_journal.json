@@ -40,8 +40,15 @@
     {
       "idx": 5,
       "version": "7",
+      "when": 1796800500000,
+      "tag": "0005_usage_event_meta",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
       "when": 1796801000000,
-      "tag": "0005_notifications",
+      "tag": "0006_notifications",
       "breakpoints": true
     }
   ]

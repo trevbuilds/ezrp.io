@@ -1,6 +1,7 @@
 -- Site notifications inbox for signed-in users and admins.
 -- Re-runnable: a second apply must be a no-op.
 -- Mirror of supabase/migrations/20261209070000_notifications.sql for Lovable Cloud.
+-- Numbered 0006 so it does not collide with 0005_usage_event_meta.
 
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
