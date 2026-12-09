@@ -12,6 +12,7 @@ import {
   statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -125,6 +126,7 @@ function DeliverPage() {
   return (
     <SiteShell>
       <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+        <ScenarioBar />
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}

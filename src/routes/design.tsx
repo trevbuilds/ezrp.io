@@ -10,6 +10,7 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -202,6 +203,9 @@ function DesignPage() {
                 </>
               }
             />
+            <div className="mt-5 space-y-5">
+              <ScenarioBar />
+            </div>
             <div className="h-5" />
             <ScopeTabs on={on} zoom={on === "bp"} />
 
