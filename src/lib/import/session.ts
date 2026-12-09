@@ -13,8 +13,11 @@ import type {
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
 import type { Outline, PartialMap } from "./process-map";
+import { ensureScenarios, syncActiveFromProjection, type ResourceLine, type Scenario } from "./scenarios";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
+
+export type { ResourceLine, Scenario } from "./scenarios";
 
 /**
  * The working session: notes, maps, scope, plan and tracker. Kept in this
@@ -117,6 +120,16 @@ export type Session = {
   lessonsLeftOut?: string[];
   /** What was sent to the Library, and what became of each lesson. */
   lessonsShared?: SharedRecord;
+  /**
+   * Named future-state scenarios. Maps / intake stay shared; each scenario
+   * holds its own scope, design, plan and resource/cost lines. Top-level
+   * scope/plan/… fields are the active scenario's projection.
+   */
+  scenarios?: Scenario[];
+  /** Which scenario the top-level future-state fields currently show. */
+  activeScenarioId?: string;
+  /** Resource and cost lines for the active scenario (mirrored in scenarios[]). */
+  resources?: ResourceLine[];
 };
 
 export const emptyIntake: Intake = {
@@ -147,6 +160,8 @@ const initial: Session = {
   blueprints: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
+  resources: [],
+  scenarios: [],
 };
 
 /** A project with nothing in it yet. */
@@ -178,7 +193,7 @@ export function settle(saved: Session): Session {
     }
     return { data: null, status: "idle", ...(p.history ? { history: p.history } : {}) };
   };
-  return {
+  const phased: Session = {
     ...saved,
     outlineStatus: saved.outlineStatus === "reading" ? "idle" : saved.outlineStatus,
     runs: saved.runs.map((r) => {
@@ -204,7 +219,24 @@ export function settle(saved: Session): Session {
     blueprints: Object.fromEntries(
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
+    resources: saved.resources ?? [],
+    scenarios: (saved.scenarios ?? []).map((sc) => ({
+      ...sc,
+      scope: phase(sc.scope),
+      gotchas: phase(sc.gotchas),
+      plan: phase(sc.plan),
+      connects: phase(sc.connects),
+      benefits: phase(sc.benefits),
+      blueprints: Object.fromEntries(
+        Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
+      ),
+      resources: sc.resources ?? [],
+      leftOut: sc.leftOut ?? [],
+      tracker: sc.tracker ?? { tasks: {}, risks: {} },
+      benefitTrack: sc.benefitTrack ?? {},
+    })),
   };
+  return ensureScenarios(phased);
 }
 
 /** What was saved in this tab, if anything. */
@@ -246,7 +278,11 @@ export function getSession(): Session {
 
 export function setSession(update: Partial<Session> | ((s: Session) => Partial<Session>)) {
   const patch = typeof update === "function" ? update(state) : update;
-  state = { ...state, ...patch };
+  let next: Session = { ...state, ...patch };
+  // Explicit scenarios writes (create / switch / rename) are already complete.
+  // Other edits update the active projection, then sync back into the list.
+  next = "scenarios" in patch ? ensureScenarios(next) : syncActiveFromProjection(next, patch);
+  state = next;
   save();
   for (const l of listeners) l();
 }

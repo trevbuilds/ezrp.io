@@ -12,6 +12,7 @@ import {
   statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -125,6 +126,7 @@ function DeliverPage() {
   return (
     <SiteShell>
       <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+        <ScenarioBar />
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}
@@ -185,10 +187,10 @@ function DeliverPage() {
           <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
         </Panel>
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-6 print:block xl:grid-cols-[minmax(0,1fr)_22rem]">
           <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
 
-          <aside className="space-y-4 xl:sticky xl:top-24">
+          <aside className="space-y-4 print:mt-6 xl:sticky xl:top-24">
             <Panel title="Risks" aside={`${openRisks.length} open`}>
               <ul className="space-y-3 text-sm">
                 {plan.risks.map((r) => {
@@ -207,7 +209,7 @@ function DeliverPage() {
                         <button
                           type="button"
                           onClick={() => setRisk(r.id, { closed: !closed })}
-                          className="text-xs text-muted-foreground underline hover:text-foreground"
+                          className="text-xs text-muted-foreground underline hover:text-foreground print:hidden"
                         >
                           {closed ? "Reopen" : "Close"}
                         </button>

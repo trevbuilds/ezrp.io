@@ -585,25 +585,44 @@ async function handle(request: Request): Promise<Response> {
         if (stopReason === "refusal") throw new Error("We couldn't map this file.");
         if (stopReason === "max_tokens") {
           // Keep what was written: the client saves the part that came through.
+          // Record spend before signalling the client — after close the isolate may freeze.
+          await recordSpend(
+            allowed.meter,
+            mode,
+            costUsd(model, usage),
+            spendDetail(model, usage),
+          );
           send({ type: "error", code: "too_long", message: TOO_LONG[mode] ?? TOO_LONG["other"]! });
           return;
         }
-        send({ type: "done", stopReason, usage });
-      } catch (err) {
-        console.error("import-map failed", err);
-        flush(true);
-        send({
-          type: "error",
-          message: err instanceof Error ? err.message : "Something went wrong.",
-        });
-      } finally {
-        controller.close();
+        // Persist Claude $ + tokens while the response is still open. Doing this
+        // after controller.close() dropped nearly every map/outline/OCR row.
         await recordSpend(
           allowed.meter,
           mode,
           costUsd(model, usage),
           spendDetail(model, usage),
         );
+        send({ type: "done", stopReason, usage });
+      } catch (err) {
+        console.error("import-map failed", err);
+        flush(true);
+        await recordSpend(
+          allowed.meter,
+          mode,
+          costUsd(model, usage),
+          spendDetail(model, usage),
+        ).catch(() => {});
+        send({
+          type: "error",
+          message: err instanceof Error ? err.message : "Something went wrong.",
+        });
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
       }
     },
   });

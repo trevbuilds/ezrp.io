@@ -94,7 +94,8 @@ function AdminActivityPage() {
         <div>
           <h2 className="font-display text-xl font-medium">Activity</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Generations, Claude API dollars, saved work, and last sign-in. Filter by person or kind.
+            Generations, app-attributed Claude API dollars (not full org Console
+            spend), saved work, and last sign-in. Filter by person or kind.
           </p>
         </div>
         <form

@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
+import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,7 @@ export function MapsScope() {
 
   return (
     <div className="space-y-6">
+      <ScenarioBar />
       <PageHead
         title="What your maps pull into scope"
         sub="Every scope line exists because of a step, a pain point or a gap on one of your maps. Nothing is here just because an ERP happens to include it."

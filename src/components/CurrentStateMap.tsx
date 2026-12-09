@@ -221,6 +221,18 @@ export function CurrentStateMap({
   }, [focusNum, live, nums, lanes, steps, flows, onFocusHandled]);
 
   const filesLine = files.length ? files.join(", ") : "your notes";
+  const stepRefs = useMemo(
+    () =>
+      order
+        .filter((s) => s.sources.length > 0)
+        .map((s) => ({
+          id: s.id,
+          num: nums.get(s.id) ?? "",
+          title: s.title,
+          sources: s.sources,
+        })),
+    [order, nums],
+  );
 
   const showImpact = (stepIds: string[]) => {
     if (!runId) return;
@@ -277,7 +289,12 @@ export function CurrentStateMap({
           As at {fmtDate(preparedAt)} · from {filesLine} · {plural(c.steps, "step")},{" "}
           {plural(c.pains, "pain point")}, {plural(c.gaps, "gap")}
           {live ? " so far" : ""}
-          {canEdit ? " · click a step, gap, pain, question or assumption to edit" : ""}
+          {canEdit ? (
+            <span className="print:hidden">
+              {" "}
+              · click a step, gap, pain, question or assumption to edit
+            </span>
+          ) : null}
         </p>
       </header>
 
@@ -363,7 +380,7 @@ export function CurrentStateMap({
         {(gaps.length > 0 || canEdit) && (
           <Section title="Gaps to validate" count={gaps.length} open>
             {canEdit && (
-              <p className="mb-2 text-xs text-[#6b6b6b]">
+              <p className="mb-2 text-xs text-[#6b6b6b] print:hidden">
                 Click a gap to edit wording, turn it into a step, or mark it validated — not needed.
                 Missing something the notes never said? Add a gap.
               </p>
@@ -374,9 +391,9 @@ export function CurrentStateMap({
                   <button
                     type="button"
                     data-step-num={nums.get(g.id) ?? ""}
-                    className={`w-full rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-left text-sm transition ${
+                    className={`w-full rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-left text-sm transition print:cursor-default ${
                       selection?.type === "step" && selection.id === g.id
-                        ? "ring-2 ring-[#c2581f]"
+                        ? "ring-2 ring-[#c2581f] print:ring-0"
                         : "hover:border-[#c2581f]"
                     }`}
                     onClick={(e) =>
@@ -395,7 +412,7 @@ export function CurrentStateMap({
               ))}
             </ul>
             {canEdit && runId && (
-              <div className="mt-3 break-inside-avoid">
+              <div className="mt-3 break-inside-avoid print:hidden">
                 {addingGap ? (
                   <AddGapForm
                     lanes={lanes}
@@ -436,7 +453,7 @@ export function CurrentStateMap({
         {pains.length > 0 && (
           <Section title="Where it goes wrong" count={pains.length} open>
             {canEdit && (
-              <p className="mb-2 text-xs text-[#6b6b6b]">
+              <p className="mb-2 text-xs text-[#6b6b6b] print:hidden">
                 Click a pain to record strategies or options, add notes, or mark it validated.
               </p>
             )}
@@ -445,13 +462,13 @@ export function CurrentStateMap({
                 <button
                   key={i}
                   type="button"
-                  className={`rounded-lg border p-3 text-left text-sm transition ${
+                  className={`rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
                     w.closed
                       ? "border-[#7a9280] bg-[#eef3ef]"
                       : "border-[#ff6464] bg-[#ffc6c6]/40"
                   } ${
                     selection?.type === "pain" && selection.index === i
-                      ? "ring-2 ring-[#c2581f]"
+                      ? "ring-2 ring-[#c2581f] print:ring-0"
                       : "hover:brightness-[0.98]"
                   }`}
                   onClick={(e) =>
@@ -477,7 +494,7 @@ export function CurrentStateMap({
         {(assumptions.length > 0 || canEdit) && (
           <Section title="Assumptions" count={assumptions.length} open>
             {canEdit && (
-              <p className="mb-2 text-xs text-[#6b6b6b]">
+              <p className="mb-2 text-xs text-[#6b6b6b] print:hidden">
                 Facts this map rests on. Click to confirm, challenge, or record options and notes.
               </p>
             )}
@@ -486,7 +503,7 @@ export function CurrentStateMap({
                 <li key={i}>
                   <button
                     type="button"
-                    className={`w-full rounded-lg border p-3 text-left text-sm transition ${
+                    className={`w-full rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
                       a.status === "confirmed"
                         ? "border-[#7a9280] bg-[#eef3ef]"
                         : a.status === "challenged"
@@ -494,7 +511,7 @@ export function CurrentStateMap({
                           : "border-[#d0d7e2] bg-[#f7f8fa]"
                     } ${
                       selection?.type === "assumption" && selection.index === i
-                        ? "ring-2 ring-[#c2581f]"
+                        ? "ring-2 ring-[#c2581f] print:ring-0"
                         : "hover:border-[#659df2]"
                     }`}
                     onClick={(e) =>
@@ -515,7 +532,7 @@ export function CurrentStateMap({
               ))}
             </ul>
             {canEdit && runId && (
-              <div className="mt-3 break-inside-avoid">
+              <div className="mt-3 break-inside-avoid print:hidden">
                 {addingAssumption ? (
                   <AddAssumptionForm
                     onCancel={() => setAddingAssumption(false)}
@@ -600,7 +617,7 @@ export function CurrentStateMap({
         {questions.length > 0 && (
           <Section title="Open questions" count={questions.filter(isOpenQ).length} open>
             {canEdit && (
-              <p className="mb-2 text-xs text-[#6b6b6b]">
+              <p className="mb-2 text-xs text-[#6b6b6b] print:hidden">
                 Click a question to address or answer it, and keep notes with the map.
               </p>
             )}
@@ -609,7 +626,7 @@ export function CurrentStateMap({
                 <li key={i}>
                   <button
                     type="button"
-                    className={`w-full rounded-lg border p-3 text-left text-sm transition ${
+                    className={`w-full rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
                       (q.status ?? "open") === "answered"
                         ? "border-[#7a9280] bg-[#eef3ef]"
                         : (q.status ?? "open") === "addressed"
@@ -617,7 +634,7 @@ export function CurrentStateMap({
                           : "border-[#d0d7e2] bg-white"
                     } ${
                       selection?.type === "question" && selection.index === i
-                        ? "ring-2 ring-[#c2581f]"
+                        ? "ring-2 ring-[#c2581f] print:ring-0"
                         : "hover:border-[#659df2]"
                     }`}
                     onClick={(e) =>
@@ -637,6 +654,33 @@ export function CurrentStateMap({
                 </li>
               ))}
             </ul>
+          </Section>
+        )}
+
+        {(stepRefs.length > 0 || files.length > 0) && (
+          <Section
+            title="References and sources"
+            count={stepRefs.length || undefined}
+            open
+          >
+            {files.length > 0 && (
+              <p className="mb-2 text-sm text-[#4a4a4a]">Built from {files.join(", ")}.</p>
+            )}
+            {stepRefs.length > 0 && (
+              <ul className="space-y-2 text-sm">
+                {stepRefs.map((r) => (
+                  <li key={r.id} className="break-inside-avoid">
+                    <span className="font-medium">
+                      {r.num ? `${r.num}. ` : ""}
+                      {r.title}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-xs text-[#33415c]">
+                      {r.sources.join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Section>
         )}
       </div>

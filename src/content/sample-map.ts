@@ -4,9 +4,9 @@ import type { Flow, ProcessMap } from "@/lib/import/process-map";
  * The map shown on the homepage under "What comes out". Authored for EZRP:
  * Northbank Water is fictional, and so are the notes it cites.
  *
- * Five lanes stay in the sample. The first five rows hit every actor so the
- * clipped homepage preview never shows an empty Financial controller or Bank
- * column.
+ * Five lanes stay in the sample. Early rows hit every actor and include a
+ * pain box plus a decision so the clipped, width-fitted homepage preview
+ * never shows an empty column or misses those markers.
  */
 type Diagram = Pick<ProcessMap, "lanes" | "steps"> & { flows: Flow[] };
 
@@ -48,6 +48,14 @@ export const sampleMap: Diagram = {
       tag: "OCR capture",
       sources: ["Interviews!C11"],
     }),
+    // Pain, Bank and decision sit early so the homepage clip shows every lane.
+    step("s6", "ap", "task", "Check and fix the scan", "About 1 in 5 are rekeyed", {
+      doneBy: "person",
+      tag: "AP checks",
+      pain: "Rekeying",
+      severity: "high",
+      sources: ["Interviews!C14"],
+    }),
     step("s3", "bank", "task", "Confirm BSB and account", "Matched to supplier master", {
       doneBy: "system",
       tag: "Bank check",
@@ -62,13 +70,6 @@ export const sampleMap: Diagram = {
       sources: ["Workshop 2!B4"],
     }),
     step("g1", "bank", "gap", "Bank details confirmed?", "Gap: not in the notes", {
-      sources: ["Interviews!C14"],
-    }),
-    step("s6", "ap", "task", "Check and fix the scan", "About 1 in 5 are rekeyed", {
-      doneBy: "person",
-      tag: "AP checks",
-      pain: "Rekeying",
-      severity: "high",
       sources: ["Interviews!C14"],
     }),
     step("s7", "bh", "decision", "Approved within 4 days?", "", { sources: ["Workshop 2!B8"] }),
@@ -109,13 +110,13 @@ export const sampleMap: Diagram = {
   ],
   flows: [
     { from: "s1", to: "s2", label: "" },
-    { from: "s2", to: "s3", label: "" },
+    { from: "s2", to: "s6", label: "" },
+    { from: "s6", to: "s3", label: "" },
     { from: "s3", to: "g1", label: "" },
     { from: "s3", to: "s4", label: "" },
     { from: "s4", to: "s5", label: "" },
-    { from: "s5", to: "s6", label: "Yes" },
+    { from: "s5", to: "s7", label: "Yes" },
     { from: "s5", to: "s10", label: "Escalate" },
-    { from: "s6", to: "s7", label: "" },
     { from: "s7", to: "s8", label: "Not in 4 days" },
     { from: "s8", to: "s4", label: "Resend" },
     { from: "s7", to: "s9", label: "Approved" },
