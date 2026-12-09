@@ -367,3 +367,11 @@ export const statusCls: Record<string, string> = {
   "At risk": "bg-[#ffe1e1] text-[#b42323]",
   Done: "bg-[oklch(0.19_0.055_265)] text-white",
 };
+
+export const priorityCls: Record<string, string> = {
+  Highest: "text-[#b42323]",
+  High: "text-[#c2410c]",
+  Medium: "text-[#5b6478]",
+  Low: "text-[#3f5d8c]",
+  Lowest: "text-[#8a8f98]",
+};

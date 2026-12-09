@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Download, Printer } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import {
   GateStepper,
@@ -8,7 +8,6 @@ import {
   NextBanner,
   PageHead,
   Panel,
-  statusCls,
   WorkstreamMatrix,
 } from "@/components/delivery";
 import {
@@ -19,8 +18,8 @@ import {
   SectionNav,
   briefCounts,
 } from "@/components/PlanSections";
+import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ScenarioBar } from "@/components/ScenarioBar";
-import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
 import { Button } from "@/components/ui/button";
@@ -33,15 +32,8 @@ import {
   GATES,
   gateDates,
   planSheets,
-  projectOf,
-  roleOf,
-  ROLES,
-  type Plan,
-  setTask,
   statusOf,
-  TASK_STATUSES,
   toIso,
-  type TaskStatus,
 } from "@/lib/import/phase2";
 import {
   cleanBrief,
@@ -54,7 +46,16 @@ import {
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 
+type DeliverSearch = { task?: string };
+
 export const Route = createFileRoute("/deliver")({
+  validateSearch: (search: Record<string, unknown>): DeliverSearch => {
+    const task =
+      typeof search["task"] === "string" && search["task"].trim()
+        ? search["task"].trim()
+        : undefined;
+    return { ...(task ? { task } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "Deliver — EZRP" },
@@ -80,6 +81,8 @@ const DAY = 24 * 3600 * 1000;
 
 function DeliverPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
   const done = s.runs.filter((r) => r.status === "done");
   const plan = cleanPlan(s.plan.data);
   const from = new Date(s.startedAt ?? Date.now());
@@ -324,7 +327,20 @@ function DeliverPage() {
           </SectionAnchor>
 
           <SectionAnchor id="tasks" title="Tasks" aside={`${plan.tasks.length}`}>
-            <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
+            <ProgrammeTasks
+              plan={plan}
+              tracker={tr}
+              dueOf={dueOf}
+              focus={search.task}
+              linkPath="/deliver"
+              onFocusChange={(id) =>
+                void navigate({
+                  search: id ? { task: id } : {},
+                  replace: true,
+                  resetScroll: false,
+                })
+              }
+            />
           </SectionAnchor>
         </div>
 
@@ -371,227 +387,5 @@ function Kpi({ label, value, children }: { label: string; value: string; childre
       <p className="mt-1 font-display text-2xl">{value}</p>
       <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>
     </div>
-  );
-}
-
-type Slice = "programme" | "project" | "role" | "person";
-const SLICES: { id: Slice; label: string }[] = [
-  { id: "programme", label: "Programme" },
-  { id: "project", label: "Project" },
-  { id: "role", label: "Role" },
-  { id: "person", label: "Person" },
-];
-
-/**
- * The tracker's task list, sliced: the whole programme, one project (value
- * stream), one role (BA, tester, developer…) or one named person, for this
- * gate or every gate.
- */
-function SlicedTasks({
-  plan,
-  here,
-  dueOf,
-}: {
-  plan: Plan;
-  here: number;
-  dueOf: (id: string) => string;
-}) {
-  const s = useSession();
-  const tr = s.tracker;
-  const [slice, setSlice] = useState<Slice>("programme");
-  const [group, setGroup] = useState<string | null>(null);
-  const [allGates, setAllGates] = useState(false);
-  const today = toIso(new Date());
-
-  const keyOf = (t: Plan["tasks"][number]): string =>
-    slice === "project"
-      ? projectOf(t, s.runs)
-      : slice === "role"
-        ? roleOf(t)
-        : slice === "person"
-          ? tr.tasks[t.id]?.who?.trim() || "No one named yet"
-          : "Programme";
-
-  const inGate = plan.tasks.filter((t) => allGates || t.gate === here);
-  const groups = new Map<string, Plan["tasks"]>();
-  for (const t of inGate) {
-    const k = keyOf(t);
-    groups.set(k, [...(groups.get(k) ?? []), t]);
-  }
-  const order =
-    slice === "role"
-      ? [...groups.keys()].sort(
-          (a, b) =>
-            (ROLES as readonly string[]).indexOf(a) - (ROLES as readonly string[]).indexOf(b),
-        )
-      : [...groups.keys()].sort(
-          (a, b) =>
-            Number(a === "Programme" || a === "No one named yet") -
-              Number(b === "Programme" || b === "No one named yet") ||
-            groups.get(b)!.length - groups.get(a)!.length,
-        );
-  const picked = group && groups.has(group) ? group : null;
-  const shown = (picked ? groups.get(picked)! : inGate)
-    .slice()
-    .sort((a, b) => a.gate - b.gate || dueOf(a.id).localeCompare(dueOf(b.id)));
-
-  const stats = (ts: Plan["tasks"]) => {
-    const done = ts.filter((t) => statusOf(tr, t.id) === "Done").length;
-    const risk = ts.filter((t) => statusOf(tr, t.id) === "At risk").length;
-    const late = ts.filter((t) => {
-      const d = dueOf(t.id);
-      return statusOf(tr, t.id) !== "Done" && d && d < today;
-    }).length;
-    return { done, risk, late };
-  };
-
-  const pill = (on: boolean) =>
-    `rounded-full px-3 py-1 text-[13px] font-medium transition ${
-      on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-    }`;
-
-  return (
-    <Panel
-      title={picked ? picked : allGates ? "Every gate" : `This gate: ${GATES[here - 1]}`}
-      aside={`${shown.length} tasks`}
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div
-          className="flex rounded-full border border-border p-0.5"
-          role="group"
-          aria-label="View by"
-        >
-          {SLICES.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={pill(slice === x.id)}
-              aria-pressed={slice === x.id}
-              onClick={() => {
-                setSlice(x.id);
-                setGroup(null);
-              }}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
-        <div
-          className="flex rounded-full border border-border p-0.5"
-          role="group"
-          aria-label="Gates"
-        >
-          <button type="button" className={pill(!allGates)} onClick={() => setAllGates(false)}>
-            This gate
-          </button>
-          <button type="button" className={pill(allGates)} onClick={() => setAllGates(true)}>
-            All gates
-          </button>
-        </div>
-      </div>
-
-      {slice !== "programme" && (
-        <div className="mb-4 grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr))]">
-          {order.map((k) => {
-            const ts = groups.get(k)!;
-            const st = stats(ts);
-            const on = picked === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setGroup(on ? null : k)}
-                aria-pressed={on}
-                className={`min-w-0 rounded-lg border px-3 py-2 text-left text-sm transition ${
-                  on ? "border-primary bg-[#fff6ef]" : "border-[#e6e1d8] hover:border-primary"
-                }`}
-              >
-                <span className="block truncate font-semibold">{k}</span>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-[#e3e8f0]">
-                  <span
-                    className="block h-full bg-primary"
-                    style={{ width: `${(st.done / ts.length) * 100}%` }}
-                  />
-                </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {st.done} of {ts.length} done
-                  {st.late ? ` · ${st.late} late` : ""}
-                  {st.risk ? ` · ${st.risk} at risk` : ""}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="-mx-5 overflow-x-auto">
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
-            <tr>
-              <th className="px-5 py-2 font-normal">Task</th>
-              {allGates && <th className="px-2 py-2 font-normal">Gate</th>}
-              <th className="px-2 py-2 font-normal">Project</th>
-              <th className="px-2 py-2 font-normal">Role</th>
-              <th className="px-2 py-2 font-normal">Who</th>
-              <th className="px-2 py-2 font-normal">Due</th>
-              <th className="px-2 py-2 font-normal">Status</th>
-              <th className="px-5 py-2 font-normal">Comes from</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((t) => {
-              const st = statusOf(tr, t.id);
-              return (
-                <tr key={t.id} className="border-t border-[#eef0f4] align-top">
-                  <td className="px-5 py-2.5">
-                    <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
-                      {t.title}
-                      {t.kind === "decision" && (
-                        <span className="ml-2 rounded-full bg-[#fff1c2] px-1.5 py-0.5 text-[11px] text-[#7a5a00]">
-                          Decision
-                        </span>
-                      )}
-                      <span className="block text-xs text-muted-foreground">{t.workstream}</span>
-                    </Commentable>
-                  </td>
-                  {allGates && <td className="px-2 py-2.5 text-[#4a4a4a]">{t.gate}</td>}
-                  <td className="px-2 py-2.5 text-[#4a4a4a]">{projectOf(t, s.runs)}</td>
-                  <td className="px-2 py-2.5 text-[#4a4a4a]">{roleOf(t)}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      value={tr.tasks[t.id]?.who ?? ""}
-                      onChange={(e) => setTask(t.id, { who: e.target.value })}
-                      placeholder={t.owner || "Name"}
-                      className="w-36 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="date"
-                      value={dueOf(t.id)}
-                      onChange={(e) => setTask(t.id, { due: e.target.value })}
-                      className="rounded border border-transparent bg-transparent px-1 py-0.5 text-sm hover:border-border focus:border-border"
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <select
-                      value={st}
-                      onChange={(e) => setTask(t.id, { status: e.target.value as TaskStatus })}
-                      className={`rounded-full border-0 px-2 py-0.5 text-xs ${statusCls[st] ?? ""}`}
-                      aria-label={`Status of ${t.title}`}
-                    >
-                      {TASK_STATUSES.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-5 py-2.5 font-mono text-xs text-[#6b6b6b]">{t.from}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
   );
 }
