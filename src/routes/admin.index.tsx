@@ -208,107 +208,108 @@ function AdminOverview() {
         </ul>
       </section>
 
-      {totals && (
-        <section className="rounded-xl border border-border bg-white p-3.5">
-          <h2 className="font-display text-lg font-medium">Claude rate table</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            App-attributed spend only (ezrp.io calls that logged tokens). Anthropic
-            Console can be higher — Cursor, Lovable and Claude Code on the same org
-            key are outside this ledger. A$ per million tokens (USD list × {aud}).
-            Override with{" "}
-            {totals.rates.envKeys.map((k, i) => (
-              <span key={k}>
-                {i ? ", " : ""}
-                <code className="text-[11px]">{k}</code>
-              </span>
-            ))}
-            .
-          </p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[32rem] text-left text-xs">
-              <thead>
-                <tr className="border-b border-border text-muted-foreground">
-                  <th className="py-1.5 pr-3 font-medium">Model</th>
-                  <th className="py-1.5 pr-3 font-medium">Input</th>
-                  <th className="py-1.5 pr-3 font-medium">Cache write</th>
-                  <th className="py-1.5 pr-3 font-medium">Cache read</th>
-                  <th className="py-1.5 pr-3 font-medium">Output</th>
-                  <th className="py-1.5 font-medium">Web search</th>
-                </tr>
-              </thead>
-              <tbody>
-                {totals.rates.models.map((m) => (
-                  <tr key={m.model} className="border-b border-border/60">
-                    <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                    <td className="py-1.5 pr-3">
-                      {(m.inputUsdPerMTok * (aud ?? 1)).toFixed(2)}
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      {(m.cacheWriteUsdPerMTok * (aud ?? 1)).toFixed(2)}
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      {(m.cacheReadUsdPerMTok * (aud ?? 1)).toFixed(2)}
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      {(m.outputUsdPerMTok * (aud ?? 1)).toFixed(2)}
-                    </td>
-                    <td className="py-1.5">
-                      A${(m.webSearchUsd * (aud ?? 1)).toFixed(2)} / call
-                    </td>
+      <div
+        className={`grid items-start gap-5 ${
+          totals ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]" : ""
+        }`}
+      >
+        {totals && (
+          <section className="rounded-xl border border-border bg-white p-3.5">
+            <h2 className="font-display text-lg font-medium">Claude rate table</h2>
+            <p className="mt-1 text-xs leading-snug text-muted-foreground">
+              App-attributed spend only (ezrp.io calls that logged tokens). Anthropic
+              Console can be higher — Cursor, Lovable and Claude Code on the same org
+              key are outside this ledger. A$ per million tokens (USD list × {aud}).
+              Override with{" "}
+              {totals.rates.envKeys.map((k, i) => (
+                <span key={k}>
+                  {i ? ", " : ""}
+                  <code className="text-[11px]">{k}</code>
+                </span>
+              ))}
+              .
+            </p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[28rem] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="py-1.5 pr-3 font-medium">Model</th>
+                    <th className="py-1.5 pr-3 font-medium">Input</th>
+                    <th className="py-1.5 pr-3 font-medium">Cache write</th>
+                    <th className="py-1.5 pr-3 font-medium">Cache read</th>
+                    <th className="py-1.5 pr-3 font-medium">Output</th>
+                    <th className="py-1.5 font-medium">Web search</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                </thead>
+                <tbody>
+                  {totals.rates.models.map((m) => (
+                    <tr key={m.model} className="border-b border-border/60 last:border-b-0">
+                      <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
+                      <td className="py-1.5 pr-3">
+                        {(m.inputUsdPerMTok * (aud ?? 1)).toFixed(2)}
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        {(m.cacheWriteUsdPerMTok * (aud ?? 1)).toFixed(2)}
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        {(m.cacheReadUsdPerMTok * (aud ?? 1)).toFixed(2)}
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        {(m.outputUsdPerMTok * (aud ?? 1)).toFixed(2)}
+                      </td>
+                      <td className="py-1.5">
+                        A${(m.webSearchUsd * (aud ?? 1)).toFixed(2)} / call
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
-      <section>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-lg font-medium">Recent users</h2>
-          <Link
-            to="/admin/users"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-          >
-            All users
-          </Link>
-        </div>
-        <ul className="mt-2 grid gap-0 divide-y divide-border rounded-xl border border-border bg-white md:grid-cols-2 md:divide-y-0">
-          {users.length === 0 && (
-            <li className="px-3.5 py-4 text-sm text-muted-foreground md:col-span-2">
-              No accounts yet.
-            </li>
-          )}
-          {users.map((u) => (
-            <li
-              key={u.id}
-              className="flex flex-col gap-1 border-border px-3.5 py-2.5 md:border-b"
+        <section>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-medium">Recent users</h2>
+            <Link
+              to="/admin/users"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
             >
-              <Link
-                to="/admin/users/$userId"
-                params={{ userId: u.id }}
-                className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
-              >
-                {u.email ?? "No email"}
-              </Link>
-              <p className="truncate text-xs text-muted-foreground">
-                {formatAdminWhen(u.lastSignInAt)}
-                {u.claudeUsd > 0 ? ` · ${formatAdminMoney(u.claudeUsd, aud)}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+              All users
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
+            {users.length === 0 && (
+              <li className="px-3.5 py-4 text-sm text-muted-foreground">No accounts yet.</li>
+            )}
+            {users.map((u) => (
+              <li key={u.id} className="flex flex-col gap-0.5 px-3.5 py-2.5">
+                <Link
+                  to="/admin/users/$userId"
+                  params={{ userId: u.id }}
+                  className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
+                >
+                  {u.email ?? "No email"}
+                </Link>
+                <p className="truncate text-xs text-muted-foreground">
+                  {formatAdminWhen(u.lastSignInAt)}
+                  {u.claudeUsd > 0 ? ` · ${formatAdminMoney(u.claudeUsd, aud)}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-xl border border-border bg-white px-3.5 py-2.5">
+    <div className="flex h-full flex-col rounded-xl border border-border bg-white px-3.5 py-2.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 font-display text-2xl font-medium">{value}</p>
-      <p className="mt-0.5 text-[12px] text-muted-foreground">{note}</p>
+      <p className="mt-0.5 font-display text-2xl font-medium leading-tight">{value}</p>
+      <p className="mt-auto pt-0.5 text-[12px] text-muted-foreground">{note}</p>
     </div>
   );
 }
