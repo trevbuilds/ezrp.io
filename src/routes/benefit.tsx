@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -253,18 +254,20 @@ function BenefitPage() {
                               {b.id}
                             </td>
                             <td className="py-3 pr-3">
-                              <Editable
-                                className="font-semibold"
-                                value={b.title}
-                                label="Benefit"
-                                onSave={(v) => editBenefit(b.id, { title: v })}
-                              />
-                              <Editable
-                                className="text-[12.5px] text-muted-foreground"
-                                value={b.measure}
-                                label="Measure"
-                                onSave={(v) => editBenefit(b.id, { measure: v })}
-                              />
+                              <Commentable kind="benefit" id={b.id} label={b.title} className="pr-8">
+                                <Editable
+                                  className="font-semibold"
+                                  value={b.title}
+                                  label="Benefit"
+                                  onSave={(v) => editBenefit(b.id, { title: v })}
+                                />
+                                <Editable
+                                  className="text-[12.5px] text-muted-foreground"
+                                  value={b.measure}
+                                  label="Measure"
+                                  onSave={(v) => editBenefit(b.id, { measure: v })}
+                                />
+                              </Commentable>
                             </td>
                             <td className="py-3 pr-3">
                               <NumberCell

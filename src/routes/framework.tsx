@@ -146,10 +146,12 @@ function Framework() {
             Not sure how to describe the change?
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Use <span className="text-foreground">Describe a change</span> in the corner — the
+            Use <span className="text-foreground">Ask the library</span> in the corner — the
             assistant helps you name what is in scope, maps it to modules and guides in this
-            library, and points you toward Start, Scope, Build and Locales. It will not invent
-            topics that are not recorded yet. Corrections belong in Feedback → GitHub.
+            library, and points you toward Start, Scope, Build and Locales. On a live programme
+            screen the same chat becomes <span className="text-foreground">Ask or change</span>{" "}
+            and can edit that step&rsquo;s work once you confirm. Corrections belong in Feedback →
+            GitHub.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link

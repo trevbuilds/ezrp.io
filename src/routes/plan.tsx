@@ -19,6 +19,7 @@ import {
   SectionNav,
 } from "@/components/PlanSections";
 import { ScenarioBar } from "@/components/ScenarioBar";
+import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -404,14 +405,16 @@ function PlanPage() {
                                 {tasks.map((t) => (
                                   <tr key={t.id} className="border-t border-[#eef0f4] align-top">
                                     <td className="px-5 py-2.5">
-                                      {t.title}
-                                      {t.kind !== "task" && (
-                                        <span
-                                          className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] ${KIND[t.kind]}`}
-                                        >
-                                          {t.kind === "decision" ? "Decision" : "Test"}
-                                        </span>
-                                      )}
+                                      <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
+                                        {t.title}
+                                        {t.kind !== "task" && (
+                                          <span
+                                            className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] ${KIND[t.kind]}`}
+                                          >
+                                            {t.kind === "decision" ? "Decision" : "Test"}
+                                          </span>
+                                        )}
+                                      </Commentable>
                                     </td>
                                     <td className="px-2 py-2.5 text-[#4a4a4a]">{t.workstream}</td>
                                     <td className="px-2 py-2.5 text-[#4a4a4a]">{t.owner}</td>

@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { Commentable } from "@/components/StepChat";
 import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { ScopeTabs } from "@/components/ScopeTabs";
@@ -347,7 +348,11 @@ function LineRow({
 }) {
   return (
     <tr className="border-t border-[#eef0f4] align-top">
-      <td className="px-3 py-2">{l.text}</td>
+      <td className="px-3 py-2">
+        <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
+          {l.text}
+        </Commentable>
+      </td>
       <td className="px-3 py-2">
         <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
         {mapName && l.map ? (
