@@ -22,6 +22,23 @@ function AdminOverview() {
   const [totals, setTotals] = useState<AdminOverviewTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillNote, setBackfillNote] = useState<string | null>(null);
+
+  async function reload() {
+    const { listAdminUsers, getAdminOverviewTotals, getAdminLiveActivity } = await import(
+      "@/lib/admin.functions"
+    );
+    const [u, t, l] = await Promise.all([
+      listAdminUsers({ data: { limit: 8 } }),
+      getAdminOverviewTotals(),
+      getAdminLiveActivity(),
+    ]);
+    setUsers(u.rows);
+    setUserTotal(u.total);
+    setTotals(t);
+    setLive(l);
+  }
 
   useEffect(() => {
     let active = true;
@@ -50,6 +67,28 @@ function AdminOverview() {
       active = false;
     };
   }, []);
+
+  async function onBackfillMissing() {
+    if (backfilling) return;
+    setBackfilling(true);
+    setBackfillNote(null);
+    try {
+      const { backfillMissingAdminSpend } = await import("@/lib/admin.functions");
+      const result = await backfillMissingAdminSpend({ data: { dryRun: false } });
+      setBackfillNote(
+        result.inserted > 0
+          ? `Backfilled ${result.inserted} spend row${result.inserted === 1 ? "" : "s"} (${result.anthropic === "used" ? "Anthropic usage" : "kind estimates"}).`
+          : result.unmatched === 0
+            ? "Nothing missing — every AI credit already has a $ row."
+            : "No rows written.",
+      );
+      await reload();
+    } catch (err) {
+      setBackfillNote(err instanceof Error ? err.message : "Backfill failed.");
+    } finally {
+      setBackfilling(false);
+    }
+  }
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (error) return <p className="text-sm text-destructive">{error}</p>;
@@ -84,6 +123,24 @@ function AdminOverview() {
           }
         />
       </div>
+
+      {(totals?.unmatchedCreditCalls ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white px-3.5 py-3 text-sm">
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            AI credits with no matching Claude $ row — usually dropped when spend was logged after
+            the stream closed. Backfill attributes estimated (or Anthropic) spend to each user.
+          </p>
+          <button
+            type="button"
+            disabled={backfilling}
+            onClick={() => void onBackfillMissing()}
+            className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-sm font-medium text-background disabled:opacity-60"
+          >
+            {backfilling ? "Backfilling…" : "Backfill Missing $"}
+          </button>
+        </div>
+      )}
+      {backfillNote && <p className="text-sm text-muted-foreground">{backfillNote}</p>}
 
       <section>
         <div className="flex items-baseline justify-between gap-3">

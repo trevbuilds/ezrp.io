@@ -22,6 +22,7 @@ import {
   type ScopeLine,
 } from "@/lib/import/phase2";
 import { activeScenario, toggleModuleOut } from "@/lib/import/scenarios";
+import { focusSearchTarget } from "@/lib/import/search-focus";
 import { useSession } from "@/lib/import/session";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
@@ -104,8 +105,9 @@ export function MapsScope() {
   const setSelection = (mod: string | null, nextPeek?: ScopePeek | null) => {
     void navigate({
       search: (prev) => {
-        const out: { pick?: string; mod?: string; peek?: ScopePeek } = {};
+        const out: { pick?: string; mod?: string; peek?: ScopePeek; line?: string } = {};
         if (prev.pick) out.pick = prev.pick;
+        if (prev.line) out.line = prev.line;
         if (mod) out.mod = mod;
         if (mod && nextPeek) out.peek = nextPeek;
         return out;
@@ -118,14 +120,21 @@ export function MapsScope() {
     void navigate({
       search: (prev) => {
         if (prev.peek !== kind) return prev;
-        const out: { pick?: string; mod?: string; peek?: ScopePeek } = {};
+        const out: { pick?: string; mod?: string; peek?: ScopePeek; line?: string } = {};
         if (prev.pick) out.pick = prev.pick;
         if (prev.mod) out.mod = prev.mod;
+        if (prev.line) out.line = prev.line;
         return out;
       },
       resetScroll: false,
     });
   };
+
+  // Programme search: scroll to a scope line once the table is on screen.
+  useEffect(() => {
+    if (!search.line || working) return;
+    focusSearchTarget(`scope:${search.line}`);
+  }, [search.line, working, lines.length]);
 
   const exportScope = () => {
     if (!scope) return;
@@ -347,7 +356,10 @@ function LineRow({
   mapName?: string | undefined;
 }) {
   return (
-    <tr className="border-t border-[#eef0f4] align-top">
+    <tr
+      data-search-id={`scope:${l.id}`}
+      className="border-t border-[#eef0f4] align-top"
+    >
       <td className="px-3 py-2">
         <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
           {l.text}

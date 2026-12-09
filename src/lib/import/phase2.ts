@@ -180,6 +180,18 @@ export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 export const RISK_STATUSES = ["Open", "Mitigating", "Closed"] as const;
 export type RiskStatus = (typeof RISK_STATUSES)[number];
 
+/** Jira-style priority ladder; Medium is the default when unset. */
+export const TASK_PRIORITIES = ["Highest", "High", "Medium", "Low", "Lowest"] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export type TaskComment = {
+  id: string;
+  /** ISO timestamp. */
+  at: string;
+  text: string;
+  who?: string;
+};
+
 export type TaskTrack = {
   status?: TaskStatus;
   who?: string;
@@ -188,6 +200,8 @@ export type TaskTrack = {
   decision?: DecisionStatus;
   /** Decision tasks: the choice captured when Made. */
   choice?: string;
+  priority?: TaskPriority;
+  comments?: TaskComment[];
 };
 export type RiskTrack = {
   who?: string;
@@ -770,6 +784,37 @@ export function isRiskOpen(tr: Tracker, id: string): boolean {
   return riskStatusOf(tr, id) !== "Closed";
 }
 
+export const priorityOf = (tr: Tracker, id: string): TaskPriority =>
+  tr.tasks[id]?.priority ?? "Medium";
+
+/**
+ * Stable, linkable display key (Jira-style). Prefers an existing short key on
+ * the task id; otherwise T-01… by plan order so deep links stay human.
+ */
+export function taskKey(plan: Plan, id: string): string {
+  const raw = id.trim();
+  if (/^[A-Za-z]+-\d+$/.test(raw)) return raw.toUpperCase();
+  if (/^T\d+$/i.test(raw)) return `T-${raw.slice(1)}`;
+  const i = plan.tasks.findIndex((t) => t.id === id);
+  if (i < 0) return raw.slice(0, 12) || "T-??";
+  return `T-${String(i + 1).padStart(2, "0")}`;
+}
+
+/** Resolve a URL task param: exact id, or a display key like T-03. */
+export function findTask(plan: Plan, ref: string): PlanTask | undefined {
+  const q = ref.trim();
+  if (!q) return undefined;
+  const byId = plan.tasks.find((t) => t.id === q);
+  if (byId) return byId;
+  const upper = q.toUpperCase();
+  return plan.tasks.find((t) => taskKey(plan, t.id) === upper);
+}
+
+function newCommentId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 /** The first gate with work still open: where the programme is. */
 export function currentGate(plan: Plan, tr: Tracker): number {
   for (let g = 1; g <= 5; g++)
@@ -798,6 +843,49 @@ export function setTask(id: string, patch: TaskTrack) {
       tracker: {
         ...cur.tracker,
         tasks: { ...cur.tracker.tasks, [id]: next },
+      },
+    };
+  });
+}
+
+/** Append a comment on a tracked task (persists on the active scenario). */
+export function addTaskComment(id: string, text: string, who?: string) {
+  const body = text.trim();
+  if (!body) return;
+  const comment: TaskComment = {
+    id: newCommentId(),
+    at: new Date().toISOString(),
+    text: body,
+    ...(who?.trim() ? { who: who.trim() } : {}),
+  };
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[id] ?? {};
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: {
+          ...cur.tracker.tasks,
+          [id]: { ...prev, comments: [...(prev.comments ?? []), comment] },
+        },
+      },
+    };
+  });
+}
+
+export function removeTaskComment(taskId: string, commentId: string) {
+  setSession((cur) => {
+    const prev = cur.tracker.tasks[taskId];
+    if (!prev?.comments?.length) return {};
+    return {
+      tracker: {
+        ...cur.tracker,
+        tasks: {
+          ...cur.tracker.tasks,
+          [taskId]: {
+            ...prev,
+            comments: prev.comments.filter((c) => c.id !== commentId),
+          },
+        },
       },
     };
   });
@@ -864,18 +952,32 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
   return [
     {
       name: "Tasks",
-      widths: [8, 54, 20, 20, 22, 20, 12, 14, 30],
+      widths: [10, 54, 20, 20, 22, 20, 12, 12, 14, 10, 30],
       rows: [
-        ["ID", "Task", "Gate", "Workstream", "Owner (role)", "Who", "Due", "Status", "Comes from"],
+        [
+          "Key",
+          "Task",
+          "Gate",
+          "Workstream",
+          "Owner (role)",
+          "Assignee",
+          "Due",
+          "Priority",
+          "Status",
+          "Comments",
+          "Comes from",
+        ],
         ...plan.tasks.map((t) => [
-          t.id,
+          taskKey(plan, t.id),
           t.title,
           `${t.gate} ${GATES[t.gate - 1] ?? ""}`,
           t.workstream,
           t.owner,
           tr.tasks[t.id]?.who ?? "",
           tr.tasks[t.id]?.due ?? (due.get(t.id) ? iso(due.get(t.id)!) : ""),
+          priorityOf(tr, t.id),
           statusOf(tr, t.id),
+          (tr.tasks[t.id]?.comments ?? []).length,
           t.from,
         ]),
       ] as (string | number)[][],

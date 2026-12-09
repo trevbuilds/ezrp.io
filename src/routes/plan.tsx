@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -18,8 +18,8 @@ import {
   RisksPanel,
   SectionAnchor,
 } from "@/components/PlanSections";
+import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ScenarioBar } from "@/components/ScenarioBar";
-import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,17 +27,13 @@ import {
   cleanPlan,
   dueDates,
   fmtMonth,
-  fmtShort,
   CONSTRAINT_FIELDS,
   gateDates,
-  GATES,
   inputsNow,
   planSheets,
   restorePhase,
-  setTask,
   stampPhase,
   toIso,
-  type PlanTask,
 } from "@/lib/import/phase2";
 import {
   addResourceLine,
@@ -55,13 +51,27 @@ import {
   type ScenarioTotals,
 } from "@/lib/import/scenarios";
 import { getSession, setSession, useSession } from "@/lib/import/session";
+import { focusSearchTarget } from "@/lib/import/search-focus";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopAll } from "@/lib/import/versions";
 
+type PlanSearch = { task?: string | undefined; risk?: string | undefined };
+
 export const Route = createFileRoute("/plan")({
+  validateSearch: (search: Record<string, unknown>): PlanSearch => {
+    const task =
+      typeof search["task"] === "string" && search["task"].trim()
+        ? search["task"].trim()
+        : undefined;
+    const risk =
+      typeof search["risk"] === "string" && search["risk"].trim()
+        ? search["risk"].trim()
+        : undefined;
+    return { ...(task ? { task } : {}), ...(risk ? { risk } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "Your plan — EZRP" },
@@ -83,19 +93,14 @@ export const Route = createFileRoute("/plan")({
   component: PlanPage,
 });
 
-const KIND: Record<PlanTask["kind"], string> = {
-  decision: "bg-[#fff1c2] text-[#7a5a00]",
-  test: "bg-[#e6eefc] text-[#3f5d8c]",
-  task: "",
-};
-
 function PlanPage() {
   const s = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
   const done = s.runs.filter((r) => r.status === "done");
   const working =
     s.plan.status === "working" || s.scope.status === "working" || s.connects.status === "working";
   const plan = cleanPlan(s.plan.data);
-  const [open, setOpen] = useState<number[]>([1, 2]);
   const [compare, setCompare] = useState<ScenarioTotals[] | null>(null);
   const resources = s.resources ?? [];
   const totals = useMemo(() => resourceTotals(resources), [resources]);
@@ -117,6 +122,12 @@ function PlanPage() {
       void buildPlan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Programme search: flash a risk row when opened via ⌘K.
+  useEffect(() => {
+    if (!search.risk) return;
+    focusSearchTarget(`risk:${search.risk}`);
+  }, [search.risk, plan]);
 
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -353,103 +364,26 @@ function PlanPage() {
                 />
               </SectionAnchor>
 
-              <SectionAnchor id="tasks" title="Tasks by gate" aside={`${plan.tasks.length}`}>
-                <div className="space-y-3">
-                  {GATES.map((g, i) => {
-                    const n = i + 1;
-                    const tasks = plan.tasks.filter((t) => t.gate === n);
-                    if (!tasks.length) return null;
-                    const isOpen = open.includes(n);
-                    return (
-                      <section
-                        key={g}
-                        className="rounded-xl border border-border bg-white text-[#1a1a1a]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpen((cur) =>
-                              cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n],
-                            )
-                          }
-                          className="flex w-full flex-wrap items-baseline gap-x-3 px-4 py-3 text-left"
-                        >
-                          <ChevronDown
-                            className={`size-4 self-center text-muted-foreground transition ${isOpen ? "rotate-180" : ""}`}
-                          />
-                          <span className="font-display text-xl">
-                            {n}. {g}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            {n === 5
-                              ? `by ${fmtMonth(gates[i]!)}`
-                              : `due ${fmtShort(gates[i]!)} ${gates[i]!.getFullYear()}`}{" "}
-                            · {tasks.length} tasks ·{" "}
-                            {tasks.filter((t) => t.kind === "decision").length} decisions
-                          </span>
-                        </button>
-                        {isOpen && (
-                          <div className="overflow-x-auto border-t border-[#eef0f4]">
-                            <table className="w-full min-w-[900px] text-sm">
-                              <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
-                                <tr>
-                                  <th className="px-5 py-2 font-normal">Task</th>
-                                  <th className="px-2 py-2 font-normal">Workstream</th>
-                                  <th className="px-2 py-2 font-normal">Owner</th>
-                                  <th className="px-2 py-2 font-normal">Who</th>
-                                  <th className="px-2 py-2 font-normal">Due</th>
-                                  <th className="px-5 py-2 font-normal">Comes from</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {tasks.map((t) => (
-                                  <tr key={t.id} className="border-t border-[#eef0f4] align-top">
-                                    <td className="px-5 py-2.5">
-                                      <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
-                                        {t.title}
-                                        {t.kind !== "task" && (
-                                          <span
-                                            className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] ${KIND[t.kind]}`}
-                                          >
-                                            {t.kind === "decision" ? "Decision" : "Test"}
-                                          </span>
-                                        )}
-                                      </Commentable>
-                                    </td>
-                                    <td className="px-2 py-2.5 text-[#4a4a4a]">{t.workstream}</td>
-                                    <td className="px-2 py-2.5 text-[#4a4a4a]">{t.owner}</td>
-                                    <td className="px-2 py-2">
-                                      <input
-                                        value={s.tracker.tasks[t.id]?.who ?? ""}
-                                        onChange={(e) => setTask(t.id, { who: e.target.value })}
-                                        placeholder="Name"
-                                        className="w-32 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
-                                      />
-                                    </td>
-                                    <td className="px-2 py-2">
-                                      <input
-                                        type="date"
-                                        value={
-                                          s.tracker.tasks[t.id]?.due ??
-                                          (due.get(t.id) ? toIso(due.get(t.id)!) : "")
-                                        }
-                                        onChange={(e) => setTask(t.id, { due: e.target.value })}
-                                        className="rounded border border-transparent bg-transparent px-1 py-0.5 text-sm hover:border-border focus:border-border"
-                                      />
-                                    </td>
-                                    <td className="px-5 py-2.5 font-mono text-xs text-[#6b6b6b]">
-                                      {t.from}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
+              <SectionAnchor id="tasks" title="Tasks" aside={`${plan.tasks.length}`}>
+                <ProgrammeTasks
+                  plan={plan}
+                  tracker={s.tracker}
+                  dueOf={(id) =>
+                    s.tracker.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "")
+                  }
+                  focus={search.task}
+                  linkPath="/plan"
+                  onFocusChange={(id) =>
+                    void navigate({
+                      search: {
+                        ...(id ? { task: id } : {}),
+                        ...(search.risk ? { risk: search.risk } : {}),
+                      },
+                      replace: true,
+                      resetScroll: false,
+                    })
+                  }
+                />
               </SectionAnchor>
             </PlanSectionShell>
 

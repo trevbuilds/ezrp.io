@@ -33,6 +33,7 @@ import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
 import { PrintMasthead } from "./PrintMasthead";
+import { ProgrammeSearch } from "./ProgrammeSearch";
 import { ScenarioPicker } from "./ScenarioBar";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
@@ -174,6 +175,7 @@ function Header({ dark = false, wide = false }: { dark?: boolean; wide?: boolean
           <Journey dark={dark} />
         </div>
         <div className="ml-auto flex items-center gap-3 text-[14.5px] sm:gap-4">
+          <ProgrammeSearch dark={dark} />
           <LibraryMenu dark={dark} />
           <AdminNavLink dark={dark} />
           <NotificationsBell dark={dark} />
