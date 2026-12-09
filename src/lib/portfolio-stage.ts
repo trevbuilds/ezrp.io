@@ -13,13 +13,19 @@ const STAGE_PATH: Record<PortfolioStage, HomePath> = {
   Benefit: "/benefit",
 };
 
+function phaseOn(phase: { data?: unknown; status?: string } | null | undefined): boolean {
+  if (!phase) return false;
+  if (phase.status === "done" || phase.status === "working") return true;
+  return phase.data != null;
+}
+
 /**
- * Furthest stage with real work, for the portfolio column.
- * The list query does not include maps, so this does not require a done run.
- * Opening a project still uses `continuePath` on the full session.
+ * Furthest stage with real work, for the portfolio column and for Continue.
+ * The list query does not include maps. A done or in-progress scope, plan,
+ * delivery tracker or benefits register is enough; Map is only the fallback.
  */
 export function portfolioStage(data: Partial<Session>): PortfolioStage {
-  if (data.benefits?.data || (data.benefitTrack && Object.keys(data.benefitTrack).length > 0)) {
+  if (phaseOn(data.benefits) || (data.benefitTrack && Object.keys(data.benefitTrack).length > 0)) {
     return "Benefit";
   }
   const tracker = data.tracker;
@@ -29,8 +35,8 @@ export function portfolioStage(data: Partial<Session>): PortfolioStage {
   ) {
     return "Deliver";
   }
-  if (data.plan?.data) return "Plan";
-  if (data.scope?.data) return "Scope";
+  if (phaseOn(data.plan)) return "Plan";
+  if (phaseOn(data.scope)) return "Scope";
   return "Map";
 }
 
@@ -38,9 +44,7 @@ export function portfolioPath(stage: PortfolioStage): HomePath {
   return STAGE_PATH[stage];
 }
 
-/** Furthest stage with real work, so Continue lands where they left off. */
+/** Same stage the row shows, so Continue lands on that stage. */
 export function continuePath(data: Partial<Session>): HomePath {
-  const maps = (data.runs ?? []).some((r) => r.status === "done");
-  if (!maps) return "/map";
   return portfolioPath(portfolioStage(data));
 }

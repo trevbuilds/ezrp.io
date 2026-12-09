@@ -592,9 +592,14 @@
   background-size: 56px 56px;
 }
 
-/* Signed-in home: full white, including when the rest of the site is dark. */
-.ezrp-portfolio {
+/*
+ * Signed-in home: full white, including the header, footer, overscroll and
+ * anything portaled to body. Beats `.dark` on `html` so the theme toggle
+ * cannot paint navy or warm paper around the portfolio.
+ */
+html:has(.ezrp-portfolio) {
   color-scheme: light;
+  background-color: #fff;
   --background: #fff;
   --foreground: #1d1d1f;
   --surface: #fff;
@@ -611,10 +616,40 @@
   --muted-foreground: #6e6e73;
   --accent: #f5f5f7;
   --accent-foreground: #1d1d1f;
+  --destructive: oklch(0.55 0.22 27);
+  --destructive-foreground: #fff;
   --border: #e8e8ed;
   --grid: #e8e8ed;
   --input: #d2d2d7;
   --ring: oklch(0.67 0.18 40);
+  --color-background: #fff;
+  --color-foreground: #1d1d1f;
+  --color-surface: #fff;
+  --color-surface-foreground: #1d1d1f;
+  --color-card: #fff;
+  --color-card-foreground: #1d1d1f;
+  --color-popover: #fff;
+  --color-popover-foreground: #1d1d1f;
+  --color-primary: oklch(0.57 0.17 40);
+  --color-primary-foreground: #fff;
+  --color-secondary: #f5f5f7;
+  --color-secondary-foreground: #1d1d1f;
+  --color-muted: #f5f5f7;
+  --color-muted-foreground: #6e6e73;
+  --color-accent: #f5f5f7;
+  --color-accent-foreground: #1d1d1f;
+  --color-border: #e8e8ed;
+  --color-input: #d2d2d7;
+  --color-ring: oklch(0.67 0.18 40);
+}
+
+html:has(.ezrp-portfolio) body {
+  background-color: #fff;
+  color: #1d1d1f;
+}
+
+.ezrp-portfolio {
+  color-scheme: light;
   background-color: #fff;
   color: #1d1d1f;
 }

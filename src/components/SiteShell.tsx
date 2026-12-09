@@ -110,12 +110,14 @@ export function SiteShell({
         </div>
       ) : (
         <div className="print:hidden">
-          <Header wide={wide} showProjectBar={!product} />
+          <Header wide={wide} showProjectBar={!product} product={product} />
         </div>
       )}
       {product && hero ? hero : null}
       <main>{children}</main>
-      <footer className="mt-16 border-t border-border print:hidden">
+      <footer
+        className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
+      >
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
           <span>Easy Resource Planning · map the change · ERP and beyond</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
@@ -151,18 +153,23 @@ function Header({
   dark = false,
   wide = false,
   showProjectBar = true,
+  product = false,
 }: {
   dark?: boolean;
   wide?: boolean;
   /** Signed-in home is the project list, so the peach project bar stays off it. */
   showProjectBar?: boolean;
+  /** Signed-in home stays solid white, including when the site theme is dark. */
+  product?: boolean;
 }) {
   return (
     <header
       className={`z-40 border-b ${
         dark
           ? "relative border-white/12 bg-transparent"
-          : "sticky top-0 border-border bg-background/90 backdrop-blur"
+          : product
+            ? "sticky top-0 border-[#e8e8ed] bg-white text-[#1d1d1f]"
+            : "sticky top-0 border-[#e8e8ed] bg-white text-foreground dark:border-border dark:bg-background"
       }`}
     >
       <div
@@ -385,7 +392,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
               ? "border-white/40 text-[#f6f1ea] hover:border-white"
               : "border-foreground text-foreground hover:bg-muted"
           }`}
-          noticeClassName="absolute right-0 top-full z-50 mt-1 w-64 rounded-lg border border-border bg-background p-2.5 text-xs text-destructive shadow-lg"
+          noticeClassName="absolute right-0 top-full z-50 mt-1 w-64 rounded-lg border border-[#e8e8ed] bg-white p-2.5 text-xs text-destructive shadow-lg dark:border-border dark:bg-background"
           showsRedirectNotice
         >
           Sign in
@@ -429,7 +436,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-border bg-background p-1.5 shadow-lg"
+          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
         >
           <div className="px-2.5 py-1.5">
             <p className="truncate text-sm font-semibold text-foreground">

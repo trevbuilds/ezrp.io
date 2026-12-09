@@ -51,9 +51,9 @@ const LIST_COLUMNS = [
   "created_at",
   "updated_at",
   "meta:data->project",
-  "scope_status:data->scope->status",
-  "plan_status:data->plan->status",
-  "benefits_status:data->benefits->status",
+  "scope_status:data->scope->>status",
+  "plan_status:data->plan->>status",
+  "benefits_status:data->benefits->>status",
   "benefit_track:data->benefitTrack",
   "tracker_tasks:data->tracker->tasks",
   "tracker_risks:data->tracker->risks",
@@ -65,6 +65,12 @@ function nonEmptyRecord(value: unknown): Record<string, unknown> | null {
   return Object.keys(record).length > 0 ? record : null;
 }
 
+/** List rows store phase status as text. Accept a JSON string too. */
+function phaseStatus(value: unknown): "done" | "working" | null {
+  const text = typeof value === "string" ? value.trim().replace(/^"|"$/g, "") : "";
+  return text === "done" || text === "working" ? text : null;
+}
+
 /**
  * A list row has no session blob. Mirror the stage columns into the same
  * shape `portfolioStage` reads, so the homepage can name Map through Benefit
@@ -72,16 +78,16 @@ function nonEmptyRecord(value: unknown): Record<string, unknown> | null {
  */
 function sessionFromListSignals(value: Record<string, unknown>): Partial<Session> {
   const data: Partial<Session> = {};
-  const scopeStatus = value["scope_status"];
-  const planStatus = value["plan_status"];
-  const benefitsStatus = value["benefits_status"];
-  if (scopeStatus === "done" || scopeStatus === "working") {
+  const scopeStatus = phaseStatus(value["scope_status"]);
+  const planStatus = phaseStatus(value["plan_status"]);
+  const benefitsStatus = phaseStatus(value["benefits_status"]);
+  if (scopeStatus) {
     data.scope = { status: scopeStatus, data: {} } as Session["scope"];
   }
-  if (planStatus === "done" || planStatus === "working") {
+  if (planStatus) {
     data.plan = { status: planStatus, data: {} } as Session["plan"];
   }
-  if (benefitsStatus === "done" || benefitsStatus === "working") {
+  if (benefitsStatus) {
     data.benefits = { status: benefitsStatus, data: {} } as Session["benefits"];
   }
   const track = nonEmptyRecord(value["benefit_track"]);
