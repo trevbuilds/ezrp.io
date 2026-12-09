@@ -21,6 +21,7 @@ import {
 } from "@/components/PlanSections";
 import { ScenarioBar } from "@/components/ScenarioBar";
 import { SiteShell } from "@/components/SiteShell";
+import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
 import { Button } from "@/components/ui/button";
 import {
   cleanPlan,
@@ -141,9 +142,31 @@ function DeliverPage() {
   const counts = briefCounts(brief);
   const res = resourceTotals(s.resources);
 
+  const report: StatusReportModel = {
+    name,
+    organisation: s.intake.organisation?.trim() ?? "",
+    vendor,
+    asOf: new Date(),
+    gates,
+    here,
+    plan,
+    tracker: tr,
+    brief,
+    dueOf,
+    allDone,
+    gateDone,
+    gateTotal: gateTasks.length,
+    openRisks,
+    highRisks: high,
+    noOwnerRisks: noOwner,
+    openDecisions: decisions,
+    overdueDecisions: overdue,
+  };
+
   return (
     <SiteShell wide>
-      <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
+      {/* Interactive Deliver tracker — hidden when printing the status pack. */}
+      <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6 print:hidden">
         <ScenarioBar />
         <PageHead
           eyebrow="Deliver"
@@ -334,6 +357,8 @@ function DeliverPage() {
           label="Track the benefits"
         />
       </div>
+
+      <StatusReportDeck model={report} />
     </SiteShell>
   );
 }

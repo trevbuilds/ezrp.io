@@ -32,7 +32,7 @@ export function PrintMasthead() {
   }
 
   return (
-    <header className="mb-5 hidden border-b border-black/15 pb-3 print:block">
+    <header className="print-doc-masthead mb-5 hidden border-b border-black/15 pb-3 print:block">
       <div className="flex items-center gap-2.5 text-[#1a1a1a]">
         <LogoMark className="h-6 w-6 shrink-0" />
         <div>
