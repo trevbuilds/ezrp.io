@@ -154,8 +154,8 @@ function AdminUserDetailPage() {
   const aud = rates.usdToAud;
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)] xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,440px)] lg:items-start">
+    <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,400px)] xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,420px)] lg:items-start">
         <div>
           <Link
             to="/admin/users"
@@ -163,13 +163,15 @@ function AdminUserDetailPage() {
           >
             ← All users
           </Link>
-          <h2 className="mt-2 font-display text-xl font-medium">{user.email ?? "No email"}</h2>
+          <h2 className="mt-1.5 font-display text-xl font-medium leading-tight">
+            {user.email ?? "No email"}
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {user.displayName || "No display name"}
             {user.providers.length ? ` · ${user.providers.join(", ")}` : ""}
           </p>
-          <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">{user.id}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">{user.id}</p>
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             <Stat label="Joined" value={formatAdminWhen(user.createdAt)} />
             <Stat label="Last sign-in" value={formatAdminWhen(user.lastSignInAt)} />
             <Stat
@@ -188,7 +190,7 @@ function AdminUserDetailPage() {
               note={`${claudeSpend.length} billed call${claudeSpend.length === 1 ? "" : "s"}`}
             />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Email confirmed {formatAdminWhen(user.emailConfirmedAt)}
             {user.phone ? ` · Phone ${user.phone}` : ""}
             {user.bannedUntil ? ` · Banned until ${formatAdminWhen(user.bannedUntil)}` : ""}
@@ -203,20 +205,19 @@ function AdminUserDetailPage() {
           </p>
         </div>
 
-        <section className="rounded-xl border border-border bg-white p-3.5">
-          <h3 className="font-display text-base font-medium">Grant credits / Allow usage</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Top up credits without a usage request. Optionally bypass the weekly free allowance so
-            they can keep generating (hourly burst cap still applies). 13 credits is one process end
-            to end.
+        <section className="rounded-xl border border-border bg-white p-3">
+          <h3 className="font-display text-[15px] font-medium">Grant credits / Allow usage</h3>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+            Top up without a usage request. Optional weekly-allowance bypass (hourly burst still
+            applies). 13 credits = one process end to end.
           </p>
           {isOwnerPlan ? (
-            <p className="mt-2.5 text-sm text-muted-foreground">
-              This account is on the owner plan — unlimited already; grants are not needed.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Owner plan — unlimited already; grants not needed.
             </p>
           ) : (
-            <div className="mt-3 flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <label className="text-sm" htmlFor="admin-grant-credits">
                   Credits
                 </label>
@@ -229,13 +230,13 @@ function AdminUserDetailPage() {
                   onChange={(e) =>
                     setGrantCredits(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))
                   }
-                  className="w-24 rounded-[7px] border border-input px-2 py-1.5 text-sm"
+                  className="w-20 rounded-[7px] border border-input px-2 py-1 text-sm"
                 />
                 <button
                   type="button"
                   disabled={grantBusy}
                   onClick={() => void applyGrant("credits")}
-                  className="rounded-[7px] bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                  className="rounded-[7px] bg-primary px-2.5 py-1 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 >
                   Grant credits
                 </button>
@@ -243,24 +244,23 @@ function AdminUserDetailPage() {
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  className="mt-0.5"
                   checked={bypass}
                   onChange={(e) => setBypass(e.target.checked)}
                 />
                 <span>
                   Bypass weekly free allowance
-                  <span className="block text-xs text-muted-foreground">
-                    Sets plan to “allowed” (or back to free when unticked). Does not change an owner
-                    plan.
+                  <span className="block text-[11px] leading-snug text-muted-foreground">
+                    Plan → “allowed” (or free when unticked). Leaves owner untouched.
                   </span>
                 </span>
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   disabled={grantBusy}
                   onClick={() => void applyGrant("bypass")}
-                  className="rounded-[7px] border border-border px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  className="rounded-[7px] border border-border px-2.5 py-1 text-sm font-semibold disabled:opacity-60"
                 >
                   {bypass ? "Allow usage" : "Remove allowance bypass"}
                 </button>
@@ -268,46 +268,46 @@ function AdminUserDetailPage() {
                   type="button"
                   disabled={grantBusy}
                   onClick={() => void applyGrant("both")}
-                  className="rounded-[7px] border border-border px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+                  className="rounded-[7px] border border-border px-2.5 py-1 text-sm font-semibold disabled:opacity-60"
                 >
                   Grant credits and apply bypass
                 </button>
               </div>
             </div>
           )}
-          {grantMsg ? <p className="mt-2.5 text-sm text-muted-foreground">{grantMsg}</p> : null}
-          {grantErr ? <p className="mt-2.5 text-sm text-destructive">{grantErr}</p> : null}
+          {grantMsg ? <p className="mt-2 text-sm text-muted-foreground">{grantMsg}</p> : null}
+          {grantErr ? <p className="mt-2 text-sm text-destructive">{grantErr}</p> : null}
         </section>
       </div>
 
       <Section title="Saved projects" count={projects.length} empty="No saved projects.">
-        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => (
             <li
               key={p.id}
-              className={`rounded-xl border border-border bg-white p-3.5 ${
+              className={`rounded-xl border border-border bg-white p-3 ${
                 openProjectId === p.id ? "md:col-span-2 xl:col-span-3" : ""
               }`}
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">
+                  <p className="text-sm font-semibold leading-snug">
                     {p.name || p.organisation || "Untitled project"}
                     {p.archived ? " · archived" : ""}
                     {p.deletedAt ? " · deleted" : ""}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Updated {formatAdminWhen(p.updatedAt)} · Created {formatAdminWhen(p.createdAt)}
                   </p>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
+                  <p className="mt-1 text-[11px] text-muted-foreground">
                     {[p.organisation, p.industry, p.vendor, p.role, p.phase]
                       .filter(Boolean)
                       .join(" · ") || "No intake details yet"}
                   </p>
                   {p.description ? (
-                    <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
+                    <p className="mt-1 text-sm leading-snug text-muted-foreground">{p.description}</p>
                   ) : null}
-                  <p className="mt-1.5 text-xs text-muted-foreground">
+                  <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
                     Outline {p.outlineStatus ?? "—"} · Maps {p.mapsDone}/{p.mapCount} · Scope{" "}
                     {p.scopeStatus ?? "—"} · Gotchas {p.gotchasStatus ?? "—"} · Plan{" "}
                     {p.planStatus ?? "—"} · Connects {p.connectsStatus ?? "—"} · Benefits{" "}
@@ -316,25 +316,25 @@ function AdminUserDetailPage() {
                     {p.hasLessons ? " · lessons" : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex shrink-0 flex-wrap gap-1.5">
                   <Link
                     to="/admin/users/$userId/projects/$projectId"
                     params={{ userId, projectId: p.id }}
-                    className="rounded-[7px] bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground"
+                    className="rounded-[7px] bg-primary px-2.5 py-1 text-sm font-semibold text-primary-foreground"
                   >
                     Open project
                   </Link>
                   <button
                     type="button"
                     onClick={() => void toggleProject(p)}
-                    className="rounded-[7px] border border-border px-3 py-1.5 text-sm font-semibold"
+                    className="rounded-[7px] border border-border px-2.5 py-1 text-sm font-semibold"
                   >
                     {openProjectId === p.id ? "Hide preview" : "Quick preview"}
                   </button>
                 </div>
               </div>
               {openProjectId === p.id && (
-                <div className="mt-2.5 border-t border-border pt-2.5">
+                <div className="mt-2 border-t border-border pt-2">
                   {projectBusy && (
                     <p className="text-sm text-muted-foreground">Loading project…</p>
                   )}
@@ -350,100 +350,104 @@ function AdminUserDetailPage() {
       </Section>
 
       <Section title="Saved scopes" count={scopes.length} empty="No saved scopes.">
-        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {scopes.map((s) => (
-            <li key={s.id} className="rounded-xl border border-border bg-white p-3.5">
-              <p className="text-sm font-semibold">{s.name || "Unnamed scope"}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+            <li key={s.id} className="rounded-xl border border-border bg-white px-2.5 py-2">
+              <p className="text-sm font-semibold leading-snug">{s.name || "Unnamed scope"}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
                 Updated {formatAdminWhen(s.updatedAt)} · {s.picks.length} pick
                 {s.picks.length === 1 ? "" : "s"}
               </p>
-              <ul className="mt-2 flex flex-wrap gap-1.5">
-                {s.pickTitles.map((title, i) => (
-                  <li
-                    key={`${s.id}-${s.picks[i]}`}
-                    className="rounded-md border border-border bg-[oklch(0.98_0.005_250)] px-2 py-0.5 text-[11px]"
-                    title={s.picks[i]}
-                  >
-                    {title}
-                  </li>
-                ))}
-              </ul>
+              {s.pickTitles.length > 0 ? (
+                <ul className="mt-1.5 flex flex-wrap gap-1">
+                  {s.pickTitles.map((title, i) => (
+                    <li
+                      key={`${s.id}-${s.picks[i]}`}
+                      className="rounded-md border border-border bg-[oklch(0.98_0.005_250)] px-1.5 py-0.5 text-[11px] leading-tight"
+                      title={s.picks[i]}
+                    >
+                      {title}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>
       </Section>
 
-      <Section
-        title="Claude API spend"
-        count={claudeSpend.length}
-        empty="No Claude dollar spend recorded for this person yet."
-        note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · app-attributed (may lag Anthropic Console) · older rows without tokens use recorded milli-$`}
-      >
-        <ul className="divide-y divide-border rounded-xl border border-border bg-white">
-          {claudeSpend.map((e) => (
-            <li
-              key={e.id}
-              className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{e.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {e.kind} · {formatAdminMoney(e.claude.usd, aud)}
-                  {e.claude.source === "tokens" ? " · tokens × rates" : " · recorded $"}
-                </p>
-                <ClaudeTokenLine claude={e.claude} />
-                <ArtefactLink userId={userId} artefact={e.artefact} />
-              </div>
-              <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
-                {formatAdminWhen(e.at)}
-              </time>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:items-start">
+        <Section
+          title="Claude API spend"
+          count={claudeSpend.length}
+          empty="No Claude dollar spend recorded for this person yet."
+          note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · app-attributed (may lag Anthropic Console) · older rows without tokens use recorded milli-$`}
+        >
+          <ul className="divide-y divide-border rounded-xl border border-border bg-white">
+            {claudeSpend.map((e) => (
+              <li
+                key={e.id}
+                className="flex flex-col gap-0 px-3 py-1.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold leading-snug">{e.label}</p>
+                  <p className="text-[11px] leading-snug text-muted-foreground">
+                    {e.kind} · {formatAdminMoney(e.claude.usd, aud)}
+                    {e.claude.source === "tokens" ? " · tokens × rates" : " · recorded $"}
+                  </p>
+                  <ClaudeTokenLine claude={e.claude} />
+                  <ArtefactLink userId={userId} artefact={e.artefact} />
+                </div>
+                <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={e.at}>
+                  {formatAdminWhen(e.at)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-      <section className="rounded-xl border border-border bg-white p-3.5">
-        <h3 className="font-display text-base font-medium">Claude rate table</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          A$ per million tokens (USD list × {aud}). Configure with{" "}
-          {rates.envKeys.map((k, i) => (
-            <span key={k}>
-              {i ? ", " : ""}
-              <code className="text-[11px]">{k}</code>
-            </span>
-          ))}
-          .
-        </p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th className="py-1.5 pr-3 font-medium">Model</th>
-                <th className="py-1.5 pr-3 font-medium">Input</th>
-                <th className="py-1.5 pr-3 font-medium">Cache write</th>
-                <th className="py-1.5 pr-3 font-medium">Cache read</th>
-                <th className="py-1.5 pr-3 font-medium">Output</th>
-                <th className="py-1.5 font-medium">Web search</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rates.models.map((m) => (
-                <tr key={m.model} className="border-b border-border/60">
-                  <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                  <td className="py-1.5 pr-3">{(m.inputUsdPerMTok * aud).toFixed(2)}</td>
-                  <td className="py-1.5 pr-3">{(m.cacheWriteUsdPerMTok * aud).toFixed(2)}</td>
-                  <td className="py-1.5 pr-3">{(m.cacheReadUsdPerMTok * aud).toFixed(2)}</td>
-                  <td className="py-1.5 pr-3">{(m.outputUsdPerMTok * aud).toFixed(2)}</td>
-                  <td className="py-1.5">A${(m.webSearchUsd * aud).toFixed(2)} / call</td>
+        <section className="rounded-xl border border-border bg-white p-3">
+          <h3 className="font-display text-[15px] font-medium">Claude rate table</h3>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+            A$ per million tokens (USD list × {aud}). Configure with{" "}
+            {rates.envKeys.map((k, i) => (
+              <span key={k}>
+                {i ? ", " : ""}
+                <code className="text-[11px]">{k}</code>
+              </span>
+            ))}
+            .
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[28rem] text-left text-[11px]">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="py-1 pr-2 font-medium">Model</th>
+                  <th className="py-1 pr-2 font-medium">Input</th>
+                  <th className="py-1 pr-2 font-medium">Cache write</th>
+                  <th className="py-1 pr-2 font-medium">Cache read</th>
+                  <th className="py-1 pr-2 font-medium">Output</th>
+                  <th className="py-1 font-medium">Web search</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {rates.models.map((m) => (
+                  <tr key={m.model} className="border-b border-border/60">
+                    <td className="py-1 pr-2 font-mono text-[10.5px]">{m.model}</td>
+                    <td className="py-1 pr-2">{(m.inputUsdPerMTok * aud).toFixed(2)}</td>
+                    <td className="py-1 pr-2">{(m.cacheWriteUsdPerMTok * aud).toFixed(2)}</td>
+                    <td className="py-1 pr-2">{(m.cacheReadUsdPerMTok * aud).toFixed(2)}</td>
+                    <td className="py-1 pr-2">{(m.outputUsdPerMTok * aud).toFixed(2)}</td>
+                    <td className="py-1">A${(m.webSearchUsd * aud).toFixed(2)} / call</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
         <Section
           title="Credit ledger"
           count={ledger.length}
@@ -456,35 +460,35 @@ function AdminUserDetailPage() {
             {ledger.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-0 px-3 py-1.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold capitalize">
+                  <p className="text-sm font-semibold capitalize leading-snug">
                     {row.kind}
                     {row.detail ? `: ${row.detail}` : ""}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] leading-snug text-muted-foreground">
                     {row.charged < 0
                       ? `+${Math.abs(row.charged)} credits`
                       : `Charged ${row.charged}`}
                     {row.balanceAfter != null ? ` · Balance ${row.balanceAfter}` : ""}
                   </p>
                 </div>
-                <time className="shrink-0 text-xs text-muted-foreground" dateTime={row.createdAt}>
+                <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={row.createdAt}>
                   {formatAdminWhen(row.createdAt)}
                 </time>
               </li>
             ))}
           </ul>
           {ledgerUsageSummary.count > 0 ? (
-            <div className="mt-3 rounded-xl border border-border bg-white">
+            <div className="mt-2 rounded-xl border border-border bg-white">
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm"
+                className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm"
                 onClick={() => setLedgerUsageOpen((o) => !o)}
                 aria-expanded={ledgerUsageOpen}
               >
-                <span className="font-medium">
+                <span className="font-medium leading-snug">
                   Usage charges · {ledgerUsageSummary.count} row
                   {ledgerUsageSummary.count === 1 ? "" : "s"} · {ledgerUsageSummary.cost}{" "}
                   credit cost
@@ -492,7 +496,7 @@ function AdminUserDetailPage() {
                     ? ` · ${ledgerUsageSummary.charged} charged`
                     : ""}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {ledgerUsageOpen ? "Hide" : "Show"}
                 </span>
               </button>
@@ -501,7 +505,7 @@ function AdminUserDetailPage() {
                   {ledgerUsageSummary.byKind.map((k) => (
                     <li
                       key={k.kind}
-                      className="flex items-center justify-between px-3.5 py-2 text-xs text-muted-foreground"
+                      className="flex items-center justify-between px-3 py-1 text-[11px] text-muted-foreground"
                     >
                       <span className="font-medium text-foreground">{k.kind}</span>
                       <span>
@@ -513,21 +517,21 @@ function AdminUserDetailPage() {
                   {ledgerUsage.slice(0, 40).map((row) => (
                     <li
                       key={row.id}
-                      className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-0 px-3 py-1.5 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm">
+                        <p className="text-sm leading-snug">
                           {row.kind}
                           {row.detail ? `: ${row.detail}` : ""}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] leading-snug text-muted-foreground">
                           Cost {row.cost} · Charged {row.charged}
                           {row.collapsedCount > 1 ? ` · collapsed ${row.collapsedCount}` : ""}
                         </p>
                         <ArtefactLink userId={userId} artefact={row.artefact} />
                       </div>
                       <time
-                        className="shrink-0 text-xs text-muted-foreground"
+                        className="shrink-0 text-[11px] text-muted-foreground"
                         dateTime={row.createdAt}
                       >
                         {formatAdminWhen(row.createdAt)}
@@ -550,11 +554,11 @@ function AdminUserDetailPage() {
             {usageEvents.map((e) => (
               <li
                 key={e.id}
-                className="flex flex-col gap-0.5 px-3.5 py-1.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-0 px-3 py-1 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{e.label}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-sm font-medium leading-snug">{e.label}</p>
+                  <p className="text-[11px] leading-snug text-muted-foreground">
                     {e.kind}
                     {e.cost ? ` · ${e.cost} credit` : ""}
                     {e.claude ? ` · ${formatAdminMoney(e.claude.usd, aud)}` : ""}
@@ -572,16 +576,16 @@ function AdminUserDetailPage() {
       </div>
 
       <Section title="Usage requests" count={requests.length} empty="No usage requests.">
-        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
           {requests.map((r) => (
-            <li key={r.id} className="rounded-xl border border-border bg-white p-3.5">
-              <p className="text-sm font-semibold capitalize">{r.status}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+            <li key={r.id} className="rounded-xl border border-border bg-white px-2.5 py-2">
+              <p className="text-sm font-semibold capitalize leading-snug">{r.status}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
                 {formatAdminWhen(r.createdAt)}
                 {r.decidedAt ? ` · Decided ${formatAdminWhen(r.decidedAt)}` : ""}
                 {r.credits != null ? ` · ${r.credits} credits` : ""}
               </p>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm">{r.reason}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-snug">{r.reason}</p>
             </li>
           ))}
         </ul>
@@ -596,7 +600,7 @@ function AdminUserDetailPage() {
         >
           <ul className="divide-y divide-border rounded-xl border border-border bg-white">
             {usageDaily.map((d) => (
-              <li key={d.day} className="flex items-center justify-between px-3.5 py-2 text-sm">
+              <li key={d.day} className="flex items-center justify-between px-3 py-1 text-sm">
                 <span>{d.day}</span>
                 <span className="text-muted-foreground">{d.used} used</span>
               </li>
@@ -612,7 +616,7 @@ function AdminUserDetailPage() {
 function ClaudeTokenLine({ claude }: { claude: AdminClaudeCost }) {
   if (claude.inputTokens == null && claude.outputTokens == null) return null;
   return (
-    <p className="text-[11px] text-muted-foreground">
+    <p className="text-[11px] leading-snug text-muted-foreground">
       {formatAdminTokens(claude.inputTokens)} in · {formatAdminTokens(claude.outputTokens)} out
       {claude.model ? ` · ${claude.model}` : ""}
     </p>
@@ -628,7 +632,7 @@ function ArtefactLink({
 }) {
   if (!artefact?.projectId) return null;
   return (
-    <p className="mt-0.5 text-xs">
+    <p className="mt-0.5 text-[11px]">
       <Link
         to="/admin/users/$userId/projects/$projectId"
         params={{ userId, projectId: artefact.projectId }}
@@ -659,10 +663,10 @@ function Stat({
   note?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-white px-3 py-2.5">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-semibold">{value}</p>
-      {note ? <p className="mt-0.5 text-[11px] text-muted-foreground">{note}</p> : null}
+    <div className="rounded-xl border border-border bg-white px-2.5 py-1.5">
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold leading-snug">{value}</p>
+      {note ? <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{note}</p> : null}
     </div>
   );
 }
@@ -680,18 +684,25 @@ function Section({
   note?: string;
   children: ReactNode;
 }) {
+  if (count === 0) {
+    return (
+      <section className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h3 className="font-display text-[15px] font-medium">{title}</h3>
+        <p className="text-[11px] text-muted-foreground">0 · {empty}</p>
+      </section>
+    );
+  }
+
   return (
     <section>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-base font-medium">{title}</h3>
-        <p className="text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <h3 className="font-display text-[15px] font-medium">{title}</h3>
+        <p className="text-[11px] text-muted-foreground">
           {count} item{count === 1 ? "" : "s"}
           {note ? ` · ${note}` : ""}
         </p>
       </div>
-      <div className="mt-2">
-        {count === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : children}
-      </div>
+      <div className="mt-1.5">{children}</div>
     </section>
   );
 }

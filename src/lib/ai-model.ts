@@ -32,9 +32,11 @@
 export const SONNET = "claude-sonnet-5-5";
 export const HAIKU = "claude-haiku-5-5";
 export const OPUS = "claude-opus-5-5";
+/** Long-context model. Product brand is Vista — never surface the vendor codename. */
+export const FABLE = "claude-fable-5-2";
 
 /** Catalogue of Claude models the admin / user can pick. */
-export const AVAILABLE_MODELS = [HAIKU, SONNET, OPUS] as const;
+export const AVAILABLE_MODELS = [HAIKU, SONNET, OPUS, FABLE] as const;
 export type AvailableModel = (typeof AVAILABLE_MODELS)[number];
 
 /** Cool brand names on the product surface (API ids stay Claude). */
@@ -42,17 +44,29 @@ export const MODEL_BRANDS: Record<
   AvailableModel,
   { brand: string; blurb: string }
 > = {
-  [HAIKU]: { brand: "Zippy", blurb: "Fast and thrifty" },
-  [SONNET]: { brand: "Keen", blurb: "Sharp everyday quality" },
-  [OPUS]: { brand: "Forge", blurb: "Strongest reasoning" },
+  [HAIKU]: { brand: "Zippy", blurb: "Quick, light and cheap" },
+  [SONNET]: { brand: "Sharp", blurb: "Maps, outlines, most programme work" },
+  [OPUS]: { brand: "Atlas", blurb: "Hard edge cases and tough reasoning" },
+  [FABLE]: { brand: "Vista", blurb: "Long reads and multi-doc synthesis" },
 };
 
 export type ModelChoice = "auto" | AvailableModel;
+
+/** Beginner vs experienced — drives “Best for you” / “Recommended” copy. */
+export type Expertise = "beginner" | "experienced";
 
 export function brandForModel(id: string): string {
   if (id === "auto") return "Auto";
   const hit = MODEL_BRANDS[id as AvailableModel];
   return hit?.brand ?? id;
+}
+
+/** Admin-only short vendor family — never the Vista codename. */
+export function vendorFamily(id: AvailableModel): string {
+  if (id === HAIKU) return "Haiku";
+  if (id === SONNET) return "Sonnet";
+  if (id === OPUS) return "Opus";
+  return "long-context";
 }
 
 export function isAvailableModel(value: string): value is AvailableModel {
@@ -74,11 +88,13 @@ export const AI_TASK_TYPES = [
   "org",
   "scope",
   "gotchas",
+  "gap-close",
   "plan",
   "connects",
   "blueprint",
   "benefits",
   "lessons",
+  "multi-doc",
 ] as const;
 export type AiTaskType = (typeof AI_TASK_TYPES)[number];
 
@@ -107,12 +123,85 @@ const envNumber = (name: string): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-/** Auto mode: cheap models for classification/extraction, Sonnet for quality work. */
+/**
+ * Auto mode: pick Zippy / Sharp / Atlas / Vista by task — not one fixed model.
+ *
+ *   Zippy  — chat drafts, harvest classify, org guess (quick / light / cheap)
+ *   Sharp  — maps, outlines, scope/plan/connects/blueprint/benefits (programme work)
+ *   Atlas  — gotchas, gap-close (hard edge cases, tough reasoning)
+ *   Vista  — multi-doc, read-file, lessons (long reads / synthesis / big context)
+ */
 export function autoModelFor(mode: string): AvailableModel {
-  if (mode === "harvest" || mode === "org" || mode === "read-file") return HAIKU;
-  if (mode === "chat") return HAIKU;
-  // Maps, outlines, plans and the rest of the journey stay on Sonnet for quality.
+  if (mode === "harvest" || mode === "org" || mode === "chat") return HAIKU;
+  if (mode === "gotchas" || mode === "gap-close") return OPUS;
+  if (mode === "multi-doc" || mode === "read-file" || mode === "lessons") return FABLE;
+  // Maps, outlines, plans and the rest of the journey stay on Sharp.
   return SONNET;
+}
+
+export type ModelRecommendation = {
+  choice: ModelChoice;
+  /** Badge on the recommended option. */
+  label: "Best for you" | "Recommended";
+  /** One short line under the picker / on the badge context. */
+  reason: string;
+};
+
+/**
+ * Contextual pick hint from expertise + (optional) current task.
+ * Beginners get Auto (or Sharp for a clear programme job); experienced get
+ * the Auto-routed brand for that task, or Auto when no task is set.
+ */
+export function recommendModel(opts: {
+  expertise: Expertise;
+  task?: string | null;
+}): ModelRecommendation {
+  const task = opts.task?.trim() || null;
+  const routed = task ? autoModelFor(task) : null;
+
+  if (opts.expertise === "beginner") {
+    if (task && routed === SONNET) {
+      return {
+        choice: SONNET,
+        label: "Best for you",
+        reason: "Sharp handles maps and programme drafts without fuss.",
+      };
+    }
+    if (task && routed === HAIKU) {
+      return {
+        choice: "auto",
+        label: "Best for you",
+        reason: "Auto keeps light jobs on Zippy so you don't overspend.",
+      };
+    }
+    return {
+      choice: "auto",
+      label: "Best for you",
+      reason: "Auto picks Zippy, Sharp, Atlas or Vista for each job.",
+    };
+  }
+
+  // Experienced: recommend the Auto-routed brand when a task is known.
+  if (task && routed) {
+    const brand = brandForModel(routed);
+    const reasons: Record<AvailableModel, string> = {
+      [HAIKU]: "Zippy is enough for quick drafts and classify passes.",
+      [SONNET]: "Sharp is the everyday pick for maps and outlines.",
+      [OPUS]: "Atlas earns its keep on messy edge cases and gap work.",
+      [FABLE]: "Vista holds the long read and multi-doc synthesis.",
+    };
+    return {
+      choice: routed,
+      label: "Recommended",
+      reason: reasons[routed] ?? `${brand} fits this job.`,
+    };
+  }
+
+  return {
+    choice: "auto",
+    label: "Recommended",
+    reason: "Auto still routes by task — override only when you mean to.",
+  };
 }
 
 function envModelFor(mode: string): string | undefined {
@@ -291,6 +380,7 @@ const PRICES: Record<string, [number, number, number, number]> = {
   [SONNET]: [2, 2.5, 0.1, 10],
   [HAIKU]: [0.1, 0.125, 0.01, 0.5],
   [OPUS]: [4, 5, 0.2, 20],
+  [FABLE]: [8, 10, 0.2, 40],
   // Previous-generation aliases (still billed if env/AI_MODEL points at them).
   "claude-haiku-4-5": [1, 1.25, 0.1, 5],
   "claude-haiku-4-5-20251001": [1, 1.25, 0.1, 5],
@@ -388,7 +478,7 @@ export function ratesFor(model: string): ClaudeRates {
 
 /** Rate table the admin UI shows; usdToAud always set so displays stay A$. */
 export function adminMoneyRates(): AdminMoneyRates {
-  // Catalogue first (Haiku/Sonnet/Opus 5.5), then any live env override not in that set.
+  // Catalogue first (Haiku/Sonnet/Opus 5.5 + Fable), then any live env override.
   const models = AVAILABLE_MODELS.map((m) => ratesFor(m));
   const seen = new Set(models.map((m) => m.model));
   for (const mode of ["map", "harvest", "default"] as const) {

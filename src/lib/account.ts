@@ -9,6 +9,8 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Expertise, ModelChoice } from "@/lib/ai-model";
+import { isModelChoice } from "@/lib/ai-model";
 import { refreshAuth } from "@/lib/auth";
 import { startNewProject } from "@/lib/saved-projects";
 
@@ -25,8 +27,10 @@ export type Prefs = {
    * consent. Per-project override lives on the session (`shareLessons`).
    */
   shareLessons: boolean;
-  /** Preferred Claude model: Auto, or a brand (Zippy / Keen / Forge). */
-  aiModel: "auto" | "claude-haiku-5-5" | "claude-sonnet-5-5" | "claude-opus-5-5";
+  /** Preferred Claude model: Auto, or a brand (Zippy / Sharp / Atlas / Vista). */
+  aiModel: ModelChoice;
+  /** Drives model “Best for you” / “Recommended” copy. */
+  expertise: Expertise;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -35,6 +39,7 @@ export const DEFAULT_PREFS: Prefs = {
   industry: "",
   shareLessons: false,
   aiModel: "auto",
+  expertise: "beginner",
 };
 
 let cache: Prefs | null = null;
@@ -45,7 +50,13 @@ export async function getPrefs(): Promise<Prefs> {
     data: { user },
   } = await supabase.auth.getUser();
   const raw = (user?.user_metadata?.["ezrp_prefs"] ?? {}) as Partial<Prefs>;
-  cache = { ...DEFAULT_PREFS, ...raw };
+  const aiModel =
+    typeof raw.aiModel === "string" && isModelChoice(raw.aiModel) ? raw.aiModel : DEFAULT_PREFS.aiModel;
+  const expertise =
+    raw.expertise === "experienced" || raw.expertise === "beginner"
+      ? raw.expertise
+      : DEFAULT_PREFS.expertise;
+  cache = { ...DEFAULT_PREFS, ...raw, aiModel, expertise };
   return cache;
 }
 
