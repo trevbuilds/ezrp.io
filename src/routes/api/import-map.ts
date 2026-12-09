@@ -410,7 +410,21 @@ async function handle(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  const model = await resolveModel(mode, { userId: allowed.userId });
+  // Several source files on synthesis-heavy jobs → Vista under Auto (not a fixed Sharp).
+  // Gotchas stay on their own task so Auto can still pick Atlas for tough edge cases.
+  const modelMode =
+    files.length >= 2 &&
+    (mode === "map" ||
+      mode === "outline" ||
+      mode === "scope" ||
+      mode === "plan" ||
+      mode === "connects" ||
+      mode === "blueprint" ||
+      mode === "benefits" ||
+      mode === "lessons")
+      ? "multi-doc"
+      : mode;
+  const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
   // The notes block is identical across the outline call and every map

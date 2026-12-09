@@ -9,6 +9,7 @@ import {
   MODEL_BRANDS,
   autoModelFor,
   brandForModel,
+  vendorFamily,
   type AiModelConfig,
   type AiModelStrategy,
   type AiTaskType,
@@ -26,17 +27,19 @@ const TASK_LABELS: Record<AiTaskType, string> = {
   default: "Default (fallback)",
   map: "Maps",
   outline: "Outlines",
-  harvest: "Harvest",
-  chat: "Chat / steer",
+  harvest: "Harvest classify",
+  chat: "Chat draft / steer",
   "read-file": "File / OCR read",
   org: "Organisation guess",
   scope: "Scope",
   gotchas: "Gotchas",
+  "gap-close": "Gap close",
   plan: "Plan",
   connects: "Integrations",
   blueprint: "Blueprint",
   benefits: "Benefits",
   lessons: "Library lessons",
+  "multi-doc": "Multi-doc synthesis",
 };
 
 function AdminModelsPage() {
@@ -95,7 +98,7 @@ function AdminModelsPage() {
           {AVAILABLE_MODELS.map((m, i) => (
             <span key={m}>
               {i ? ", " : ""}
-              {MODEL_BRANDS[m].brand} ({m.split("-").slice(-1)[0]})
+              {MODEL_BRANDS[m].brand} ({vendorFamily(m)})
             </span>
           ))}
           . Env vars still override.
