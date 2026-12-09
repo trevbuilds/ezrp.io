@@ -16,6 +16,7 @@ import {
   startLessons,
   type Outcome,
 } from "@/lib/library/lessons";
+import { InfoTip } from "@/components/InfoTip";
 
 const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: string }> = {
   queued: { tone: "ok", text: "Sent for review" },
@@ -105,14 +106,16 @@ export function ShareLessons() {
     <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a] print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
-          <h2 className="text-lg font-semibold">Help us learn from my data</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Opt in to send anonymised lessons that help the next team. Your files, maps and names
-            never leave this project: only the lessons below are sent, with anything identifying
-            taken out, and each is checked against published practice and reviewed before it
-            reaches the Library. This is not the public web harvest — we never scrape your work
-            without this consent.
-          </p>
+          <h2 className="text-lg font-semibold">
+            Help us learn from my data
+            <InfoTip label="About sharing lessons" className="ml-1.5">
+              Opt in to send anonymised lessons that help the next team. Your files, maps and names
+              never leave this project: only the lessons below are sent, with anything identifying
+              taken out, and each is checked against published practice and reviewed before it
+              reaches the Library. This is not the public web harvest — we never scrape your work
+              without this consent.
+            </InfoTip>
+          </h2>
         </div>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
           <input
