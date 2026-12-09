@@ -172,7 +172,7 @@ const envNumber = (name: string): number | undefined => {
  *   Vista  — multi-doc, read-file, lessons (long reads / synthesis / big context)
  */
 export function autoModelFor(mode: string): AvailableModel {
-  if (mode === "harvest" || mode === "org") return HAIKU;
+  if (mode === "harvest" || mode === "org" || mode === "chat") return HAIKU;
   if (mode === "gotchas" || mode === "gap-close") return OPUS;
   if (mode === "multi-doc" || mode === "read-file" || mode === "lessons") return FABLE;
   // Maps, outlines, plans and the rest of the journey stay on Sharp.
@@ -379,8 +379,6 @@ async function loadUserModelChoice(userId: string): Promise<ModelChoice | null> 
     const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
     if (error || !data.user) return null;
     const raw = (data.user.user_metadata?.["ezrp_prefs"] ?? {}) as { aiModel?: string };
-    // Haiku is retired as a user pick: a saved Zippy choice runs on Sharp.
-    if (raw.aiModel === HAIKU) return SONNET;
     if (typeof raw.aiModel === "string" && isModelChoice(raw.aiModel)) return raw.aiModel;
     return null;
   } catch {
@@ -392,12 +390,25 @@ async function loadUserModelChoice(userId: string): Promise<ModelChoice | null> 
  * Model for one call.
  * Priority: env override → user preference (if not Auto) → site admin config → built-in Auto.
  */
+/** Whether a chat message needs the stronger model: changes, long or multi-part asks. */
+export function isHeavyChat(message: string): boolean {
+  const m = message.trim();
+  if (m.length > 200) return true;
+  if ((m.match(/\?/g)?.length ?? 0) > 1) return true;
+  return /\b(change|add|remove|delete|split|move|rename|redraw|regenerate|rewrite|merge|replace|set|update|compare|why|explain|plan)\b/i.test(m);
+}
+
 export async function resolveModel(
   mode: string,
-  opts?: { userId?: string | null },
+  opts?: { userId?: string | null; message?: string },
 ): Promise<string> {
   const envPick = envModelFor(mode);
   if (envPick) return envPick;
+  // Auto: quick, simple chat stays on Zippy; heavier asks step up to Sharp.
+  const autoPick = () =>
+    mode === "chat" && opts?.message && isHeavyChat(opts.message)
+      ? SONNET
+      : autoModelFor(mode);
 
   if (opts?.userId) {
     const choice = await loadUserModelChoice(opts.userId);
@@ -406,11 +417,11 @@ export async function resolveModel(
 
   const config = await loadAiModelConfig();
   // Skip env inside effectiveModel — already checked.
-  if (config.strategy === "auto") return autoModelFor(mode);
+  if (config.strategy === "auto") return autoPick();
   const key = taskKey(mode);
   const picked = config.byTask[key] ?? config.byTask.default;
   if (picked && isAvailableModel(picked)) return picked;
-  return autoModelFor(mode);
+  return autoPick();
 }
 
 /**

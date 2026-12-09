@@ -4,14 +4,13 @@ import {
   recommendModel,
   brandForModel,
   underlyingModelId,
-  HAIKU,
   type Expertise,
   type ModelChoice,
 } from "@/lib/ai-model";
 
 const OPTIONS: { id: ModelChoice; brand: string; blurb: string }[] = [
   { id: "auto", brand: "Auto", blurb: "Picks the right one for each job" },
-  ...AVAILABLE_MODELS.filter((id) => id !== HAIKU).map((id) => ({
+  ...AVAILABLE_MODELS.map((id) => ({
     id,
     brand: MODEL_BRANDS[id].brand,
     blurb: MODEL_BRANDS[id].blurb,
