@@ -6,6 +6,7 @@
  */
 
 import { digestMaps, fitLabel, gateDates, type Phase } from "./phase2";
+import type { Readme, SheetOut } from "@/lib/xlsx-write";
 import { getSession, setSession, type Session } from "./session";
 import { fingerprint, generate } from "./versions";
 
@@ -269,7 +270,7 @@ export function derivedStatus(b: Benefit, t?: BenefitTrack): BenefitStatus {
 }
 
 /** The register as a workbook. */
-export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack>) {
+export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack>): SheetOut[] {
   const bs = data.benefits;
   const maxMonth = Math.max(
     0,
@@ -279,6 +280,23 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
   return [
     {
       name: "Benefits register",
+      about: "Every benefit with its measure, baseline, target, owner and status",
+      columns: [
+        ["Benefit", "The improvement the business expects, in plain words."],
+        ["Measure", "What you count to show the benefit is real."],
+        ["Baseline", "Today's value. Measure it before go-live or the benefit can't be proven."],
+        ["Target", "The value you aim to reach, by the month after go-live shown in By month."],
+        [
+          "Owner (role)",
+          "The business role accountable for realising it. Who is the named person.",
+        ],
+        [
+          "Status",
+          "Baseline needed, Not started, On track, Behind or Realised, worked out from your readings.",
+        ],
+        ["Comes from", "The map and step numbers whose pain point or gap the benefit fixes."],
+        ["Capability", "The new capability that makes the benefit possible."],
+      ],
       widths: [7, 36, 36, 14, 14, 10, 24, 20, 16, 22, 30, 36, 24, 40],
       rows: [
         [
@@ -320,6 +338,7 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
     },
     {
       name: "Readings",
+      about: "Measured values month by month from go-live",
       widths: [7, 36, ...months.map(() => 10)],
       rows: [
         ["ID", "Benefit", ...months.map((m) => (m === 0 ? "Go-live" : `Month ${m}`))],
@@ -330,4 +349,39 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
       ] as (string | number)[][],
     },
   ];
+}
+
+/** README cover for the benefits register workbook. */
+export function benefitReadme(
+  data: Benefits,
+  track: Record<string, BenefitTrack>,
+  project: string,
+): Readme {
+  const bs = data.benefits;
+  const st = bs.map((b) => statusOfBenefit(b, track[b.id]));
+  const count = (x: string) => st.filter((v) => v === x).length;
+  return {
+    title: "Benefits register",
+    project,
+    summary:
+      "The benefits your ERP programme has to deliver, each traced to a pain point or gap on your current-state maps, with a measure, a baseline, a target and an owner. Readings track each measure month by month from go-live until the benefit is business as usual.",
+    stats: [
+      ["Benefits", bs.length],
+      ["With an owner named", bs.filter((b) => track[b.id]?.who?.trim()).length],
+      ["Baseline needed", count("Baseline needed")],
+      ["On track or realised", count("On track") + count("Realised")],
+      ["Behind", count("Behind")],
+    ],
+    howTo: [
+      "Name a person for every benefit owner role. A benefit with no owner is rarely realised.",
+      'Measure every baseline before go-live, using the method in "How to get the baseline".',
+      "Agree each target and its month with the owner and the sponsor.",
+      "After go-live, record a reading each month in ezrp and export again for the benefits review.",
+      "Close a benefit once it has held at target for three months and is part of normal reporting.",
+    ],
+    notes: [
+      "Targets are suggestions from typical results, not promises. Set your own with the owner.",
+      "Step references point to your current-state maps, which hold the evidence for each benefit.",
+    ],
+  };
 }

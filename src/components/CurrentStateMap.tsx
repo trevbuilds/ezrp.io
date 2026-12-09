@@ -2,9 +2,11 @@ import {
   ChevronDown,
   Download,
   FileJson,
+  FileSpreadsheet,
   FileText,
   History,
   Image as ImageIcon,
+  Package,
   Plus,
   Printer,
   X,
@@ -52,8 +54,17 @@ import {
   type Step,
 } from "@/lib/import/process-map";
 import { useSession } from "@/lib/import/session";
-import { flowOrder, layoutMap } from "@/lib/import/swimlane-layout";
+import { flowOrder, layoutMap, type PlacedStep } from "@/lib/import/swimlane-layout";
 import type { Version } from "@/lib/import/versions";
+import {
+  downloadMapCsv,
+  downloadMapJson,
+  downloadMapPack,
+  downloadMapPng,
+  downloadMapSvg,
+  downloadMapXlsx,
+  type MapExport,
+} from "@/lib/map-export";
 
 /**
  * One current-state map laid out as a document, in the shape of the maps Trev
@@ -347,7 +358,17 @@ export function CurrentStateMap({
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <MapLegend />
-        {!live && <Exports svgRef={svgRef} map={map} order={order} nums={nums} name={name} />}
+        {!live && (
+          <Exports
+            svgRef={svgRef}
+            map={map}
+            order={order}
+            nums={nums}
+            organisation={organisation}
+            files={files}
+            preparedAt={preparedAt}
+          />
+        )}
       </div>
       <div className="relative mt-4 min-w-0 overflow-x-auto rounded-lg border border-[#e3e8f0] bg-white p-3">
         {steps.length === 0 ? (
@@ -1857,111 +1878,32 @@ function Pills({ title, items, cls }: { title: string; items: string[]; cls: str
 
 // ---------------------------------------------------------------- exports
 
-function download(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function svgText(svg: SVGSVGElement) {
-  const clone = svg.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  return new XMLSerializer().serializeToString(clone);
-}
-
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 function Exports({
   svgRef,
-  map,
-  order,
-  nums,
-  name,
-}: {
-  svgRef: React.RefObject<SVGSVGElement | null>;
-  map: PartialMap;
-  order: Step[];
-  nums: Map<string, string>;
-  name: string;
-}) {
-  const base = slug(name);
+  ...rest
+}: Omit<MapExport, "svg"> & { svgRef: React.RefObject<SVGSVGElement | null> }) {
   const btn =
     "inline-flex items-center gap-1.5 rounded border border-[#d0d7e2] bg-white px-2.5 py-1 text-xs text-[#33415c] transition hover:border-[#659df2]";
-
-  const svg = () =>
-    svgRef.current &&
-    download(`${base}.svg`, new Blob([svgText(svgRef.current)], { type: "image/svg+xml" }));
-
-  const png = () => {
-    const el = svgRef.current;
-    if (!el) return;
-    const w = el.width.baseVal.value;
-    const h = el.height.baseVal.value;
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = w * 2;
-      canvas.height = h * 2;
-      const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((b) => b && download(`${base}.png`, b), "image/png");
-    };
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText(el))}`;
+  const run = (f: (m: MapExport) => unknown) => () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    void Promise.resolve(f({ ...rest, svg })).catch(() => undefined);
   };
-
-  const csv = () => {
-    const lanes = new Map((map.lanes ?? []).map((l) => [l.id, l.name]));
-    const head = [
-      "#",
-      "Lane",
-      "Kind",
-      "Step",
-      "Detail",
-      "Done by",
-      "System",
-      "Pain point",
-      "Severity",
-      "Sources",
-    ];
-    const lines = order.map((s) =>
-      [
-        nums.get(s.id) ?? "",
-        lanes.get(s.lane) ?? s.lane,
-        s.kind,
-        s.title,
-        s.detail,
-        s.doneBy,
-        s.tag,
-        s.pain,
-        s.severity,
-        s.sources.join(" "),
-      ]
-        .map((v) => csvCell(String(v ?? "")))
-        .join(","),
-    );
-    download(
-      `${base}-steps.csv`,
-      new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" }),
-    );
-  };
-
-  const json = () =>
-    download(
-      `${base}.json`,
-      new Blob([JSON.stringify(map, null, 2)], { type: "application/json" }),
-    );
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <button type="button" className={btn} onClick={png}>
+      <button
+        type="button"
+        className={`${btn} border-[#08122c] bg-[#08122c] text-white hover:border-[#ed6531]`}
+        onClick={run(downloadMapPack)}
+        title="PNG, SVG, Excel, CSV and JSON in one zip, with a README"
+      >
+        <Package className="size-3.5" /> Map pack (.zip)
+      </button>
+      <button type="button" className={btn} onClick={run(downloadMapPng)}>
         <ImageIcon className="size-3.5" /> PNG
       </button>
-      <button type="button" className={btn} onClick={svg}>
+      <button type="button" className={btn} onClick={run(downloadMapSvg)}>
         <Download className="size-3.5" /> SVG
       </button>
       <button
@@ -1976,10 +1918,13 @@ function Exports({
       >
         <Printer className="size-3.5" /> PDF
       </button>
-      <button type="button" className={btn} onClick={csv}>
-        <FileText className="size-3.5" /> Steps (CSV)
+      <button type="button" className={btn} onClick={run(downloadMapXlsx)}>
+        <FileSpreadsheet className="size-3.5" /> Steps (Excel)
       </button>
-      <button type="button" className={btn} onClick={json}>
+      <button type="button" className={btn} onClick={run(downloadMapCsv)}>
+        <FileText className="size-3.5" /> CSV
+      </button>
+      <button type="button" className={btn} onClick={run(downloadMapJson)}>
         <FileJson className="size-3.5" /> JSON
       </button>
     </div>

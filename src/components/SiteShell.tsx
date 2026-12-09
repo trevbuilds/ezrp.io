@@ -164,7 +164,7 @@ function Header({
 }) {
   return (
     <header
-      className={`z-40 border-b ${
+      className={`z-40 border-b print:hidden ${
         dark
           ? "relative border-white/12 bg-transparent"
           : product

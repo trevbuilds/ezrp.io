@@ -57,7 +57,7 @@ import {
   type DesignTabId,
 } from "@/lib/import/programme-url";
 import { setSession, useSession } from "@/lib/import/session";
-import { downloadXlsx } from "@/lib/xlsx-write";
+import { downloadXlsx, exportStem, type SheetOut } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopGenerating } from "@/lib/import/versions";
@@ -221,57 +221,100 @@ function DesignPage() {
     const blueprints = Object.entries(s.blueprints)
       .filter(([, p]) => p.status === "done" && p.data)
       .map(([v, p]) => ({ v, b: p.data! }));
-    downloadXlsx(`${(s.intake.organisation || "EZRP").replace(/\W+/g, "-")}-service-design.xlsx`, [
-      ...blueprints.map(({ v, b }) => blueprintSheet(v, b)),
-      {
-        name: "Systems",
-        widths: [26, 30, 10, 14, 60],
-        rows: [
-          ["System", "What it does", "Side", "Disposition", "Note"],
-          ...systems.map((x) => [
-            x.name,
-            x.role,
-            x.side === "in" ? "Sends in" : "Receives",
-            dispositionLabel[x.disposition] ?? x.disposition,
-            x.note,
-          ]),
-        ],
-      },
-      {
-        name: "Integrations",
-        widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
-        rows: [
-          [
-            "ID",
-            "From",
-            "To",
-            "What moves",
-            "How it works today",
-            "Pattern",
-            "Disposition",
-            "Note",
-            "Agreed",
-            "Comes from (map)",
-            "Steps",
-            "Decision needed",
+    const org = s.intake.organisation || "";
+    downloadXlsx(
+      `${exportStem(org, "service-design")}.xlsx`,
+      [
+        ...blueprints.map(({ v, b }) => blueprintSheet(v, b)),
+        {
+          name: "Systems",
+          about: "Every system around the ERP and what happens to it",
+          columns: [
+            ["Side", "Sends in: the system feeds the ERP. Receives: the ERP feeds it."],
+            ["Disposition", "Adopt, configure, integrate, retain, retire, or still to decide."],
           ],
-          ...ints.map((i) => [
-            i.id,
-            name(i.from),
-            name(i.to),
-            i.what,
-            i.today,
-            i.pattern,
-            dispositionLabel[i.disposition] ?? i.disposition,
-            i.dispositionNote,
-            i.agreed ? "Yes" : "To decide",
-            mapName.get(i.map) ?? i.map,
-            (i.steps ?? []).join(", "),
-            i.decision,
-          ]),
+          widths: [26, 30, 10, 14, 60],
+          rows: [
+            ["System", "What it does", "Side", "Disposition", "Note"],
+            ...systems.map((x) => [
+              x.name,
+              x.role,
+              x.side === "in" ? "Sends in" : "Receives",
+              dispositionLabel[x.disposition] ?? x.disposition,
+              x.note,
+            ]),
+          ],
+        },
+        {
+          name: "Integrations",
+          about:
+            "The integration register: what moves between systems, how, and what is still to decide",
+          columns: [
+            ["ID", "Reference for the integration. Use it in design documents and the plan."],
+            ["What moves", "The data or document that crosses between the two systems."],
+            [
+              "How it works today",
+              "Today's method, taken from your maps (file, re-keying, manual upload and so on).",
+            ],
+            ["Pattern", "The suggested integration pattern for the future state."],
+            ["Agreed", "Yes once the design authority has agreed it; To decide until then."],
+            ["Decision needed", "The open question that blocks the integration design."],
+          ],
+          widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
+          rows: [
+            [
+              "ID",
+              "From",
+              "To",
+              "What moves",
+              "How it works today",
+              "Pattern",
+              "Disposition",
+              "Note",
+              "Agreed",
+              "Comes from (map)",
+              "Steps",
+              "Decision needed",
+            ],
+            ...ints.map((i) => [
+              i.id,
+              name(i.from),
+              name(i.to),
+              i.what,
+              i.today,
+              i.pattern,
+              dispositionLabel[i.disposition] ?? i.disposition,
+              i.dispositionNote,
+              i.agreed ? "Yes" : "To decide",
+              mapName.get(i.map) ?? i.map,
+              (i.steps ?? []).join(", "),
+              i.decision,
+            ]),
+          ],
+        },
+      ],
+      {
+        title: "Service design pack",
+        project: org,
+        summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+        stats: [
+          ["Blueprints", blueprints.length],
+          ["Systems", systems.length],
+          ["Integrations", ints.length],
+          ["Integration decisions open", open],
+        ],
+        howTo: [
+          "Open a Blueprint sheet. Read across a stage from the customer's touchpoint down to the system that records it.",
+          'Compare the generic rows with "Today, from the maps" to see where the biggest change is.',
+          'Work through "Decide your future state" with the people named, then settle each design decision. Our recommendation and confidence are a starting point.',
+          "Use Systems and Integrations to agree what is retired, retained or integrated. Close each open decision before build starts.",
+        ],
+        notes: [
+          "Future-state rows are best practice, not designed from today's process, on purpose: copying today's process into a new system keeps today's problems.",
+          "Step references (such as P2P-4) point to steps on your current-state maps, which are the evidence.",
         ],
       },
-    ]);
+    );
   };
 
   return (
@@ -969,36 +1012,45 @@ function DecisionTable({
 function blueprintSheet(stream: string, b: Blueprint) {
   const stages = b.stages ?? [];
   const r = (label: string, f: (st: BlueprintStage) => string) => [label, ...stages.map(f)];
+  const rows: SheetOut["rows"] = [
+    r("Stage", (st) => `${st.name}: ${st.goal}`),
+    r("Touchpoints", (st) => st.touch),
+    r(`${b.actor} does`, (st) => st.does),
+    r(`${b.actor} feels`, (st) => st.feels),
+    r(`Frontstage (${b.frontActor})`, (st) => st.front),
+    r(`Backstage (${b.backActor})`, (st) => st.back),
+    r("Systems and records", (st) => `${dispositionLabel[st.disposition] ?? ""}: ${st.system}`),
+    r("Today, from the maps", (st) => `${st.today} (${(st.steps ?? []).join(", ")})`),
+    r("Moment that matters", (st) => st.moment),
+    r("What good looks like", (st) => st.good),
+    [],
+    ["Basis", b.basis ?? "Generic good practice, not drawn from the current state."],
+    [],
+    ["Decide your future state", "Who", "You end with"],
+    ...(b.decide ?? []).map((d, i) => [`${i + 1}. ${d.step}`, d.who, d.output]),
+    [],
+    ["Decision", "Stage", "Our recommendation", "Why", "Confidence", "Evidence"],
+    ...(b.decisions ?? []).map((d) => [
+      d.question,
+      d.stage,
+      d.recommendation,
+      d.why,
+      d.confidence,
+      (d.steps ?? []).join(", "),
+    ]),
+  ];
+  const sections = rows
+    .map((row, i) =>
+      i > 0 && (row[0] === "Decide your future state" || row[0] === "Decision") ? i : -1,
+    )
+    .filter((i) => i > 0);
   return {
     name: `Blueprint ${stream}`.slice(0, 31).replace(/[\\/?*[\]:]/g, " "),
-    widths: [24, ...stages.map(() => 34)],
-    rows: [
-      r("Stage", (st) => `${st.name}: ${st.goal}`),
-      r("Touchpoints", (st) => st.touch),
-      r(`${b.actor} does`, (st) => st.does),
-      r(`${b.actor} feels`, (st) => st.feels),
-      r(`Frontstage (${b.frontActor})`, (st) => st.front),
-      r(`Backstage (${b.backActor})`, (st) => st.back),
-      r("Systems and records", (st) => `${dispositionLabel[st.disposition] ?? ""}: ${st.system}`),
-      r("Today, from the maps", (st) => `${st.today} (${(st.steps ?? []).join(", ")})`),
-      r("Moment that matters", (st) => st.moment),
-      r("What good looks like", (st) => st.good),
-      [],
-      ["Basis", b.basis ?? "Generic good practice, not drawn from the current state."],
-      [],
-      ["Decide your future state", "Who", "You end with"],
-      ...(b.decide ?? []).map((d, i) => [`${i + 1}. ${d.step}`, d.who, d.output]),
-      [],
-      ["Decision", "Stage", "Our recommendation", "Why", "Confidence", "Evidence"],
-      ...(b.decisions ?? []).map((d) => [
-        d.question,
-        d.stage,
-        d.recommendation,
-        d.why,
-        d.confidence,
-        (d.steps ?? []).join(", "),
-      ]),
-    ],
+    about: `Future-state service blueprint for ${stream}, stage by stage`,
+    widths: [26, ...stages.map(() => 34)],
+    labelCol: true,
+    sections,
+    rows,
   };
 }
 

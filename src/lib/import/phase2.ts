@@ -18,6 +18,7 @@ import {
   type Kept,
   type Version,
 } from "./versions";
+import type { Readme, SheetOut } from "@/lib/xlsx-write";
 
 // ---------------------------------------------------------------- shapes
 
@@ -1108,10 +1109,28 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const toIso = iso;
 
 /** The plan as a workbook: tasks, risks, gates. */
-export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<string, Date>) {
+export function planSheets(
+  plan: Plan,
+  tr: Tracker,
+  gates: Date[],
+  due: Map<string, Date>,
+): SheetOut[] {
   return [
     {
       name: "Tasks",
+      about: "Every task, by gate and workstream, with its owner, due date and status",
+      columns: [
+        ["Key", "Task reference. Use it in status reports and change requests."],
+        ["Gate", "The gate the task must be done by. A gate is a go or no-go checkpoint."],
+        ["Workstream", "Which team carries the task."],
+        ["Owner (role)", "The role that owns the task."],
+        ["Assignee", "The named person, once you assign one."],
+        ["Due", "Your due date if you set one, otherwise the date worked out back from the gate."],
+        ["Priority", "The priority set in the tracker."],
+        ["Status", "As tracked in ezrp."],
+        ["Comments", "How many comments the task has in ezrp."],
+        ["Comes from", "The scope line, gotcha, integration or map step that created the task."],
+      ],
       widths: [10, 54, 20, 20, 22, 20, 12, 12, 14, 10, 30],
       rows: [
         [
@@ -1144,6 +1163,15 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
     },
     {
       name: "Risks",
+      about: "The risk register: what could go wrong, who owns it and how to reduce it",
+      columns: [
+        [
+          "Level",
+          "High, medium or low, judged from the evidence on your maps and the vendor gotchas.",
+        ],
+        ["Comes from", "Where the risk was found: a pain point, gap or gotcha."],
+        ["Status", "Open until you close it in the tracker."],
+      ],
       widths: [8, 54, 10, 22, 20, 30, 50, 10],
       rows: [
         ["ID", "Risk", "Level", "Owner (role)", "Who", "Comes from", "Mitigation", "Status"],
@@ -1161,6 +1189,7 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
     },
     {
       name: "Gates",
+      about: "The five gates, their target dates and progress",
       widths: [6, 24, 14, 10, 10],
       rows: [
         ["Gate", "Name", "Target", "Tasks", "Done"],
@@ -1177,6 +1206,46 @@ export function planSheets(plan: Plan, tr: Tracker, gates: Date[], due: Map<stri
       ] as (string | number)[][],
     },
   ];
+}
+
+/** README cover for the plan and tracker workbooks. */
+export function planReadme(
+  plan: Plan,
+  tr: Tracker,
+  gates: Date[],
+  project: string,
+  kind: "plan" | "tracker",
+): Readme {
+  const done = plan.tasks.filter((t) => statusOf(tr, t.id) === "Done").length;
+  const open = plan.risks.filter((r) => !tr.risks[r.id]?.closed);
+  const fmt = (d: Date | undefined) =>
+    d ? d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : "";
+  return {
+    title: kind === "plan" ? "Implementation plan" : "Plan and tracker",
+    project,
+    summary: `${plan.name || "The programme"}: a gated implementation plan from mobilisation to benefits, built from your maps, scope, vendor gotchas and integrations. Tasks sit under five gates (${GATES.join(", ")}) and every task says where it came from. ${kind === "tracker" ? "This copy includes the owners, dates and statuses you have tracked so far, so it works as a status snapshot." : "Use it to set up your project schedule and agree owners."}`,
+    stats: [
+      ["Tasks", `${plan.tasks.length} (${done} done)`],
+      [
+        "Open risks",
+        `${open.length}${open.filter((r) => r.level === "high").length ? ` (${open.filter((r) => r.level === "high").length} high)` : ""}`,
+      ],
+      ["Target go-live", fmt(gates[3])],
+      ["Benefits owned by", fmt(gates[4])],
+    ],
+    howTo: [
+      "Check Gates first: the dates are worked back from your go-live and constraints. Move them in ezrp if they are wrong, then export again.",
+      "Filter Tasks by Gate to see what must be done before each go or no-go decision.",
+      "Name a person for every owner role, starting with the current gate, and confirm the due dates.",
+      "Give every high risk an owner and a mitigation this week. Review the Risks sheet at each steering meeting.",
+      "Keep status in ezrp and export again for each report, so the plan and tracker never drift apart. Load the tasks into your scheduling tool if you use one; the IDs stay stable.",
+    ],
+    notes: [
+      "Change management runs through every gate, not only at the end.",
+      "A gate is passed when its tasks are done and its sponsor agrees, not when its date arrives.",
+      "If scope changes after the baseline, raise a change request so the plan, dates and risks are updated together.",
+    ],
+  };
 }
 
 /** Tasks with every field present: the plan streams in, so some are half-written. */

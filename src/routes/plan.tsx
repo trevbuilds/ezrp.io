@@ -32,6 +32,7 @@ import {
   CONSTRAINT_FIELDS,
   gateDates,
   inputsNow,
+  planReadme,
   planSheets,
   restorePhase,
   stampPhase,
@@ -61,7 +62,7 @@ import {
 } from "@/lib/import/scenarios";
 import { getSession, setSession, useSession } from "@/lib/import/session";
 import { focusSearchTarget } from "@/lib/import/search-focus";
-import { downloadXlsx } from "@/lib/xlsx-write";
+import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -275,8 +276,9 @@ function PlanPage() {
                 onClick={() =>
                   plan &&
                   downloadXlsx(
-                    `${name.replace(/\W+/g, "-")}-plan.xlsx`,
+                    `${exportStem(s.intake.organisation || name, "plan")}.xlsx`,
                     planSheets(plan, s.tracker, gates, due),
+                    planReadme(plan, s.tracker, gates, s.intake.organisation || name, "plan"),
                   )
                 }
               >
