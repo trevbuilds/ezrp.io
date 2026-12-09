@@ -154,7 +154,7 @@ function AdminUserDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)] xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,440px)] lg:items-start">
         <div>
           <Link
             to="/admin/users"
@@ -280,12 +280,12 @@ function AdminUserDetailPage() {
       </div>
 
       <Section title="Saved projects" count={projects.length} empty="No saved projects.">
-        <ul className="grid gap-2.5 md:grid-cols-2">
+        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => (
             <li
               key={p.id}
               className={`rounded-xl border border-border bg-white p-3.5 ${
-                openProjectId === p.id ? "md:col-span-2" : ""
+                openProjectId === p.id ? "md:col-span-2 xl:col-span-3" : ""
               }`}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -349,7 +349,7 @@ function AdminUserDetailPage() {
       </Section>
 
       <Section title="Saved scopes" count={scopes.length} empty="No saved scopes.">
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {scopes.map((s) => (
             <li key={s.id} className="rounded-xl border border-border bg-white p-3.5">
               <p className="text-sm font-semibold">{s.name || "Unnamed scope"}</p>
@@ -499,7 +499,7 @@ function AdminUserDetailPage() {
       </div>
 
       <Section title="Usage requests" count={requests.length} empty="No usage requests.">
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {requests.map((r) => (
             <li key={r.id} className="rounded-xl border border-border bg-white p-3.5">
               <p className="text-sm font-semibold capitalize">{r.status}</p>

@@ -82,7 +82,7 @@ function Requests() {
           {status === "pending" ? "Nothing waiting." : "None yet."}
         </p>
       )}
-      <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
+      <ul className="mt-3 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((r) => (
           <RequestCard key={r.id} row={r} onDone={() => load(status)} />
         ))}

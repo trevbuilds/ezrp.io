@@ -21,20 +21,16 @@ const NAV: {
 /**
  * Shared chrome for /admin: SiteShell, owner gate, and mobile-friendly tabs.
  * Data stays server-gated; this only hides the UI from everyone else.
+ * Layout uses nearly the full viewport so multi-column admin screens can breathe.
  */
 export function AdminShell({ children }: { children?: ReactNode }) {
   const auth = useAuth();
   const admin = useIsAdmin();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const wideProject = /\/admin\/users\/[^/]+\/projects\//.test(pathname);
 
   return (
-    <SiteShell>
-      <div
-        className={`mx-auto w-full px-5 py-6 md:px-10 md:py-8 ${
-          wideProject ? "max-w-[1600px]" : "max-w-7xl"
-        }`}
-      >
+    <SiteShell wide>
+      <div className="mx-auto w-full max-w-none px-5 py-6 md:px-8 md:py-8 lg:px-10">
         <p className="label-xs">Admin</p>
         <h1 className="mt-1.5 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
         <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
