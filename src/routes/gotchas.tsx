@@ -30,8 +30,15 @@ import {
   type Gotcha,
   type GotchaKind,
 } from "@/lib/import/phase2";
+import { focusSearchTarget } from "@/lib/import/search-focus";
+
+type GotchaSearch = { g?: string | undefined };
 
 export const Route = createFileRoute("/gotchas")({
+  validateSearch: (search: Record<string, unknown>): GotchaSearch => {
+    const g = typeof search["g"] === "string" && search["g"] ? search["g"] : undefined;
+    return g ? { g } : {};
+  },
   head: () => ({
     meta: [
       { title: "Gotchas to check — EZRP" },
@@ -74,6 +81,7 @@ const PLAN_HINT: Record<Gotcha["planAs"], string> = {
 
 function GotchasPage() {
   const s = useSession();
+  const focus = Route.useSearch();
   const done = s.runs.filter((r) => r.status === "done");
   const data = s.gotchas.data;
   const working = s.gotchas.status === "working";
@@ -109,6 +117,11 @@ function GotchasPage() {
   // Where they land: count by map.
   const byMap = new Map<string, number>();
   for (const g of gotchas) byMap.set(g.map, (byMap.get(g.map) ?? 0) + 1);
+
+  useEffect(() => {
+    if (!focus.g || working) return;
+    focusSearchTarget(`gotcha:${focus.g}`);
+  }, [focus.g, working, gotchas.length]);
 
   return (
     <SiteShell wide={done.length > 0}>
@@ -200,6 +213,7 @@ function GotchasPage() {
                     >
                     <article
                       data-stream
+                      data-search-id={`gotcha:${g.id}`}
                       className="grid gap-3 rounded-xl border border-border bg-white p-3.5 pr-10 text-[#1a1a1a] md:grid-cols-[1fr_11rem]"
                     >
                       <div>

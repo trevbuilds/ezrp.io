@@ -317,6 +317,7 @@ export function RisksPanel({
           return (
             <li
               key={r.id}
+              data-search-id={`risk:${r.id}`}
               className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
             >
               <Commentable kind="risk" id={r.id} label={r.title} className="pr-8">

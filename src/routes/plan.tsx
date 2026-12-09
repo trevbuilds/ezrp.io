@@ -55,13 +55,23 @@ import {
   type ScenarioTotals,
 } from "@/lib/import/scenarios";
 import { getSession, setSession, useSession } from "@/lib/import/session";
+import { focusSearchTarget } from "@/lib/import/search-focus";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopAll } from "@/lib/import/versions";
 
+type PlanSearch = { task?: string | undefined; risk?: string | undefined };
+
 export const Route = createFileRoute("/plan")({
+  validateSearch: (search: Record<string, unknown>): PlanSearch => {
+    const task =
+      typeof search["task"] === "string" && search["task"] ? search["task"] : undefined;
+    const risk =
+      typeof search["risk"] === "string" && search["risk"] ? search["risk"] : undefined;
+    return { ...(task ? { task } : {}), ...(risk ? { risk } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "Your plan — EZRP" },
@@ -91,6 +101,7 @@ const KIND: Record<PlanTask["kind"], string> = {
 
 function PlanPage() {
   const s = useSession();
+  const focus = Route.useSearch();
   const done = s.runs.filter((r) => r.status === "done");
   const working =
     s.plan.status === "working" || s.scope.status === "working" || s.connects.status === "working";
@@ -117,6 +128,20 @@ function PlanPage() {
       void buildPlan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Programme search: open the gate that holds the task, then flash it.
+  useEffect(() => {
+    if (!plan || !focus.task) return;
+    const t = plan.tasks.find((x) => x.id === focus.task);
+    if (!t) return;
+    setOpen((cur) => (cur.includes(t.gate) ? cur : [...cur, t.gate]));
+    focusSearchTarget(`task:${t.id}`);
+  }, [plan, focus.task]);
+
+  useEffect(() => {
+    if (!focus.risk) return;
+    focusSearchTarget(`risk:${focus.risk}`);
+  }, [focus.risk, plan]);
 
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -403,7 +428,11 @@ function PlanPage() {
                               </thead>
                               <tbody>
                                 {tasks.map((t) => (
-                                  <tr key={t.id} className="border-t border-[#eef0f4] align-top">
+                                  <tr
+                                    key={t.id}
+                                    data-search-id={`task:${t.id}`}
+                                    className="border-t border-[#eef0f4] align-top"
+                                  >
                                     <td className="px-5 py-2.5">
                                       <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
                                         {t.title}

@@ -542,7 +542,11 @@ function SlicedTasks({
             {shown.map((t) => {
               const st = statusOf(tr, t.id);
               return (
-                <tr key={t.id} className="border-t border-[#eef0f4] align-top">
+                <tr
+                  key={t.id}
+                  data-search-id={`task:${t.id}`}
+                  className="border-t border-[#eef0f4] align-top"
+                >
                   <td className="px-5 py-2.5">
                     <Commentable kind="task" id={t.id} label={t.title} className="pr-8">
                       {t.title}
