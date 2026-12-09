@@ -193,15 +193,15 @@ export function CurrentStateMap({
   };
 
   return (
-    <article className="csm rounded-xl border border-border bg-white p-5 text-[#1a1a1a] shadow-sm md:p-8">
+    <article className="csm rounded-2xl border border-border/80 bg-white p-6 text-[#1a1a1a] md:p-10">
       <header>
         <p className="text-sm text-[#6b6b6b]">
           {programme} · Current-state process map{map.valueStream ? ` · ${map.valueStream}` : ""}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           {canEdit && runId ? (
             <Input
-              className="h-auto border-transparent bg-transparent px-0 font-display text-3xl font-bold leading-tight shadow-none focus-visible:border-input focus-visible:bg-white focus-visible:px-3 md:text-4xl"
+              className="h-auto border-transparent bg-transparent px-0 font-display text-3xl font-semibold leading-tight tracking-[-0.028em] shadow-none focus-visible:border-input focus-visible:bg-white focus-visible:px-3 md:text-4xl"
               value={titleDraft}
               aria-label="Map title"
               onChange={(e) => setTitleDraft(e.target.value)}
@@ -218,9 +218,11 @@ export function CurrentStateMap({
               }}
             />
           ) : (
-            <h2 className="font-display text-3xl font-bold leading-tight md:text-4xl">{name}</h2>
+            <h2 className="font-display text-3xl font-semibold leading-tight tracking-[-0.028em] md:text-4xl">
+              {name}
+            </h2>
           )}
-          <span className="rounded-full border border-[#ffdc4a] bg-[#fff6b6] px-3 py-1 text-xs font-semibold">
+          <span className="rounded-full border border-[#ffdc4a]/80 bg-[#fff6b6] px-3 py-1 text-xs font-medium">
             Draft for revalidation
           </span>
         </div>
@@ -1635,7 +1637,7 @@ function Section({
     <details open={open} className="group mb-3 break-inside-avoid border-t border-[#e3e8f0] pt-3">
       <summary className="flex cursor-pointer list-none items-center gap-2">
         <ChevronDown className="size-4 shrink-0 text-[#6b6b6b] transition group-open:rotate-180" />
-        <h3 className="font-display text-lg font-bold">{title}</h3>
+        <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">{title}</h3>
         {count !== undefined && <span className="text-sm text-[#6b6b6b]">{count}</span>}
       </summary>
       <div className="mt-3">{children}</div>
@@ -1647,7 +1649,7 @@ function Pills({ title, items, cls }: { title: string; items: string[]; cls: str
   if (!items.length) return null;
   return (
     <div>
-      <h3 className="mb-3 font-display text-xl font-bold">{title}</h3>
+      <h3 className="mb-3 font-display text-xl font-semibold tracking-[-0.02em]">{title}</h3>
       <div className="flex flex-wrap gap-2">
         {items.map((s) => (
           <span key={s} className={`rounded-full border px-3 py-1 text-xs font-medium ${cls}`}>
