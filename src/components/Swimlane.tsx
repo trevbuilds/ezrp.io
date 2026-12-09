@@ -52,7 +52,8 @@ export const MAP_COLOURS = {
   sysText: "#0c4a22",
 } as const;
 const C = MAP_COLOURS;
-const FONT = "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
+const FONT =
+  "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Props = {
   lanes: Lane[];

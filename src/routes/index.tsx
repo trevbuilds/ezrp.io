@@ -44,17 +44,18 @@ function Home() {
   return (
     <SiteShell
       hero={
-        <div className="px-5 pb-10 md:px-12 lg:pb-12">
-          <div className="mx-auto grid max-w-[1248px] items-center gap-8 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pt-10">
+        <div className="px-5 pb-14 md:px-12 lg:pb-16">
+          <div className="mx-auto grid max-w-[1248px] items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pt-14">
             <div className="text-center lg:text-left">
-              <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#ffb48f]">
+              <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#ffb48f]/90">
                 Map the change · ERP and beyond
               </p>
-              <h1 className="mx-auto my-4 max-w-[640px] font-display text-[34px] font-medium leading-[1.12] tracking-[-0.015em] md:text-[44px] lg:mx-0 xl:text-[50px]">
+              <h1 className="mx-auto my-5 max-w-[640px] font-display text-[34px] font-semibold leading-[1.08] tracking-[-0.028em] md:text-[44px] lg:mx-0 xl:text-[50px]">
                 Your workshop notes, turned into{" "}
-                <em className="text-[#ffb48f]">process maps, a scope and a plan</em> you can run.
+                <em className="not-italic text-[#ffb48f]">process maps, a scope and a plan</em> you
+                can run.
               </h1>
-              <p className="mx-auto max-w-[560px] text-[17px] text-[#c9cee0] lg:mx-0">
+              <p className="mx-auto max-w-[560px] text-[17px] leading-relaxed text-[#c9cee0] lg:mx-0">
                 For teams changing finance, HCM, PPM or the wider operating model. Drop in what you
                 already have and work through it yourself.
               </p>
@@ -65,7 +66,7 @@ function Home() {
       }
     >
       <div className="mx-auto max-w-[1344px] px-5 md:px-12">
-        <div className="grid gap-[22px] pt-10 md:grid-cols-3">
+        <div className="grid gap-6 pt-14 md:grid-cols-3 md:gap-7">
           <StepCard
             on={stage === "map"}
             onPick={() => pick("map")}
@@ -116,23 +117,23 @@ function Home() {
 
         <section
           id="what-comes-out"
-          className="mt-[72px] grid scroll-mt-28 items-center gap-11 lg:grid-cols-[330px_minmax(0,1fr)]"
+          className="mt-24 grid scroll-mt-28 items-center gap-14 lg:grid-cols-[330px_minmax(0,1fr)]"
         >
           <div>
-            <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               What comes out · {stage === "map" ? "Map" : stage === "scope" ? "Scope" : "Plan"}
             </p>
-            <h2 className="mt-2.5 font-display text-[34px] font-medium leading-[1.15]">
+            <h2 className="mt-3 font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.024em]">
               {PREVIEW[stage].title}
             </h2>
-            <ul className="mt-5 flex flex-col gap-[13px] text-[14.5px]">
+            <ul className="mt-7 flex flex-col gap-4 text-[14.5px]">
               {PREVIEW[stage].bullets.map(([swatch, head, rest]) => (
                 <Bullet key={head} swatch={swatch}>
-                  <b>{head}</b> {rest}
+                  <b className="font-semibold">{head}</b> {rest}
                 </Bullet>
               ))}
             </ul>
-            <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Preview a stage">
+            <div className="mt-7 flex gap-1.5" role="tablist" aria-label="Preview a stage">
               {(["map", "scope", "plan"] as const).map((v) => (
                 <button
                   key={v}
@@ -140,7 +141,7 @@ function Home() {
                   role="tab"
                   aria-selected={stage === v}
                   onClick={() => setStage(v)}
-                  className={`rounded-full border px-3 py-1 text-[13px] font-medium capitalize ${
+                  className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium capitalize ${
                     stage === v
                       ? "border-foreground bg-foreground text-background"
                       : "border-border text-muted-foreground hover:text-foreground"
@@ -151,7 +152,7 @@ function Home() {
               ))}
             </div>
           </div>
-          <div className="relative h-[430px] overflow-hidden rounded-[14px] border border-border bg-white text-[#1a1a1a] shadow-[0_30px_60px_-40px_rgba(8,18,44,.4)]">
+          <div className="relative h-[430px] overflow-hidden rounded-2xl border border-border/80 bg-white text-[#1a1a1a]">
             {stage === "map" && (
               <div className="pointer-events-none absolute left-6 top-[22px] origin-top-left scale-[0.635]">
                 <Swimlane lanes={sampleMap.lanes} steps={sampleMap.steps} flows={sampleMap.flows} />
@@ -200,25 +201,25 @@ function StepCard({
       onClick={onPick}
       aria-pressed={on}
       data-to={to}
-      className={`relative block w-full rounded-[14px] border bg-white px-[26px] pb-6 pt-[26px] text-left text-[oklch(0.19_0.055_265)] transition hover:border-primary/50 ${
-        on ? "border-primary/60 ring-1 ring-primary/30" : "border-border"
+      className={`relative block w-full rounded-2xl border bg-white px-7 pb-7 pt-7 text-left text-[oklch(0.19_0.055_265)] transition hover:border-primary/40 ${
+        on ? "border-primary/50" : "border-border/80"
       }`}
     >
-      <div className="flex items-center gap-2.5 text-sm font-semibold">
-        <i className="grid size-6 place-items-center rounded-full bg-[oklch(0.19_0.055_265)] font-mono text-[11px] font-medium not-italic text-[#f6f1ea]">
+      <div className="flex items-center gap-2.5 text-sm font-medium">
+        <i className="grid size-6 place-items-center rounded-full bg-[oklch(0.19_0.055_265)] text-[11px] font-medium not-italic text-[#f6f1ea]">
           {n}
         </i>
         {name}
-        <span className="ml-auto font-mono text-[11.5px] font-normal text-muted-foreground">
-          {time}
-        </span>
+        <span className="ml-auto text-[12px] font-normal text-muted-foreground">{time}</span>
       </div>
-      <h3 className="mb-2 mt-4 font-display text-[25px] font-medium leading-[1.2]">{title}</h3>
-      <p className="min-h-[66px] text-[14.5px] text-muted-foreground">{body}</p>
-      <div className="mt-[18px] flex h-[108px] flex-col items-center justify-center gap-[9px] overflow-hidden rounded-[10px] bg-muted px-[22px]">
+      <h3 className="mb-2 mt-5 font-display text-[24px] font-semibold leading-[1.2] tracking-[-0.02em]">
+        {title}
+      </h3>
+      <p className="min-h-[66px] text-[14.5px] leading-relaxed text-muted-foreground">{body}</p>
+      <div className="mt-5 flex h-[108px] flex-col items-center justify-center gap-[9px] overflow-hidden rounded-xl bg-muted/70 px-[22px]">
         {children}
       </div>
-      <span className="mt-3 block text-[13px] font-medium text-primary">
+      <span className="mt-4 block text-[13px] font-medium text-primary">
         {on ? "Previewing below" : "See what you get"} ↓
       </span>
     </button>
