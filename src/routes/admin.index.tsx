@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
+import { formatAdminMoney, formatAdminRateAud, formatAdminWhen } from "@/lib/admin";
 import type {
   AdminActivityRow,
   AdminOverviewTotals,
@@ -67,7 +67,7 @@ function AdminOverview() {
         <Stat
           label="Claude spend (all)"
           value={formatAdminMoney(totals?.claudeUsdTotal ?? 0, aud)}
-          note="API dollars, not app credits"
+          note="API cost in A$, not app credits"
         />
         <Stat
           label="Last 24 hours"
@@ -85,7 +85,7 @@ function AdminOverview() {
         <section className="rounded-xl border border-border bg-white p-3.5">
           <h2 className="font-display text-lg font-medium">Claude rate table</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            USD per million tokens. Override with{" "}
+            A$ per million tokens (list USD × FX). Override with{" "}
             {totals.rates.envKeys.map((k, i) => (
               <span key={k}>
                 {i ? ", " : ""}
@@ -110,21 +110,29 @@ function AdminOverview() {
                 {totals.rates.models.map((m) => (
                   <tr key={m.model} className="border-b border-border/60">
                     <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                    <td className="py-1.5 pr-3">{m.inputUsdPerMTok}</td>
-                    <td className="py-1.5 pr-3">{m.cacheWriteUsdPerMTok}</td>
-                    <td className="py-1.5 pr-3">{m.cacheReadUsdPerMTok}</td>
-                    <td className="py-1.5 pr-3">{m.outputUsdPerMTok}</td>
-                    <td className="py-1.5">US${m.webSearchUsd.toFixed(2)} / call</td>
+                    <td className="py-1.5 pr-3">
+                      {formatAdminRateAud(m.inputUsdPerMTok, aud)}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {formatAdminRateAud(m.cacheWriteUsdPerMTok, aud)}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {formatAdminRateAud(m.cacheReadUsdPerMTok, aud)}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {formatAdminRateAud(m.outputUsdPerMTok, aud)}
+                    </td>
+                    <td className="py-1.5">
+                      {formatAdminRateAud(m.webSearchUsd, aud, " / call")}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {aud != null && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              AUD conversion: ADMIN_USD_TO_AUD = {aud}
-            </p>
-          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            FX: ADMIN_USD_TO_AUD = {aud ?? totals.rates.usdToAud} A$ per US$
+          </p>
         </section>
       )}
 

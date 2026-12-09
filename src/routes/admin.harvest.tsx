@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatAdminWhen } from "@/lib/admin";
+import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import type { DomainPackId } from "@/content/packs";
 import type { HarvestBudget, HarvestItemRow, HarvestSeedRow } from "@/lib/library/harvest";
 
@@ -37,6 +37,7 @@ function HarvestAdminPage() {
   const [runNote, setRunNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [usdToAud, setUsdToAud] = useState<number | null>(null);
 
   const [newPack, setNewPack] = useState<DomainPackId>("finance");
   const [newKind, setNewKind] = useState<"url" | "query">("url");
@@ -65,6 +66,9 @@ function HarvestAdminPage() {
     (async () => {
       try {
         await Promise.all([loadSeeds(), loadQueue(status)]);
+        const { getAdminOverviewTotals } = await import("@/lib/admin.functions");
+        const totals = await getAdminOverviewTotals();
+        if (live) setUsdToAud(totals.rates.usdToAud);
       } catch (err) {
         if (live) setError(err instanceof Error ? err.message : "Couldn't load harvest.");
       } finally {
@@ -116,10 +120,11 @@ function HarvestAdminPage() {
     setError(null);
     try {
       const { runLibraryHarvest } = await import("@/lib/library/harvest.functions");
+      // All packs / no limit: walk the full enabled seed list (weekly budget still gates).
       const summary = await runLibraryHarvest({
         data: {
-          pack: packFilter === "all" ? undefined : packFilter,
-          limit: 20,
+          ...(packFilter === "all" ? {} : { pack: packFilter }),
+          limit: 500,
         },
       });
       setBudget(summary.budget);
@@ -172,21 +177,33 @@ function HarvestAdminPage() {
   return (
     <div className="space-y-10">
       <section>
-        <h2 className="font-display text-xl font-medium">Library web harvest</h2>
+        <h2 className="font-display text-xl font-medium">Web harvest (public sources)</h2>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Seed public pages per pack, fetch and cache them, cheaply classify into guide slots, then
-          accept or reject into staging. Ops budget only — never user credits. Accepted rows carry{" "}
+          Seed public vendor, government and standards pages per pack, fetch and cache them, cheaply
+          classify into guide slots, then accept or reject into staging. Ops budget only — never
+          user credits, and never user project data. Accepted rows carry{" "}
           <code className="text-xs">source: web</code> and a citation URL. Null wiki definitions are
           never auto-filled.
+        </p>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          Opt-in user-data learning (&ldquo;help us learn from my data&rdquo;) is a separate queue:{" "}
+          <Link
+            to="/library/review"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Library review
+          </Link>
+          .
         </p>
         {budget ? (
           <p className="mt-3 text-sm">
             Weekly ops budget:{" "}
             <span className="font-medium">
-              ${budget.spentUsd.toFixed(2)} / ${budget.capUsd.toFixed(2)}
+              {formatAdminMoney(budget.spentUsd, usdToAud)} /{" "}
+              {formatAdminMoney(budget.capUsd, usdToAud)}
             </span>{" "}
             <span className="text-muted-foreground">
-              (${budget.remainingUsd.toFixed(2)} left this week)
+              ({formatAdminMoney(budget.remainingUsd, usdToAud)} left this week)
             </span>
           </p>
         ) : null}
@@ -213,15 +230,24 @@ function HarvestAdminPage() {
             </select>
           </div>
           <Button type="button" onClick={() => void runHarvest()} disabled={running}>
-            {running ? "Harvesting…" : "Run harvest"}
+            {running
+              ? "Harvesting…"
+              : packFilter === "all"
+                ? "Run harvest (all packs)"
+                : `Run harvest (${packFilter})`}
           </Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            Walks every enabled seed for the filter (all packs when selected). Weekly A$ budget
+            still stops the run when spent.
+          </p>
         </div>
       </section>
 
       <section>
-        <h3 className="font-display text-lg font-medium">Seed list</h3>
+        <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          URLs and search queries per pack. AU facets stay scoped (payroll, STP, super, awards).
+          Full catalogue of URLs and search queries across Finance, HCM and PPM. AU facets stay
+          scoped (payroll, STP, super, awards).
         </p>
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           {seedsByPack.map(({ pack, items }) => (

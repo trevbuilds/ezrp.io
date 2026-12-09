@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AdminProjectViewer } from "@/components/AdminProjectViewer";
 import {
   formatAdminMoney,
+  formatAdminRateAud,
   formatAdminTokens,
   formatAdminWhen,
 } from "@/lib/admin";
@@ -406,14 +407,14 @@ function AdminUserDetailPage() {
       <section className="rounded-xl border border-border bg-white p-3.5">
         <h3 className="font-display text-base font-medium">Claude rate table</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          USD per million tokens. Configure with{" "}
+          A$ per million tokens (list USD × FX). Configure with{" "}
           {rates.envKeys.map((k, i) => (
             <span key={k}>
               {i ? ", " : ""}
               <code className="text-[11px]">{k}</code>
             </span>
           ))}
-          .
+          . FX ADMIN_USD_TO_AUD = {aud}.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-xs">
@@ -431,11 +432,15 @@ function AdminUserDetailPage() {
               {rates.models.map((m) => (
                 <tr key={m.model} className="border-b border-border/60">
                   <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                  <td className="py-1.5 pr-3">{m.inputUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.cacheWriteUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.cacheReadUsdPerMTok}</td>
-                  <td className="py-1.5 pr-3">{m.outputUsdPerMTok}</td>
-                  <td className="py-1.5">US${m.webSearchUsd.toFixed(2)} / call</td>
+                  <td className="py-1.5 pr-3">{formatAdminRateAud(m.inputUsdPerMTok, aud)}</td>
+                  <td className="py-1.5 pr-3">
+                    {formatAdminRateAud(m.cacheWriteUsdPerMTok, aud)}
+                  </td>
+                  <td className="py-1.5 pr-3">
+                    {formatAdminRateAud(m.cacheReadUsdPerMTok, aud)}
+                  </td>
+                  <td className="py-1.5 pr-3">{formatAdminRateAud(m.outputUsdPerMTok, aud)}</td>
+                  <td className="py-1.5">{formatAdminRateAud(m.webSearchUsd, aud, " / call")}</td>
                 </tr>
               ))}
             </tbody>

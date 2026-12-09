@@ -259,10 +259,12 @@ function DefaultsPanel() {
             onChange={(e) => set({ shareLessons: e.target.checked })}
           />
           <span>
-            <b className="font-medium">Share anonymised lessons with the Library</b>
+            <b className="font-medium">Help us learn from my data</b>
             <span className="block text-muted-foreground">
+              Default for new projects only — you still confirm per project. Off until you tick it.
               At the end of a project you see exactly what would be shared and can untick anything.
-              Names, organisations and figures are taken out first.
+              Names, organisations and figures are taken out first. We never scrape your work
+              without this consent; public web harvest is a separate ops queue.
             </span>
           </span>
         </label>
@@ -390,8 +392,10 @@ function DataPanel() {
           , then removed for good.
         </li>
         <li>
-          Lessons you choose to share are anonymised before they leave the project and hold nothing
-          that links them to you, so they stay in the Library if you delete your account.
+          Lessons you opt in to share (&ldquo;help us learn from my data&rdquo;) are anonymised
+          before they leave the project and hold nothing that links them to you, so they stay in the
+          Library if you delete your account. Without that opt-in, nothing from your project is
+          harvested.
         </li>
       </ul>
     </Panel>

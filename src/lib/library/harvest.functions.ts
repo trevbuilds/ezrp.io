@@ -71,7 +71,8 @@ export const runLibraryHarvest = createServerFn({ method: "POST" })
     z
       .object({
         pack: Pack.optional(),
-        limit: z.number().int().min(1).max(12).optional(),
+        /** Omit or raise to cover all enabled seeds (budget still gates). */
+        limit: z.number().int().min(1).max(500).optional(),
       })
       .optional()
       .parse(d),

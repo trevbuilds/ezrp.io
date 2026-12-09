@@ -179,7 +179,7 @@ function AdminActivityPage() {
                   {row.email ?? row.displayName ?? "Unknown"}
                   {row.detail ? ` · ${row.detail}` : ""}
                   {row.cost != null && row.cost > 0 ? ` · ${row.cost} credit` : ""}
-                  {row.claude ? ` · ${formatAdminMoney(row.claude.usd)}` : ""}
+                  {row.claude ? ` · ${formatAdminMoney(row.claude.usd, null)}` : ""}
                 </p>
                 {row.claude && (row.claude.inputTokens != null || row.claude.outputTokens != null) && (
                   <p className="mt-0.5 text-[11px] text-muted-foreground">

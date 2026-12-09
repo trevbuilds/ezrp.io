@@ -5,20 +5,21 @@
  * AI_MODEL_MAP (outlines and maps) and AI_MODEL (everything else) can move
  * work to another model without a code change; add its price to PRICES.
  *
- * Admin dollar costs use these rates (USD per million tokens). Override with
- * env — same names for every model unless a model-specific override exists:
+ * Claude list prices are USD per million tokens. Override with env — same
+ * names for every model unless a model-specific override exists:
  *
  *   ADMIN_CLAUDE_INPUT_USD_PER_MTOK
  *   ADMIN_CLAUDE_CACHE_WRITE_USD_PER_MTOK
  *   ADMIN_CLAUDE_CACHE_READ_USD_PER_MTOK
  *   ADMIN_CLAUDE_OUTPUT_USD_PER_MTOK
  *   ADMIN_CLAUDE_WEB_SEARCH_USD
- *   ADMIN_USD_TO_AUD          (optional; when set, admin also shows AUD)
+ *   ADMIN_USD_TO_AUD          (AUD per USD for admin UI; default 1.55)
  *
  * Model-specific overrides (optional): ADMIN_CLAUDE_<MODEL>_INPUT_USD_PER_MTOK
  * where <MODEL> is the id with non-alphanumerics turned into underscores and
  * uppercased (e.g. claude-sonnet-5-5 → CLAUDE_SONNET_5_5).
  *
+ * Metering stays in USD; the admin UI always converts to A$.
  * Read on the server only (inside handlers), where process.env is set.
  */
 
@@ -86,9 +87,13 @@ export type ClaudeRates = {
   webSearchUsd: number;
 };
 
+/** Default AUD per 1 USD when ADMIN_USD_TO_AUD is unset. */
+export const DEFAULT_USD_TO_AUD = 1.55;
+
 export type AdminMoneyRates = {
   models: ClaudeRates[];
-  usdToAud: number | null;
+  /** Always set — env override or DEFAULT_USD_TO_AUD. */
+  usdToAud: number;
   envKeys: string[];
 };
 
@@ -128,14 +133,15 @@ export function ratesFor(model: string): ClaudeRates {
   };
 }
 
-/** Rate table the admin UI shows, including optional AUD conversion. */
+/** Rate table the admin UI shows, with AUD conversion always available. */
 export function adminMoneyRates(): AdminMoneyRates {
   const models = Object.keys(PRICES).map((m) => ratesFor(m));
   const active = modelFor("map");
   if (!models.some((m) => m.model === active)) models.unshift(ratesFor(active));
+  const fx = envNumber("ADMIN_USD_TO_AUD");
   return {
     models,
-    usdToAud: envNumber("ADMIN_USD_TO_AUD") ?? null,
+    usdToAud: fx != null && fx > 0 ? fx : DEFAULT_USD_TO_AUD,
     envKeys: [
       "ADMIN_CLAUDE_INPUT_USD_PER_MTOK",
       "ADMIN_CLAUDE_CACHE_WRITE_USD_PER_MTOK",
