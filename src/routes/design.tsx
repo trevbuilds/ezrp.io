@@ -1,4 +1,4 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -14,6 +14,16 @@ import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  decisionKey,
   dispositionLabel,
   DISPOSITIONS,
   inputsNow,
@@ -287,7 +297,7 @@ function DesignPage() {
                   <DecideSteps steps={bp.data.decide!} />
                 )}
                 {bp?.data && (bp.data.decisions?.length ?? 0) > 0 && (
-                  <DecisionTable decisions={bp.data.decisions!} info={info} />
+                  <DecisionTable stream={stream} decisions={bp.data.decisions!} info={info} />
                 )}
               </>
             )}
@@ -491,7 +501,7 @@ function BlueprintGrid({
       <div className="bp" style={{ "--n": n } as CSSProperties}>
         <div />
         {stages.map((st, i) => (
-          <div key={i} className="st">
+          <div key={i} id={`bp-stage-${i}`} className="st" style={{ scrollMarginTop: 96 }}>
             <small>STAGE {i + 1}</small>
             <b>{st.name}</b>
             <span>{st.goal}</span>
@@ -530,7 +540,7 @@ function BlueprintGrid({
                 {st.today}
               </span>{" "}
               {(st.steps ?? []).length > 0 && (
-                <StepChips steps={st.steps} info={info.get(st.map)} />
+                <StepChips steps={st.steps} info={info.get(st.map)} mapId={st.map || undefined} />
               )}
             </div>
           ) : (
@@ -593,12 +603,54 @@ function DecideSteps({ steps }: { steps: FutureStep[] }) {
 
 /** Each open design choice, with what we'd recommend from the evidence we have. */
 function DecisionTable({
+  stream,
   decisions,
   info,
 }: {
+  stream: string;
   decisions: DesignDecision[];
   info: ReturnType<typeof stepIndex>;
 }) {
+  const s = useSession();
+  const mapName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of s.runs) if (r.status === "done") m.set(r.id, r.map.name ?? r.name);
+    return m;
+  }, [s.runs]);
+  const stages = s.blueprints[stream]?.data?.stages ?? [];
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [altDraft, setAltDraft] = useState("");
+
+  const setChoice = (
+    key: string,
+    status: "accepted" | "alternative",
+    note?: string,
+  ) => {
+    const trimmed = note?.trim();
+    const entry =
+      status === "alternative"
+        ? trimmed
+          ? ({ status, note: trimmed } as const)
+          : ({ status } as const)
+        : ({ status } as const);
+    setSession((cur) => ({
+      decisionChoice: {
+        ...cur.decisionChoice,
+        [key]: entry,
+      },
+    }));
+  };
+
+  const scrollToStage = (stageName: string) => {
+    const i = stages.findIndex((st) => st.name === stageName);
+    if (i < 0) return;
+    document.getElementById(`bp-stage-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const open = openKey
+    ? decisions.find((d) => decisionKey(stream, d) === openKey) ?? null
+    : null;
+
   return (
     <>
       <div className="sech">
@@ -606,23 +658,173 @@ function DecisionTable({
         <span>From what your files tell us. Yours to confirm.</span>
       </div>
       <div className="decs">
-        {decisions.map((d, i) => (
-          <div key={i} className="dec">
-            <div className="dq">
-              {d.stage && <small>{d.stage}</small>}
-              <b>{d.question}</b>
+        {decisions.map((d, i) => {
+          const key = decisionKey(stream, d);
+          const choice = s.decisionChoice?.[key];
+          const sourceName = d.map ? mapName.get(d.map) : undefined;
+          return (
+            <div
+              key={i}
+              role="button"
+              tabIndex={0}
+              className={`dec text-left transition hover:border-[oklch(0.19_0.055_265)]/50 ${
+                choice ? "ring-1 ring-[oklch(0.19_0.055_265)]/25" : ""
+              }`}
+              onClick={() => {
+                setOpenKey(key);
+                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                setOpenKey(key);
+                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
+              }}
+            >
+              <div className="dq">
+                {d.stage && (
+                  <small
+                    className="cursor-pointer underline-offset-2 hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollToStage(d.stage);
+                    }}
+                  >
+                    {d.stage}
+                  </small>
+                )}
+                <b>{d.question}</b>
+                {choice && (
+                  <span className="mt-1.5 inline-block rounded-full bg-[oklch(0.19_0.055_265)]/8 px-2 py-0.5 text-[11px] font-medium text-[oklch(0.19_0.055_265)]">
+                    {choice.status === "accepted"
+                      ? "Accepted our suggestion"
+                      : `Your choice${choice.note ? `: ${choice.note}` : ""}`}
+                  </span>
+                )}
+              </div>
+              <div className="dr">
+                <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
+                <p>
+                  <em>We'd suggest</em> {d.recommendation}
+                </p>
+                {d.why && <p className="why2">{d.why}</p>}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {(d.steps ?? []).length > 0 && (
+                    <StepChips
+                      steps={d.steps}
+                      info={info.get(d.map)}
+                      mapId={d.map || undefined}
+                    />
+                  )}
+                  {d.map && (
+                    <Link
+                      to="/map"
+                      search={{ map: d.map }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                      title="Open the source map"
+                    >
+                      Source{sourceName ? `: ${sourceName}` : ""}
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="dr">
-              <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
-              <p>
-                <em>We'd suggest</em> {d.recommendation}
-              </p>
-              {d.why && <p className="why2">{d.why}</p>}
-              {(d.steps ?? []).length > 0 && <StepChips steps={d.steps} info={info.get(d.map)} />}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
+
+      <Dialog
+        open={!!open}
+        onOpenChange={(next) => {
+          if (!next) setOpenKey(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {open && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-xl leading-snug">
+                  {open.question}
+                </DialogTitle>
+                <DialogDescription>
+                  {open.stage ? `${open.stage} · ` : ""}
+                  {CONF[open.confidence] ?? open.confidence}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <p>
+                  <em className="not-italic font-semibold">We'd suggest</em> {open.recommendation}
+                </p>
+                {open.why && <p className="text-muted-foreground">{open.why}</p>}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(open.steps ?? []).length > 0 && (
+                    <StepChips
+                      steps={open.steps}
+                      info={info.get(open.map)}
+                      mapId={open.map || undefined}
+                    />
+                  )}
+                  {open.map && (
+                    <Link
+                      to="/map"
+                      search={{ map: open.map }}
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                    >
+                      Source{mapName.get(open.map) ? `: ${mapName.get(open.map)}` : ""}
+                    </Link>
+                  )}
+                </div>
+                {open.stage && (
+                  <button
+                    type="button"
+                    className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                    onClick={() => {
+                      scrollToStage(open.stage);
+                      setOpenKey(null);
+                    }}
+                  >
+                    Jump to stage on the blueprint
+                  </button>
+                )}
+                <div>
+                  <label htmlFor="dec-alt" className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Your alternative (optional)
+                  </label>
+                  <Textarea
+                    id="dec-alt"
+                    value={altDraft}
+                    onChange={(e) => setAltDraft(e.target.value)}
+                    placeholder="If you choose differently, write it here"
+                    className="mt-1.5 min-h-[72px]"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setChoice(decisionKey(stream, open), "alternative", altDraft);
+                    setOpenKey(null);
+                  }}
+                >
+                  Choose differently
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setChoice(decisionKey(stream, open), "accepted");
+                    setOpenKey(null);
+                  }}
+                >
+                  Accept recommendation
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -939,7 +1141,11 @@ function IntegrationTable({
                 )}
               </td>
               <td>
-                <StepChips steps={i.steps ?? []} info={info.get(i.map)} />
+                <StepChips
+                  steps={i.steps ?? []}
+                  info={info.get(i.map)}
+                  mapId={i.map || undefined}
+                />
                 {mapName(i.map) && (
                   <span className="mt-1 block text-[11px] text-muted-foreground">
                     {mapName(i.map)}

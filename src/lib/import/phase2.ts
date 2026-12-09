@@ -280,6 +280,11 @@ export type DesignDecision = {
   steps: string[];
   confidence: "high" | "medium" | "low";
 };
+
+/** Stable key for a design decision within a value stream (decisions have no ids). */
+export function decisionKey(stream: string, d: Pick<DesignDecision, "stage" | "question">): string {
+  return `${stream}::${d.stage}::${d.question}`.slice(0, 200);
+}
 export type Blueprint = {
   stream: string;
   /** What the future-state rows rest on: generic good practice, not this organisation's design. */
@@ -538,10 +543,22 @@ export function startPlan() {
 }
 
 function digestDesign(s: Session): string {
-  return Object.values(s.blueprints)
-    .flatMap((p) => (p.status === "done" && p.data ? (p.data.decisions ?? []) : []))
-    .filter((d) => d?.question)
-    .map((d) => `- ${d.question} (recommended: ${d.recommendation})`)
+  const choices = s.decisionChoice ?? {};
+  return Object.entries(s.blueprints)
+    .flatMap(([stream, p]) =>
+      (p.status === "done" && p.data ? (p.data.decisions ?? []) : [])
+        .filter((d) => d?.question)
+        .map((d) => {
+          const choice = choices[decisionKey(stream, d)];
+          const picked =
+            choice?.status === "accepted"
+              ? `accepted: ${d.recommendation}`
+              : choice?.status === "alternative"
+                ? `chose: ${choice.note || "(their alternative)"}`
+                : `recommended: ${d.recommendation}`;
+          return `- ${d.question} (${picked})`;
+        }),
+    )
     .join("\n");
 }
 
