@@ -201,8 +201,8 @@
 @media (min-width: 1100px) {
   .ezd .ctx {
     grid-template-columns:
-      minmax(180px, 1fr) minmax(100px, 140px) minmax(320px, 1.4fr) minmax(100px, 140px)
-      minmax(180px, 1fr);
+      minmax(160px, 1fr) minmax(80px, 1fr) minmax(280px, 1.6fr) minmax(80px, 1fr)
+      minmax(160px, 1fr);
   }
 }
 .ezd .ctx > .wirecell {
@@ -512,7 +512,7 @@
 .ezd .decs {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
 }
 .ezd .dec {
   display: grid;
@@ -565,16 +565,15 @@
   }
 }
 
-/* Page shell is already full-width; keep blueprints inside it and let
-   stage columns grow into the spare width before scrolling sideways. */
+/* Full-bleed shell: stage columns share leftover width instead of capping. */
 @media (min-width: 641px) {
   .ezd .bp {
-    --cw: 150px;
+    --lw: 140px;
+    --cw: 120px;
   }
 }
-@media (min-width: 1600px) {
+@media (min-width: 1400px) {
   .ezd .bp {
-    --lw: 150px;
-    --cw: 140px;
+    --cw: 110px;
   }
 }

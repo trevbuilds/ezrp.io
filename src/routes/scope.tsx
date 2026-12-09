@@ -45,7 +45,7 @@ function ScopePage() {
   if (!search.pick && s.runs.some((r) => r.status === "done"))
     return (
       <SiteShell wide>
-        <div className="ezrp-stream mx-auto max-w-[2200px] px-5 py-5 md:px-8">
+        <div className="ezrp-stream w-full max-w-none px-4 py-4 md:px-6">
           <MapsScope />
         </div>
       </SiteShell>

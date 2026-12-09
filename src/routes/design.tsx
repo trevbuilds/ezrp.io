@@ -178,7 +178,7 @@ function DesignPage() {
   return (
     <SiteShell wide={done.length > 0}>
       <div
-        className={`ezd ezrp-stream mx-auto px-5 ${done.length ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}
+        className={`ezd ezrp-stream px-4 ${done.length ? "w-full max-w-none py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}`}
       >
         {!done.length ? (
           <NeedsMaps />

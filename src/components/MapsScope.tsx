@@ -394,7 +394,7 @@ function ScopeWeb({
   return (
     <div
       ref={box}
-      className="relative grid gap-x-16 gap-y-3 rounded-xl border border-border bg-white p-4 text-[#1a1a1a] lg:grid-cols-2 xl:gap-x-24"
+      className="relative grid gap-x-10 gap-y-3 rounded-xl border border-border bg-white p-3 text-[#1a1a1a] lg:grid-cols-2 xl:gap-x-16 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
     >
       <svg
         className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"

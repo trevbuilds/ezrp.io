@@ -31,12 +31,14 @@ export function PageHead({
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="max-w-4xl">
+      <div className="min-w-0 flex-1 basis-[min(100%,36rem)]">
         {eyebrow && <p className="label-xs">{eyebrow}</p>}
         <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-[-0.028em] md:text-[2.15rem] md:leading-tight">
           {title}
         </h1>
-        {sub && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{sub}</p>}
+        {sub && (
+          <p className="mt-2 max-w-5xl text-[15px] leading-relaxed text-muted-foreground">{sub}</p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

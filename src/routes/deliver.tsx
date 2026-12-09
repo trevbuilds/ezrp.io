@@ -124,7 +124,7 @@ function DeliverPage() {
 
   return (
     <SiteShell wide>
-      <div className="ezrp-stream mx-auto max-w-[2200px] space-y-4 px-5 py-5 md:px-8">
+      <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6">
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}
@@ -185,7 +185,7 @@ function DeliverPage() {
           <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
         </Panel>
 
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_18rem]">
           <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
 
           <aside className="space-y-4 xl:sticky xl:top-24">

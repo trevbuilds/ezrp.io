@@ -111,7 +111,7 @@ function BenefitPage() {
   return (
     <SiteShell wide={done.length > 0}>
       <div
-        className={`ezrp-stream mx-auto px-5 ${done.length ? "max-w-[2200px] space-y-4 py-5 md:px-8" : "max-w-6xl space-y-6 py-10"}`}
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
       >
         {!done.length ? (
           <NeedsMaps />
@@ -175,7 +175,7 @@ function BenefitPage() {
               <GenerateCard what="the benefits" onGenerate={() => void startBenefits()} />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label="Benefits tracked" value={`${benefits.length}`}>
                 From {pains} pain point{pains === 1 ? "" : "s"} and {gaps} gap
                 {gaps === 1 ? "" : "s"}
@@ -350,8 +350,8 @@ function BenefitPage() {
             )}
 
             {benefits.length > 0 && (
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-                <div className="space-y-4">
+              <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="space-y-3">
                   <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
                   {sel && (
                     <BenefitDetail key={sel.id} b={sel} t={track[sel.id]} nowMonth={nowMonth} />

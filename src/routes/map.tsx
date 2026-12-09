@@ -89,7 +89,7 @@ function MapPage() {
   const wide = s.runs.length > 0 || s.workbooks.length > 0;
   return (
     <SiteShell wide={wide}>
-      <div className={`mx-auto px-5 ${wide ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}>
+      <div className={wide ? "w-full max-w-none px-4 py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}>
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
         {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>

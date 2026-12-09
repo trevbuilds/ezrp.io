@@ -111,7 +111,7 @@ function GotchasPage() {
   return (
     <SiteShell wide={done.length > 0}>
       <div
-        className={`ezrp-stream mx-auto px-5 ${done.length ? "max-w-[2200px] space-y-4 py-5 md:px-8" : "max-w-6xl space-y-6 py-10"}`}
+        className={`ezrp-stream px-4 ${done.length ? "w-full max-w-none space-y-4 py-4 md:px-6" : "mx-auto max-w-6xl space-y-6 px-5 py-10"}`}
       >
         {!done.length ? (
           <NeedsMaps />
@@ -183,15 +183,15 @@ function GotchasPage() {
               <GenerateCard what="the gotchas" onGenerate={() => void startGotchas()} />
             )}
 
-            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))]">
+            <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_16rem]">
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
                   return (
                     <article
                       data-stream
                       key={g.id}
-                      className={`grid gap-4 rounded-xl border border-border bg-white p-4 text-[#1a1a1a] md:grid-cols-[1fr_13rem] ${
+                      className={`grid gap-3 rounded-xl border border-border bg-white p-3.5 text-[#1a1a1a] md:grid-cols-[1fr_11rem] ${
                         out ? "opacity-55" : ""
                       }`}
                     >
