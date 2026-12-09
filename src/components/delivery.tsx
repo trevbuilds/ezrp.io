@@ -30,13 +30,13 @@ export function PageHead({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-3xl">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="max-w-4xl">
         {eyebrow && <p className="label-xs">{eyebrow}</p>}
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
+        <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-[-0.028em] md:text-[2.15rem] md:leading-tight">
           {title}
         </h1>
-        {sub && <p className="mt-3 leading-relaxed text-muted-foreground">{sub}</p>}
+        {sub && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -56,11 +56,11 @@ export function Panel({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-border/80 bg-white p-6 text-[#1a1a1a] ${className}`}
+      className={`rounded-xl border border-border/80 bg-white p-4 text-[#1a1a1a] ${className}`}
     >
       {title && (
-        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-base font-semibold tracking-[-0.02em]">{title}</h2>
           {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
         </div>
       )}
@@ -81,9 +81,9 @@ export function NextBanner({
   label: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.055_265)] px-5 py-3.5 text-[#f6f1ea]">
       <div>
-        <p className="font-display text-xl">{title}</p>
+        <p className="font-display text-lg">{title}</p>
         <p className="text-sm text-[#f6f1ea]/75">{sub}</p>
       </div>
       <Button asChild>

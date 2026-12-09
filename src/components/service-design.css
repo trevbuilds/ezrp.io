@@ -36,13 +36,13 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 14px;
-  margin: 44px 0 14px;
+  margin: 24px 0 10px;
   scroll-margin-top: 90px;
 }
 .ezd .sech h2 {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 28px;
+  font-size: 24px;
 }
 .ezd .sech > span {
   color: var(--muted-foreground);
@@ -53,8 +53,8 @@
   overflow-x: auto;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px;
+  border-radius: 12px;
+  padding: 12px;
 }
 .ezd .bp {
   display: grid;
@@ -193,16 +193,16 @@
 .ezd .ctx {
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 28px;
+  border-radius: 12px;
+  padding: 16px;
   display: grid;
-  gap: 14px 0;
+  gap: 12px 0;
 }
 @media (min-width: 1100px) {
   .ezd .ctx {
     grid-template-columns:
-      minmax(200px, 250px) minmax(120px, 170px) minmax(380px, 1fr) minmax(120px, 170px)
-      minmax(200px, 250px);
+      minmax(180px, 1fr) minmax(100px, 140px) minmax(320px, 1.4fr) minmax(100px, 140px)
+      minmax(180px, 1fr);
   }
 }
 .ezd .ctx > .wirecell {
@@ -512,15 +512,16 @@
 .ezd .decs {
   display: grid;
   gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
 }
 .ezd .dec {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 14px;
+  gap: 12px;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   font-size: 13.5px;
   line-height: 1.45;
 }
@@ -564,16 +565,16 @@
   }
 }
 
-/* Use the screen's width before scrolling sideways: the blueprint can grow
-   past the page column, centred, up to the viewport. */
-.ezd .bpwrap {
-  position: relative;
-  left: 50%;
-  translate: -50% 0;
-  width: min(calc(100vw - 48px), max(100%, var(--need, 100%)));
-}
+/* Page shell is already full-width; keep blueprints inside it and let
+   stage columns grow into the spare width before scrolling sideways. */
 @media (min-width: 641px) {
   .ezd .bp {
-    --cw: 170px;
+    --cw: 150px;
+  }
+}
+@media (min-width: 1600px) {
+  .ezd .bp {
+    --lw: 150px;
+    --cw: 140px;
   }
 }

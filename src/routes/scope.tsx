@@ -44,8 +44,8 @@ function ScopePage() {
   const s = useSession();
   if (!search.pick && s.runs.some((r) => r.status === "done"))
     return (
-      <SiteShell>
-        <div className="ezrp-stream mx-auto max-w-[1400px] px-5 py-8 md:px-8">
+      <SiteShell wide>
+        <div className="ezrp-stream mx-auto max-w-[2200px] px-5 py-5 md:px-8">
           <MapsScope />
         </div>
       </SiteShell>

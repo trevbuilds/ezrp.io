@@ -123,8 +123,8 @@ function DeliverPage() {
   }).length;
 
   return (
-    <SiteShell>
-      <div className="ezrp-stream mx-auto max-w-[1400px] space-y-6 px-5 py-8 md:px-8">
+    <SiteShell wide>
+      <div className="ezrp-stream mx-auto max-w-[2200px] space-y-4 px-5 py-5 md:px-8">
         <PageHead
           eyebrow="Deliver"
           title={`${name}: plan and tracker`}
@@ -185,7 +185,7 @@ function DeliverPage() {
           <WorkstreamMatrix plan={plan} tracker={tr} here={here} />
         </Panel>
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <SlicedTasks plan={plan} here={here} dueOf={dueOf} />
 
           <aside className="space-y-4 xl:sticky xl:top-24">
@@ -269,7 +269,7 @@ function DeliverPage() {
 
 function Kpi({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
+    <div className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">{label}</p>
       <p className="mt-1 font-display text-2xl">{value}</p>
       <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>

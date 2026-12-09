@@ -85,11 +85,11 @@ export const Route = createFileRoute("/map")({
 
 function MapPage() {
   const s = useSession();
+  // Wide once notes are in: outline, gaps and maps all use the same real estate.
+  const wide = s.runs.length > 0 || s.workbooks.length > 0;
   return (
-    <SiteShell wide={s.runs.length > 0}>
-      <div
-        className={`mx-auto px-5 ${s.runs.length ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}
-      >
+    <SiteShell wide={wide}>
+      <div className={`mx-auto px-5 ${wide ? "max-w-[2200px] py-5 md:px-8" : "max-w-6xl py-10"}`}>
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
         {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>
@@ -252,10 +252,10 @@ function Questions({ s }: { s: Session }) {
         you answer, and you can skip straight to the maps.
       </p>
 
-      <div className="mt-8 grid items-start gap-7 lg:grid-cols-[20rem_1fr]">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <ReadingPanel s={s} />
 
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Card n={1} time="About 20 seconds" title="Who you are">
             <Field label="Your role" why={fromFiles("role", intake.role)}>
               <Chips options={ROLES} value={intake.role} onChange={(role) => set({ role })} />
@@ -690,14 +690,14 @@ function Processes({ s }: { s: Session }) {
           work is done.
         </p>
       )}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {streamsOf(procs).map((g) => {
           const ids = g.procs.filter((p) => !mapped(s.runs, p)).map((p) => p.id);
           const all = ids.length > 0 && ids.every((id) => s.chosen.includes(id));
           return (
             <section key={g.stream}>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">
+              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-display text-base font-semibold tracking-[-0.02em]">
                   {g.stream}{" "}
                   <span className="font-sans text-sm font-normal text-muted-foreground">
                     {g.procs.filter((p) => s.chosen.includes(p.id)).length} of {g.procs.length}{" "}
@@ -720,14 +720,14 @@ function Processes({ s }: { s: Session }) {
                   </button>
                 )}
               </div>
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
                 {g.procs.map((p) =>
                   p?.name ? (
                     <button
                       type="button"
                       key={p.id}
                       onClick={() => toggle(p.id)}
-                      className={`rounded-lg border p-3 text-left text-sm transition ${
+                      className={`rounded-lg border p-2.5 text-left text-sm transition ${
                         s.chosen.includes(p.id)
                           ? "border-primary bg-primary/5"
                           : "border-border hover:border-primary/50"
