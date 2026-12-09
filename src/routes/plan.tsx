@@ -51,13 +51,14 @@ import {
   type ScenarioTotals,
 } from "@/lib/import/scenarios";
 import { getSession, setSession, useSession } from "@/lib/import/session";
+import { focusSearchTarget } from "@/lib/import/search-focus";
 import { downloadXlsx } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { stopAll } from "@/lib/import/versions";
 
-type PlanSearch = { task?: string };
+type PlanSearch = { task?: string | undefined; risk?: string | undefined };
 
 export const Route = createFileRoute("/plan")({
   validateSearch: (search: Record<string, unknown>): PlanSearch => {
@@ -65,7 +66,11 @@ export const Route = createFileRoute("/plan")({
       typeof search["task"] === "string" && search["task"].trim()
         ? search["task"].trim()
         : undefined;
-    return { ...(task ? { task } : {}) };
+    const risk =
+      typeof search["risk"] === "string" && search["risk"].trim()
+        ? search["risk"].trim()
+        : undefined;
+    return { ...(task ? { task } : {}), ...(risk ? { risk } : {}) };
   },
   head: () => ({
     meta: [
@@ -117,6 +122,12 @@ function PlanPage() {
       void buildPlan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Programme search: flash a risk row when opened via ⌘K.
+  useEffect(() => {
+    if (!search.risk) return;
+    focusSearchTarget(`risk:${search.risk}`);
+  }, [search.risk, plan]);
 
   const gates = useMemo(
     () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
@@ -364,7 +375,10 @@ function PlanPage() {
                   linkPath="/plan"
                   onFocusChange={(id) =>
                     void navigate({
-                      search: id ? { task: id } : {},
+                      search: {
+                        ...(id ? { task: id } : {}),
+                        ...(search.risk ? { risk: search.risk } : {}),
+                      },
                       replace: true,
                       resetScroll: false,
                     })

@@ -17,6 +17,8 @@ type ScopeSearch = {
   mod?: string | undefined;
   /** Peek open on that module: its scope lines, or the maps that pull it in. */
   peek?: "lines" | "maps" | undefined;
+  /** Focus a scope line from programme search. */
+  line?: string | undefined;
 };
 
 export const Route = createFileRoute("/scope")({
@@ -26,10 +28,13 @@ export const Route = createFileRoute("/scope")({
     const mod = typeof search["mod"] === "string" && search["mod"] ? search["mod"] : undefined;
     const peekRaw = search["peek"];
     const peek = peekRaw === "lines" || peekRaw === "maps" ? peekRaw : undefined;
+    const line =
+      typeof search["line"] === "string" && search["line"] ? search["line"] : undefined;
     return {
       ...(pick ? { pick } : {}),
       ...(mod ? { mod } : {}),
       ...(peek ? { peek } : {}),
+      ...(line ? { line } : {}),
     };
   },
   head: () => ({
