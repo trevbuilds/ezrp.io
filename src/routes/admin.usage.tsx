@@ -82,7 +82,7 @@ function Requests() {
           {status === "pending" ? "Nothing waiting." : "None yet."}
         </p>
       )}
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
         {rows.map((r) => (
           <RequestCard key={r.id} row={r} onDone={() => load(status)} />
         ))}
@@ -105,7 +105,7 @@ function RequestCard({ row, onDone }: { row: UsageRequestRow; onDone: () => void
     }
   };
   return (
-    <li className="rounded-xl border border-border bg-white p-4">
+    <li className="rounded-xl border border-border bg-white p-3.5">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm font-semibold">{row.email ?? "Unknown email"}</p>
         <Link
@@ -121,9 +121,9 @@ function RequestCard({ row, onDone }: { row: UsageRequestRow; onDone: () => void
         {row.status !== "pending" &&
           ` · ${row.status}${row.credits ? `, ${row.credits} credits` : ""}`}
       </p>
-      <p className="mt-2 whitespace-pre-wrap text-sm">{row.reason}</p>
+      <p className="mt-1.5 whitespace-pre-wrap text-sm">{row.reason}</p>
       {row.status === "pending" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <label className="text-sm" htmlFor={`credits-${row.id}`}>
             Credits
           </label>

@@ -73,11 +73,11 @@ function AdminUsersPage() {
         </p>
       )}
 
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
         {!loading &&
           rows.map((u) => (
-            <li key={u.id} className="rounded-xl border border-border bg-white p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <li key={u.id} className="rounded-xl border border-border bg-white p-3.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{u.email ?? "No email"}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -86,7 +86,7 @@ function AdminUsersPage() {
                     {u.plan ? ` · ${u.plan}` : ""}
                     {typeof u.credits === "number" ? ` · ${u.credits} credits` : ""}
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-1.5 text-xs text-muted-foreground">
                     Joined {formatAdminWhen(u.createdAt)} · Last sign-in{" "}
                     {formatAdminWhen(u.lastSignInAt)} · {u.eventCount} AI event
                     {u.eventCount === 1 ? "" : "s"}

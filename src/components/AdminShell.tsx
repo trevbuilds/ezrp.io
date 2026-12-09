@@ -26,11 +26,13 @@ export function AdminShell({ children }: { children?: ReactNode }) {
   return (
     <SiteShell>
       <div
-        className={`mx-auto px-5 py-8 md:px-12 ${wideProject ? "max-w-[1600px]" : "max-w-[960px]"}`}
+        className={`mx-auto w-full px-5 py-6 md:px-10 md:py-8 ${
+          wideProject ? "max-w-[1600px]" : "max-w-7xl"
+        }`}
       >
         <p className="label-xs">Admin</p>
-        <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+        <h1 className="mt-1.5 font-display text-3xl font-medium md:text-4xl">Site admin</h1>
+        <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
           Who has signed in, what they have done, and what they have saved on EZRP. Open a person for
           their projects, scopes, usage, credits and requests. Owner-only — rights come from an email
           allowlist, not from a profile field.
@@ -56,7 +58,7 @@ export function AdminShell({ children }: { children?: ReactNode }) {
           <>
             <nav
               aria-label="Admin sections"
-              className="mt-6 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+              className="mt-5 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
             >
               {NAV.map((item) => {
                 const atAdminRoot = pathname === "/admin" || pathname === "/admin/";
@@ -78,7 +80,7 @@ export function AdminShell({ children }: { children?: ReactNode }) {
                 );
               })}
             </nav>
-            <div className="mt-6">{children ?? <Outlet />}</div>
+            <div className="mt-5">{children ?? <Outlet />}</div>
           </>
         )}
       </div>
