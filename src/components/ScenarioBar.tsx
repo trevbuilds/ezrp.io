@@ -1,6 +1,9 @@
 /**
  * Switch, name and create future-state scenarios. Current-state maps stay
  * shared; this only changes which future (scope / design / plan / cost) is open.
+ *
+ * Chips live next to the project name (ScenarioPicker in ProjectBar). This bar
+ * keeps the Editing label and create/rename tools above page exports.
  */
 
 import { Check, CopyPlus, Pencil, Trash2, X } from "lucide-react";
@@ -15,6 +18,41 @@ import {
   switchScenario,
 } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
+
+/** Compact chips for the header project bar — sit next to the project name. */
+export function ScenarioPicker() {
+  const s = useSession();
+  const scenarios = s.scenarios ?? [];
+  const active = activeScenario(s);
+  if (!scenarios.length && !s.runs.some((r) => r.status === "done")) return null;
+  if (!scenarios.length) return null;
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Scenario">
+      <span className="hidden shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:inline">
+        Scenario
+      </span>
+      {scenarios.map((sc) => {
+        const on = sc.id === active?.id;
+        return (
+          <button
+            key={sc.id}
+            type="button"
+            onClick={() => switchScenario(sc.id)}
+            className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
+              on
+                ? "bg-[#1a1a1a] text-white"
+                : "bg-white text-[#3a3a3a] hover:bg-[#f4f5f7]"
+            }`}
+            title={sc.name}
+          >
+            {sc.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function ScenarioBar({
   showCompare,
@@ -60,62 +98,44 @@ export function ScenarioBar({
   const cloneLabel = scenarios.find((x) => x.id === cloneFrom)?.name ?? active?.name;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-white px-4 py-3 text-sm text-[#1a1a1a]">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
-          Scenario
-        </span>
-        {active && (
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-white px-4 py-2.5 text-sm text-[#1a1a1a]">
+      <div className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        {active ? (
           <p className="text-sm font-semibold tracking-[-0.01em]" aria-live="polite">
             Editing: <span className="text-[#1a1a1a]">{active.name}</span>
           </p>
+        ) : (
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
+            Scenario
+          </span>
         )}
+        <p className="text-xs text-muted-foreground">
+          Fit, modules, gotchas, design, plan, brief and cost for this future. Maps stay shared.
+        </p>
       </div>
+      {editing && active && (
+        <form
+          className="flex items-center gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            commitRename();
+          }}
+        >
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitRename}
+            className="w-36 rounded-md border border-border px-2 py-1 text-sm"
+            aria-label="Scenario name"
+          />
+          <button type="submit" className="rounded p-1 text-muted-foreground hover:bg-[#f4f5f7]" aria-label="Save name">
+            <Check className="size-3.5" />
+          </button>
+        </form>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
-        {scenarios.map((sc) => {
-          const on = sc.id === active?.id;
-          if (editing === sc.id) {
-            return (
-              <form
-                key={sc.id}
-                className="flex items-center gap-1"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  commitRename();
-                }}
-              >
-                <input
-                  autoFocus
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onBlur={commitRename}
-                  className="w-36 rounded-md border border-border px-2 py-1 text-sm"
-                  aria-label="Scenario name"
-                />
-                <button type="submit" className="rounded p-1 text-muted-foreground hover:bg-[#f4f5f7]" aria-label="Save name">
-                  <Check className="size-3.5" />
-                </button>
-              </form>
-            );
-          }
-          return (
-            <button
-              key={sc.id}
-              type="button"
-              onClick={() => switchScenario(sc.id)}
-              className={`rounded-md px-2.5 py-1 transition ${
-                on
-                  ? "bg-[#1a1a1a] text-white"
-                  : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
-              }`}
-            >
-              {sc.name}
-            </button>
-          );
-        })}
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        {active && (
+        {active && !editing && (
           <Button
             type="button"
             size="sm"
@@ -223,11 +243,6 @@ export function ScenarioBar({
           </p>
         </form>
       )}
-      <p className="basis-full text-xs text-muted-foreground">
-        {active
-          ? `Scope fit, module inclusion, gotchas, design, plan, brief and cost below are for “${active.name}”. Maps stay shared.`
-          : "Maps stay shared. Scope, design, plan, brief and cost diverge per scenario."}
-      </p>
     </div>
   );
 }

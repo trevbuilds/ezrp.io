@@ -208,6 +208,8 @@ function DesignPage() {
           <NeedsMaps />
         ) : (
           <>
+            <ScenarioBar />
+            <div className="h-3" />
             <PageHead
               eyebrow={`Scope · ${stream || "Service design"}`}
               title="Design the service, then the system"
@@ -228,9 +230,6 @@ function DesignPage() {
                 </>
               }
             />
-            <div className="mt-3 space-y-3">
-              <ScenarioBar />
-            </div>
             <div className="h-3" />
             <ScopeTabs on={on} zoom={on === "bp"} />
 
