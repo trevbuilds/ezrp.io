@@ -1,4 +1,10 @@
-import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
+import {
+  costUsd,
+  mergeUsage,
+  modelFor,
+  usageToSpendMeta,
+  type Usage,
+} from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -70,6 +76,10 @@ const Body = z.object({
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
     .optional(),
   stream: z.string().max(200).optional(),
+  /** Saved project this call belongs to, when the tab has one. */
+  projectId: z.string().uuid().optional(),
+  /** Stable key for this draw so retries do not take app credits twice. */
+  idempotencyKey: z.string().trim().min(1).max(200).optional(),
 });
 
 const SYSTEM = `You turn an organisation's own material about how its work is done into current-state process maps for an ERP programme.
@@ -354,17 +364,32 @@ async function handle(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
   }
-  const { mode, files, text, context, process: proc, stream } = parsed.data;
+  const { mode, files, text, context, process: proc, stream, projectId, idempotencyKey } =
+    parsed.data;
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
+  const artefact = {
+    ...(projectId ? { projectId } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(proc?.id ? { processId: proc.id } : {}),
+    ...(proc?.name ? { processName: proc.name } : {}),
+  };
+  const spendDetail = (model: string, usage: Usage | null) => ({
+    model,
+    usage,
+    meta: {
+      ...usageToSpendMeta(model, usage),
+      ...(artefact.idempotencyKey ? { idempotency_key: artefact.idempotencyKey } : {}),
+      ...(artefact.projectId ? { project_id: artefact.projectId } : {}),
+      ...(artefact.processId ? { process_id: artefact.processId } : {}),
+      ...(artefact.processName ? { process_name: artefact.processName } : {}),
+    },
+  });
   if (mode === "org") {
-    const allowedOrg = await spendAllowance(request, "org");
+    const allowedOrg = await spendAllowance(request, "org", artefact);
     if (!allowedOrg.ok) return allowedOrg.response;
     if (!allowedOrg.key) return Response.json({ known: false });
     return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
-      recordSpend(allowedOrg.meter, "org", usd, {
-        model: modelFor("org"),
-        usage,
-      }),
+      recordSpend(allowedOrg.meter, "org", usd, spendDetail(modelFor("org"), usage)),
     );
   }
   if (!text.trim()) {
@@ -373,7 +398,7 @@ async function handle(request: Request): Promise<Response> {
   if (mode === "map" && !proc) {
     return Response.json({ message: "Pick a process to map." }, { status: 400 });
   }
-  const allowed = await spendAllowance(request, mode);
+  const allowed = await spendAllowance(request, mode, artefact);
   if (!allowed.ok) return allowed.response;
   const key = allowed.key;
   if (!key) {
@@ -558,7 +583,12 @@ async function handle(request: Request): Promise<Response> {
         });
       } finally {
         controller.close();
-        await recordSpend(allowed.meter, mode, costUsd(model, usage), { model, usage });
+        await recordSpend(
+          allowed.meter,
+          mode,
+          costUsd(model, usage),
+          spendDetail(model, usage),
+        );
       }
     },
   });

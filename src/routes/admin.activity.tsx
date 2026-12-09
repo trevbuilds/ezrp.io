@@ -194,6 +194,16 @@ function AdminActivityPage() {
                 <time className="text-xs text-muted-foreground" dateTime={row.at}>
                   {formatAdminWhen(row.at)}
                 </time>
+                {row.userId && row.artefact?.projectId && (
+                  <Link
+                    to="/admin/users/$userId/projects/$projectId"
+                    params={{ userId: row.userId, projectId: row.artefact.projectId }}
+                    search={row.artefact.processId ? { map: row.artefact.processId } : {}}
+                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    Open map
+                  </Link>
+                )}
                 {row.userId && (
                   <>
                     <Link

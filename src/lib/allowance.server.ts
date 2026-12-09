@@ -266,17 +266,94 @@ type SpendResult = {
   resets_at?: string | null;
 };
 
+export type SpendArtefact = {
+  idempotencyKey?: string;
+  projectId?: string;
+  processId?: string;
+  processName?: string;
+};
+
+/** Meta written onto the credit usage_events row (and reused for Claude $). */
+function artefactMeta(artefact?: SpendArtefact): SpendMeta | null {
+  if (!artefact) return null;
+  const meta: SpendMeta = {};
+  if (artefact.idempotencyKey) meta.idempotency_key = artefact.idempotencyKey.slice(0, 200);
+  if (artefact.projectId) meta.project_id = artefact.projectId.slice(0, 80);
+  if (artefact.processId) meta.process_id = artefact.processId.slice(0, 80);
+  if (artefact.processName) meta.process_name = artefact.processName.slice(0, 300);
+  return Object.keys(meta).length ? meta : null;
+}
+
+/** Tag the newest credit event for this subject/kind with artefact meta. Never throws. */
+async function tagCreditEvent(
+  subject: string,
+  kind: string,
+  meta: SpendMeta | null,
+): Promise<void> {
+  if (!meta) return;
+  try {
+    const { data } = await supabaseAdmin
+      .from("usage_events" as never)
+      .select("id, meta")
+      .eq("subject", subject)
+      .eq("kind", kind)
+      .order("at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const row = data as { id?: number; meta?: unknown } | null;
+    if (!row?.id) return;
+    const prev =
+      row.meta && typeof row.meta === "object" ? (row.meta as Record<string, unknown>) : {};
+    await supabaseAdmin
+      .from("usage_events" as never)
+      .update({ meta: { ...prev, ...meta } } as never)
+      .eq("id", row.id);
+  } catch (error) {
+    console.error("couldn't tag usage event", error);
+  }
+}
+
+/** True when this subject already charged for the same idempotency key recently. */
+async function alreadyCharged(
+  subject: string,
+  kind: string,
+  idempotencyKey: string,
+): Promise<boolean> {
+  const since = new Date(Date.now() - 30 * 60_000).toISOString();
+  const { data } = await supabaseAdmin
+    .from("usage_events" as never)
+    .select("id, meta")
+    .eq("subject", subject)
+    .eq("kind", kind)
+    .gte("at", since)
+    .order("at", { ascending: false })
+    .limit(40);
+  for (const row of (data ?? []) as { meta?: unknown }[]) {
+    const meta = row.meta && typeof row.meta === "object" ? (row.meta as SpendMeta) : null;
+    if (meta?.idempotency_key === idempotencyKey) return true;
+  }
+  return false;
+}
+
 /**
  * Check and record one generation. Returns ok, or a ready response to send
  * back instead of calling the model. Messages may carry {when}, which the
  * browser fills in from resetsAt, in the visitor's own time.
+ *
+ * Pass artefact.idempotencyKey for map redraws so a retry of the same process
+ * does not take app credits twice (Claude $ is still recorded per API call).
  */
-export async function spendAllowance(request: Request, kind: GenerationKind): Promise<Allowance> {
+export async function spendAllowance(
+  request: Request,
+  kind: GenerationKind,
+  artefact?: SpendArtefact,
+): Promise<Allowance> {
   const userId = await userFrom(request);
   const siteKey = process.env["ANTHROPIC_API_KEY"];
   const own = ownKeyFrom(request);
   if (own) return { ok: true, userId, key: own, meter: null, ownKey: true };
   const ok = (meter: Meter) => ({ ok: true as const, userId, key: siteKey, meter, ownKey: false });
+  const meta = artefactMeta(artefact);
 
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
   const meter = `$:${subject}`;
@@ -317,6 +394,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
             refresh,
           );
     }
+    // Same map redraw/retry: allow the call without a second credit/ledger hit.
+    if (artefact?.idempotencyKey && (await alreadyCharged(subject, kind, artefact.idempotencyKey))) {
+      return ok(meter);
+    }
     const { data, error } = await supabaseAdmin.rpc(
       "spend_generation_v2" as never,
       {
@@ -333,7 +414,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
     );
     if (error) throw error;
     const result = data as unknown as SpendResult | null;
-    if (!result || result.ok) return ok(meter);
+    if (!result || result.ok) {
+      await tagCreditEvent(subject, kind, meta);
+      return ok(meter);
+    }
     const when = result.resets_at ?? null;
 
     if (result.reason === "no_credits") {
@@ -361,7 +445,10 @@ export async function spendAllowance(request: Request, kind: GenerationKind): Pr
         "use_bonus_credits" as never,
         { p_user: userId, p_cost: cost, p_kind: kind } as never,
       );
-      if (typeof left === "number" && left >= 0) return ok(meter);
+      if (typeof left === "number" && left >= 0) {
+        await tagCreditEvent(subject, kind, meta);
+        return ok(meter);
+      }
     }
     return userId
       ? deny(

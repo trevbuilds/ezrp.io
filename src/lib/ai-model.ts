@@ -61,7 +61,7 @@ export type Usage = {
   server_tool_use?: { web_search_requests?: number };
 };
 
-/** What we persist on usage_events.meta for Claude spend rows. */
+/** What we persist on usage_events.meta for Claude spend / credit rows. */
 export type SpendMeta = {
   model?: string;
   input_tokens?: number;
@@ -69,6 +69,12 @@ export type SpendMeta = {
   cache_read_input_tokens?: number;
   output_tokens?: number;
   web_search_requests?: number;
+  /** Client key so a redraw/retry of the same map does not charge app credits twice. */
+  idempotency_key?: string;
+  /** Saved project and process the call was for, when known. */
+  project_id?: string;
+  process_id?: string;
+  process_name?: string;
 };
 
 export type ClaudeRates = {

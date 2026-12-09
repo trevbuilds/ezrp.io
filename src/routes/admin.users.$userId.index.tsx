@@ -8,6 +8,7 @@ import {
   formatAdminWhen,
 } from "@/lib/admin";
 import type {
+  AdminArtefactRef,
   AdminClaudeCost,
   AdminProjectArtifact,
   AdminUserDetail,
@@ -392,6 +393,7 @@ function AdminUserDetailPage() {
                   {e.claude.source === "tokens" ? " · tokens × rates" : " · recorded $"}
                 </p>
                 <ClaudeTokenLine claude={e.claude} />
+                <ArtefactLink userId={userId} artefact={e.artefact} />
               </div>
               <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
                 {formatAdminWhen(e.at)}
@@ -464,8 +466,10 @@ function AdminUserDetailPage() {
                     {e.kind}
                     {e.cost ? ` · ${e.cost} credit` : ""}
                     {e.claude ? ` · ${formatAdminMoney(e.claude.usd, aud)}` : ""}
+                    {e.collapsedCount > 1 ? ` · collapsed ${e.collapsedCount}` : ""}
                   </p>
                   {e.claude ? <ClaudeTokenLine claude={e.claude} /> : null}
+                  <ArtefactLink userId={userId} artefact={e.artefact} />
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground" dateTime={e.at}>
                   {formatAdminWhen(e.at)}
@@ -483,11 +487,16 @@ function AdminUserDetailPage() {
                 className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">{row.kind}</p>
+                  <p className="text-sm font-semibold">
+                    {row.kind}
+                    {row.detail ? `: ${row.detail}` : ""}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Cost {row.cost} · Charged {row.charged}
                     {row.balanceAfter != null ? ` · Balance after ${row.balanceAfter}` : ""}
+                    {row.collapsedCount > 1 ? ` · collapsed ${row.collapsedCount}` : ""}
                   </p>
+                  <ArtefactLink userId={userId} artefact={row.artefact} />
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground" dateTime={row.createdAt}>
                   {formatAdminWhen(row.createdAt)}
@@ -542,6 +551,31 @@ function ClaudeTokenLine({ claude }: { claude: AdminClaudeCost }) {
     <p className="text-[11px] text-muted-foreground">
       {formatAdminTokens(claude.inputTokens)} in · {formatAdminTokens(claude.outputTokens)} out
       {claude.model ? ` · ${claude.model}` : ""}
+    </p>
+  );
+}
+
+function ArtefactLink({
+  userId,
+  artefact,
+}: {
+  userId: string;
+  artefact: AdminArtefactRef | null;
+}) {
+  if (!artefact?.projectId) return null;
+  return (
+    <p className="mt-0.5 text-xs">
+      <Link
+        to="/admin/users/$userId/projects/$projectId"
+        params={{ userId, projectId: artefact.projectId }}
+        search={artefact.processId ? { map: artefact.processId } : {}}
+        className="font-medium text-primary underline-offset-2 hover:underline"
+      >
+        Open{" "}
+        {artefact.processName
+          ? `map “${artefact.processName}”`
+          : artefact.projectName || "project"}
+      </Link>
     </p>
   );
 }

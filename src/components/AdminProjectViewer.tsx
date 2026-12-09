@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Swimlane } from "@/components/Swimlane";
 import { isGapLike, isOpenGap } from "@/lib/import/map-edits";
@@ -24,9 +24,11 @@ import { projectTitle } from "@/lib/saved-projects";
 type Props = {
   data: Partial<Session>;
   name?: string | null;
+  /** When set, open and scroll to that map run. */
+  focusMapId?: string | null;
 };
 
-export function AdminProjectViewer({ data, name }: Props) {
+export function AdminProjectViewer({ data, name, focusMapId }: Props) {
   const title = name?.trim() || projectTitle(data);
   const intake = data.intake;
   const outline = data.outline;
@@ -140,7 +142,7 @@ export function AdminProjectViewer({ data, name }: Props) {
         ) : (
           <div className="space-y-4">
             {runs.map((run) => (
-              <MapPanel key={run.id} run={run} />
+              <MapPanel key={run.id} run={run} focus={focusMapId === run.id} />
             ))}
           </div>
         )}
@@ -219,8 +221,8 @@ export function AdminProjectViewer({ data, name }: Props) {
   );
 }
 
-function MapPanel({ run }: { run: MapRun }) {
-  const [open, setOpen] = useState(run.status === "done");
+function MapPanel({ run, focus }: { run: MapRun; focus?: boolean }) {
+  const [open, setOpen] = useState(run.status === "done" || !!focus);
   const map = run.map ?? {};
   const drawn = useMemo(() => (run.status === "done" ? drawable(map) : null), [run.status, map]);
   const c = counts(map);
@@ -232,8 +234,15 @@ function MapPanel({ run }: { run: MapRun }) {
   const filled = gaps.filter((s) => s.filledFromGap);
   const closed = gaps.filter((s) => s.kind === "gap" && s.closed);
 
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(true);
+    const el = document.getElementById(`map-${run.id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focus, run.id]);
+
   return (
-    <div className="rounded-xl border border-border bg-white">
+    <div id={`map-${run.id}`} className="rounded-xl border border-border bg-white">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
