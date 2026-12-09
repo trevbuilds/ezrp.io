@@ -27,6 +27,15 @@ export const listHarvestSeeds = createServerFn({ method: "GET" })
     return { seeds, budget };
   });
 
+export const listHarvestSeedHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seedId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.claims as Record<string, unknown>);
+    const { listSeedHistory } = await import("./harvest.server");
+    return listSeedHistory(data.seedId);
+  });
+
 export const setHarvestSeedEnabled = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>

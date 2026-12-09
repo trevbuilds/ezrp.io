@@ -38,6 +38,7 @@ import type {
   HarvestItemRow,
   HarvestRunSummary,
   HarvestSeedRow,
+  HarvestVersionRow,
 } from "./harvest";
 
 export type {
@@ -45,6 +46,7 @@ export type {
   HarvestItemRow,
   HarvestRunSummary,
   HarvestSeedRow,
+  HarvestVersionRow,
 } from "./harvest";
 
 const CACHE_TTL_MS = 7 * 24 * 3600_000;
@@ -132,6 +134,34 @@ async function ensureDefaultSeeds(): Promise<void> {
   }
 }
 
+type PageRow = {
+  id: string;
+  url: string;
+  url_hash: string;
+  title: string;
+  raw_text: string;
+  content_hash: string;
+  status: "ok" | "paywall" | "error" | "skipped";
+  http_status: number | null;
+  error: string | null;
+  fetched_at: string;
+};
+
+type SeedDbRow = Omit<
+  HarvestSeedRow,
+  "version_count" | "last_fetched_at" | "latest_changed" | "latest_status"
+>;
+
+function withEmptyHistory(seed: SeedDbRow): HarvestSeedRow {
+  return {
+    ...seed,
+    version_count: 0,
+    last_fetched_at: null,
+    latest_changed: false,
+    latest_status: null,
+  };
+}
+
 export async function listSeeds(): Promise<HarvestSeedRow[]> {
   await ensureDefaultSeeds();
   const { data, error } = await supabaseAdmin
@@ -140,7 +170,133 @@ export async function listSeeds(): Promise<HarvestSeedRow[]> {
     .order("pack", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as HarvestSeedRow[];
+  const seeds = (data ?? []) as unknown as SeedDbRow[];
+  if (!seeds.length) return [];
+
+  const { data: versionRows, error: versionError } = await supabaseAdmin
+    .from("library_harvest_versions" as never)
+    .select("seed_id, version, changed, status, fetched_at")
+    .in(
+      "seed_id",
+      seeds.map((s) => s.id),
+    )
+    .order("fetched_at", { ascending: false })
+    .limit(5000);
+  if (versionError) throw new Error(versionError.message);
+
+  type VerLite = {
+    seed_id: string;
+    version: number;
+    changed: boolean;
+    status: HarvestVersionRow["status"];
+    fetched_at: string;
+  };
+  const bySeed = new Map<string, VerLite[]>();
+  for (const row of (versionRows ?? []) as unknown as VerLite[]) {
+    const list = bySeed.get(row.seed_id) ?? [];
+    list.push(row);
+    bySeed.set(row.seed_id, list);
+  }
+
+  return seeds.map((seed) => {
+    const versions = bySeed.get(seed.id) ?? [];
+    const latest = versions[0] ?? null;
+    return {
+      ...seed,
+      version_count: versions.length,
+      last_fetched_at: latest?.fetched_at ?? null,
+      latest_changed: latest?.changed ?? false,
+      latest_status: latest?.status ?? null,
+    };
+  });
+}
+
+/** Harvest snapshots for one seed, newest first — includes raw text for admin viewing. */
+export async function listSeedHistory(seedId: string): Promise<{
+  seed: HarvestSeedRow | null;
+  versions: HarvestVersionRow[];
+}> {
+  const seeds = await listSeeds();
+  const seed = seeds.find((s) => s.id === seedId) ?? null;
+  if (!seed) return { seed: null, versions: [] };
+
+  const { data, error } = await supabaseAdmin
+    .from("library_harvest_versions" as never)
+    .select("*")
+    .eq("seed_id", seedId)
+    .order("fetched_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return { seed, versions: (data ?? []) as unknown as HarvestVersionRow[] };
+}
+
+/**
+ * Append a versioned snapshot for this seed+URL. Marks `changed` when the
+ * content hash (or status) differs from the previous version.
+ */
+async function recordVersion(input: {
+  seedId: string;
+  page: PageRow;
+}): Promise<{ version: HarvestVersionRow; changed: boolean; isFirst: boolean }> {
+  const { data: prior, error: priorError } = await supabaseAdmin
+    .from("library_harvest_versions" as never)
+    .select("version, content_hash, status")
+    .eq("seed_id", input.seedId)
+    .eq("url", input.page.url)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (priorError) throw new Error(priorError.message);
+
+  const prev = prior as { version: number; content_hash: string; status: string } | null;
+  const isFirst = !prev;
+  const changed =
+    isFirst ||
+    prev.content_hash !== input.page.content_hash ||
+    prev.status !== input.page.status;
+  const version = (prev?.version ?? 0) + 1;
+
+  // Unchanged re-fetch within TTL: keep the existing latest version row, refresh fetched_at only.
+  if (!changed && prev) {
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from("library_harvest_versions" as never)
+      .select("*")
+      .eq("seed_id", input.seedId)
+      .eq("url", input.page.url)
+      .eq("version", prev.version)
+      .single();
+    if (existingError) throw new Error(existingError.message);
+    return {
+      version: existing as unknown as HarvestVersionRow,
+      changed: false,
+      isFirst: false,
+    };
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("library_harvest_versions" as never)
+    .insert({
+      seed_id: input.seedId,
+      page_id: input.page.id,
+      version,
+      url: input.page.url,
+      title: input.page.title,
+      raw_text: input.page.raw_text,
+      content_hash: input.page.content_hash,
+      status: input.page.status,
+      http_status: input.page.http_status,
+      error: input.page.error,
+      changed: !isFirst && changed,
+      fetched_at: input.page.fetched_at,
+    } as never)
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return {
+    version: data as unknown as HarvestVersionRow,
+    changed: !isFirst && changed,
+    isFirst,
+  };
 }
 
 export async function setSeedEnabled(id: string, enabled: boolean): Promise<void> {
@@ -174,21 +330,8 @@ export async function addSeed(input: {
     .select("*")
     .single();
   if (error) throw new Error(error.message);
-  return data as unknown as HarvestSeedRow;
+  return withEmptyHistory(data as unknown as SeedDbRow);
 }
-
-type PageRow = {
-  id: string;
-  url: string;
-  url_hash: string;
-  title: string;
-  raw_text: string;
-  content_hash: string;
-  status: "ok" | "paywall" | "error" | "skipped";
-  http_status: number | null;
-  error: string | null;
-  fetched_at: string;
-};
 
 async function getCachedPage(url: string): Promise<PageRow | null> {
   const url_hash = sha256(url);
@@ -532,7 +675,9 @@ async function queueItem(input: {
   seedId: string | null;
   page: PageRow;
   classified: ClassifyResult;
-}): Promise<"queued" | "deduped"> {
+  /** When true, refresh an existing queue row for this page (content update). */
+  forceUpdate?: boolean;
+}): Promise<"queued" | "updated" | "deduped"> {
   const guide = input.classified.slug ? guideBySlug.get(input.classified.slug) : undefined;
   const wiki_def_null = guide ? guide.definition == null : false;
   const row = {
@@ -551,15 +696,26 @@ async function queueItem(input: {
     classifier_note: input.classified.note,
     model_passes: 1,
     classified_at: new Date().toISOString(),
+    reject_reason: null,
+    reviewed_at: null,
   };
-  // Dedupe: same page already has an item (one model pass / one queue row per page).
+
   const { data: existing } = await supabaseAdmin
     .from("library_harvest_items" as never)
     .select("id")
     .eq("page_id", input.page.id)
     .limit(1)
     .maybeSingle();
-  if (existing) return "deduped";
+
+  if (existing) {
+    if (!input.forceUpdate) return "deduped";
+    const { error } = await supabaseAdmin
+      .from("library_harvest_items" as never)
+      .update(row as never)
+      .eq("id", (existing as { id: string }).id);
+    if (error) throw new Error(error.message);
+    return "updated";
+  }
 
   const { error } = await supabaseAdmin.from("library_harvest_items" as never).insert(row as never);
   if (error) {
@@ -581,6 +737,7 @@ export async function runHarvest(opts?: {
     errors: 0,
     classified: 0,
     queued: 0,
+    updated: 0,
     skippedBudget: false,
     skipped: [],
     budget,
@@ -637,6 +794,9 @@ export async function runHarvest(opts?: {
     } else {
       summary.fetched += 1;
     }
+
+    const recorded = await recordVersion({ seedId: job.seedId, page });
+
     if (page.status === "paywall") {
       summary.paywalled += 1;
       continue;
@@ -646,12 +806,17 @@ export async function runHarvest(opts?: {
       continue;
     }
 
-    // One model pass max per page: skip classify if an item already exists for this page.
+    // Classify on first harvest or when content changed; skip unchanged re-fetches.
     const { count } = await supabaseAdmin
       .from("library_harvest_items" as never)
       .select("id", { count: "exact", head: true })
       .eq("page_id", page.id);
-    if ((count ?? 0) > 0) {
+    const alreadyQueued = (count ?? 0) > 0;
+    if (alreadyQueued && !recorded.changed && !recorded.isFirst) {
+      summary.skipped.push(`Unchanged: ${page.url}`);
+      continue;
+    }
+    if (alreadyQueued && !recorded.changed) {
       summary.skipped.push(`Already classified: ${page.url}`);
       continue;
     }
@@ -667,8 +832,10 @@ export async function runHarvest(opts?: {
       seedId: job.seedId,
       page,
       classified: classified.result,
+      forceUpdate: alreadyQueued && recorded.changed,
     });
     if (outcome === "queued") summary.queued += 1;
+    if (outcome === "updated") summary.updated += 1;
   }
 
   summary.budget = await harvestBudget();
