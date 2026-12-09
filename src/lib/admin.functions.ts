@@ -78,6 +78,8 @@ export type AdminClaudeSpendRow = {
   at: string;
   claude: AdminClaudeCost;
   artefact: AdminArtefactRef | null;
+  /** Raw `$:` rows collapsed into this display row. */
+  collapsedCount: number;
 };
 
 export type AdminLedgerRow = {
@@ -161,6 +163,10 @@ export type AdminUserDetail = {
   usageEvents: AdminUsageEventRow[];
   claudeSpend: AdminClaudeSpendRow[];
   claudeUsdTotal: number;
+  /** Raw `$:` row count (not collapsed). */
+  claudeSpendCalls: number;
+  /** How many of those rows are backfill estimates. */
+  claudeSpendEstimated: number;
   rates: import("@/lib/ai-model").AdminMoneyRates;
   scopes: AdminScopeArtifact[];
   projects: AdminProjectArtifact[];
@@ -202,6 +208,11 @@ export type AdminOverviewTotals = {
   aiSpendCalls: number;
   /** Credit AI calls with no matched $: row in the spend window — undercount signal. */
   unmatchedCreditCalls: number;
+  /**
+   * Saved maps/phases with no covering `$:` row (owner plan skips credits, so
+   * credit-only Missing $ missed these).
+   */
+  unmatchedArtefacts: number;
   rates: import("@/lib/ai-model").AdminMoneyRates;
 };
 
@@ -1082,6 +1093,8 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       const meta = parseSpendMeta(row.meta);
       const artefact =
         artefactFromMeta(meta, projectSummaries) ?? artefactFromRuns(row.kind, row.at, runIndex);
+      const rawMeta =
+        row.meta && typeof row.meta === "object" ? (row.meta as Record<string, unknown>) : null;
       return {
         id: row.id,
         at: row.at,
@@ -1089,6 +1102,7 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         used: false,
         claude: claudeCostFromRow(eventCostUsd, row),
         meta,
+        rawMeta,
         artefact,
       };
     });
@@ -1099,6 +1113,8 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       })),
     );
     const claudeUsdTotal = claudePool.reduce((sum, row) => sum + row.claude.usd, 0);
+    const claudeSpendEstimated = claudePool.filter((row) => row.rawMeta?.["backfill"] === true)
+      .length;
 
     const creditRaw = (events as {
       id: number;
@@ -1233,8 +1249,11 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
             .reduce((s, c) => s + c.claude.usd, 0),
         },
         artefact: row.artefact,
+        collapsedCount,
       })),
       claudeUsdTotal,
+      claudeSpendCalls: claudePool.length,
+      claudeSpendEstimated,
       rates: adminMoneyRates(),
       scopes: ((scopes ?? []) as {
         id: string;
@@ -1373,6 +1392,9 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
       if (!matchClaudeSpend(credit.at, credit.kind, dollarPool)) unmatchedCreditCalls += 1;
     }
 
+    const { countUnmatchedArtefacts } = await import("@/lib/spend-backfill.server");
+    const unmatchedArtefacts = await countUnmatchedArtefacts();
+
     return {
       claudeUsdTotal,
       claudeUsd24h,
@@ -1381,13 +1403,15 @@ export const getAdminOverviewTotals = createServerFn({ method: "GET" })
       aiCreditCalls: aiCredits.length,
       aiSpendCalls: dollarRows.length,
       unmatchedCreditCalls,
+      unmatchedArtefacts,
       rates: adminMoneyRates(),
     };
   });
 
 /**
- * One-shot repair: insert `$:` spend for AI credit rows that never got
- * recordSpend (pre-stream-fix). Idempotent via meta.credit_event_id.
+ * One-shot repair: insert `$:` spend for AI credit rows and owner/saved
+ * artefacts that never got recordSpend (pre-stream-fix). Idempotent via
+ * meta.credit_event_id / meta.artefact_backfill_key.
  */
 export const backfillMissingAdminSpend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1409,7 +1433,9 @@ export const backfillMissingAdminSpend = createServerFn({ method: "POST" })
     return {
       scanned: result.scanned,
       unmatched: result.unmatched,
+      unmatchedArtefacts: result.unmatchedArtefacts,
       inserted: result.inserted,
+      upgraded: result.upgraded,
       skipped: result.skipped,
       anthropic: result.anthropic,
       preview: result.rows.slice(0, 40).map((r) => ({
@@ -1422,6 +1448,7 @@ export const backfillMissingAdminSpend = createServerFn({ method: "POST" })
         model: r.meta.model ?? null,
         projectId: r.meta.project_id ?? null,
         processName: r.meta.process_name ?? null,
+        artefactKey: r.meta.artefact_backfill_key ?? null,
       })),
     };
   });

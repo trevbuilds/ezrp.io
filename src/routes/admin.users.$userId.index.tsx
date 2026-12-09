@@ -140,6 +140,8 @@ function AdminUserDetailPage() {
     usageEvents,
     claudeSpend,
     claudeUsdTotal,
+    claudeSpendCalls,
+    claudeSpendEstimated,
     rates,
     scopes,
     projects,
@@ -187,13 +189,19 @@ function AdminUserDetailPage() {
             <Stat
               label="Claude API spend"
               value={formatAdminMoney(claudeUsdTotal, aud)}
-              note={`${claudeSpend.length} billed call${claudeSpend.length === 1 ? "" : "s"}`}
+              note={`${claudeSpendCalls} billed call${claudeSpendCalls === 1 ? "" : "s"}${
+                claudeSpendEstimated
+                  ? ` · ${claudeSpendEstimated} estimated`
+                  : ""
+              }`}
             />
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">
             Email confirmed {formatAdminWhen(user.emailConfirmedAt)}
             {user.phone ? ` · Phone ${user.phone}` : ""}
             {user.bannedUntil ? ` · Banned until ${formatAdminWhen(user.bannedUntil)}` : ""}
+            {" · "}
+            App-attributed only (Anthropic Console may include Cursor / other tools)
             {" · "}
             <Link
               to="/admin/activity"
@@ -379,9 +387,11 @@ function AdminUserDetailPage() {
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:items-start">
         <Section
           title="Claude API spend"
-          count={claudeSpend.length}
+          count={claudeSpendCalls}
           empty="No Claude dollar spend recorded for this person yet."
-          note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · app-attributed (may lag Anthropic Console) · older rows without tokens use recorded milli-$`}
+          note={`Total ${formatAdminMoney(claudeUsdTotal, aud)} · ${claudeSpendCalls} raw $ rows${
+            claudeSpendEstimated ? ` · ${claudeSpendEstimated} backfilled estimates` : ""
+          } · app-attributed (Console may include non-app tools) · milli-$ when no tokens`}
         >
           <ul className="divide-y divide-border rounded-xl border border-border bg-white">
             {claudeSpend.map((e) => (
