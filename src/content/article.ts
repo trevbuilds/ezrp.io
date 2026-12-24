@@ -13,6 +13,13 @@
  *     - **Term**: text             -> bullets
  *     > text                       -> callout
  *     ```steps / qa / metrics```   -> steps / qa / metrics
+ *     ```checks```                 -> what a map of this work usually misses
+ *     ```scope```                  -> scope lines this work usually becomes
+ *     ```sources```                -> the published pages the guide rests on
+ *
+ * Any text can carry three inline marks: **bold**, [words](/guides/slug) or
+ * [words](https://…), and [^2] to cite the second entry in the sources block.
+ * ArticleBody renders them; the parser leaves them in the text.
  *
  * Files are loaded lazily per route, so an article is fetched only when its
  * guide is opened rather than bundled into the shared chunk.
@@ -26,20 +33,57 @@ export type ArticleBlock =
   | { kind: "steps"; items: Array<{ title: string; text?: string; sub?: string[] }> }
   | { kind: "qa"; items: Array<{ title: string; question: string; plan: string }> }
   | { kind: "metrics"; items: Array<{ name: string; text: string }> }
-  | { kind: "callout"; text: string };
+  | { kind: "callout"; text: string }
+  | { kind: "checks"; items: Array<{ title: string; text: string }> }
+  | { kind: "scope"; items: ScopeLineHint[] }
+  | { kind: "sources"; items: ArticleSource[] };
+
+/** The same four calls the Scope step makes, so a line can move straight across. */
+export type ScopeFit = "standard" | "configure" | "gap" | "validate";
+export const scopeFits: ScopeFit[] = ["standard", "configure", "gap", "validate"];
+
+/** A scope line this work usually becomes, written as an outcome. */
+export type ScopeLineHint = { line: string; fit: ScopeFit; note: string };
+
+/** A published page someone opened, and what in the guide it supports. */
+export type ArticleSource = { title: string; publisher: string; url: string; supports: string };
 
 export type Article = {
   slug: string;
   intro: string;
+  /** ISO date the guide was last checked against its sources, when it has been. */
+  checked: string | null;
   blocks: ArticleBlock[];
 };
 
+export const sourcesOf = (article: Article): ArticleSource[] =>
+  article.blocks.flatMap((b) => (b.kind === "sources" ? b.items : []));
+export const scopeLinesOf = (article: Article): ScopeLineHint[] =>
+  article.blocks.flatMap((b) => (b.kind === "scope" ? b.items : []));
+export const mapChecksOf = (article: Article) =>
+  article.blocks.flatMap((b) => (b.kind === "checks" ? b.items : []));
+export const metricsOf = (article: Article) =>
+  article.blocks.flatMap((b) => (b.kind === "metrics" ? b.items : []));
+
+/** Inline marks removed, for search, previews and anything that is not a page. */
+export const plainText = (text: string) =>
+  text
+    .replace(/\[\^\d+\]/g, "")
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .trim();
+
 const SEP = "::";
 
-/** Frontmatter is two keys only — anything richer belongs in the taxonomy. */
-function parseFrontmatter(src: string): { slug: string; intro: string; body: string } {
+/** Frontmatter stays small — anything richer belongs in the taxonomy. */
+function parseFrontmatter(src: string): {
+  slug: string;
+  intro: string;
+  checked: string;
+  body: string;
+} {
   const match = /^---\n([\s\S]*?)\n---\n?/.exec(src);
-  if (!match) return { slug: "", intro: "", body: src };
+  if (!match) return { slug: "", intro: "", checked: "", body: src };
   const head = match[1] ?? "";
   const body = src.slice(match[0].length);
   const read = (key: string) => {
@@ -58,7 +102,7 @@ function parseFrontmatter(src: string): { slug: string; intro: string; body: str
       .filter(Boolean)
       .join(" ");
   };
-  return { slug: read("slug"), intro: read("intro"), body };
+  return { slug: read("slug"), intro: read("intro"), checked: read("checked"), body };
 }
 
 function parseFence(lang: string, lines: string[]): ArticleBlock | null {
@@ -102,11 +146,54 @@ function parseFence(lang: string, lines: string[]): ArticleBlock | null {
     return items.length ? { kind: "metrics", items } : null;
   }
 
+  if (lang === "checks") {
+    const items = lines
+      .filter((l) => l.trim())
+      .map((l) => {
+        const [title, ...rest] = l.split(SEP);
+        return { title: (title ?? "").trim(), text: rest.join(SEP).trim() };
+      });
+    return items.length ? { kind: "checks", items } : null;
+  }
+
+  if (lang === "scope") {
+    const items = lines
+      .filter((l) => l.trim())
+      .map((l) => {
+        const [line, fit, ...rest] = l.split(SEP);
+        const call = (fit ?? "").trim() as ScopeFit;
+        return {
+          line: (line ?? "").trim(),
+          // An unknown call reads as "not judged yet", never as a fit.
+          fit: scopeFits.includes(call) ? call : ("validate" as ScopeFit),
+          note: rest.join(SEP).trim(),
+        };
+      });
+    return items.length ? { kind: "scope", items } : null;
+  }
+
+  if (lang === "sources") {
+    const items = lines
+      .filter((l) => l.trim())
+      .map((l) => {
+        const [title, publisher, url, ...rest] = l.split(SEP);
+        return {
+          title: (title ?? "").trim(),
+          publisher: (publisher ?? "").trim(),
+          url: (url ?? "").trim(),
+          supports: rest.join(SEP).trim(),
+        };
+      })
+      // Only a plain web address becomes a link on the page.
+      .filter((s) => /^https:\/\/[^\s]+$/.test(s.url));
+    return items.length ? { kind: "sources", items } : null;
+  }
+
   return null;
 }
 
 export function parseArticle(src: string, fallbackSlug = ""): Article {
-  const { slug, intro, body } = parseFrontmatter(src);
+  const { slug, intro, checked, body } = parseFrontmatter(src);
   const blocks: ArticleBlock[] = [];
   const lines = body.split("\n");
 
@@ -189,5 +276,5 @@ export function parseArticle(src: string, fallbackSlug = ""): Article {
   }
   flushAll();
 
-  return { slug: slug || fallbackSlug, intro, blocks };
+  return { slug: slug || fallbackSlug, intro, checked: checked || null, blocks };
 }
