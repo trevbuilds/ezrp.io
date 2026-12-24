@@ -130,7 +130,7 @@ export function GuideSteps({ guide, article }: { guide: Guide; article: Article 
             key={s.name}
             className="flex items-center justify-between gap-3 bg-card p-3 sm:flex-col sm:items-start sm:justify-start sm:p-3.5"
           >
-            <a href={`#${s.anchor}`} className="group min-w-0 sm:flex-1">
+            <a href={`#${s.anchor}`} className="group min-w-0 sm:grow">
               <span className="font-display text-sm font-semibold">{s.name}</span>
               <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted-foreground group-hover:text-foreground">
                 {s.gives}
