@@ -5,9 +5,10 @@
  * recorded month by month from go-live.
  */
 
-import { digestMaps, fitLabel, gateDates, type Phase } from "./phase2";
+import { digestMaps, fitLabel, gateDates, mapsForAi, type Phase } from "./phase2";
 import type { Readme, SheetOut } from "@/lib/xlsx-write";
 import { getSession, setSession, type Session } from "./session";
+import { steadyIds } from "./stable-ids";
 import { fingerprint, generate } from "./versions";
 
 export type Benefit = {
@@ -31,6 +32,8 @@ export type Benefit = {
   capabilityRef: string;
   objective: string;
   howMeasured: string;
+  /** Written by the person rather than traced from a map: kept when the register is made again. */
+  own?: boolean;
 };
 export type Benefits = { objectives: string[]; benefits: Benefit[] };
 
@@ -100,10 +103,12 @@ export const benefitsJsonSchema = obj({
 
 /** Works out the benefits register from the maps, the scope and the integrations. */
 /** What the benefits register is made from, as sent to the AI. */
-export function benefitsText(s: Session): string {
+export function benefitsText(s: Session, maps = digestMaps): string {
   const scope = s.scope.data;
+  const out = new Set(s.modulesOut ?? []);
   const lines = scope
     ? scope.lines
+        .filter((l) => !out.has(l.module))
         .map(
           (l) =>
             `- [${l.id}] ${l.text} (${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")})`,
@@ -114,7 +119,7 @@ export function benefitsText(s: Session): string {
     .filter((i) => i?.id)
     .map((i) => `- [${i.id}] ${i.what}`)
     .join("\n");
-  return `${digestMaps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
+  return `${maps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
 }
 
 export const benefitsInputsNow = () => {
@@ -122,13 +127,33 @@ export const benefitsInputsNow = () => {
   return fingerprint("benefits", benefitsText(s), s.intake);
 };
 
+/** A new register whose benefits keep the ids their owners and readings are recorded under. */
+export function steadyBenefits(s: Session): (raw: RawBenefits) => Benefits {
+  const prev = s.benefits.data?.benefits ?? [];
+  const ids = steadyIds(
+    prev,
+    [
+      ...(s.benefits.history ?? []).flatMap((v) => (v.data?.benefits ?? []).map((b) => b.id)),
+      ...Object.keys(s.benefitTrack),
+    ],
+    (b) => b.title ?? "",
+  );
+  return (raw) => {
+    const next = normalise(raw);
+    const { items } = ids(next.benefits);
+    const own = prev.filter((b) => b.own && !items.some((x) => x.id === b.id));
+    return { ...next, benefits: [...items, ...own] };
+  };
+}
+
 export function startBenefits() {
   return generate<Benefits, RawBenefits>({
     mode: "benefits",
     text: benefitsText(getSession()),
+    send: benefitsText(getSession(), mapsForAi),
     get: () => getSession().benefits,
     set: (p) => setSession({ benefits: p }),
-    parse: normalise,
+    parse: steadyBenefits(getSession()),
   });
 }
 
@@ -161,7 +186,13 @@ export function addReading(id: string, r: Reading) {
 /** Adds a benefit the person writes themselves. */
 export function addBenefit(): string {
   const cur = getSession().benefits.data;
-  const n = (cur?.benefits.length ?? 0) + 1;
+  // The next number nothing is recorded under, so it never inherits old readings.
+  const used = new Set([
+    ...(cur?.benefits ?? []).map((x) => x.id),
+    ...Object.keys(getSession().benefitTrack),
+  ]);
+  let n = (cur?.benefits.length ?? 0) + 1;
+  while (used.has(`B-${String(n).padStart(2, "0")}`)) n++;
   const id = `B-${String(n).padStart(2, "0")}`;
   const b: Benefit = {
     id,
@@ -183,6 +214,7 @@ export function addBenefit(): string {
     capabilityRef: "",
     objective: "",
     howMeasured: "",
+    own: true,
   };
   setSession((s) => ({
     benefits: {
@@ -215,8 +247,13 @@ export function editBenefit(id: string, patch: Partial<Benefit>) {
 
 // ---------------------------------------------------------------- progress
 
-/** Go-live: the "Ready to cut over" gate date. */
-export const goLive = (golive: string, fixed?: string) => gateDates(golive, new Date(), fixed)[3]!;
+/**
+ * Go-live: the "Ready to cut over" gate date, counted from when the project
+ * started, as Plan and Deliver do. Counted from today it moved a day every
+ * day, so a project without a fixed date never reached it.
+ */
+export const goLive = (s: Pick<Session, "intake" | "startedAt" | "constraints">) =>
+  gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date)[3]!;
 
 /** Whole months since go-live (negative before it). */
 export function monthsSince(d: Date, now = new Date()): number {
@@ -227,6 +264,13 @@ export const baselineOf = (b: Benefit, t?: BenefitTrack) =>
   t?.baselineValue !== undefined ? t.baselineValue : b.baselineValue;
 export const targetOf = (b: Benefit, t?: BenefitTrack) =>
   t?.targetValue !== undefined ? t.targetValue : b.targetValue;
+
+/** The target in words, following the number once someone has changed it. */
+export function targetText(b: Benefit, t?: BenefitTrack): string {
+  const v = targetOf(b, t);
+  if (v == null || v === b.targetValue) return b.target;
+  return b.unit === "%" ? `${v}%` : `${v}${b.unit ? ` ${b.unit}` : ""}`;
+}
 
 /** Where the target line says this benefit should be in a given month. */
 export function expected(b: Benefit, t: BenefitTrack | undefined, month: number): number | null {

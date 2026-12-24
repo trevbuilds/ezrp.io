@@ -427,8 +427,15 @@ function TaskTable({
                 </td>
                 <td className="px-2 py-2">
                   <input
-                    value={tracker.tasks[t.id]?.who ?? ""}
-                    onChange={(e) => setTask(t.id, { who: e.target.value })}
+                    key={tracker.tasks[t.id]?.who ?? ""}
+                    defaultValue={tracker.tasks[t.id]?.who ?? ""}
+                    onBlur={(e) => {
+                      const who = e.target.value.trim();
+                      if (who !== (tracker.tasks[t.id]?.who ?? "")) setTask(t.id, { who });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
                     placeholder={t.owner || "Name"}
                     className="w-32 rounded border border-transparent bg-transparent px-1.5 py-0.5 hover:border-border focus:border-border"
                   />

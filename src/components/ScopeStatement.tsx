@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Circle, CircleAlert, Lock } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, CircleAlert, FileText, Lock } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { exportStem } from "@/lib/xlsx-write";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ChangeBar } from "@/components/ChangeControl";
 import { ErrorNote, NextBanner, PageHead } from "@/components/delivery";
@@ -13,6 +15,7 @@ import {
   fitLabel,
   FITS,
   inputsNow,
+  integrationOpen,
   startScope,
   valueStreams,
   type Fit,
@@ -99,12 +102,16 @@ export function ScopeStatement() {
 
   // The Areas filter slices the statement like every other Scope tab.
   const lens = useLens();
+  // A module left out on Fit and gap is out of scope here, not in it.
+  const out = new Set(s.modulesOut ?? []);
   const lines = (scope?.lines ?? []).filter(
-    (l) => l?.id && l.text && l.module && lens.inLens(l.map),
+    (l) => l?.id && l.text && l.module && !out.has(l.module) && lens.inLens(l.map),
   );
   const modules = (scope?.modules ?? []).filter(
-    (m) => m?.id && m.name && (lens.all || lines.some((l) => l.module === m.id)),
+    (m) =>
+      m?.id && m.name && !out.has(m.id) && (lens.all || lines.some((l) => l.module === m.id)),
   );
+  const modulesOut = (scope?.modules ?? []).filter((m) => m?.id && m.name && out.has(m.id));
   const outside = (scope?.outside ?? []).filter((o) => o?.name);
   const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id);
   const carried = gotchas.filter((g) => !s.leftOut.includes(g.id));
@@ -171,7 +178,7 @@ export function ScopeStatement() {
       who: "For integration design and the test plan",
       state: stateOf(s.connects, () => inputsNow("connects")),
       count: s.connects.data
-        ? `${ints.length} integrations · ${ints.filter((i) => i.decision?.trim() && !i.agreed).length} to decide`
+        ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
         : "",
       to: "/design",
       hash: "ig",
@@ -181,7 +188,7 @@ export function ScopeStatement() {
 
   // Decisions to settle before the scope is signed off.
   const undecided = outside.filter((o) => o.kind === "undecided");
-  const intDecisions = ints.filter((i) => i.decision?.trim() && !i.agreed);
+  const intDecisions = ints.filter(integrationOpen);
   const decideFirst = gotchas.filter((g) => g.kind === "decide" && !s.leftOut.includes(g.id));
   const designDecisions = streams.reduce(
     (n, v) => n + (s.blueprints[v]?.data?.decisions ?? []).filter((d) => d?.question).length,
@@ -196,6 +203,29 @@ export function ScopeStatement() {
       <PageHead
         eyebrow="Scope"
         title={scope?.title ? `Scope statement: ${scope.title}` : "Scope statement"}
+        actions={
+          scope &&
+          !working && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                const [{ scopeDoc }, { downloadDocx }] = await Promise.all([
+                  import("@/lib/import/scope-doc"),
+                  import("@/lib/docx-write"),
+                ]);
+                const doc = scopeDoc(getSession());
+                if (doc)
+                  downloadDocx(
+                    `${exportStem(s.intake.organisation || "", "scope-statement")}.docx`,
+                    doc,
+                  );
+              }}
+            >
+              <FileText /> Scope statement (Word)
+            </Button>
+          )
+        }
         sub={`Scope produces ${deliverables.length} deliverables from your ${done.length} map${done.length === 1 ? "" : "s"}. ${readyCount} of ${deliverables.length} ready.`}
       />
 
@@ -315,13 +345,23 @@ export function ScopeStatement() {
           <div className="space-y-4">
             <section className="rounded-xl border border-border bg-white p-5 text-[#1a1a1a]">
               <h2 className="text-lg font-semibold">Out of scope</h2>
-              {outside.filter((o) => o.kind === "stays").length === 0 && leftOut.length === 0 ? (
+              {outside.filter((o) => o.kind === "stays").length === 0 &&
+              modulesOut.length === 0 &&
+              leftOut.length === 0 ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   Nothing named as out of scope yet. Saying what isn&rsquo;t changing matters as
                   much as what is.
                 </p>
               ) : (
                 <ul className="mt-2 space-y-1.5 text-sm">
+                  {modulesOut.map((m) => (
+                    <li key={m.id}>
+                      <b>{m.name}</b>:{" "}
+                      <span className="text-muted-foreground">
+                        left out of this programme on Fit and gap.
+                      </span>
+                    </li>
+                  ))}
                   {outside
                     .filter((o) => o.kind === "stays")
                     .map((o) => (

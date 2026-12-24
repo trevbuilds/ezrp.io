@@ -903,12 +903,32 @@ function pendingFor(s: ReturnType<typeof useSession>, r: ChangeRequest) {
 }
 
 function RejectedRevert({ r }: { r: ChangeRequest }) {
+  const s = useSession();
   const areas = new Set<BaselineArea>(
     r.areas.map((a) => (a === "scope" ? "scope" : "plan") as BaselineArea),
+  );
+  // Putting a baseline back undoes everything since, not only this request.
+  const mine = new Set(r.items.map((x) => `${x.area}|${x.what}|${x.text}`));
+  const others = pending(s).all.filter(
+    (x) =>
+      areas.has(x.area === "scope" ? "scope" : "plan") &&
+      !mine.has(`${x.area}|${x.what}|${x.text}`),
   );
   return (
     <div className="rounded-lg border border-[#ffd2b8] bg-[#fff5ed] p-3">
       <p>The rejected change is still in the working copy.</p>
+      {others.length > 0 && (
+        <p className="mt-1 text-xs text-[#7a3a12]">
+          Putting the baseline back also undoes {others.length} other change
+          {others.length === 1 ? "" : "s"} made since it was set:{" "}
+          {others
+            .slice(0, 3)
+            .map((x) => `${x.what.toLowerCase()} “${x.text}”`)
+            .join(", ")}
+          {others.length > 3 ? ` and ${others.length - 3} more` : ""}. What is on screen now is kept
+          under Versions.
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         {[...areas].map((a) => (
           <Button key={a} size="sm" variant="outline" onClick={() => revertToBaseline(a)}>

@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   decisionKey,
+  integrationOpen,
   dispositionLabel,
   DISPOSITIONS,
   inputsNow,
@@ -56,7 +57,7 @@ import {
   withSearch,
   type DesignTabId,
 } from "@/lib/import/programme-url";
-import { setSession, useSession } from "@/lib/import/session";
+import { setSession, useSession, type DecisionChoice } from "@/lib/import/session";
 import { downloadXlsx, exportStem, type SheetOut } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -197,10 +198,14 @@ function DesignPage() {
 
   useEffect(() => {
     if (!stream || big) return;
+    // The blueprint is drawn on top of the systems view, so that comes first.
+    // Made together, the blueprint was out of date the moment the systems landed.
+    const { status, stopped } = s.connects;
+    if (status === "working" || (status === "idle" && !stopped)) return;
     const bp = s.blueprints[stream];
     if (!bp || (bp.status === "idle" && !bp.stopped)) void startBlueprint(stream);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream, big]);
+  }, [stream, big, s.connects.status]);
 
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const bp = stream ? s.blueprints[stream] : undefined;
@@ -212,7 +217,7 @@ function DesignPage() {
   const systems = (connects?.systems ?? []).filter(
     (x) => x?.id && x.name && (lens.all || touched.has(x.id)),
   );
-  const open = ints.filter((i) => i.disposition === "decide" || i.decision).length;
+  const open = ints.filter(integrationOpen).length;
 
   const exportAll = () => {
     const name = (id: string) =>
@@ -225,7 +230,7 @@ function DesignPage() {
     downloadXlsx(
       `${exportStem(org, "service-design")}.xlsx`,
       [
-        ...blueprints.map(({ v, b }) => blueprintSheet(v, b)),
+        ...blueprints.map(({ v, b }) => blueprintSheet(v, b, s.decisionChoice)),
         {
           name: "Systems",
           about: "Every system around the ERP and what happens to it",
@@ -329,7 +334,7 @@ function DesignPage() {
             <PageHead
               eyebrow={`Scope · ${stream || "Service design"}`}
               title="Design the service, then the system"
-              sub={`Built from your ${done.length} maps${s.scope.data ? " and the scope" : ""}. Every cell traces back to a step, a pain point or a gap. Click any cell to edit it; it stays in your plan.`}
+              sub={`Built from your ${done.length} maps${s.scope.data ? " and the scope" : ""}. Every cell traces back to a step, a pain point or a gap. Click any cell to edit it. The decisions you make here go into your plan.`}
               actions={
                 <>
                   <Button size="sm" variant="outline" onClick={() => window.print()}>
@@ -597,14 +602,15 @@ function Cell({
   editable: boolean;
   children?: ReactNode;
 }) {
-  if (!value && !children) return <div className={`c pending ${cls}`} />;
+  // An emptied cell stays editable once the blueprint is finished; before that it is still to come.
+  if (!value && !children && !editable) return <div className={`c pending ${cls}`} />;
   return (
     <div data-stream className={`c ${cls}`}>
       {children}
       <span
         contentEditable={editable}
         suppressContentEditableWarning
-        className="outline-none"
+        className={`outline-none ${value ? "" : "block min-h-[1.2em]"}`}
         onBlur={(e) => {
           const v = e.currentTarget.textContent ?? "";
           if (v !== value) setStage(stream, i, field, v);
@@ -1009,7 +1015,13 @@ function DecisionTable({
   );
 }
 
-function blueprintSheet(stream: string, b: Blueprint) {
+function blueprintSheet(stream: string, b: Blueprint, choices: DecisionChoice = {}) {
+  const yours = (d: DesignDecision) => {
+    const c = choices[decisionKey(stream, d)];
+    if (c?.status === "accepted") return "Accepted";
+    if (c?.status === "alternative") return c.note?.trim() || "Decided differently";
+    return "Still to decide";
+  };
   const stages = b.stages ?? [];
   const r = (label: string, f: (st: BlueprintStage) => string) => [label, ...stages.map(f)];
   const rows: SheetOut["rows"] = [
@@ -1029,11 +1041,12 @@ function blueprintSheet(stream: string, b: Blueprint) {
     ["Decide your future state", "Who", "You end with"],
     ...(b.decide ?? []).map((d, i) => [`${i + 1}. ${d.step}`, d.who, d.output]),
     [],
-    ["Decision", "Stage", "Our recommendation", "Why", "Confidence", "Evidence"],
+    ["Decision", "Stage", "Our recommendation", "Your decision", "Why", "Confidence", "Evidence"],
     ...(b.decisions ?? []).map((d) => [
       d.question,
       d.stage,
       d.recommendation,
+      yours(d),
       d.why,
       d.confidence,
       (d.steps ?? []).join(", "),

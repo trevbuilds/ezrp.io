@@ -436,6 +436,8 @@ export function DecisionsPanel({
               onKeyDown={
                 onFocus
                   ? (e) => {
+                      // Typing in a field inside the row is typing, not choosing the row.
+                      if (e.target !== e.currentTarget) return;
                       if (e.key !== "Enter" && e.key !== " ") return;
                       e.preventDefault();
                       onFocus(focus === t.id ? undefined : t.id);

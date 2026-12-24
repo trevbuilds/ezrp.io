@@ -19,6 +19,7 @@ import { guidesNamedIn, search } from "./search";
 export type ReferenceMode =
   | "outline"
   | "map"
+  | "layers"
   | "scope"
   | "gotchas"
   | "plan"
