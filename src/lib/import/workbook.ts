@@ -569,7 +569,9 @@ export async function readXlsx(bytes: Uint8Array): Promise<Sheet[]> {
 
 function parseSheet(xml: string, shared: string[]): string[][] {
   const rows: string[][] = [];
-  for (const rowMatch of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+  // An empty row Excel has styled is written "<row r="2" ht="8"/>". Read as an
+  // opening tag, it swallowed the row after it and cited that one as row 2.
+  for (const rowMatch of xml.matchAll(/<row\b(?:[^>]*\/>|([^>]*)>([\s\S]*?)<\/row>)/g)) {
     const r = Number(attr(rowMatch[0], "r") ?? rows.length + 1) - 1;
     const row: string[] = [];
     for (const cell of (rowMatch[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {

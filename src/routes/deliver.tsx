@@ -22,7 +22,8 @@ import {
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { SiteShell } from "@/components/SiteShell";
-import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
+import { StatusReportDeck } from "@/components/StatusReportDeck";
+import type { StatusReportModel } from "@/lib/import/status-report";
 import { Button } from "@/components/ui/button";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {

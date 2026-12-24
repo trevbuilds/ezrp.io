@@ -510,7 +510,10 @@ export function CurrentStateMap({
                     </span>
                   )}
                   {!w.closed && w.strategies && (
-                    <span className="mt-2 block text-xs text-[#6b6b6b]">Has strategies recorded</span>
+                    <span className="mt-2 block text-xs text-[#6b6b6b]">
+                      <span className="print:hidden">Has strategies recorded</span>
+                      <span className="hidden print:inline">Options: {w.strategies}</span>
+                    </span>
                   )}
                 </button>
               ))}
@@ -644,7 +647,14 @@ export function CurrentStateMap({
                     <p>{q.text}</p>
                     <span className="mt-1 block text-xs capitalize text-[#6b6b6b]">
                       {q.status ?? "open"}
-                      {q.answer ? ` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}` : ""}
+                      {q.answer && (
+                        <span className="normal-case">
+                          <span className="print:hidden">
+                            {` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}`}
+                          </span>
+                          <span className="hidden print:inline">{` · ${q.answer}`}</span>
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>

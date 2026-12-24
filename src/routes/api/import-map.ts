@@ -45,6 +45,9 @@ import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
  *   {type:"error", message}
  */
 
+/** The most one request can carry. The browser trims to these first (see fitRequest in run.ts). */
+const LIMITS = { files: 60, note: 8000, text: 400_000 };
+
 const Context = z
   .object({
     role: z.string().max(200).optional(),
@@ -53,7 +56,7 @@ const Context = z
     size: z.string().max(200).optional(),
     vendor: z.string().max(200).optional(),
     golive: z.string().max(200).optional(),
-    more: z.record(z.string(), z.string().max(2000)).optional(),
+    more: z.record(z.string(), z.string().max(LIMITS.note)).optional(),
   })
   .partial();
 
@@ -70,8 +73,8 @@ const Body = z.object({
     "benefits",
     "lessons",
   ]),
-  files: z.array(z.string().max(300)).max(20),
-  text: z.string().max(160_000),
+  files: z.array(z.string().max(300)).max(LIMITS.files),
+  text: z.string().max(LIMITS.text),
   context: Context.optional(),
   process: z
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
@@ -365,10 +368,25 @@ export const Route = createFileRoute("/api/import-map")({
   },
 });
 
+/** What was wrong with a request, in words the person can act on. */
+function badRequest(error: z.ZodError): string {
+  const issue = error.issues[0];
+  const where = String(issue?.path[0] ?? "");
+  if (issue?.code === "too_big") {
+    if (where === "text")
+      return "There is too much here to read in one go. Leave out some files or take a few maps out, then try again.";
+    if (where === "files")
+      return `That's more than ${LIMITS.files} files. Leave some out, then try again.`;
+    if (where === "context")
+      return "One of the notes on your project is too long to send. Shorten it under Map, then try again.";
+  }
+  return "That request didn't include any notes.";
+}
+
 async function handle(request: Request): Promise<Response> {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+    return Response.json({ message: badRequest(parsed.error) }, { status: 400 });
   }
   const { mode, files, text, context, process: proc, stream, projectId, idempotencyKey } =
     parsed.data;
@@ -416,20 +434,11 @@ async function handle(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  // Several source files on synthesis-heavy jobs → Vista under Auto (not a fixed Sharp).
-  // Gotchas stay on their own task so Auto can still pick Atlas for tough edge cases.
+  // Reading several source files at once → Vista under Auto (not a fixed Sharp).
+  // Only the outline and the maps read the files. Scope onwards works from the
+  // finished maps, however many files those came from, so it stays on its own task.
   const modelMode =
-    files.length >= 2 &&
-    (mode === "map" ||
-      mode === "outline" ||
-      mode === "scope" ||
-      mode === "plan" ||
-      mode === "connects" ||
-      mode === "blueprint" ||
-      mode === "benefits" ||
-      mode === "lessons")
-      ? "multi-doc"
-      : mode;
+    files.length >= 2 && (mode === "map" || mode === "outline") ? "multi-doc" : mode;
   const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
@@ -676,7 +685,8 @@ async function lookupOrg(
     },
     body: JSON.stringify({
       model,
-      max_tokens: 1000,
+      // Thinking shares this ceiling, so leave room for the answer after it.
+      max_tokens: 4000,
       messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },
     }),

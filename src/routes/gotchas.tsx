@@ -116,7 +116,7 @@ function GotchasPage() {
       gotchaAs: { ...cur.gotchaAs, [id]: k },
     }));
   const changeVendor = (v: string) => {
-    setSession((cur) => ({ intake: { ...cur.intake, vendor: v }, leftOut: [] }));
+    setSession((cur) => ({ intake: { ...cur.intake, vendor: v }, leftOut: [], gotchaAs: {} }));
     void startGotchas();
   };
 
