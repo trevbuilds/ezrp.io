@@ -156,7 +156,7 @@ async function latestProject(): Promise<SavedProject | null> {
  */
 export async function deleteProject(id: string): Promise<void> {
   await setDeleted(id, new Date().toISOString());
-  if (link?.id === id) startNewProject();
+  if (link?.id === id) startNewProject({ discard: true });
 }
 
 /** Bring a deleted project back before it is purged. */
@@ -362,8 +362,36 @@ export async function openProject(id: string): Promise<void> {
   load(project);
 }
 
+/**
+ * Saves what is on screen to the project it belongs to, without waiting, just
+ * before this tab moves on. Work still being generated goes back to its last
+ * finished version. Without this, the last second or two of edits were lost.
+ */
+function keepBeforeLeaving() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const auth = getAuthState();
+  if (!userId || (auth.status === "signed-in" && auth.deletionRequestedAt)) return;
+  const now = getSession();
+  if (!hasWork(now)) return;
+  const data = snapshot(settle(now));
+  if (link?.user === userId && JSON.stringify(data) === lastSaved) return;
+  const owner = userId;
+  const id = link?.user === owner ? link.id : crypto.randomUUID();
+  const before = saving ?? Promise.resolve();
+  void before.then(async () => {
+    const { error } = await table().upsert(
+      { id, name: projectTitle(data), data },
+      { onConflict: "id" },
+    );
+    if (error) console.error(error);
+    else void queryClient?.invalidateQueries({ queryKey: projectsKey(owner) });
+  });
+}
+
 function load(project: SavedProject) {
   if (!userId) return;
+  if (link?.id !== project.id) keepBeforeLeaving();
   const data = { ...project.data, workbooks: [], excluded: [] } as Partial<Session>;
   setLink({ user: userId, id: project.id });
   resetSession();
@@ -414,8 +442,12 @@ export async function splitProject(ids: string[], name: string): Promise<string 
   return id;
 }
 
-/** Leave the current project: the tab empties and the next work is a new project. */
-export function startNewProject() {
+/**
+ * Leave the current project: the tab empties and the next work is a new
+ * project. What is on screen is saved first, unless it is being deleted.
+ */
+export function startNewProject({ discard = false }: { discard?: boolean } = {}) {
+  if (!discard) keepBeforeLeaving();
   if (timer) clearTimeout(timer);
   timer = null;
   setLink(null);

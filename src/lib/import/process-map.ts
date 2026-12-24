@@ -437,6 +437,14 @@ export const mapJsonSchema = obj({
   records: strs,
   notCovered: str,
   openQuestions: strs,
+});
+
+/**
+ * The people and change side of a map, asked for on its own once the map is
+ * drawn. The AI service refuses an answer format this big in one piece: with
+ * these five lists inside mapJsonSchema every map failed with error 400.
+ */
+export const layersJsonSchema = obj({
   stakeholders: arr(
     obj({
       id: str,

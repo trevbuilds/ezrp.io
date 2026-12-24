@@ -17,6 +17,7 @@ import type { ModelChoice } from "@/lib/ai-model";
 import { aiFetch } from "@/lib/allowance";
 import { useAuth } from "@/lib/auth";
 import { openProject } from "@/lib/saved-projects";
+import { onProjectReset, sameProject } from "@/lib/import/project-epoch";
 import { useSession } from "@/lib/import/session";
 import {
   describeEdits,
@@ -190,6 +191,12 @@ const starters: Record<Step, string[]> = {
 const store = new Map<Step, ChatLine[]>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
+// A conversation belongs to its project: opening another one starts afresh, so
+// an old "Do it" can't act on the new project. Library questions aren't tied to one.
+onProjectReset(() => {
+  for (const step of [...store.keys()]) if (step !== "library") store.delete(step);
+  emit();
+});
 const opening = new Map<Step, ChatLine[]>();
 /** The conversation so far; the same array until it changes, as React needs. */
 function linesOf(step: Step): ChatLine[] {
@@ -508,11 +515,13 @@ export function StepChatBody({
     });
     clearChatPin();
     setThinking(true);
+    const here = sameProject();
     let p: Proposal | null = null;
     try {
       p = await readMessage(step, message);
     } catch (err) {
       setThinking(false);
+      if (!here()) return;
       // Couldn't read it: on the Map step a fact is still worth keeping.
       if (onNote) {
         add({ from: "us", text: onNote(message) });
@@ -525,6 +534,7 @@ export function StepChatBody({
       return;
     }
     setThinking(false);
+    if (!here()) return;
     if (needsConfirm(p)) {
       add({
         from: "us",

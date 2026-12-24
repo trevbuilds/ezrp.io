@@ -85,7 +85,7 @@ export async function requestAccountDeletion(): Promise<void> {
   });
   if (error) throw error;
   // Hidden straight away: this tab lets the open project go too.
-  startNewProject();
+  startNewProject({ discard: true });
   await refreshAuth();
 }
 
