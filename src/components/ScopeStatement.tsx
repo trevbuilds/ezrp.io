@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Circle, CircleAlert, Lock } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, CircleAlert, FileText, Lock } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { exportStem } from "@/lib/xlsx-write";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ChangeBar } from "@/components/ChangeControl";
 import { ErrorNote, NextBanner, PageHead } from "@/components/delivery";
@@ -201,6 +203,29 @@ export function ScopeStatement() {
       <PageHead
         eyebrow="Scope"
         title={scope?.title ? `Scope statement: ${scope.title}` : "Scope statement"}
+        actions={
+          scope &&
+          !working && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                const [{ scopeDoc }, { downloadDocx }] = await Promise.all([
+                  import("@/lib/import/scope-doc"),
+                  import("@/lib/docx-write"),
+                ]);
+                const doc = scopeDoc(getSession());
+                if (doc)
+                  downloadDocx(
+                    `${exportStem(s.intake.organisation || "", "scope-statement")}.docx`,
+                    doc,
+                  );
+              }}
+            >
+              <FileText /> Scope statement (Word)
+            </Button>
+          )
+        }
         sub={`Scope produces ${deliverables.length} deliverables from your ${done.length} map${done.length === 1 ? "" : "s"}. ${readyCount} of ${deliverables.length} ready.`}
       />
 

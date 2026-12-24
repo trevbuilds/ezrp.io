@@ -2,7 +2,13 @@
 import { expect, test } from "bun:test";
 
 import { addBenefit, editBenefit, setBenefitTrack, startBenefits } from "@/lib/import/benefits";
-import { closeGap, mergeMapEdits, undoMapEdit, updateMapName, updateStep } from "@/lib/import/map-edits";
+import {
+  closeGap,
+  mergeMapEdits,
+  undoMapEdit,
+  updateMapName,
+  updateStep,
+} from "@/lib/import/map-edits";
 import {
   ADDED_IN_CHAT,
   setTask,
@@ -125,11 +131,19 @@ test("a gotcha left out stays out, and a new one doesn't take its place", async 
     runs: [run("receiving")],
     gotchas: {
       status: "done",
-      data: { vendor: "", gotchas: [g("g1", "Tax codes differ by state"), g("g2", "Approvals need positions")] },
+      data: {
+        vendor: "",
+        gotchas: [g("g1", "Tax codes differ by state"), g("g2", "Approvals need positions")],
+      },
     } as never,
     leftOut: ["g1"],
   });
-  fakeAi({ gotchas: { vendor: "", gotchas: [g("g1", "Bank files need testing early"), g("g2", "Tax codes differ by state")] } });
+  fakeAi({
+    gotchas: {
+      vendor: "",
+      gotchas: [g("g1", "Bank files need testing early"), g("g2", "Tax codes differ by state")],
+    },
+  });
   await startGotchas();
   const { gotchas, leftOut } = getSession();
   const out = gotchas.data!.gotchas.filter((x) => leftOut.includes(x.id)).map((x) => x.title);
@@ -177,11 +191,17 @@ test("a redraw puts edits on the step they were made on, and keeps added gaps", 
       step("s2", "Match to the PO by eye", ["A!2"], { edited: true, wasTitle: "Match to PO" }),
       step("user-gap-1", "Who covers leave?", [], { kind: "gap", edited: true }),
     ],
-    openQuestions: [{ text: "Who approves above $50k?", answer: "A director", status: "answered", edited: true }],
+    openQuestions: [
+      { text: "Who approves above $50k?", answer: "A director", status: "answered", edited: true },
+    ],
   };
   const after: PartialMap = {
     lanes: [{ ...lanes[0]!, id: "x9" }],
-    steps: [step("s1", "Key the invoice", ["A!1"]), step("s2", "Scan the invoice", ["B!7"]), step("s3", "Match to PO", ["A!2"])],
+    steps: [
+      step("s1", "Key the invoice", ["A!1"]),
+      step("s2", "Scan the invoice", ["B!7"]),
+      step("s3", "Match to PO", ["A!2"]),
+    ],
     openQuestions: [],
   };
   const map = mergeMapEdits(before, after);

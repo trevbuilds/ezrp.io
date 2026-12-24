@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 
 import { goLive, monthsSince } from "@/lib/import/benefits";
-import { baselineOf, diffScope, revertToBaseline, scopeSnapshot, setBaseline } from "@/lib/import/change";
+import {
+  baselineOf,
+  diffScope,
+  revertToBaseline,
+  scopeSnapshot,
+  setBaseline,
+} from "@/lib/import/change";
 import { benefitsText } from "@/lib/import/benefits";
 import {
   digestMaps,
@@ -24,7 +30,13 @@ import { copy, tallowbrook } from "./ai";
 
 const maps = tallowbrook.maps as unknown as Record<string, PartialMap>;
 const runs = (): MapRun[] =>
-  Object.entries(maps).map(([id, map]) => ({ id, name: map.name!, covers: "", status: "done", map: copy(map) }));
+  Object.entries(maps).map(([id, map]) => ({
+    id,
+    name: map.name!,
+    covers: "",
+    status: "done",
+    map: copy(map),
+  }));
 const plan = () => copy(tallowbrook.plan) as unknown as Plan;
 
 test("dates are the day it is here, not in London", () => {
@@ -52,7 +64,10 @@ test.each([
 ])("reads a go-live date from %p", (text, day) => expect(statedDate(text)).toBe(day));
 
 test("a project with no fixed date does reach go-live", () => {
-  setSession((s) => ({ startedAt: "2026-01-05T00:00:00Z", intake: { ...s.intake, golive: "Within 6 months" } }));
+  setSession((s) => ({
+    startedAt: "2026-01-05T00:00:00Z",
+    intake: { ...s.intake, golive: "Within 6 months" },
+  }));
   const live = goLive(getSession());
   expect(live.getFullYear()).toBe(2026);
   expect(monthsSince(live, new Date("2026-10-05"))).toBeGreaterThan(0);
@@ -75,7 +90,9 @@ test("a styled empty row doesn't shift the references after it", async () => {
 });
 
 test("a big programme still fits in one request, with every step in it", () => {
-  const many = Array.from({ length: 5 }, (_, i) => runs().map((r) => ({ ...r, id: `${r.id}-${i}` }))).flat();
+  const many = Array.from({ length: 5 }, (_, i) =>
+    runs().map((r) => ({ ...r, id: `${r.id}-${i}` })),
+  ).flat();
   expect(digestMaps(many).length).toBeGreaterThan(300_000);
   const text = mapsForAi(many);
   expect(text.length).toBeLessThanOrEqual(260_000);
@@ -113,7 +130,11 @@ test("a module left out leaves scope, benefits and the baseline together", () =>
 });
 
 test("putting the plan baseline back leaves dates free to move with go-live", () => {
-  setSession({ runs: runs(), startedAt: "2026-12-01T00:00:00Z", plan: { status: "done", data: plan() } });
+  setSession({
+    runs: runs(),
+    startedAt: "2026-12-01T00:00:00Z",
+    plan: { status: "done", data: plan() },
+  });
   const [a, b] = plan().tasks;
   setTask(a!.id, { due: "2027-02-01" });
   expect(setBaseline("plan", "Sam", "First")).toBeNull();
@@ -162,6 +183,11 @@ test("a map's workbook carries the answers and requirements, not only the steps"
   const names = sheets.map((s) => s.name);
   expect(names).toContain("Pain points");
   expect(names).toContain("Requirements");
-  expect(sheets.find((s) => s.name === "Questions")!.rows[1]).toEqual(["Who signs?", "The supervisor", "", "Answered"]);
+  expect(sheets.find((s) => s.name === "Questions")!.rows[1]).toEqual([
+    "Who signs?",
+    "The supervisor",
+    "",
+    "Answered",
+  ]);
   expect(names).not.toContain("Assumptions");
 });
