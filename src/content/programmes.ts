@@ -1375,7 +1375,8 @@ export const programmes: Programme[] = [
       {
         name: "Payroll journal",
         counterpart: "Finance / general ledger",
-        payload: "Period journal costed to cost centre, site, project and jurisdiction where needed",
+        payload:
+          "Period journal costed to cost centre, site, project and jurisdiction where needed",
         direction: "out",
         disposition: "rebuild",
         note: "Finance will ask for labour cost by state the first time a payroll-tax or workers-compensation reconciliation fails. Design the grain now rather than add it after go-live.",

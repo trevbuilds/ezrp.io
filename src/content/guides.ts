@@ -172,7 +172,8 @@ const raw: Array<
     topic: "Programme Governance",
     parent: "pmo",
     categories: ["Process", "Project Management"],
-    definition: "The structure that decides things: who can approve what, at what forum, on what evidence — so issues end somewhere rather than circulating.",
+    definition:
+      "The structure that decides things: who can approve what, at what forum, on what evidence — so issues end somewhere rather than circulating.",
     workflow: null,
     sourceUrl: null,
   },
@@ -205,8 +206,7 @@ const raw: Array<
     categories: ["Project Management", "Process"],
     definition:
       "The function that holds one plan, one budget, one decision record and one risk register for a programme, and reports the truth about progress.",
-    workflow:
-      "Set Up → Plan → Track → Report → Control → Assure → Close",
+    workflow: "Set Up → Plan → Track → Report → Control → Assure → Close",
     sourceUrl: null,
   },
   {
@@ -290,8 +290,7 @@ const raw: Array<
     topic: "Inventory Management",
     parent: "supply-chain-management",
     categories: ["Component", "Process"],
-    definition:
-      "Knowing what stock exists, where it is, who owns it and what it is worth.",
+    definition: "Knowing what stock exists, where it is, who owns it and what it is worth.",
     workflow:
       "Item Set-up → Reorder Triggering → Receiving Stock → Moving and Issuing → Inventory Auditing → Adjusting → Reviewing Value",
     sourceUrl: null,
@@ -416,8 +415,7 @@ const raw: Array<
     categories: ["Component", "Process"],
     definition:
       "The accounts, dimensions and periods that every financial posting ends up in, in detail or as a sub-ledger total.",
-    workflow:
-      "Entry → Validation → Approval → Posting → Reversal or Correction",
+    workflow: "Entry → Validation → Approval → Posting → Reversal or Correction",
     sourceUrl: "https://ezrp.io/general-ledger/",
   },
   {
@@ -459,7 +457,8 @@ const raw: Array<
     topic: "EFT Files",
     parent: "payments",
     categories: ["Solution", "Common"],
-    definition: "A batch payment instruction in the format the receiving bank expects; treated as a technical detail until testing proves it is a design constraint.",
+    definition:
+      "A batch payment instruction in the format the receiving bank expects; treated as a technical detail until testing proves it is a design constraint.",
     workflow: null,
     sourceUrl: null,
   },
@@ -468,7 +467,8 @@ const raw: Array<
     topic: "ABA",
     parent: "payments",
     categories: ["Solution", "Local-AU"],
-    definition: "The Australian bulk payment file — fixed-width text lodged with the bank — that pays suppliers and employees at volume, and the point where a config error becomes a real payment.",
+    definition:
+      "The Australian bulk payment file — fixed-width text lodged with the bank — that pays suppliers and employees at volume, and the point where a config error becomes a real payment.",
     workflow: null,
     sourceUrl: null,
   },
@@ -481,8 +481,7 @@ const raw: Array<
     categories: ["Component", "Process"],
     definition:
       "The reports and dashboards people decide from, built on agreed measures, checked before release and retired when unused.",
-    workflow:
-      "Question Definition → Measure Selection → Build → Validation → Publication → Review",
+    workflow: "Question Definition → Measure Selection → Build → Validation → Publication → Review",
     sourceUrl: null,
   },
   {
@@ -503,8 +502,7 @@ const raw: Array<
     categories: ["Component", "Process"],
     definition:
       "Bringing data from several systems into one store with shared definitions and kept history, so past and present can be reported together.",
-    workflow:
-      "Extraction → Landing → Conformance → Transformation → Historisation → Publication",
+    workflow: "Extraction → Landing → Conformance → Transformation → Historisation → Publication",
     sourceUrl: null,
   },
   {
@@ -575,8 +573,7 @@ const raw: Array<
     categories: ["Process"],
     definition:
       "From accepted order to cleared receipt: fulfil the order, invoice it, collect the money, and run returns and credits back through all three.",
-    workflow:
-      "Order to Fulfil → Fulfil to Invoice → Invoice to Cash → Return Loop",
+    workflow: "Order to Fulfil → Fulfil to Invoice → Invoice to Cash → Return Loop",
     sourceUrl: null,
   },
   {
@@ -655,8 +652,7 @@ const raw: Array<
     topic: "Field Service",
     parent: "customer-relationship-management",
     categories: ["Component", "Process"],
-    definition:
-      "Scheduling, carrying out, recording and billing work done at the customer's site.",
+    definition: "Scheduling, carrying out, recording and billing work done at the customer's site.",
     // Issue-to-Resolution, on-site. Extended to billing per the wiki body:
     // confirming the job is not the end of the stream, capturing the
     // parts and labour that make it billable is.
@@ -706,8 +702,7 @@ const raw: Array<
     categories: ["Component", "Process"],
     definition:
       "Tracking the licences, training, work rights, notices and records an employer must hold for each role, and acting before they expire.",
-    workflow:
-      "Obligation Register → Capture → Monitoring → Escalation → Verification → Reporting",
+    workflow: "Obligation Register → Capture → Monitoring → Escalation → Verification → Reporting",
     sourceUrl: null,
   },
   {
@@ -728,8 +723,7 @@ const raw: Array<
     categories: ["Component", "Process"],
     definition:
       "Legal entities, business units, cost centres, positions and the reporting lines that hang off them.",
-    workflow:
-      "Position Creation → Approval → Fill → Change → Vacancy → Abolition",
+    workflow: "Position Creation → Approval → Fill → Change → Vacancy → Abolition",
     sourceUrl: null,
   },
   {
@@ -747,8 +741,7 @@ const raw: Array<
     topic: "Onboarding",
     parent: "core-hr",
     categories: ["Process"],
-    definition:
-      "Turning an accepted offer into a provisioned, paid, productive employee.",
+    definition: "Turning an accepted offer into a provisioned, paid, productive employee.",
     workflow:
       "Offer Acceptance → Record Creation → Pre-boarding → Provisioning → Day One → Probation and Follow-up",
     sourceUrl: null,
@@ -978,8 +971,7 @@ const raw: Array<
     categories: ["Process", "Project Management"],
     definition:
       "One register of what was decided, why, by whom and on what assumptions, and of who owes what by when.",
-    workflow:
-      "Capture → Classify → Record Rationale → Assign → Track → Close",
+    workflow: "Capture → Classify → Record Rationale → Assign → Track → Close",
     sourceUrl: null,
   },
   {
@@ -987,7 +979,8 @@ const raw: Array<
     topic: "Change Requests",
     parent: "governance",
     categories: ["Process", "Project Management"],
-    definition: "How scope, schedule or cost moves deliberately rather than by accumulation of small unassessed changes.",
+    definition:
+      "How scope, schedule or cost moves deliberately rather than by accumulation of small unassessed changes.",
     workflow: null,
     sourceUrl: "https://ezrp.io/cr/",
   },
@@ -996,7 +989,8 @@ const raw: Array<
     topic: "Functional Specifications",
     parent: "governance",
     categories: ["Process", "Project Management"],
-    definition: "What the system must do in business terms — the document testing is written against, and where ambiguity is resolved by whoever builds.",
+    definition:
+      "What the system must do in business terms — the document testing is written against, and where ambiguity is resolved by whoever builds.",
     workflow: null,
     sourceUrl: "https://ezrp.io/functional-specs/",
   },
@@ -1005,7 +999,8 @@ const raw: Array<
     topic: "Technical Specifications",
     parent: "governance",
     categories: ["Process", "Technology"],
-    definition: "How the functional requirement will be built — objects, data, interfaces, error handling and operational behaviour — and usually the only build docs that survive.",
+    definition:
+      "How the functional requirement will be built — objects, data, interfaces, error handling and operational behaviour — and usually the only build docs that survive.",
     workflow: null,
     sourceUrl: null,
   },
@@ -1014,7 +1009,8 @@ const raw: Array<
     topic: "SoD and RBAC",
     parent: "governance",
     categories: ["Process", "Technology"],
-    definition: "How an ERP stops one person completing a whole risky transaction alone; the conflict design is business analysis, not just technical configuration.",
+    definition:
+      "How an ERP stops one person completing a whole risky transaction alone; the conflict design is business analysis, not just technical configuration.",
     workflow: null,
     sourceUrl: null,
   },
@@ -1117,7 +1113,8 @@ const raw: Array<
     topic: "Cutover Checklist",
     parent: "go-live-toolkit",
     categories: ["Process"],
-    definition: "The cutover plan in executable form: every task, owner, duration, dependency and verification in the order it must happen.",
+    definition:
+      "The cutover plan in executable form: every task, owner, duration, dependency and verification in the order it must happen.",
     workflow: null,
     sourceUrl: "https://ezrp.io/go-live-checklist/",
   },

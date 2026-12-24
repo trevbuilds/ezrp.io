@@ -96,6 +96,10 @@ function inBranch(g: Guide, root: string) {
   return parent?.parent === root;
 }
 
+/** Everything under an area, each topic followed by the topics inside it. */
+const inTreeOrder = (slug: string): Guide[] =>
+  childrenOf(slug).flatMap((g) => [g, ...inTreeOrder(g.slug)]);
+
 function GuideLibrary() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -201,7 +205,7 @@ function GuideLibrary() {
           band,
           areas: pillars
             .filter((p) => p.domain === band)
-            .map((p) => ({ pillar: p, guides: guides.filter((g) => inBranch(g, p.slug)) })),
+            .map((p) => ({ pillar: p, guides: inTreeOrder(p.slug) })),
         }))
         .filter((s) => s.areas.length > 0);
   const loose = guides.filter((g) => g.domain === null);
@@ -568,11 +572,7 @@ function GuideLibrary() {
                   <section key={band} className="mt-8 first:mt-4">
                     <h2 className="border-b border-border pb-2 text-xl font-semibold">{band}</h2>
                     {areas.map(({ pillar, guides: inside }) => (
-                      <Shelf
-                        key={pillar.slug}
-                        pillar={pillar}
-                        guides={inside.filter((g) => g.slug !== pillar.slug)}
-                      />
+                      <Shelf key={pillar.slug} pillar={pillar} guides={inside} />
                     ))}
                   </section>
                 ))}

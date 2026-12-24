@@ -68,7 +68,11 @@ function Block({ block }: { block: ArticleBlock }) {
             <li key={item.text} className="flex gap-3">
               <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-accent" />
               <span className={`min-w-0 ${body}`}>
-                {item.term && <span className="font-semibold text-foreground">{item.term}: </span>}
+                {item.term && (
+                  <span className="font-semibold text-foreground">
+                    <InlineText text={item.term} />:{" "}
+                  </span>
+                )}
                 <InlineText text={item.text} />
               </span>
             </li>

@@ -272,7 +272,7 @@ export function ReadNext({ guide }: { guide: Guide }) {
           params={{ slug: g.slug }}
           className="panel rounded-lg p-4 transition hover:border-primary"
         >
-          <span className="font-display text-[0.9375rem] font-semibold">{g.topic}</span>
+          <span className="block font-display text-[0.9375rem] font-semibold">{g.topic}</span>
           {g.definition && (
             <span className="mt-1 line-clamp-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
               {g.definition}

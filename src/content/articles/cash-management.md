@@ -104,5 +104,5 @@ Accounts in the position :: Share of all bank accounts included in the daily vie
 AASB 107 Statement of Cash Flows (compiled, periods from 1 January 2026) :: Australian Accounting Standards Board :: https://standards.aasb.gov.au/aasb-107-sep-2024 :: Cash equivalents, restricted balances, supplier finance disclosures
 RITS business hours :: Reserve Bank of Australia :: https://rba.gov.au/payments-and-infrastructure/rits/business-hours.html :: Settlement days and continuous NPP settlement
 BECS Procedures, version E071 :: AusPayNet :: https://auspaynet.com.au/sites/default/files/2025-07/BECS%20Procedures%20-%20Version%20E071%20-%20Effective%201%20September%202025%20-%20Public.pdf :: Exchange times and national public holidays
-Paying super on payday :: Australian Taxation Office :: https://www.ato.gov.au/api/public/content/0-551ae9a6-4f2e-4566-ad5d-02caebe9ee19 :: Payday Super start date and deadline
+Payment deadlines for Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/payment-deadlines-for-payday-super :: Payday Super start date and deadline
 ```

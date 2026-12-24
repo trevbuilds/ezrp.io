@@ -11,7 +11,6 @@ import {
   type Article,
   type ArticleBlock,
 } from "@/content/article";
-import { loadArticle } from "@/content/article-loader";
 import { aliasesBySlug } from "@/content/aliases";
 import { guides, type Guide } from "@/content/guides";
 import { buildIndex, type SearchDoc, type SearchIndex, type SearchSection } from "./search";
@@ -65,27 +64,26 @@ export const docFor = (guide: Guide, article: Article | null): SearchDoc => ({
 
 let held: Promise<Corpus> | null = null;
 
-export function corpus(): Promise<Corpus> {
-  held ??= Promise.all(
+async function build(): Promise<Corpus> {
+  // Imported here so the pure half of this file runs outside the bundler too.
+  const { loadArticle } = await import("@/content/article-loader");
+  const entries = await Promise.all(
     guides.map(async (guide): Promise<Entry> => ({
       guide,
       article: await loadArticle(guide.slug),
     })),
-  )
-    .then((entries) => ({
-      entries: new Map(entries.map((e) => [e.guide.slug, e])),
-      index: buildIndex(entries.map((e) => docFor(e.guide, e.article))),
-    }))
-    .catch((err) => {
-      // A failed read shouldn't be the answer until the server restarts.
-      held = null;
-      throw err;
-    });
-  return held;
+  );
+  return {
+    entries: new Map(entries.map((e) => [e.guide.slug, e])),
+    index: buildIndex(entries.map((e) => docFor(e.guide, e.article))),
+  };
 }
 
-export const depthOf = (article: Article | null) => ({
-  checks: article ? mapChecksOf(article).length : 0,
-  scope: article ? scopeLinesOf(article).length : 0,
-  metrics: article ? metricsOf(article).length : 0,
-});
+export function corpus(): Promise<Corpus> {
+  held ??= build().catch((err) => {
+    // A failed read shouldn't be the answer until the server restarts.
+    held = null;
+    throw err;
+  });
+  return held;
+}
