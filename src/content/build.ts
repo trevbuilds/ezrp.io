@@ -944,6 +944,85 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
 };
 
 /**
+ * Topics that sit inside a sub-module but have deliverables of their own. They
+ * join the plan only when the topic itself is picked.
+ */
+export const artefactsByTopic: Record<string, Artefact[]> = {
+  "contract-management": [
+    { name: "Contract register data model", owner: "Procurement lead", kind: "data" },
+    { name: "Variation approval matrix", owner: "Chief financial officer", kind: "decision" },
+    { name: "Expiry and value ceiling controls", owner: "Procurement lead", kind: "control" },
+    { name: "Retention and securities register", owner: "Financial controller", kind: "data" },
+  ],
+  "contingent-workforce": [
+    { name: "Worker type and classification rules", owner: "Head of HR", kind: "decision" },
+    { name: "Non-employee record design", owner: "HR systems lead", kind: "design" },
+    { name: "End date and access removal control", owner: "IT security lead", kind: "control" },
+    {
+      name: "Approved time to invoice interface",
+      owner: "Accounts payable lead",
+      kind: "interface",
+    },
+  ],
+  "warehouse-management": [
+    { name: "Bin and zone layout", owner: "Warehouse manager", kind: "design" },
+    { name: "System of record split", owner: "Solution architect", kind: "decision" },
+    { name: "Warehouse interface specification", owner: "Integration lead", kind: "interface" },
+    { name: "Cycle count programme", owner: "Inventory controller", kind: "control" },
+  ],
+  "returns-and-credits": [
+    { name: "Returns and remedies policy", owner: "Customer service manager", kind: "decision" },
+    { name: "Reason and disposition code list", owner: "Returns process owner", kind: "data" },
+    { name: "Credit approval matrix", owner: "Financial controller", kind: "control" },
+    { name: "Recall trace procedure", owner: "Quality manager", kind: "capability" },
+  ],
+  "pricing-and-rebates": [
+    { name: "Price order and stacking rules", owner: "Pricing manager", kind: "design" },
+    { name: "Discount approval matrix", owner: "Head of sales", kind: "control" },
+    { name: "Price change rule for open orders", owner: "Commercial manager", kind: "decision" },
+    { name: "Rebate agreement register", owner: "Commercial finance manager", kind: "data" },
+  ],
+  "health-and-safety": [
+    {
+      name: "Notifiable incident decision guide by jurisdiction",
+      owner: "Health and safety manager",
+      kind: "control",
+    },
+    { name: "Role and task clearance matrix", owner: "Operations manager", kind: "data" },
+    { name: "Permit and work order link design", owner: "Maintenance manager", kind: "interface" },
+    {
+      name: "Safety system of record decision",
+      owner: "Health and safety manager",
+      kind: "decision",
+    },
+  ],
+  "hypercare-and-support": [
+    { name: "Hypercare exit criteria", owner: "Programme sponsor", kind: "decision" },
+    { name: "Severity and ticket type rules", owner: "Support lead", kind: "control" },
+    { name: "Support model and handover pack", owner: "Support lead", kind: "capability" },
+    { name: "Vendor release calendar", owner: "ERP product owner", kind: "control" },
+  ],
+  "legacy-decommissioning": [
+    { name: "Retention schedule by record type", owner: "Records manager", kind: "decision" },
+    {
+      name: "Legacy interface, report and login inventory",
+      owner: "Technical lead",
+      kind: "interface",
+    },
+    {
+      name: "Searchable archive with tested lookups",
+      owner: "Business system owner",
+      kind: "data",
+    },
+    {
+      name: "Disposal and switch-off certificate",
+      owner: "Business system owner",
+      kind: "control",
+    },
+  ],
+};
+
+/**
  * The gates. Not a methodology — five questions a programme has to be able to
  * answer, in order, with evidence rather than confidence.
  */
@@ -1033,8 +1112,13 @@ export type BuildPlan = {
   totals: { artefacts: number; interfaces: number; decisions: number };
 };
 
-const withSubModule = (slug: string) =>
-  (artefactsBySubModule[slug] ?? []).map((artefact) => ({ ...artefact, subModule: slug }));
+const withSubModule = (slug: string, picks: string[]) =>
+  [
+    ...(artefactsBySubModule[slug] ?? []),
+    ...picks
+      .filter((pick) => guideBySlug.get(pick)?.subModule === slug)
+      .flatMap((pick) => (artefactsByTopic[pick] ?? []).map((a) => ({ ...a, topic: pick }))),
+  ].map((artefact) => ({ ...artefact, subModule: slug }));
 
 /** The sub-module a flow belongs to, via the topic that owns it. */
 const subModuleOfFlow = (flow: DataFlow) => guideBySlug.get(flow.topic)?.subModule ?? null;
@@ -1060,7 +1144,7 @@ export function buildPlan(picks: string[]): BuildPlan {
     return {
       index: index + 1,
       subModules: phase,
-      artefacts: phase.flatMap((sub) => withSubModule(sub.slug)),
+      artefacts: phase.flatMap((sub) => withSubModule(sub.slug, picks)),
       interfaces,
     };
   });

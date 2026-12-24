@@ -9,7 +9,12 @@ import { ArrowDown } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { mapChecksOf, metricsOf, scopeLinesOf, type Article } from "@/content/article";
-import { artefactKindLabel, artefactsBySubModule, type Artefact } from "@/content/build";
+import {
+  artefactKindLabel,
+  artefactsBySubModule,
+  artefactsByTopic,
+  type Artefact,
+} from "@/content/build";
 import { childrenOf, guideBySlug, type Guide } from "@/content/guides";
 import { flowsFor, inboundTo, type DataFlow } from "@/content/integrations";
 import { relatedBySlug } from "@/content/related";
@@ -17,7 +22,8 @@ import { anchorOfBlock } from "@/lib/library/anchor";
 import { tokens } from "@/lib/library/search";
 
 export const artefactsFor = (guide: Guide): Artefact[] =>
-  guide.subModule ? (artefactsBySubModule[guide.subModule] ?? []) : [];
+  artefactsByTopic[guide.slug] ??
+  (guide.subModule ? (artefactsBySubModule[guide.subModule] ?? []) : []);
 
 type Handoff = {
   way: "in" | "out";

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { parseArticle } from "../src/content/article";
 import { aliasesBySlug } from "../src/content/aliases";
+import { artefactsByTopic, buildPlan } from "../src/content/build";
 import { guides } from "../src/content/guides";
 import { relatedBySlug } from "../src/content/related";
 import { docFor, type Corpus } from "../src/lib/library/corpus";
@@ -37,6 +38,10 @@ describe("search", () => {
     ["bas", "gst-and-bas"],
     ["work orders", "maintenance-scheduling"],
     ["maintenence", "maintenance-scheduling"],
+    ["labour hire", "contingent-workforce"],
+    ["3pl", "warehouse-management"],
+    ["turning off the old system", "legacy-decommissioning"],
+    ["near miss", "health-and-safety"],
     ["purchase ord", "purchase-orders-and-receipting"],
   ])("%s finds %s first", (query, slug) => {
     expect(search(corpus.index, query, 1)[0]?.slug).toBe(slug);
@@ -56,6 +61,17 @@ describe("links between guides", () => {
       ...Object.values(relatedBySlug).flat(),
     ];
     expect(named.filter((slug) => !slugs.has(slug))).toEqual([]);
+  });
+});
+
+describe("what a topic adds to the build plan", () => {
+  test("its own deliverables join only when it is picked", () => {
+    expect(Object.keys(artefactsByTopic).filter((slug) => !slugs.has(slug))).toEqual([]);
+    const names = (picks: string[]) =>
+      buildPlan(picks).releases.flatMap((r) => r.artefacts.map((a) => a.name));
+    for (const [slug, own] of Object.entries(artefactsByTopic))
+      expect(names([slug])).toEqual(expect.arrayContaining(own.map((a) => a.name)));
+    expect(names(["procurement"])).not.toContain("Contract register data model");
   });
 });
 

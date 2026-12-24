@@ -463,6 +463,13 @@ export const subModuleByTopic: Record<string, string> = {
   testing: "go-live-toolkit",
   "cutover-and-go-live": "go-live-toolkit",
   "change-impact-and-training": "change-people-and-adoption",
+  "warehouse-management": "inventory-management",
+  "returns-and-credits": "order-processing",
+  "pricing-and-rebates": "sales",
+  "contingent-workforce": "core-hr",
+  "health-and-safety": "core-hr",
+  "hypercare-and-support": "go-live-toolkit",
+  "legacy-decommissioning": "data-migration",
 };
 
 /**

@@ -151,6 +151,14 @@ export const streamsBySlug: Record<string, string[]> = {
   "maintenance-scheduling": ["plan-to-maintain", "detect-to-respond"],
   "asset-lifecycle-management": ["acquire-to-retire-physical"],
   "energy-management": ["detect-to-respond"],
+  "contract-management": ["source-to-contract"],
+  "contingent-workforce": ["recruit-to-onboard"],
+  "warehouse-management": ["order-to-ship", "plan-to-replenish"],
+  "returns-and-credits": ["order-to-fulfil"],
+  "pricing-and-rebates": ["opportunity-to-quote"],
+  "health-and-safety": ["benefits-and-compliance"],
+  "hypercare-and-support": ["plan-to-cutover"],
+  "legacy-decommissioning": ["migrate-to-steady-state"],
 };
 
 /**
@@ -286,6 +294,14 @@ export const considerationsBySlug: Record<string, Consideration[]> = {
   "asset-lifecycle-management": ["Governance", "Data", "Compliance"],
   "maintenance-scheduling": ["People", "Process", "Technology", "Compliance"],
   "energy-management": ["Strategy", "Technology", "Value", "Compliance"],
+  "contract-management": ["Governance", "Process", "Value", "Compliance"],
+  "contingent-workforce": ["People", "Governance", "Process", "Compliance"],
+  "warehouse-management": ["Process", "Technology", "Data"],
+  "returns-and-credits": ["Process", "Data", "Compliance"],
+  "pricing-and-rebates": ["Governance", "Process", "Data", "Value"],
+  "health-and-safety": ["People", "Process", "Compliance"],
+  "hypercare-and-support": ["Governance", "People", "Process", "Delivery"],
+  "legacy-decommissioning": ["Governance", "Technology", "Data", "Compliance", "Delivery"],
 };
 
 /**
@@ -307,6 +323,8 @@ export const scopeBySlug: Record<string, Scope[]> = {
   payments: ["Common"],
   "payroll-automation": ["Common"],
   "bank-reconciliation": ["Common"],
+  "contingent-workforce": ["Local-AU"],
+  "health-and-safety": ["Local-AU"],
 };
 
 /**
@@ -332,4 +350,9 @@ export const jurisdictionsBySlug: Record<string, Jurisdiction[]> = {
   // before interpretation is configured. Elsewhere the federal award system
   // answers it.
   "award-interpretation": ["WA"],
+  // Labour hire licensing is state law, and only these three run a scheme the
+  // guide could source.
+  "contingent-workforce": ["VIC", "QLD", "SA"],
+  // Victoria has its own act; elsewhere the model law applies as adopted.
+  "health-and-safety": [...allJurisdictions],
 };

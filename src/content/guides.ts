@@ -1425,6 +1425,94 @@ const raw: Array<
       "Start From the Pain → Write the Benefit → Name One Owner → Take the Baseline → Set Target and Date → Hand Over → Measure and Act",
     sourceUrl: null,
   },
+  {
+    slug: "contract-management",
+    topic: "Contract Management",
+    parent: "procurement",
+    categories: ["Process"],
+    definition:
+      "Running a supplier contract after signature: tracking dates, spend and performance, controlling variations, and closing it properly.",
+    workflow:
+      "Contract Registration → Obligation Scheduling → Performance Review → Spend Tracking → Variation Control → Option or Exit Decision → Contract Close",
+    sourceUrl: null,
+  },
+  {
+    slug: "contingent-workforce",
+    topic: "Contingent Workforce",
+    parent: "human-capital-management",
+    categories: ["Process"],
+    definition:
+      "Engaging, checking, paying and exiting contractors, labour hire workers and agency staff who are not on your payroll.",
+    workflow:
+      "Need and Route → Status Assessment → Provider and Licence Check → Engagement Approval → Onboarding and Access → Time Approval and Invoice → Extension or Exit",
+    sourceUrl: null,
+  },
+  {
+    slug: "warehouse-management",
+    topic: "Warehouse Management",
+    parent: "supply-chain-management",
+    categories: ["Process"],
+    definition:
+      "Controlling where stock is put, how it is picked and packed, and how bin records stay true from dock to dispatch.",
+    workflow:
+      "Expected Arrivals → Goods Receiving → Putaway → Replenishment → Order Picking → Packing and Dispatch → Cycle Counting",
+    sourceUrl: null,
+  },
+  {
+    slug: "returns-and-credits",
+    topic: "Returns and Credits",
+    parent: "supply-chain-management",
+    categories: ["Process"],
+    definition:
+      "Taking goods back from customers and sending them to suppliers, with the right decision, credit and tax record.",
+    workflow:
+      "Return Request → Authorisation → Receipt → Inspection → Disposition → Customer Settlement → Supplier Claim",
+    sourceUrl: null,
+  },
+  {
+    slug: "pricing-and-rebates",
+    topic: "Pricing and Rebates",
+    parent: "customer-relationship-management",
+    categories: ["Process"],
+    definition:
+      "Setting the price each customer pays, approving exceptions to it, and tracking the rebates owed to customers and claimed from suppliers.",
+    workflow:
+      "Price List Set → Agreements and Promotions → Order Priced → Exception Approved → Price Change Handled → Rebate Accrued → Claim Checked and Settled",
+    sourceUrl: null,
+  },
+  {
+    slug: "health-and-safety",
+    topic: "Health and Safety",
+    parent: "human-capital-management",
+    categories: ["Process"],
+    definition:
+      "Reporting hazards and incidents, clearing people and jobs to go ahead, fixing the cause, and passing injuries on to claims and payroll.",
+    workflow:
+      "Hazard or Incident Reported → Triage and Notification → Investigation and Risk Assessment → Corrective Actions → Work and People Cleared → Claim and Pay → Verify and Review",
+    sourceUrl: null,
+  },
+  {
+    slug: "hypercare-and-support",
+    topic: "Hypercare and Support",
+    parent: "pmo",
+    categories: ["Process", "Project Management"],
+    definition:
+      "The weeks of extra help after go-live, run to exit criteria, and the handover to a standing team that owns tickets, fixes and vendor releases.",
+    workflow:
+      "Measure Normal → Stand Up Command Centre → Triage Tickets → Watch First Cycles → Transfer Knowledge → Test Exit and Hand Over → Take First Release",
+    sourceUrl: null,
+  },
+  {
+    slug: "legacy-decommissioning",
+    topic: "Legacy Decommissioning",
+    parent: "pmo",
+    categories: ["Process", "Project Management"],
+    definition:
+      "Turning the old system off for good: keep the records you must, prove you can read them, end the contracts and destroy the rest.",
+    workflow:
+      "Name Owner and Date → List What Is There → Decide What Is Kept → Close Open Items → Cut Connections → Prove the Archive → Switch Off and Dispose",
+    sourceUrl: null,
+  },
 ];
 
 /** Walk `raw` to the top-level module a topic belongs to. */

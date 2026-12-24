@@ -22,6 +22,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "accounts-receivable": [
     "billing",
     "e-invoicing",
+    "returns-and-credits",
     "revenue-recognition",
     "gst-and-bas",
     "bank-reconciliation",
@@ -121,6 +122,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "cutover-and-go-live": [
     "cutover-checklist",
     "go-live-toolkit",
+    "hypercare-and-support",
     "data-migration",
     "payroll",
     "financial-close",
@@ -129,6 +131,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "data-migration": [
     "master-data-management",
     "cutover-and-go-live",
+    "legacy-decommissioning",
     "general-ledger",
     "data-warehousing",
     "payroll",
@@ -269,6 +272,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "go-live-toolkit": [
     "cutover-and-go-live",
     "cutover-checklist",
+    "hypercare-and-support",
     "change-impact-and-training",
     "data-migration",
     "testing",
@@ -304,6 +308,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "inventory-management": [
     "purchase-orders-and-receipting",
     "production-planning",
+    "warehouse-management",
     "logistics",
     "field-service",
     "master-data-management",
@@ -332,6 +337,7 @@ export const relatedBySlug: Record<string, string[]> = {
   logistics: [
     "order-to-fulfil",
     "fulfil-to-invoice",
+    "warehouse-management",
     "inventory-management",
     "billing",
     "revenue-recognition",
@@ -340,6 +346,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "maintenance-scheduling": [
     "enterprise-asset-management",
     "asset-lifecycle-management",
+    "health-and-safety",
     "inventory-management",
     "field-service",
     "project-costing",
@@ -380,7 +387,13 @@ export const relatedBySlug: Record<string, string[]> = {
     "security",
     "disaster-recovery",
   ],
-  offboarding: ["leave-management", "long-service-leave", "single-touch-payroll", "security"],
+  offboarding: [
+    "leave-management",
+    "long-service-leave",
+    "contingent-workforce",
+    "single-touch-payroll",
+    "security",
+  ],
   onboarding: [
     "talent-acquisition",
     "core-hr",
@@ -413,6 +426,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "order-to-fulfil": [
     "order-processing",
     "fulfil-to-invoice",
+    "returns-and-credits",
     "inventory-management",
     "logistics",
     "production-planning",
@@ -473,6 +487,7 @@ export const relatedBySlug: Record<string, string[]> = {
   procurement: [
     "supplier-onboarding",
     "purchase-orders-and-receipting",
+    "contract-management",
     "3-way-matching",
     "accounts-payable",
     "supply-chain-management",
@@ -523,6 +538,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "quote-to-order": [
     "order-processing",
     "order-to-cash",
+    "pricing-and-rebates",
     "opportunity-to-quote",
     "master-data-management",
     "governance",
@@ -565,6 +581,7 @@ export const relatedBySlug: Record<string, string[]> = {
   "supplier-onboarding": [
     "procurement",
     "purchase-orders-and-receipting",
+    "contract-management",
     "master-data-management",
     "payments",
     "sod-and-rbac",
@@ -591,5 +608,75 @@ export const relatedBySlug: Record<string, string[]> = {
     "payroll",
     "leave-management",
   ],
-  "workers-compensation": ["payroll", "payroll-tax", "leave-management", "compliance"],
+  "workers-compensation": [
+    "payroll",
+    "payroll-tax",
+    "health-and-safety",
+    "leave-management",
+    "compliance",
+  ],
+  "contract-management": [
+    "procurement",
+    "supplier-onboarding",
+    "purchase-orders-and-receipting",
+    "project-costing",
+    "contingent-workforce",
+    "lease-accounting",
+  ],
+  "contingent-workforce": [
+    "contract-management",
+    "supplier-onboarding",
+    "onboarding",
+    "offboarding",
+    "time-and-attendance",
+    "superannuation",
+  ],
+  "warehouse-management": [
+    "inventory-management",
+    "purchase-orders-and-receipting",
+    "logistics",
+    "returns-and-credits",
+    "quality-control",
+    "middleware",
+  ],
+  "returns-and-credits": [
+    "warehouse-management",
+    "fulfil-to-invoice",
+    "logistics",
+    "quality-control",
+    "gst-and-bas",
+    "accounts-receivable",
+  ],
+  "pricing-and-rebates": [
+    "contract-management",
+    "quote-to-order",
+    "fulfil-to-invoice",
+    "revenue-recognition",
+    "returns-and-credits",
+    "procurement",
+  ],
+  "health-and-safety": [
+    "workers-compensation",
+    "maintenance-scheduling",
+    "learning-and-development",
+    "contingent-workforce",
+    "compliance",
+    "payroll",
+  ],
+  "hypercare-and-support": [
+    "cutover-and-go-live",
+    "legacy-decommissioning",
+    "change-requests",
+    "testing",
+    "environment-and-deployment-management",
+    "financial-close",
+  ],
+  "legacy-decommissioning": [
+    "data-migration",
+    "cutover-and-go-live",
+    "hypercare-and-support",
+    "contract-management",
+    "integration-catalogue",
+    "security",
+  ],
 };
