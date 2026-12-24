@@ -29,16 +29,18 @@ const vendorWords: Record<(typeof VENDORS)[number], RegExp> = {
 const industryWords: Record<string, RegExp> = {
   "Utilities & Water":
     /\b(water|sewer|wastewater|utility|utilities|scada|meter|esc|essential services)\b/gi,
-  "Financial Services": /\b(bank|banking|insurance|apra|superannuation fund|lending)\b/gi,
+  // Not "bank" or "insurance": every organisation has a bank file, a bank rec and a policy.
+  "Financial Services":
+    /\b(apra|superannuation fund|lending|loan book|mortgages?|deposits? products?|policyholders?|underwriting|credit union|core banking|funds? under management)\b/gi,
   "Government & Public Sector":
     /\b(council|department|ministerial|agency|government|public sector)\b/gi,
   "Manufacturing & Industrial":
     /\b(manufactur\w*|factory|bill of materials|bom|production line)\b/gi,
   "Healthcare & Aged Care": /\b(hospital|patient|aged care|clinical|ndis)\b/gi,
   "Professional Services & Consulting": /\b(consultanc\w*|billable|timesheets?|engagements?)\b/gi,
-  "Retail & Wholesale": /\b(retail|store|pos|wholesale|sku)\b/gi,
+  "Retail & Wholesale": /\b(retail\w*|stores|wholesale\w*|skus?|point of sale)\b/gi,
   "Aerospace & Defence": /\b(defence|aerospace|itar)\b/gi,
-  "Oil & Gas": /\b(oil|gas|upstream|downstream|well)\b/gi,
+  "Oil & Gas": /\b(oil|gas|upstream|downstream|wellhead|drilling)\b/gi,
   "Mining & Resources": /\b(mine|mining|tenement|ore|haul)\b/gi,
 };
 
