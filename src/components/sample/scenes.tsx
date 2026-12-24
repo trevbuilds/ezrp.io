@@ -80,7 +80,9 @@ const FEATURED: { id: string; phrase: string; mark: Mark }[] = [
 ];
 
 function NotesScene({ t, thread, narrow }: SceneProps) {
-  const rows = narrow ? FEATURED.filter((r) => r.id !== "limit" && r.id !== "after") : FEATURED;
+  const rows = narrow
+    ? FEATURED.filter((r) => !["limit", "after", "super"].includes(r.id))
+    : FEATURED;
   const read = reveal(t, 900, 560, rows.length);
   const finished = t > 900 + 560 * rows.length;
   const share = read / rows.length;
@@ -208,7 +210,7 @@ function MapScene({ t, thread, narrow }: SceneProps) {
   const n = reveal(t, 300, STEP_MS, d.steps.length);
   const drawnAt = 300 + STEP_MS * d.steps.length;
   const wall = t > drawnAt + 1100;
-  const h = narrow ? 372 : 452;
+  const h = narrow ? 440 : 452;
 
   // Close in, following the pen. On a phone two lanes fill the screen and the
   // view moves sideways too; on a desktop all of them fit.
@@ -231,7 +233,7 @@ function MapScene({ t, thread, narrow }: SceneProps) {
     w > 0
       ? Math.min(
           (w - gap * (perRow - 1) - 4) / wide,
-          (h - (narrow ? 84 : 40)) / (narrow ? tall + all[2]!.height : tall),
+          (h - (narrow ? 112 : 40)) / (narrow ? tall + all[2]!.height : tall),
         )
       : 0.1;
 
@@ -331,7 +333,7 @@ function ScopeScene({ t, thread, narrow }: SceneProps) {
             />
           ))}
         </div>
-        <ul className="grid gap-x-10 md:grid-flow-col md:grid-cols-2 md:grid-rows-10">
+        <ul className={narrow ? "grid" : "grid grid-flow-col grid-cols-2 grid-rows-10 gap-x-10"}>
           {lines.map((l, i) => (
             <li
               key={l.id}
@@ -345,7 +347,10 @@ function ScopeScene({ t, thread, narrow }: SceneProps) {
               <span className="hidden w-10 shrink-0 font-mono text-[12px] font-normal text-muted-foreground sm:block">
                 {l.id}
               </span>
-              <span className="min-w-0 flex-1 leading-snug md:truncate" title={l.text}>
+              <span
+                className={`min-w-0 flex-1 leading-snug ${narrow ? "" : "truncate"}`}
+                title={l.text}
+              >
                 {l.text}
               </span>
               <span
@@ -396,6 +401,9 @@ function PlanScene({ t, thread, narrow }: SceneProps) {
   const gate = shown.at(-1)?.gate ?? 1;
   const kind = (k: PlanTask["kind"]) => shown.filter((x) => x.kind === k).length;
   const colW = narrow ? Math.max(220, w * 0.72) : 0;
+  // Once every task is down, a phone goes back to the gate the thread runs through.
+  const look = n >= plan.tasks.length ? plan.tasks.find((x) => x.id === thread.task)!.gate : gate;
+  const strip = 5 * colW + 48;
   return (
     <>
       <Caption
@@ -405,11 +413,12 @@ function PlanScene({ t, thread, narrow }: SceneProps) {
       <div className="px-4 md:px-6">
         <div ref={box} className="overflow-hidden">
           <div
-            className={`relative ${narrow ? "ezrp-camera flex w-max gap-3" : "grid grid-cols-5 gap-3"}`}
+            className={`relative ${narrow ? "ezrp-camera flex gap-3" : "grid grid-cols-5 gap-3"}`}
             style={
               narrow
                 ? {
-                    transform: `translateX(${-Math.min((gate - 1) * (colW + 12), 5 * colW + 48 - w)}px)`,
+                    width: strip,
+                    transform: `translateX(${-Math.min((look - 1) * (colW + 12), Math.max(0, strip - w))}px)`,
                   }
                 : undefined
             }
@@ -531,13 +540,16 @@ function DeliverScene({ t, thread, narrow }: SceneProps) {
                   />
                 </div>
                 <p className="mt-1.5 truncate text-[11.5px] text-muted-foreground md:text-[12.5px]">
-                  {g} <span className="tabular-nums">{pct[i]}%</span>
+                  {g} <span className="hidden tabular-nums md:inline">{pct[i]}%</span>
                 </p>
               </div>
             ))}
           </div>
           <ul className="mt-4">
-            {MONTH_SIX.slice(0, narrow ? 5 : 6).map((m) => {
+            {(narrow
+              ? MONTH_SIX.filter((m) => ["T-12", "T-13", "T-16"].includes(m.id))
+              : MONTH_SIX
+            ).map((m) => {
               const x = plan.tasks.find((p) => p.id === m.id)!;
               const moved = t > m.at;
               const status = moved ? m.after : m.before;
@@ -614,7 +626,7 @@ function Spark({ id, f, mine }: { id: string; f: number; mine: boolean }) {
   const r = imaginedReadings[id]!;
   const max = Math.max(...r.map((x) => x.value)) * 1.12;
   const W = 260;
-  const H = 104;
+  const H = 150;
   const px = (m: number) => 4 + (m / 6) * (W - 12);
   const py = (v: number) => 6 + (1 - v / max) * (H - 14);
   const pts = r.map((x) => `${px(x.month).toFixed(1)},${py(x.value).toFixed(1)}`).join(" ");
@@ -625,7 +637,9 @@ function Spark({ id, f, mine }: { id: string; f: number; mine: boolean }) {
   return (
     <div className="relative min-w-0 border-t border-border pt-3">
       {mine && <span className="absolute -top-px left-0 h-[3px] w-14 bg-primary" aria-hidden />}
-      <p className="truncate text-[13px] font-medium md:text-[14px]">{b.title}</p>
+      <p className="text-[13px] font-medium leading-snug max-md:min-h-9 md:text-[14px]">
+        {b.title}
+      </p>
       <p className="mt-0.5 flex items-baseline gap-2">
         <span className="font-display text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums md:text-[40px]">
           {now}

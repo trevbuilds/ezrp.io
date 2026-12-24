@@ -14,7 +14,7 @@ const CHOICES: { id: Choice; title: string; note: string }[] = [
   {
     id: "sooner",
     title: "Go live three months sooner",
-    note: "Before the end of the financial year",
+    note: "Right on top of the end of the financial year",
   },
 ];
 
@@ -38,11 +38,11 @@ export function WhatIf() {
   return (
     <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
       <div>
-        <h2 className="font-display text-[30px] font-semibold leading-[1.12] tracking-[-0.026em] md:text-[36px]">
-          Change one thing. See everything it touches.
+        <h2 className="text-balance font-['IBM_Plex_Sans_Condensed','IBM_Plex_Sans',sans-serif] text-[34px] font-bold leading-[1.04] md:text-[42px]">
+          Try a decision before you make it.
         </h2>
         <p className="mt-3 text-[15.5px] leading-relaxed text-muted-foreground">
-          The five steps stay linked. Make a decision for Northbank and watch where it lands.
+          The five steps stay linked. Turn one on for Northbank and see everything it touches.
         </p>
         <ul className="mt-6">
           {CHOICES.map((c) => (

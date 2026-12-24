@@ -189,7 +189,7 @@ function Header({
           className="flex items-center gap-[10px] font-sans text-[18px] font-semibold tracking-[-0.01em]"
         >
           <LogoMark className="h-[26px] w-[26px] shrink-0" />
-          <span className="hidden sm:inline">Easy Resource Planning</span>
+          <span className="hidden whitespace-nowrap sm:inline">Easy Resource Planning</span>
           <span className="sm:hidden">ezrp</span>
           <small
             className={`font-mono text-[10px] font-medium tracking-[0.14em] ${dark ? "text-[#f6f1ea]/60" : "text-muted-foreground"}`}

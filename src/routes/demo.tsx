@@ -49,7 +49,7 @@ const TAKE: { step: string; what: string; as: string }[] = [
   {
     step: "Scope",
     what: "What fits, what needs setting up and what is missing",
-    as: "Excel or print",
+    as: "Excel",
   },
   { step: "Plan", what: "Tasks, owners, risks and gates", as: "Excel" },
   { step: "Deliver", what: "Where each task and risk stands", as: "Excel or print" },
@@ -93,12 +93,12 @@ function Demo() {
             </div>
             <SampleProject thread={thread} start={start} />
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <OpenSample className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#c9501d] px-[22px] text-[15px] font-semibold text-white hover:bg-[#b4471a]">
+              <OpenSample className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-lg bg-[#c9501d] px-[22px] text-[15px] font-semibold text-white hover:bg-[#b4471a]">
                 Open this project and look around
                 <ArrowRight className="size-4" />
               </OpenSample>
               <span className="text-[14.5px] text-[#c9cee0]">
-                It opens in the real workspace, finished. No sign-in.
+                It opens in the real workspace with every step already made. No sign-in.
               </span>
             </div>
           </div>

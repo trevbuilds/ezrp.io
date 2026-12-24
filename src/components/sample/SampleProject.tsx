@@ -35,11 +35,13 @@ export function SampleProject({ thread, start = 0 }: { thread: Thread; start?: n
           <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[12px] text-muted-foreground">
             Sample<span className="hidden sm:inline">: a made-up project</span>
           </span>
-          <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{now.when}</span>
+          <span className="ml-auto hidden shrink-0 tabular-nums text-muted-foreground sm:inline">
+            {now.when}
+          </span>
           <button
             type="button"
             onClick={film.toggle}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground pl-2.5 pr-3.5 text-[13px] font-medium text-background transition hover:opacity-85"
+            className="inline-flex h-8 shrink-0 max-sm:ml-auto items-center gap-1.5 rounded-full bg-foreground pl-2.5 pr-3.5 text-[13px] font-medium text-background transition hover:opacity-85"
           >
             {film.playing ? (
               <Pause className="size-3.5" />
@@ -52,7 +54,7 @@ export function SampleProject({ thread, start = 0 }: { thread: Thread; start?: n
           </button>
         </div>
 
-        <div className="relative h-[470px] overflow-hidden md:h-[530px]" key={now.key}>
+        <div className="relative h-[540px] overflow-hidden md:h-[530px]" key={now.key}>
           <View t={film.t} thread={thread} narrow={narrow} />
         </div>
 

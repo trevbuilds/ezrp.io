@@ -92,9 +92,9 @@ export function GuestHome() {
             <p className="mt-6 text-[15px] text-[#c9cee0]">
               Rather look first?{" "}
               <OpenSample className="font-medium text-[#f6f1ea] underline underline-offset-4">
-                Open a finished project
+                Open a sample project
               </OpenSample>
-              , made up from start to finish.
+              with every step already made.
             </p>
           </div>
         </section>

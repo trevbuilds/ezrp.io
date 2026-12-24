@@ -44,7 +44,7 @@ function work(on: ReadonlySet<Choice>) {
     gaps: lines.filter((l) => l.fit === "gap").length - (settled ? 1 : 0),
     // Settling the check adds one test. Going sooner adds a second test crew's work, not tasks.
     tasks: tasks.length + (settled ? 1 : 0),
-    // Sooner is a fixed date, before year-end, whatever is in the first release.
+    // Sooner is a fixed date, around year-end, whatever is in the first release.
     month: sooner ? GO_LIVE - 3 : later ? GO_LIVE - 2 : GO_LIVE,
     // Going sooner leaves room for one side-by-side pay run, not two.
     high: high + (sooner ? 1 : 0) + (sooner && !later ? 1 : 0),
@@ -105,7 +105,7 @@ export function whatIf(on: ReadonlySet<Choice>): Tile[] {
         : diff(now.tasks, BASE.tasks, many("task", "tasks")),
       tone: months ? "good" : "plain",
       why: sooner
-        ? "Finance testing now lands in the busy weeks before year-end."
+        ? "Testing now lands on top of year-end."
         : later
           ? "No side-by-side pay runs to wait for."
           : settled
