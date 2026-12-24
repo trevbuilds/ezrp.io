@@ -8,6 +8,7 @@ export type Sent = {
   context: { more?: Record<string, string>; golive?: string };
   process?: { id: string; name: string };
   stream?: string;
+  drawn?: string;
 };
 
 export const tallowbrook = fixture;
@@ -30,6 +31,9 @@ export const files = () => [
   },
 ];
 
+/** What comes back from the second request for a map. */
+const LAYERS = ["stakeholders", "personas", "impacts", "workshops", "requirements"];
+
 type Answers = Partial<Record<string, unknown>>;
 
 /** The saved answer for a request, or the test's own in its place. */
@@ -38,7 +42,12 @@ function answer(req: Sent, own: Answers): unknown {
     const v = own[req.mode];
     return typeof v === "function" ? (v as (r: Sent) => unknown)(req) : v;
   }
-  if (req.mode === "map") return (fixture.maps as Record<string, unknown>)[req.process!.id];
+  if (req.mode === "map" || req.mode === "layers") {
+    const map = (fixture.maps as Record<string, Record<string, unknown>>)[req.process!.id] ?? {};
+    const layers = LAYERS.map((k) => [k, map[k] ?? []]);
+    if (req.mode === "layers") return Object.fromEntries(layers);
+    return Object.fromEntries(Object.entries(map).filter(([k]) => !LAYERS.includes(k)));
+  }
   return (fixture as Record<string, unknown>)[req.mode];
 }
 

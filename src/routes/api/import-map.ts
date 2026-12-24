@@ -19,13 +19,15 @@ import {
 } from "@/lib/import/phase2";
 import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { lessonsJsonSchema } from "@/lib/library/lessons";
-import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
+import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
  * Reads the text of a client's notes and returns either
  *
  * - mode "outline": which processes the notes cover (fast, low effort), or
  * - mode "map": one current-state map for one process, or
+ * - mode "layers": the people, impacts, workshops and requirements behind a map
+ *   already drawn. Its own call because one format for both is refused.
  * - mode "org": a first guess at industry, size, type and location from an
  *   organisation's name, so the intake fills itself in (plain JSON, not streamed).
  *
@@ -46,7 +48,7 @@ import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
  */
 
 /** The most one request can carry. The browser trims to these first (see fitRequest in run.ts). */
-const LIMITS = { files: 60, note: 8000, text: 400_000 };
+const LIMITS = { files: 60, note: 8000, text: 400_000, drawn: 60_000 };
 
 const Context = z
   .object({
@@ -64,6 +66,7 @@ const Body = z.object({
   mode: z.enum([
     "outline",
     "map",
+    "layers",
     "org",
     "scope",
     "gotchas",
@@ -79,6 +82,8 @@ const Body = z.object({
   process: z
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
     .optional(),
+  /** mode "layers": the map's steps as drawn, numbered, so the lists can cite them. */
+  drawn: z.string().max(LIMITS.drawn).optional(),
   stream: z.string().max(200).optional(),
   /** Saved project this call belongs to, when the tab has one. */
   projectId: z.string().uuid().optional(),
@@ -124,7 +129,7 @@ const OUTLINE_TASK = `List the distinct end-to-end processes these sources descr
 - title: a short name for the whole set of notes.
 - company: what the sources themselves say about the organisation, so the person doesn't have to type it. organisation: its name as the sources write it (from a heading, a letterhead, an email signature, a file title, a speaker's introduction), or "". role: the role of the person who wrote or ran these notes, when the sources make it plain, else "". industry, size (people employed), vendor (the ERP they are heading to, "Another system" when named but not listed), golive (how far away the planned go-live is): the closest option when the sources say so, else "". systems: every system, tool, portal or service the sources name as in use today, by the name they use, with what it is in a few words in brackets ("Apollo (finance system)", "Kofax (invoice capture)", "Westpac portal (banking)", "Maximo (works management)"); include spreadsheets and Power BI only when they carry a process. replacing: those of them the sources say the new ERP replaces, by the same names, or [] when they don't say. constraints: limits the sources state on the programme, as short lines in their words, each starting with one of "Date:", "Blackout:", "Team:", "Budget:", "Legacy:" or "Other:" ("Blackout: no changes during end of financial year", "Legacy: Apollo support ends June 2027"), or []. evidence: a few words on where you found these ("Cover sheet B2, AP workshop 0:45"), or "". Never guess: leave a field empty rather than infer it from the industry or the processes.
 
-Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out.
+Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out. The programme that replaces their system (its dates, budget and vendor choice) is not a process: put it in company, not in the list.
 
 In covers, name every system, tool and team the notes tie to that process (for example a project portfolio tool, a works management system, a bank portal), so none is dropped when it is drawn.
 
@@ -164,15 +169,29 @@ Around the diagram:
 - howItWorksToday: a short walk-through, one entry per main step (stepId and one or two sentences).
 - whereItGoesWrong: the three to five biggest problems, each a short title and one or two sentences.
 - changeImpact: one or two sentences summarising what a new ERP would change for the people in this process.
-- whoIsInvolved: one entry per lane: role, where they sit, what they do here (kept for older readers; also fill stakeholders).
+- whoIsInvolved: one entry per lane: role, where they sit, what they do here.
+- systems and records: the systems used and the records that move (invoice, PO, journal).
+- notCovered: what is out of scope or not in the sources.
+- openQuestions: what someone would need to ask to finish the map, one question each.`;
+
+const LAYERS_TASK = (p: {
+  id: string;
+  name: string;
+  covers: string;
+}, drawn: string) => `The current-state map for one process, "${p.name}" (id "${p.id}"), is already drawn from these sources. What the sources say about it: ${p.covers}
+
+The map as drawn:
+<map>
+${drawn}
+</map>
+
+Now write the people and change side of the same process. Keep to this process, and cite steps and gaps by the numbers above ("Step 4", "G1").
+
 - stakeholders: the RACI and change view of who is involved — not only the process actors. Cover lanes plus anyone the notes say is affected outside the swimlanes (sponsors, adjacent teams, externals). id short. name: role or group. area: division or where they sit. raci: R, A, C or I from the notes when clear, else "". impact: high/medium/low for how hard a new ERP hits them, or "". does: what they do here. note: anything else useful, or "". sources: citations. Usually 4 to 10.
 - personas: 2 to 5 named personas the notes support (not invented names of people — role archetypes). name: short label ("AP clerk chasing approvals"). role: job family. represents: which stakeholder or area. today: how they work now. needs: what they need from the change. change: what the ERP changes for them. attitude: champion, neutral, resistant or "" from the notes only. sources: citations.
 - impacts: structured change-impact lines, one per affected role or persona. who, area, severity (high/medium/low/""), today (how they work), tomorrow (what changes), training (what they will need, or ""), readiness (what must be true before go-live for them, or ""), sources. Prefer these over inventing; leave [] when the notes say nothing about change.
 - workshops: the elicitation and validation sessions a BA would still need for this process — initiation, planning, elicitation or validation. name, purpose (the decision or evidence the session must produce), phase, attendees (roles, not named people), outputs (what leaves with a decision attached), sources. Usually 2 to 5; [] when the notes already close the process.
-- requirements: draft requirements the notes already imply, each testable in plain words. kind: functional, nonfunctional, constraint or "". status: draft, assumed or confirmed from how firmly the notes state it. from: step number, gap id or pain title. sources. Usually 3 to 8; do not invent needs the notes never raise.
-- systems and records: the systems used and the records that move (invoice, PO, journal).
-- notCovered: what is out of scope or not in the sources.
-- openQuestions: what someone would need to ask to finish the map, one question each.`;
+- requirements: draft requirements the notes already imply, each testable in plain words. kind: functional, nonfunctional, constraint or "". status: draft, assumed or confirmed from how firmly the notes state it. from: step number, gap id or pain title. sources. Usually 3 to 8; do not invent needs the notes never raise.`;
 
 const orgJsonSchema = {
   type: "object",
@@ -388,7 +407,7 @@ async function handle(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ message: badRequest(parsed.error) }, { status: 400 });
   }
-  const { mode, files, text, context, process: proc, stream, projectId, idempotencyKey } =
+  const { mode, files, text, context, process: proc, drawn, stream, projectId, idempotencyKey } =
     parsed.data;
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
   const artefact = {
@@ -437,8 +456,9 @@ async function handle(request: Request): Promise<Response> {
   // Reading several source files at once → Vista under Auto (not a fixed Sharp).
   // Only the outline and the maps read the files. Scope onwards works from the
   // finished maps, however many files those came from, so it stays on its own task.
+  const reads = mode === "layers" ? "map" : mode;
   const modelMode =
-    files.length >= 2 && (mode === "map" || mode === "outline") ? "multi-doc" : mode;
+    files.length >= 2 && (reads === "map" || reads === "outline") ? "multi-doc" : reads;
   const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
@@ -453,7 +473,17 @@ async function handle(request: Request): Promise<Response> {
     // Only outline and map calls use this block. Building MAP_TASK for any
     // other mode read proc.name with no process and crashed every scope,
     // blueprint and integrations call.
-    { type: "text", text: mode === "outline" ? OUTLINE_TASK : proc ? MAP_TASK(proc) : "" },
+    {
+      type: "text",
+      text:
+        mode === "outline"
+          ? OUTLINE_TASK
+          : !proc
+            ? ""
+            : mode === "layers"
+              ? LAYERS_TASK(proc, drawn ?? "")
+              : MAP_TASK(proc),
+    },
   ];
   const phase =
     mode === "scope" ||
@@ -503,7 +533,9 @@ async function handle(request: Request): Promise<Response> {
                   ? benefitsJsonSchema
                   : mode === "lessons"
                     ? lessonsJsonSchema
-                    : mapJsonSchema;
+                    : mode === "layers"
+                      ? layersJsonSchema
+                      : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

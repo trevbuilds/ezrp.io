@@ -12,6 +12,7 @@ import {
   type MapRun,
 } from "./session";
 import { statedDate } from "./stated-date";
+import { stepLines } from "./swimlane-layout";
 import { onProjectReset, sameProject } from "./project-epoch";
 import { fingerprint, type Version } from "./versions";
 import { sheetsToText } from "./workbook";
@@ -28,6 +29,7 @@ type Req = {
   mode:
     | "outline"
     | "map"
+    | "layers"
     | "scope"
     | "gotchas"
     | "plan"
@@ -39,6 +41,7 @@ type Req = {
   text: string;
   context: Intake;
   process?: { id: string; name: string; covers: string };
+  drawn?: string;
   stream?: string;
   projectId?: string;
   idempotencyKey?: string;
@@ -62,7 +65,7 @@ export class StoppedError extends Error {
 }
 
 /** The most the mapping endpoint takes (LIMITS in routes/api/import-map.ts). */
-const MOST = { files: 60, short: 200, note: 8000, name: 300, covers: 2000 };
+const MOST = { files: 60, short: 200, note: 8000, name: 300, covers: 2000, drawn: 60_000 };
 
 /** Long notes keep their newest lines: they are added to at the end. */
 function newest(note: string): string {
@@ -511,6 +514,50 @@ export function restoreMap(id: string, index: number) {
   restoreMapVersion(id, index);
 }
 
+/**
+ * The people, impacts, workshops and requirements behind a map that has just
+ * been drawn. It is a second request because one that asks for everything is
+ * refused. The map stands without them, so a failure here never loses it.
+ */
+async function layersFor(
+  run: MapRun,
+  map: PartialMap,
+  text: string,
+  files: string[],
+  inputs: string,
+  signal: AbortSignal,
+): Promise<PartialMap> {
+  try {
+    const final = await streamJson(
+      {
+        mode: "layers",
+        files,
+        text,
+        context: getSession().intake,
+        process: { id: run.id, name: run.name, covers: run.covers },
+        drawn: stepLines(map).slice(0, MOST.drawn),
+        idempotencyKey: `layers:${run.id}:${inputs}`,
+        ...(currentProjectId() ? { projectId: currentProjectId()! } : {}),
+      },
+      () => {},
+      undefined,
+      signal,
+    );
+    const { stakeholders, personas, impacts, workshops, requirements } = JSON.parse(
+      final,
+    ) as PartialMap;
+    return { stakeholders, personas, impacts, workshops, requirements } as PartialMap;
+  } catch (err) {
+    if (!(err instanceof StoppedError))
+      emit({
+        run: run.name,
+        kind: "error",
+        text: `Couldn't list the people and requirements for “${run.name}”. The map is fine. Redraw it to try again.`,
+      });
+    return {};
+  }
+}
+
 async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
   const signal = mapStop.signal;
   const here = sameProject();
@@ -573,6 +620,9 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
     if (!here()) return;
     const drawn = JSON.parse(final) as PartialMap;
     if (!drawn.steps?.length) throw new EmptyMap();
+    updateRun(run.id, { map: drawn });
+    Object.assign(drawn, await layersFor(run, drawn, text, files, inputs, signal));
+    if (!here()) return;
     // Keep gap edits the person made on the previous drawing when we can match
     // them (by id, sources or title). Unmatched edits remain in Versions.
     const previous = history[0]?.data;

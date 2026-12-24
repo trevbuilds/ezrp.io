@@ -53,6 +53,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export type GenerationKind =
   | "outline"
   | "map"
+  | "layers"
   | "org"
   | "read-file"
   | "chat"
@@ -74,7 +75,9 @@ export const COSTS: Record<GenerationKind, number> = {
   chat: 1,
   "read-file": 1,
   outline: 1,
-  map: 2,
+  // A map is two calls: the drawing, then its people and change lists.
+  map: 1,
+  layers: 1,
   scope: 2,
   gotchas: 1,
   plan: 3,
@@ -99,7 +102,7 @@ export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
 export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
 
 /** What a visitor without an account can run. Everything else asks them to sign in. */
-const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "org", "read-file", "chat"]);
+const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "layers", "org", "read-file", "chat"]);
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
 
@@ -391,7 +394,7 @@ export async function spendAllowance(
     const mine = spent.people.get(meter);
     const people = spent.people.size + (mine ? 0 : 1);
     const share = DAILY_BUDGET / Math.max(1, people);
-    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map");
+    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map" || kind === "layers");
     if (mine && mine.usd >= share && !firstMap && !(await hasGrantedCredits(userId))) {
       const refresh = new Date(new Date(mine.first).getTime() + 24 * 3600_000).toISOString();
       return userId
