@@ -433,6 +433,9 @@ async function handle(request: Request): Promise<Response> {
   const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
+  // What the site's own guides say about this work: a checklist, never evidence.
+  const { libraryReference } = await import("@/lib/library/reference");
+  const reference = await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -444,7 +447,7 @@ async function handle(request: Request): Promise<Response> {
     // Only outline and map calls use this block. Building MAP_TASK for any
     // other mode read proc.name with no process and crashed every scope,
     // blueprint and integrations call.
-    { type: "text", text: mode === "outline" ? OUTLINE_TASK : proc ? MAP_TASK(proc) : "" },
+    { type: "text", text: mode === "outline" ? OUTLINE_TASK : proc ? reference + MAP_TASK(proc) : "" },
   ];
   const phase =
     mode === "scope" ||
@@ -462,7 +465,8 @@ async function handle(request: Request): Promise<Response> {
     {
       type: "text",
       text:
-        mode === "scope"
+        reference +
+        (mode === "scope"
           ? SCOPE_TASK
           : mode === "gotchas"
             ? GOTCHAS_TASK(context?.vendor ?? "")
@@ -474,7 +478,7 @@ async function handle(request: Request): Promise<Response> {
                   ? BENEFITS_TASK
                   : mode === "lessons"
                     ? LESSONS_TASK
-                    : PLAN_TASK(context?.golive ?? ""),
+                    : PLAN_TASK(context?.golive ?? "")),
     },
   ];
   const schema =

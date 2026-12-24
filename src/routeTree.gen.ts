@@ -39,6 +39,7 @@ import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiLibraryFindRouteImport } from './routes/api/library-find'
 import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-search'
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
@@ -211,6 +212,11 @@ const ApiImportMapRoute = ApiImportMapRouteImport.update({
   path: '/api/import-map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLibraryFindRoute = ApiLibraryFindRouteImport.update({
+  id: '/api/library-find',
+  path: '/api/library-find',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLibrarySearchRoute = ApiLibrarySearchRouteImport.update({
   id: '/api/library-search',
   path: '/api/library-search',
@@ -343,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -393,6 +400,7 @@ export interface FileRoutesByTo {
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -445,6 +453,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -499,6 +508,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -549,6 +559,7 @@ export interface FileRouteTypes {
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -600,6 +611,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -647,6 +659,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiLibraryFindRoute: typeof ApiLibraryFindRoute
   ApiLibrarySearchRoute: typeof ApiLibrarySearchRoute
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
@@ -877,6 +890,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImportMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/library-find': {
+      id: '/api/library-find'
+      path: '/api/library-find'
+      fullPath: '/api/library-find'
+      preLoaderRoute: typeof ApiLibraryFindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/library-search': {
       id: '/api/library-search'
       path: '/api/library-search'
@@ -1095,6 +1115,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiLibraryFindRoute: ApiLibraryFindRoute,
   ApiLibrarySearchRoute: ApiLibrarySearchRoute,
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
