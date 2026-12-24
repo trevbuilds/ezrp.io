@@ -1528,8 +1528,16 @@ export const allValueStreams: ValueStream[] = allBands.flatMap((band) =>
 export const streamsInDomain = (domain: BusinessDomain): ValueStream[] =>
   streamsInBand(domain).map((stream) => stream.name);
 
+/** True when any stream the guide sits on is this one, or is part of it. */
+export const sitsOnStream = (guide: Guide, name: ValueStream): boolean =>
+  guide.streams.some((slug) => {
+    const stream = streamBySlug.get(slug);
+    const root = stream?.parent ? streamBySlug.get(stream.parent) : stream;
+    return stream?.name === name || root?.name === name;
+  });
+
 export const guidesInStream = (stream: ValueStream) =>
-  guides.filter((g) => g.valueStream === stream);
+  guides.filter((g) => sitsOnStream(g, stream));
 
 /** Considerations a topic raises, including every topic beneath it. */
 export const considerationsOf = (slug: string): Consideration[] => {

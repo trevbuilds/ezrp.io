@@ -31,7 +31,7 @@ export type SearchHit = {
 };
 
 const STOP = new Set(
-  "a an and are as at be by can do does for from how i if in into is it its me my of on or our so that the their them then there this to up us we what when where which who why will with you your".split(
+  "a an and are as at be by can do does for from how i if in into is it its me my of on or our so that the their them then there this to too up us we what when where which who why will with you your take takes long get gets getting need needs want keep keeps".split(
     " ",
   ),
 );
@@ -180,6 +180,8 @@ export function search(index: SearchIndex, query: string, limit = 40): SearchHit
     else if (p.aliasPhrases.includes(phrase)) score += 90;
     else if (typed.length > 1 && p.topicPhrase.includes(phrase)) score += 40;
     else if (typed.length > 1 && p.aliasPhrases.some((a) => a.includes(phrase))) score += 30;
+    // "month end takes too long" names the month end, whatever else it says.
+    else if (p.aliasPhrases.some((a) => a.trim().includes(" ") && phrase.includes(a))) score += 25;
     hits.push({ p, base, score, found });
   }
   // A long tail of passing mentions is noise under a strong first result.

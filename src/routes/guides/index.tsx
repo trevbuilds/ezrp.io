@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { NewInLibrary } from "@/components/FieldLessons";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { NewInLibrary } from "@/components/FieldLessons";
 import { SiteShell } from "@/components/SiteShell";
 import { parsePicks, serialisePicks } from "@/content/scope";
+import { useLibrarySearch, type LibraryHit } from "@/hooks/use-library-search";
 import { useScopeSync } from "@/hooks/use-scope";
+import { anchorOf } from "@/lib/library/anchor";
 import {
   allConsiderations,
   allJurisdictions,
@@ -22,6 +24,7 @@ import {
   guideBySlug,
   guides,
   pillars,
+  sitsOnStream,
   streamsInDomain,
   type BusinessDomain,
   type Guide,
@@ -50,7 +53,7 @@ const str = (v: unknown) => (typeof v === "string" && v.length > 0 ? v : undefin
 
 /** Facets with nothing behind them are hidden rather than shown empty. */
 const liveDomains = allBusinessDomains.filter((d) => guides.some((g) => g.domain === d));
-const liveStreams = allValueStreams.filter((s) => guides.some((g) => g.valueStream === s));
+const liveStreams = allValueStreams.filter((s) => guides.some((g) => sitsOnStream(g, s)));
 
 export const Route = createFileRoute("/guides/")({
   validateSearch: (search: Record<string, unknown>): GuideSearch => ({
@@ -70,13 +73,13 @@ export const Route = createFileRoute("/guides/")({
       {
         name: "description",
         content:
-          "Browse every EZRP guide by business domain, value stream, module or category: ERP modules, the processes inside them, and the workflow steps teams run.",
+          "Search every EZRP guide in your own words: how each ERP process runs, what a current-state map misses, what to put in scope and what to measure, with published sources.",
       },
       { property: "og:title", content: "Guide library — EZRP" },
       {
         property: "og:description",
         content:
-          "Browse and filter the full EZRP guide library by business domain, value stream, module and category.",
+          "Search every EZRP guide in your own words: how each process runs, what maps miss, what to scope and what to measure.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -131,12 +134,14 @@ function GuideLibrary() {
 
   const activeModule = search.module ? guideBySlug.get(search.module) : undefined;
 
+  const query = (search.q ?? "").trim();
+  const { hits, searching } = useLibrarySearch(query);
+
   const results = useMemo(() => {
-    const needle = (search.q ?? "").trim().toLowerCase();
-    return guides.filter((g) => {
+    const kept = guides.filter((g) => {
       if (search.module && !inBranch(g, search.module)) return false;
       if (search.domain && g.domain !== search.domain) return false;
-      if (search.stream && g.valueStream !== search.stream) return false;
+      if (search.stream && !sitsOnStream(g, search.stream)) return false;
       if (search.category && !g.categories.includes(search.category as never)) return false;
       if (search.consideration && !considerationsOf(g.slug).includes(search.consideration as never))
         return false;
@@ -144,14 +149,18 @@ function GuideLibrary() {
       // A state narrows to the topics whose rule actually changes at that
       // border, not to everything that applies there.
       if (search.state && !g.jurisdictions.includes(search.state as never)) return false;
-      if (!needle) return true;
-      return [g.topic, g.definition ?? "", g.workflow.join(" ")]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
+      return true;
+    });
+    if (!query) return kept.map((guide) => ({ guide, hit: null as LibraryHit | null }));
+    // The best answer first, and only guides that pass the filters.
+    const bySlug = new Map(kept.map((g) => [g.slug, g]));
+    return hits.flatMap((hit) => {
+      const guide = bySlug.get(hit.slug);
+      return guide ? [{ guide, hit: hit as LibraryHit | null }] : [];
     });
   }, [
-    search.q,
+    query,
+    hits,
     search.module,
     search.domain,
     search.stream,
@@ -161,11 +170,18 @@ function GuideLibrary() {
     search.state,
   ]);
 
-  // Narrow the stream row to the chosen domain, so the two layers read as a
-  // hierarchy rather than as two unrelated filter rows.
-  const streamChips = search.domain
-    ? streamsInDomain(search.domain as BusinessDomain).filter((s) => liveStreams.includes(s))
-    : liveStreams;
+  // Narrow the streams to the chosen domain, so the two layers read as a
+  // hierarchy rather than as two unrelated filters. A link can ask for a part
+  // of a stream, which is offered while it is in use.
+  const streamGroups = liveDomains
+    .filter((band) => !search.domain || band === search.domain)
+    .map((band) => ({
+      band: band as string,
+      streams: streamsInDomain(band).filter((s) => liveStreams.includes(s)),
+    }))
+    .filter((group) => group.streams.length > 0);
+  if (search.stream && !streamGroups.some((g) => g.streams.includes(search.stream!)))
+    streamGroups.unshift({ band: "Showing now", streams: [search.stream] });
 
   const hasFilter = Boolean(
     search.module ||
@@ -174,31 +190,71 @@ function GuideLibrary() {
     search.category ||
     search.consideration ||
     search.scope ||
+    search.state ||
     search.q,
   );
+  /** With nothing asked for, the library reads as a contents page. */
+  const shelves = hasFilter
+    ? null
+    : allBusinessDomains
+        .map((band) => ({
+          band,
+          areas: pillars
+            .filter((p) => p.domain === band)
+            .map((p) => ({ pillar: p, guides: guides.filter((g) => inBranch(g, p.slug)) })),
+        }))
+        .filter((s) => s.areas.length > 0);
+  const loose = guides.filter((g) => g.domain === null);
+  const ask = (words: string) => {
+    setQ(words);
+    set({ q: words });
+  };
 
   return (
     <SiteShell>
       <section className="mx-auto max-w-6xl px-5 pt-12">
         <p className="label-xs">Library</p>
         <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-          {activeModule ? activeModule.topic : "Every guide, one place"}
+          {activeModule ? activeModule.topic : "How ERP work really runs"}
         </h1>
-        {activeModule?.definition && (
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeModule.definition}</p>
+        <p className="mt-3 max-w-2xl text-[0.9375rem] leading-relaxed text-muted-foreground">
+          {activeModule?.definition ??
+            "Each guide shows how a process runs, what a map of it usually misses, what to put in scope and what to measure. Process guides list the published pages behind them."}
+        </p>
+
+        <div className="relative mt-6">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              set({ q: e.target.value || undefined });
+            }}
+            aria-label="Search the library"
+            placeholder="Ask in your own words"
+            className="w-full rounded-lg border border-input bg-card py-3.5 pl-12 pr-4 text-base outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
+          />
+        </div>
+        {!hasFilter && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="text-muted-foreground">Try</span>
+            {QUESTIONS.map((words) => (
+              <button
+                key={words}
+                onClick={() => ask(words)}
+                className="py-1 text-left underline decoration-primary/50 underline-offset-[3px] transition hover:decoration-primary"
+              >
+                {words}
+              </button>
+            ))}
+          </div>
         )}
 
-        {!activeModule && !q && <NewInLibrary />}
-
-        <input
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            set({ q: e.target.value || undefined });
-          }}
-          placeholder="Search topics, definitions, workflow steps…"
-          className="mt-6 w-full rounded border border-input bg-background px-4 py-3 outline-none focus:border-primary"
-        />
+        {!hasFilter && <NewInLibrary />}
 
         {picks.length > 0 && (
           <div className="panel sticky top-16 z-30 mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 p-3 shadow-lg backdrop-blur">
@@ -243,7 +299,7 @@ function GuideLibrary() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[15rem_1fr]">
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12">
           {/* On a phone the tree would push every result below the fold. */}
           <button
             onClick={() => setNavOpen((v) => !v)}
@@ -452,38 +508,52 @@ function GuideLibrary() {
             </div>
           </nav>
 
-          <div>
-            <div className="space-y-3">
-              {/* The flow axis: the nav carries structure, this carries streams. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="label-xs w-24 shrink-0">Value stream</span>
-                {streamChips.map((st) => (
-                  <Chip key={st} active={search.stream === st} onClick={() => toggle("stream", st)}>
-                    {st}
-                  </Chip>
+          <div className="min-w-0">
+            {/* The flow axis: the nav carries structure, this carries streams. */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Picker
+                label="Value stream"
+                any="Every value stream"
+                value={search.stream}
+                onChange={(stream) => set({ stream })}
+              >
+                {streamGroups.map((group) => (
+                  <optgroup key={group.band} label={group.band}>
+                    {group.streams.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="label-xs w-24 shrink-0">Category</span>
+              </Picker>
+              <Picker
+                label="Kind of guide"
+                any="Every kind"
+                value={search.category}
+                onChange={(category) => set({ category })}
+              >
                 {allCategories.map((c) => (
-                  <Chip
-                    key={c}
-                    active={search.category === c}
-                    onClick={() => toggle("category", c)}
-                  >
+                  <option key={c} value={c}>
                     {c}
-                  </Chip>
+                  </option>
                 ))}
-              </div>
+              </Picker>
             </div>
 
-            <div className="mt-6 flex items-center gap-3">
-              <p className="label-xs">{results.length} guides</p>
+            <div className="mt-6 flex min-h-6 items-center gap-3">
+              <p className="label-xs" aria-live="polite">
+                {results.length} {results.length === 1 ? "guide" : "guides"}
+                {searching ? ", still reading" : ""}
+              </p>
               {hasFilter && (
                 <button
                   onClick={() => {
                     setQ("");
-                    navigate({ search: {}, resetScroll: false });
+                    navigate({
+                      search: (prev: GuideSearch) => ({ pick: prev.pick }),
+                      resetScroll: false,
+                    });
                   }}
                   className="text-xs text-muted-foreground underline hover:text-foreground"
                 >
@@ -492,76 +562,165 @@ function GuideLibrary() {
               )}
             </div>
 
-            <div className="mt-3 grid gap-3 pb-6 md:grid-cols-2">
-              {results.map((g) => (
-                <div
-                  key={g.slug}
-                  className="panel relative rounded-lg p-4 transition hover:border-primary"
-                >
-                  <button
-                    onClick={() => togglePick(g.slug)}
-                    aria-pressed={pickedSet.has(g.slug)}
-                    aria-label={
-                      pickedSet.has(g.slug)
-                        ? `Remove ${g.topic} from scope`
-                        : `Add ${g.topic} to scope`
-                    }
-                    className={`absolute right-3 top-3 rounded-full border px-2 py-0.5 text-[0.65rem] transition ${
-                      pickedSet.has(g.slug)
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
-                    }`}
-                  >
-                    {pickedSet.has(g.slug) ? "In scope ✓" : "+ Scope"}
-                  </button>
-                  <Link to="/guides/$slug" params={{ slug: g.slug }} className="block pr-20">
-                    <p className="label-xs">
-                      {g.parent
-                        ? (guideBySlug.get(g.parent)?.topic ?? g.parent)
-                        : "Top-level pillar"}
-                    </p>
-                    <h2 className="mt-1 font-display text-lg font-semibold">{g.topic}</h2>
-                    {g.definition && (
-                      <p className="mt-1 text-sm text-muted-foreground">{g.definition}</p>
-                    )}
-                    {g.workflow.length > 0 && (
-                      <p className="mt-2 font-mono text-xs text-accent">
-                        {g.workflow.join("  →  ")}
-                      </p>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {g.domain && (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-[0.65rem] text-primary-foreground">
-                          {g.domain}
-                        </span>
-                      )}
-                      {g.valueStream && (
-                        <span className="rounded-full border border-primary px-2 py-0.5 text-[0.65rem] text-primary">
-                          {g.valueStream}
-                        </span>
-                      )}
-                      {g.categories.map((c) => (
-                        <span
-                          key={c}
-                          className="rounded-full border border-border px-2 py-0.5 text-[0.65rem] text-muted-foreground"
-                        >
-                          {c}
-                        </span>
+            {shelves ? (
+              <div className="pb-6">
+                {shelves.map(({ band, areas }) => (
+                  <section key={band} className="mt-8 first:mt-4">
+                    <h2 className="border-b border-border pb-2 text-xl font-semibold">{band}</h2>
+                    {areas.map(({ pillar, guides: inside }) => (
+                      <Shelf
+                        key={pillar.slug}
+                        pillar={pillar}
+                        guides={inside.filter((g) => g.slug !== pillar.slug)}
+                      />
+                    ))}
+                  </section>
+                ))}
+                {loose.length > 0 && (
+                  <section className="mt-8">
+                    <h2 className="border-b border-border pb-2 text-xl font-semibold">
+                      About the library
+                    </h2>
+                    <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                      {loose.map((g) => (
+                        <li key={g.slug}>
+                          <Link
+                            to="/guides/$slug"
+                            params={{ slug: g.slug }}
+                            className="hover:text-primary"
+                          >
+                            {g.topic}
+                          </Link>
+                        </li>
                       ))}
-                    </div>
-                  </Link>
-                </div>
-              ))}
-              {results.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Nothing in the library matches that yet.
-                </p>
-              )}
-            </div>
+                    </ul>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <div className={`mt-3 grid gap-3 pb-6 ${query ? "" : "md:grid-cols-2"}`}>
+                {results.map(({ guide, hit }) => (
+                  <ResultCard
+                    key={guide.slug}
+                    guide={guide}
+                    hit={hit}
+                    picked={pickedSet.has(guide.slug)}
+                    onPick={() => togglePick(guide.slug)}
+                  />
+                ))}
+                {results.length === 0 && !searching && (
+                  <div className="panel rounded-lg p-5 text-sm md:col-span-2">
+                    <p className="font-semibold">No guide covers that yet.</p>
+                    <p className="mt-1 text-muted-foreground">
+                      Try the name of the process, or{" "}
+                      {hits.length > 0 && query ? "clear the filters: " : "browse by area instead."}
+                      {hits.length > 0 &&
+                        query &&
+                        `${hits.length} ${hits.length === 1 ? "guide matches" : "guides match"} outside them.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
     </SiteShell>
+  );
+}
+
+/** Questions people bring, in the words they use. Each finds its guide. */
+const QUESTIONS = [
+  "supplier changed their bank details",
+  "super due 7 days after payday",
+  "month end takes too long",
+  "who signs off go-live",
+];
+
+function Shelf({ pillar, guides: inside }: { pillar: Guide; guides: Guide[] }) {
+  return (
+    <div className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div>
+        <Link
+          to="/guides/$slug"
+          params={{ slug: pillar.slug }}
+          className="font-display text-base font-semibold hover:text-primary"
+        >
+          {pillar.topic}
+        </Link>
+        {pillar.definition && (
+          <p className="mt-1 line-clamp-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+            {pillar.definition}
+          </p>
+        )}
+      </div>
+      <ul className="grid content-start gap-x-6 min-[480px]:grid-cols-2">
+        {inside.map((g) => (
+          <li key={g.slug} className="border-b border-border/70">
+            <Link
+              to="/guides/$slug"
+              params={{ slug: g.slug }}
+              className="block py-2 text-sm font-medium transition hover:text-primary"
+            >
+              {g.topic}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ResultCard({
+  guide,
+  hit,
+  picked,
+  onPick,
+}: {
+  guide: Guide;
+  hit: LibraryHit | null;
+  picked: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <div className="panel rounded-lg p-4 transition hover:border-primary">
+      <div className="flex items-start justify-between gap-3">
+        <Link to="/guides/$slug" params={{ slug: guide.slug }} className="group min-w-0">
+          {guide.parent && (
+            <p className="label-xs">{guideBySlug.get(guide.parent)?.topic ?? guide.parent}</p>
+          )}
+          <h2 className="mt-0.5 font-display text-lg font-semibold group-hover:text-primary">
+            {guide.topic}
+          </h2>
+        </Link>
+        <button
+          onClick={onPick}
+          aria-pressed={picked}
+          aria-label={picked ? `Remove ${guide.topic} from scope` : `Add ${guide.topic} to scope`}
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs transition ${
+            picked
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
+          }`}
+        >
+          {picked ? "In scope ✓" : "+ Scope"}
+        </button>
+      </div>
+      {guide.definition && (
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{guide.definition}</p>
+      )}
+      {hit?.snippet && hit.heading && (
+        <Link
+          to="/guides/$slug"
+          params={{ slug: guide.slug }}
+          hash={anchorOf(hit.heading)}
+          className="mt-3 block border-l-2 border-primary/60 pl-3 text-sm leading-relaxed transition hover:border-primary"
+        >
+          {hit.snippet}
+          <span className="mt-0.5 block text-xs text-muted-foreground">In “{hit.heading}”</span>
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -656,25 +815,32 @@ function TreeLeaf({
   );
 }
 
-function Chip({
-  active,
-  onClick,
+function Picker({
+  label,
+  any,
+  value,
+  onChange,
   children,
 }: {
-  active: boolean;
-  onClick: () => void;
+  label: string;
+  any: string;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
   children: React.ReactNode;
 }) {
   return (
-    <button
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs transition ${
-        active
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-border text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
+    <label className="min-w-0">
+      <span className="label-xs">{label}</span>
+      <select
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        className={`mt-1 block h-11 w-full min-w-0 rounded border bg-card px-3 text-sm outline-none focus:border-primary ${
+          value ? "border-primary font-semibold" : "border-input"
+        }`}
+      >
+        <option value="">{any}</option>
+        {children}
+      </select>
+    </label>
   );
 }
