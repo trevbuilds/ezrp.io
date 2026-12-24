@@ -621,7 +621,7 @@ export const programmes: Programme[] = [
         payload: "Contribution data and payments",
         direction: "out",
         disposition: "rebuild",
-        note: "Late or failed contributions attract the superannuation guarantee charge, which is not tax deductible. This is not an interface to leave until integration testing.",
+        note: "Contributions have to be received by the fund within days of every payday, so a late or failed file becomes a super guarantee charge the same week. This is not an interface to leave until integration testing.",
       },
       {
         name: "Single Touch Payroll",
@@ -1394,7 +1394,7 @@ export const programmes: Programme[] = [
         payload: "Contribution data and payments",
         direction: "out",
         disposition: "rebuild",
-        note: "National obligation, but still on the critical path. Late or failed contributions attract the superannuation guarantee charge, which is not tax deductible.",
+        note: "National obligation, but still on the critical path. Contributions have to be received by the fund within days of every payday, so a late or failed file becomes a super guarantee charge the same week.",
       },
       {
         name: "Single Touch Payroll",

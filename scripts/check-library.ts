@@ -84,18 +84,22 @@ for (const file of files) {
   }
   const sources = sourcesOf(article);
   const cited = new Set([...src.matchAll(/\[\^(\d+)\]/g)].map((m) => Number(m[1])));
-  for (const n of cited) if (n < 1 || n > sources.length) at(`cites [^${n}] but has ${sources.length} sources`);
+  for (const n of cited)
+    if (n < 1 || n > sources.length) at(`cites [^${n}] but has ${sources.length} sources`);
   sources.forEach((s, i) => {
-    if (!cited.has(i + 1)) warnings.push(`${slug}: source ${i + 1} (${s.publisher}) is never cited`);
+    if (!cited.has(i + 1))
+      warnings.push(`${slug}: source ${i + 1} (${s.publisher}) is never cited`);
   });
-  if (new Set(sources.map((s) => s.url)).size !== sources.length) at("the same source is listed twice");
+  if (new Set(sources.map((s) => s.url)).size !== sources.length)
+    at("the same source is listed twice");
   if (sources.length) {
     sourced += 1;
     if (!article.checked) at("has sources but no checked date");
   } else warnings.push(`${slug}: no sources`);
   if (sources.length && !metricsOf(article).length) warnings.push(`${slug}: no metrics`);
   const lines = scopeLinesOf(article).length;
-  if (lines && !mapChecksOf(article).length) warnings.push(`${slug}: scope lines but no map checks`);
+  if (lines && !mapChecksOf(article).length)
+    warnings.push(`${slug}: scope lines but no map checks`);
 }
 
 if (!only.length) {
@@ -115,11 +119,15 @@ if (!only.length) {
     errors.push(`stream ${s.slug}: no guide`);
   });
   const streamSlugs = new Set(streams.map((s) => s.slug));
-  tagged.forEach((s) => !streamSlugs.has(s) && errors.push(`guides tagged with unknown stream ${s}`));
+  tagged.forEach(
+    (s) => !streamSlugs.has(s) && errors.push(`guides tagged with unknown stream ${s}`),
+  );
   Object.entries(artefactsBySubModule).forEach(([sub, list]) =>
     list.forEach(
       (a) =>
-        a.topic && !slugs.has(a.topic) && errors.push(`artefact "${a.name}" (${sub}): no guide ${a.topic}`),
+        a.topic &&
+        !slugs.has(a.topic) &&
+        errors.push(`artefact "${a.name}" (${sub}): no guide ${a.topic}`),
     ),
   );
   dataFlows.forEach((f) => {
