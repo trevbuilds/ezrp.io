@@ -11,7 +11,7 @@ intro: >-
 
 - **No capture step**: The structured file is the invoice.[^1] There is no image to read.
 - **Known route**: Invoices travel between approved access points, addressed by ABN.[^2] That is safer than an open inbox. It does not prove the bank details are right.
-- **Government is moving first**: Commonwealth agencies are making it the default channel,[^3] and New Zealand agencies must require it of large suppliers from 1 January 2027.[^4]
+- **Government is moving first**: Commonwealth agencies are making it the default channel,[^3] and New Zealand agencies above a set volume of received invoices must require it of large suppliers from 1 January 2027.[^4]
 - **It is a reach problem**: Value depends on how many suppliers can send. Expect to run it beside emailed PDFs for years.
 - **It moves the work**: Exceptions stop being "could not read" and become "no PO number", which procurement has to fix.
 
@@ -81,9 +81,9 @@ Some ERPs and accounting packages have the capability built in. Access point pro
 
 - **SAP S/4HANA**: Enterprise ERP, registered for sending and receiving.
 - **TechnologyOne Financials**: Australian ERP, registered for both.
-- **Dynamics 365 Finance**: Issues A-NZ e-invoices through Microsoft's electronic invoicing service. Confirm the format version and the receiving route.
-- **MYOB Business**: Receives into its Uploads area and matches suppliers by ABN.
-- **Xero and Reckon One**: Small business packages, registered for both.
+- **Dynamics 365 Finance**: Not on the ATO register when we checked. Ask Microsoft or your partner how it connects, the format version and the receiving route.
+- **MYOB Business**: Small business package, registered for both.
+- **Xero and Reckon One**: Also small business packages, registered for both.
 - **Pagero Network**: Connects existing finance systems, registered for both.
 - **Link4 Invoice Express**: Connector product, registered for both.
 

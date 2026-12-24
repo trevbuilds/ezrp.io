@@ -11,7 +11,7 @@ intro: >-
 
 - **Spend control**: An order approved before the supplier starts is a decision. An order raised to match an invoice is paperwork.
 - **Budget visibility**: Open orders show money already promised, before any invoice arrives.
-- **Matching**: Under [three-way matching](/guides/3-way-matching), an invoice for more than was received goes on hold.[^8]
+- **Matching**: Under [three-way matching](/guides/3-way-matching), an invoice billed for more than was received, beyond tolerance, goes on hold.[^8]
 - **Month-end**: Goods and services received but not yet invoiced are a liability that has to be accrued.[^5]
 
 ## The basic purchase order and receipting workflow

@@ -90,7 +90,7 @@ Unreconciled payments :: Payments in the file not matched to a bank statement li
 
 - ABA files feed the Bulk Electronic Clearing System (BECS). The June 2030 target for closing BECS was withdrawn in December 2025, and no new date will be set until roadmap milestones are delivered.[^5] Build for ABA now and keep the bank interface replaceable. The [EFT files](/guides/eft-files) guide has the timeline and the other formats.
 - The **New Payments Platform** is carrying growing volumes, but it processes payments one at a time. Whether it will carry bulk files is still being worked out.[^5]
-- **Superannuation** goes through SuperStream, which pairs a data message with a payment. The payment leg can itself be a Direct Entry credit,[^6] so the difference from a supplier run is the matching data and reference, not the rail. See [superannuation](/guides/superannuation).
+- **Superannuation** goes through SuperStream, which links a data message to an electronic payment by a payment reference number.[^6] The payment goes by electronic funds transfer or BPAY,[^6] and since 1 July 2026 funds must also be able to take a New Payments Platform payment,[^7] so the difference from a supplier run is the matching data and reference, not the rail. See [superannuation](/guides/superannuation).
 - BECS does not exchange files on national public holidays, meaning days gazetted in every state and territory. A holiday in one state does not stop the exchange,[^2] though it can delay when a payee there sees the money. Your bank's own cut-off time still applies, so take both from the bank.
 
 ## Sources
@@ -101,5 +101,6 @@ BECS Procedures, version E071 :: AusPayNet :: https://auspaynet.com.au/sites/def
 Import payee and payment details :: Westpac :: https://www.westpac.com.au/business-banking/online-banking/support-faqs/import-payee-details/ :: Summary totals, date range, payment cap, placeholder service number
 Static download links for BSB files :: AusPayNet :: https://auspaynet.com.au/BSBLinks :: Monthly BSB directory updates
 Decommissioning of BECS: risk assessment update, March 2026 :: Reserve Bank of Australia :: https://www.rba.gov.au/payments-and-infrastructure/new-payments-platform/bulk-electronic-clearing-system/decommissioning-of-the-becs-rba-risk-assessment-03-2026/pdf/becs-decommissioning-risk-assessment-03-2026.pdf :: Withdrawal of the June 2030 target, NPP single payments, bulk capability undecided
-SuperStream Schedule 3: payment methods :: Australian Taxation Office :: https://softwaredevelopers.ato.gov.au/sites/default/files/2021-03/Schedule_3_Payment_Methods_v2.0.pdf :: Direct Entry as a permitted payment method for contributions
+SuperStream for employers :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-contributions/how-to-pay-super/superstream-for-employers :: Data and payment linked by a reference number, electronic payment methods
+SuperStream payments using NPP (G051) :: Australian Taxation Office :: https://softwaredevelopers.ato.gov.au/sites/default/files/2025-08/G051_-_SuperStream_payments_using_NPP.pdf :: New Payments Platform payments from 1 July 2026
 ```

@@ -25,9 +25,9 @@ Asset hierarchy and criticality :: Functional locations, equipment and spares ar
   - A plan attached to the equipment stays with it when it moves. A plan attached to the location applies to whatever is installed there.[^2]
 Maintenance strategy :: Each asset class gets a deliberate mix of preventive, condition-based and run-to-failure work.
   - Preventive work covers interval servicing, condition monitoring and tests that find hidden failures.[^3]
-  - Run-to-failure suits very low-criticality assets, as a written choice.[^3]
+  - Run-to-failure can suit very low-criticality assets.[^3] Make it a written choice.
 Trigger and request :: A due date, meter reading, condition alert or person raises the need for work.
-  - A gatekeeper accepts, merges, rejects or returns requests before anyone plans them.[^4]
+  - A gatekeeper accepts, rejects or returns requests before anyone plans them.[^4] Merge duplicates here too.
   - Emergency work skips the queue and still gets an order number.
 Planning :: The job is scoped with tasks, trades, hours, parts, tools, permits and estimated cost.
   - Estimated cost above a limit goes for approval before parts are [ordered](/guides/purchase-orders-and-receipting).
@@ -141,7 +141,7 @@ Preventive maintenance overview :: Microsoft Learn :: https://learn.microsoft.co
 Maintenance Framework, second edition :: Global Forum on Maintenance and Asset Management :: https://www.gfmam.org/sites/default/files/2021-02/GFMAM%20Maintenance%20Framework%20-%202nd%20Edition%20Final.pdf :: Maintenance types, criticality and run-to-failure
 Introducing the phase model :: SAP Learning :: https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition-asset-management/introducing-the-phase-model_d67a4149-addc-47a6-a93e-6f8c34d54323 :: Screening, preparation, technical completion and financial closure as separate phases
 ISO 55001:2024 updated guidance on requirements :: ISO/TC 251 :: https://committee.iso.org/files/live/sites/tc251/files/guidance/ISO%20TC251%20ISO55001%20Rev3.pdf :: The predictive action requirement
-Fault management in Asset Management :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/supply-chain/asset-management/setup-for-work-orders/fault-management :: Fault codes set up per asset type
+Fault management in Asset Management :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/supply-chain/asset-management/setup-for-work-orders/fault-management :: Fault symptoms, areas and types set up per asset type, with lists of causes and remedies
 AASB 116 Property, Plant and Equipment, recognition :: AASB :: https://standards.aasb.gov.au/node/79 :: Expensing servicing and capitalising replacements and inspections
 Confined spaces code of practice 2021 :: WorkSafe Queensland :: https://www.worksafe.qld.gov.au/__data/assets/pdf_file/0025/72628/confined-spaces-cop-2021.pdf :: Written entry permits and who completes them
 ```

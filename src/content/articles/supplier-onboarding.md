@@ -9,7 +9,7 @@ intro: >-
 
 ## Why it matters
 
-- **Payment fraud**: Victoria's auditor-general counted nine government fraud notifications in about 18 months involving unauthorised changes to supplier records or bank details.[^2]
+- **Payment fraud**: In about 18 months, Victorian government bodies reported five unauthorised changes to supplier records and four cases where a cyber attack changed the bank details.[^2]
 - **Duplicate payment**: Two records for one supplier hide a second payment of the same invoice.
 - **Tax**: Pay a supplier who has quoted no ABN and you generally have to withhold, with exceptions you must be able to show.[^4]
 - **Reporting**: Contractor, payment times and modern slavery reports all draw on fields that are cheap to capture at set-up and slow to chase later.
@@ -127,9 +127,9 @@ Access conflicts :: People who can both change a supplier and release a payment.
 ## Australian specifics
 
 - **Contractor reporting**: The ATO's taxable payments report needs each contractor's name, address, and ABN if known, with gross, GST and withheld amounts.[^5]
-- **Labour hire**: In Victoria a business can be penalised for using an unlicensed provider. Commercial cleaners and security guards can fall within the scheme. Paper certificates are not enough, so check the register and keep the result.[^6] Check the rule in each other state you work in.
+- **Labour hire**: In Victoria a business can be penalised for using an unlicensed provider. Commercial cleaners and security guards can fall within the scheme, and since 1 October 2026 so can an intermediary that supplies workers it does not employ.[^11] Paper certificates are not enough, so check the register and keep the result.[^6] Check the rule in each other state you work in.
 - **Payment times**: Reporters must use the regulator's tool to identify small business suppliers. They cannot leave out payments because their system failed to record ABNs.[^7]
-- **Modern slavery**: Entities with consolidated revenue of $100 million or more report on supply chain risks. A 2023 review recommended a lower threshold and penalties.[^8] In 2026 the government announced plans for civil penalties and a criminal offence of failing to prevent modern slavery, not yet law as at August 2026.[^10] Confirm the current rules. Smaller suppliers may still get a customer's questionnaire.
+- **Modern slavery**: Entities with consolidated revenue of $100 million or more report on supply chain risks. A 2023 review recommended a lower threshold and penalties.[^8] In July 2026 the government said it would strengthen the law, and it consulted until 25 September on a criminal offence of failing to prevent modern slavery.[^10] Confirm the current rules. Smaller suppliers may still get a customer's questionnaire.
 
 ## Sources
 
@@ -143,5 +143,6 @@ Labour hire hosts :: Labour Hire Authority (Victoria) :: https://www.labourhirea
 Education sessions: questions and answers :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2025-04/education-sessions-questions-and-answers.pdf :: Identifying small business suppliers and missing ABNs
 Modern Slavery Act :: Attorney-General's Department :: https://www.ag.gov.au/crime/modern-slavery/modern-slavery-act :: Who reports and the recommended reforms
 Businesses come on board as Confirmation of Payee enters its second year :: Australian Payments Plus :: https://www.auspayplus.com.au/?p=8854 :: What the service checks and how businesses use it
-Modern slavery reforms to reshape corporate compliance obligations :: MinterEllison :: https://www.minterellison.com/insights/2026/08/modern-slavery-reforms-to-reshape-corporate-compliance-obligations :: The 2026 reform announcement and its status
+Strengthening Australia's response to modern slavery in supply chains :: Attorney-General's Department :: https://consultations.ag.gov.au/crime/modern-slavery :: The 2026 reform proposal and consultation dates
+Changes to clarify the definition of labour hire within supply chains take effect :: Labour Hire Authority (Victoria) :: https://www.labourhireauthority.vic.gov.au/latest-news/changes-to-clarify-the-definition-of-labour-hire-within-supply-chains-take-effect/ :: The October 2026 definition
 ```

@@ -65,7 +65,7 @@ Treasury data also feeds the cash flow statement, so agree the definitions with 
 
 - **Cash equivalents**: Short-term investments count only if they convert readily to a known amount with little risk of a change in value. A maturity of three months or less is the usual test.[^1] Tag deposits by maturity when they are placed.
 - **Balances you can't use**: Significant cash the group cannot draw on has to be disclosed.[^1] Hold the restriction on the bank account record.
-- **Supplier finance**: If a financier pays your suppliers early and you repay later, the terms, amounts and due dates have to be disclosed.[^1] Payables needs to flag those invoices.
+- **Supplier finance**: If a financier pays your suppliers early and you repay later, extra disclosures apply.[^1] Ask the reporting team which terms, amounts and due dates they need, and have payables flag those invoices.
 
 ## Scope lines this usually becomes
 
@@ -101,7 +101,7 @@ Accounts in the position :: Share of all bank accounts included in the daily vie
 ## Sources
 
 ```sources
-AASB 107 Statement of Cash Flows, compiled :: Australian Accounting Standards Board :: https://standards.aasb.gov.au/sites/default/files/2026-03/AASB107_08-15_COMPsep24_01-26.pdf :: Cash equivalents, restricted balances, supplier finance disclosures
+AASB 107 Statement of Cash Flows (compiled, periods from 1 January 2026) :: Australian Accounting Standards Board :: https://standards.aasb.gov.au/aasb-107-sep-2024 :: Cash equivalents, restricted balances, supplier finance disclosures
 RITS business hours :: Reserve Bank of Australia :: https://rba.gov.au/payments-and-infrastructure/rits/business-hours.html :: Settlement days and continuous NPP settlement
 BECS Procedures, version E071 :: AusPayNet :: https://auspaynet.com.au/sites/default/files/2025-07/BECS%20Procedures%20-%20Version%20E071%20-%20Effective%201%20September%202025%20-%20Public.pdf :: Exchange times and national public holidays
 Paying super on payday :: Australian Taxation Office :: https://www.ato.gov.au/api/public/content/0-551ae9a6-4f2e-4566-ad5d-02caebe9ee19 :: Payday Super start date and deadline

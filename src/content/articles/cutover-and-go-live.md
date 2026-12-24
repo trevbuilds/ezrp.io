@@ -39,12 +39,12 @@ Hypercare and stabilisation :: Extra support to agreed exit criteria, then a for
 ## What a plan usually misses
 
 ```checks
-Late code fixes :: Moving fixes into production just before Queensland Health's 2010 payroll cutover left little time to test them, and the auditor called it poor practice[^2]. Set a last date for code and list every defect deferred past it, with the workaround and who does it.
-The first live pay was the first real test :: On that project production pays were not tested before the first live run, and no contingency plans were prepared for the business cutover[^2].
-Severity ratings that moved :: Defects were downgraded and exit criteria changed so the gate could be passed[^2]. Keep the original rating beside the new one.
-Exception reports missing on day one :: The people checking the output did not get them for the first payroll[^2]. A changed bank account nobody sees is the expensive version.
+Late code fixes :: A fix moved into production just before cutover gets little or no testing. Set a last date for code and list every defect deferred past it, with the workaround and who does it.
+The first live pay is the first real test :: Run a pay in production conditions before the live one, and write the contingency plan for a pay that fails.
+Severity ratings that moved :: Under date pressure, defects get downgraded and exit criteria get loosened to pass the gate. Keep the original rating beside the new one.
+Exception reports missing on day one :: The people checking the output need them for the first run, so test them with it. A changed bank account nobody sees is the expensive version.
 Transactions during the gap :: Goods still arrive and people still work shifts while both systems are down. Someone keys that backlog, in order, from paper.
-Who owns the system now :: A Queensland health department believed the programme team owned its new finance system until handover, and control documentation was inadequate for the first four months[^3]. Name the owner from the minute of release.
+Who owns the system now :: A Queensland health department believed the programme team owned its new finance system until handover, and general IT controls went undocumented for the first four months[^2]. Name the owner from the minute of release.
 Legacy still open :: Read-only access needs setting up on the plan. Otherwise it stays writable, or it disappears before anyone can look up last month's invoice.
 ```
 
@@ -59,7 +59,7 @@ Legacy still open :: Read-only access needs setting up on the plan. Otherwise it
 
 ## Hypercare and stabilisation
 
-Hypercare is a short period of extra people and attention straight after go-live, with an exit strategy built on criteria, an end date and an action plan to get there[^4]. Stabilisation is what follows: running full cycles until the numbers are normal without the project team. Plan both before cutover, because the project team and partner will already be booked on something else.
+Hypercare is a short period of extra people and attention straight after go-live, with an exit strategy built on criteria, an end date and an action plan to get there[^3]. Stabilisation is what follows: running full cycles until the numbers are normal without the project team. Plan both before cutover, because the project team and partner will already be booked on something else.
 
 ```steps
 First days :: A floor presence, a daily triage call and one ticket queue. Rank by what stops pay, payments, shipping or statutory lodgement.
@@ -77,10 +77,10 @@ Set exit criteria in numbers before go-live:
 - **Defects**: No critical ones open, and every major one with an accepted workaround and a fix date.
 - **Cycles**: At least one pay run, payment run and period close completed to the normal calendar.
 - **Backlogs**: Back to the level measured before go-live.
-- **Support**: The permanent team resolves most tickets without the project[^4].
+- **Support**: The permanent team resolves most tickets without the project[^3].
 - **Controls**: Access reviewed, temporary privileges removed, production locked and exception reports running.
 
-> Watch the backlog as closely as the ticket count. On a Queensland Health finance system, late supplier payments peaked in October 2019 at $335 million. Hypercare ended that same month, and some staff had given up raising issues that kept being closed without a fix[^3].
+> Watch the backlog as closely as the ticket count. On a Queensland Health finance system, late supplier payments peaked in October 2019 at $335 million. Hypercare ended that same month, and some staff had given up raising issues that kept being closed without a fix[^2].
 
 ## Questions to ask
 
@@ -112,7 +112,6 @@ Workarounds open :: Manual steps in use since go-live, and their age.
 
 ```sources
 Cutover strategy :: Microsoft Learn :: https://learn.microsoft.com/dynamics365/guidance/implementation-guide/prepare-go-live-cutover-strategy :: Cutover plan contents, entrance criteria, rehearsal and the go/no-go decision
-Information systems governance and control, including the Queensland Health Implementation of Continuity Project, Report 7 for 2010 :: Queensland Audit Office :: https://www.qao.qld.gov.au/sites/default/files/2019-12/FY%202010%20-%207%20Information%20systems%20governance%20and%20control%2Cincluding%20the%20Queensland%20Health%20Implementation%20of%20Continuity%20Project.pdf :: Late code fixes, untested first pay, missing contingency plans, changed exit criteria and missing exception reports
 Queensland Health's new finance and supply chain management system, Report 4 of 2020-21 :: Queensland Audit Office :: https://www.qao.qld.gov.au/reports-resources/reports-parliament/queensland-healths-new-finance-supply-chain-management-system :: Ownership confusion, support volumes, unresolved tickets and late supplier payments after go-live
 Transition to support :: Microsoft Learn :: https://learn.microsoft.com/en-za/Dynamics365/guidance/implementation-guide/transition-to-support-operations :: What hypercare is, exit criteria, end date and preparing the support team
 ```

@@ -92,7 +92,7 @@ Unreconciled payments :: Payments not matched to a [bank statement line](/guides
 ## Australian context
 
 - Domestic bulk payment runs use the ABA file format. The [EFT files](/guides/eft-files) guide covers the alternatives and what is happening to the clearing system underneath.
-- [Superannuation](/guides/superannuation) needs its own data message alongside the money, so plan it as a separate process.
+- [Superannuation](/guides/superannuation) needs its own data message alongside the money,[^9] so plan it as a separate process.
 - **Large businesses**: The Payment Times Reporting Scheme requires entities above a consolidated revenue threshold, including corporate Commonwealth entities,[^7] to report every six months.[^5] The reports go on a public register.[^8]
 - **Commonwealth agencies**: Under the pay on-time policy, non-corporate entities work to 20 calendar days, or 5 for Peppol eInvoices, until 31 December 2026.[^6] From 1 January 2027 the maximum becomes 10 business days however the invoice arrives, with interest on late payment.[^2] Change the terms in the system and the reports together. See [e-invoicing](/guides/e-invoicing).
 
@@ -107,4 +107,5 @@ Payment Times Reporting Scheme :: Treasury :: https://treasury.gov.au/small-busi
 RMG 417 Supplier Pay On-Time or Pay Interest Policy, current :: Department of Finance :: https://www.finance.gov.au/procurement-and-grants/procurement/procurement-guidance/rmg-417-supplier-pay-time-or-pay-interest-policy :: Payment terms in force until 31 December 2026
 Information sheet 10: Reforms to Payment Times Reporting :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/guidance/regulatory-resources/information-sheet-10 :: The consolidated revenue test and corporate Commonwealth entities
 Regulator's update, August 2026 :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2026-08/regulators-update-august-2026.pdf :: The public reports register
+SuperStream for employers :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-contributions/how-to-pay-super/superstream-for-employers :: Contribution data sent with the payment
 ```

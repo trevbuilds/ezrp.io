@@ -51,7 +51,7 @@ Two versions of the same number :: Finance reports from bills and operations fro
 - **A normalised baseline**: Against production, occupancy or weather as appropriate. ISO 50001 is the management-system standard to work to if you want a recognised frame.[^4]
 - **Attribution to assets**: So energy joins maintenance and performance data.
 - **Tariff awareness**: Read the bill structure per site. Where demand is charged separately, moving load off the peak can cut cost with no drop in consumption.
-- **An audit trail for reported figures**: Entities that prepare an annual financial report under the Corporations Act may also owe a sustainability report, phased in by group for financial years starting from 1 January 2025, 1 July 2026 and 1 July 2027.[^5]
+- **An audit trail for reported figures**: Entities that prepare an annual financial report under the Corporations Act may also owe a sustainability report, phased in by group for financial years starting from 1 January 2025, 1 July 2026 and 1 July 2027.[^5] Higher size thresholds for proprietary companies apply to years starting on or after 1 July 2027, so some entities that expected to join in the last group no longer will.[^6]
 
 ## Questions to ask
 
@@ -99,4 +99,5 @@ Record keeping and voluntary audits :: Clean Energy Regulator :: https://cer.gov
 Energy intensity baselining and tracking guidance :: US Department of Energy :: https://www.energy.gov/sites/prod/files/2015/02/f20/Energy%20Intensity%20Baselining%20and%20Tracking%20Guidance.pdf :: Normalising for production and weather with regression
 ISO 50001:2018 Energy management systems :: ISO :: https://www.iso.org/standard/69426.html :: The current management-system standard, confirmed in 2024
 Who must prepare a sustainability report? :: ASIC :: https://www.asic.gov.au/regulatory-resources/sustainability-reporting/for-preparers-of-sustainability-reports/who-must-prepare-a-sustainability-report :: Reporting groups, start dates and the NGER link
+Updated guidance to reflect new reporting thresholds :: ASIC :: https://www.asic.gov.au/about-asic/news-centre/news-items/asic-updates-guidance-for-financial-and-sustainability-reporting-to-reflect-new-thresholds :: Which years the higher thresholds apply to, and the effect on the last reporting group
 ```

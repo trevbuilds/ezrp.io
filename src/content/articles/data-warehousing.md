@@ -56,7 +56,7 @@ Conformance :: Does customer mean the same thing across sources? :: If not, cros
 History :: Which dimensions track change, and which overwrite? :: Decide before, because you cannot recover history not kept.
 Lineage :: Can we trace a reported number to its source record? :: Required for any dispute.
 Failure :: How do we know a load failed? :: Silent failure means confident reporting on stale data.
-Retention :: What are we obliged to keep, and for how long? :: Both over- and under-retention carry risk. Where the Australian Privacy Principles apply, the duty to destroy or de-identify personal information no longer needed covers every copy held, including back-ups, unless a law requires it to be kept.[^3]
+Retention :: What are we obliged to keep, and for how long? :: Both over- and under-retention carry risk. Where the Australian Privacy Principles apply, the duty to take reasonable steps to destroy or de-identify personal information no longer needed covers every copy held, including back-ups, unless a law requires it to be kept.[^3]
 Legacy history :: Is the warehouse also the archive for a system being retired? :: Decide it in the [migration](/guides/data-migration) scope. Reporting tables are seldom a full record of the original documents.
 Replacement :: What happens to the feeds when the ERP changes? :: Budget for rebuilding them, and for joining old and new history. See [integration](/guides/integration).
 ```

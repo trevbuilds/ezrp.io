@@ -137,13 +137,13 @@ These lines need clear ownership in the [financial close](/guides/financial-clos
 - **Enforceable**: A funder's ability to withhold future funding is not enough. A refund for non-performance is good evidence.[^4]
 - **Capital grants**: Money to buy or build an asset the entity will control starts as a liability. Income follows as the obligation is met.[^5]
 - **The rest**: Under AASB 1058, what remains after related liabilities is income straight away.[^5]
-- **Under review**: In June 2026 the AASB added no new project from its reviews of these standards for not-for-profits, but said it would keep monitoring.[^6]
+- **Under review**: In June 2026 the AASB added no new projects to its work plan and said it would keep monitoring what its reviews of these standards for not-for-profits raised.[^6]
 
 ## Sources
 
 ```sources
 IFRS 15 Revenue from Contracts with Customers, 2026 issued text :: IFRS Foundation :: https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ifrs15.html :: Contract tests, performance obligations, timing and modifications
-AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/56 :: Variable consideration, allocation, contract balances and contract costs
+AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2026) :: AASB :: https://standards.aasb.gov.au/aasb-15-dec-2022-0 :: Variable consideration, allocation, contract balances and contract costs
 Subscription billing overview :: Microsoft Learn :: https://learn.microsoft.com/en-au/dynamics365/finance/accounts-receivable/subscription-billing-summary :: How one ERP splits recurring billing, deferral and allocation
 AASB 15 Appendix F, guidance for not-for-profit entities :: AASB :: https://standards.aasb.gov.au/node/133 :: Enforceability and sufficiently specific promises
 AASB 1058 Income of Not-for-Profit Entities (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/112 :: Capital grants, residual income and scope

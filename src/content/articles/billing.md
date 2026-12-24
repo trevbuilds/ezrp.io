@@ -92,8 +92,8 @@ Retention overdue :: Value past its release date and not yet claimed.
 If the work is construction or a related supply, state security of payment laws set claim and response times. They differ by state, so hold them as data per contract.
 
 - **New South Wales**: Progress claims can be made monthly unless the contract says otherwise. A respondent has 10 business days to answer with a payment schedule, or becomes liable for the full claim.[^3][^4] Some head contractors must also hold retention money in trust.[^4]
-- **Victoria**: The scheme changed on 15 April 2026. Reference dates and excluded amounts are gone, contract payment terms are capped at 20 business days after a claim, and claims can be made to release retention and other securities. Rules written before then need replacing.[^5]
-- **Queensland**: Eligible contracts need a project trust account, and cash retention withheld under them can need a retention trust account.[^6] That means separate bank accounts and ledgers, so raise it in [accounts payable](/guides/accounts-payable) and [cash management](/guides/cash-management) design as well.
+- **Victoria**: The scheme changed on 15 April 2026. Reference dates and excluded amounts are gone, contract payment terms are capped at 20 business days after a claim, and claims can be made to release retention and other securities. It covers contracts signed before that date too, with some transitional exceptions,[^8] so rules written before then need replacing.[^5]
+- **Queensland**: Eligible contracts need a project trust account, and cash retention withheld under them can need a retention trust account.[^6] The planned extension to smaller private projects was paused in February 2025, so check which contracts count now.[^7] Eligible work means separate bank accounts and ledgers, so raise it in [accounts payable](/guides/accounts-payable) and [cash management](/guides/cash-management) design as well.
 - **Business days are not standard**: Victoria excludes 22 December to 10 January for certain timeframes.[^5] A generic working-day calendar will calculate the wrong date.
 
 Get the contract and the current state rules checked by a lawyer before they are configured.
@@ -107,4 +107,6 @@ About security of payment :: NSW Government :: https://www.nsw.gov.au/housing-an
 Security of payment frequently asked questions :: NSW Government :: https://www.nsw.gov.au/housing-and-construction/compliance-and-regulation/security-of-payment/frequently-asked-questions :: Liability for missing the deadline and retention trust accounts
 Changes to the security of payment scheme :: Building and Plumbing Commission (Victoria) :: https://www.bpc.vic.gov.au/builders/security-of-payment/changes-to-the-sop-act/changes-to-the-sop-scheme :: The scheme in force from 15 April 2026
 When you need a trust account :: Queensland Building and Construction Commission :: https://www.qbcc.qld.gov.au/running-business/trust-accounts/when-you-need-trust-account :: Project and retention trust accounts
+Pausing the further rollout of trust accounts :: Queensland Building and Construction Commission :: https://www.qbcc.qld.gov.au/news/pausing-further-rollout-trust-accounts :: The paused extension and which contracts still count
+Changes affecting construction contracts :: Building and Plumbing Commission (Victoria) :: https://www.bpc.vic.gov.au/builders/security-of-payment/changes-to-the-sop-act/changes-affecting-construction-contracts :: That existing contracts are caught
 ```

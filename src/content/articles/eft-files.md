@@ -36,7 +36,7 @@ The file is an instruction. The rail is how the money moves, and one file format
 ## What is changing
 
 - **BECS has no end date**: The June 2030 target was withdrawn in December 2025.[^4] As at December 2026 no new date is set, though members still intend to move away over time. Options for bulk payments will be assessed during 2027, and an industry roadmap is due by the end of July 2027.[^5]
-- **Cross-border addresses**: Swift is moving payments to structured or hybrid addresses, with town and country in their own fields, and expects corporates to hold that data in the ERP.[^3] The November 2026 cut-over was deferred. When Swift last updated its notice in September 2026 it had not named a new date.[^6] Fix overseas supplier addresses during [data migration](/guides/data-migration) anyway.
+- **Cross-border addresses**: Swift is moving payments to structured or hybrid addresses, with town and country in their own fields, and expects corporates to hold that data in the ERP.[^3] The November 2026 cut-over was deferred. When Swift last updated its notice in September 2026 it had not named a new date, but promised an update by December.[^6] Check for it. Fix overseas supplier addresses during [data migration](/guides/data-migration) anyway.
 - **What to do**: Treat ABA as safe for a new ERP, and treat the bank interface as something you will replace within the ERP's life. Keep format logic in configuration or middleware, away from custom code.
 - **What to ask**: Ask your bank and your ERP vendor the same question: when bulk payment moves, what changes in the file, the channel and the acknowledgement?
 

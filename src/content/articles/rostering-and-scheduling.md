@@ -88,7 +88,7 @@ These points apply in Australia only.
 
 - **Contact outside hours**: Employees can refuse to answer a call or message outside working hours unless the refusal is unreasonable. The reason for contact, how disruptive it is, and any extra pay for being available all count.[^1] A shift offer sent at night needs a design decision: who gets it, how, and whether silence is treated as a no.
 - **Roster design is a safety control**: Under the model WHS laws, employers must consider how long, how often and how severely people are exposed to psychosocial hazards, along with how work is designed. They must consult workers who are likely to be affected.[^2] Keep a record that the roster pattern was assessed and discussed.
-- **Fatigue limits**: Safe Work Australia suggests limiting successive night shifts, ideally to three or four, and keeping safety-critical work away from 2 am to 6 am and 2 pm to 4 pm. It also advises trialling a new roster and asking for feedback.[^3] Turn each limit you adopt into a rule the system can check.
+- **Fatigue limits**: Safe Work Australia suggests limiting successive night shifts, ideally to no more than three or four, and keeping safety-critical work away from 2 am to 6 am and 2 pm to 4 pm. It also advises trialling a new roster and asking for feedback.[^3] Turn each limit you adopt into a rule the system can check.
 - **Rostered hours can set pay**: A casual who takes paid family and domestic violence leave is paid at their full rate for the hours they were rostered to work.[^4] The published roster has to be kept after the shift is removed from it.
 
 ## Sources

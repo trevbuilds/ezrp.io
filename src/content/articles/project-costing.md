@@ -92,6 +92,6 @@ Cost completeness :: Share of projects carrying internal labour and plant.
 
 ```sources
 Work breakdown structures overview :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/project-operations/prod-pma/work-breakdown-structures :: Default cost-to-complete and estimate-at-complete arithmetic
-AASB 116 Property, Plant and Equipment (2015 text) :: Federal Register of Legislation :: https://legislation.gov.au/F2015L01572/asmade/2015-09-30/text/original/epub/OEBPS/document_1/document_1.html :: Costs included and excluded, when capitalising stops and when depreciation starts
+AASB 116 Property, Plant and Equipment (compiled, periods from 1 January 2022) :: AASB :: https://standards.aasb.gov.au/aasb-116-dec-2021 :: Costs included and excluded, when capitalising stops and when depreciation starts
 Project management and accounting overview :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/project-operations/prod-pma/overview-project-management-accounting :: Committed cost in cost control and capitalising from work in progress
 ```

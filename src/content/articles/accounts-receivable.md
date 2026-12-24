@@ -81,17 +81,17 @@ Unapplied cash :: Value of receipts not matched to an invoice at period end.
 
 ## Australian specifics
 
-- **Card surcharges**: From 1 October 2026 eftpos, Mastercard and Visa no longer allow surcharges. Business-to-business payments are not generally exempt, and an older invoice paid by card after that date can be caught.[^5] Take those surcharges out of billing rules, payment pages and invoice wording.
+- **Card surcharges**: Since 1 October 2026 eftpos, Mastercard and Visa have not allowed surcharges, and American Express, PayPal and UnionPay chose to remove them too. Business-to-business payments are not generally exempt, and an older invoice paid by card after that date can be caught.[^5] Take those surcharges out of billing rules, payment pages and invoice wording.
 - **GST on bad debts**: Writing off a debt, or having it overdue for 12 months or more, may lead to an adjustment if you account for GST on a non-cash basis.[^4] Agree the hand-off with whoever prepares [the activity statement](/guides/gst-and-bas).
-- **Bulk payment files**: The future of the BECS framework was under industry review as at May 2026, with a roadmap for account-to-account payments targeted for the end of the year.[^6] Ask vendors what they support today before you lock in a [collection method](/guides/payments).
+- **Bulk payment files**: BECS, which carries direct debit files, had no end date as at December 2026, though its members intend to move away over time. The industry roadmap is due by the end of July 2027.[^6] Ask vendors what they support today before you lock in a [collection method](/guides/payments).
 
 ## Sources
 
 ```sources
 Manage Financial Resources, process definitions and measures :: APQC :: https://www.apqc.org/sites/default/files/K04087_8.0_Manage_Financial_Resources.pdf :: Scope of customer credit, invoicing, receipts, collections and adjustments
-AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/56 :: What a receivable is and that AASB 9 applies to it
+AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2026) :: AASB :: https://standards.aasb.gov.au/aasb-15-dec-2022-0 :: What a receivable is and that AASB 9 applies to it
 RG 96 Debt collection guideline: for collectors and creditors :: ASIC and ACCC :: https://asic.gov.au/regulatory-resources/find-a-document/regulatory-guides/rg-96-debt-collection-guideline-for-collectors-and-creditors/ :: Who the debt collection guideline applies to
 Types of adjustments :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/completing-your-bas-for-gst/making-adjustments-on-your-activity-statements/types-of-adjustments :: GST adjustments for bad and long-overdue debts
 Removal of card payment surcharges from 1 October 2026 :: Reserve Bank of Australia :: https://www.rba.gov.au/payments-and-infrastructure/review-of-retail-payments-regulation/2026-03/conclusions-paper/faqs/index.html :: Surcharge rules and business payments
-BECS Transition Update :: Australian Payments Network :: https://auspaynet.com.au/node/750 :: Status of the BECS review and roadmap timing, as at May 2026
+A2A payments roadmap: progress update, December 2026 :: A2A Payments Roundtable :: https://www.a2apaymentsaustralia.com.au/wp-content/uploads/2026/12/A2A-payments-roadmap-progress-update.pdf :: No BECS end date and roadmap timing
 ```

@@ -11,12 +11,12 @@ export const Route = createFileRoute("/pillars/$slug")({
   },
   head: ({ loaderData }) => {
     const pillar = loaderData?.pillar as Guide | undefined;
-    const title = pillar ? `${pillar.topic} — EZRP pillar` : "Pillar — EZRP";
+    const title = pillar ? `${pillar.topic} — EZRP library` : "Library — EZRP";
     const description =
       pillar?.definition ??
       (pillar
         ? `Every EZRP guide under ${pillar.topic}, with the processes and workflow steps it covers.`
-        : "EZRP pillar");
+        : "EZRP library");
     return {
       meta: [
         { title },
@@ -38,7 +38,11 @@ function PillarPage() {
   return (
     <SiteShell>
       <section className="mx-auto max-w-4xl px-5 pt-12">
-        <p className="label-xs">Pillar</p>
+        <nav aria-label="Where this sits" className="label-xs">
+          <Link to="/guides" className="hover:text-foreground">
+            Library
+          </Link>
+        </nav>
         <h1 className="mt-3 text-3xl font-bold md:text-4xl">{pillar.topic}</h1>
         {pillar.definition && (
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">{pillar.definition}</p>
@@ -46,6 +50,14 @@ function PillarPage() {
         {pillar.workflow.length > 0 && (
           <p className="mt-4 font-mono text-xs text-accent">{pillar.workflow.join("  →  ")}</p>
         )}
+
+        <Link
+          to="/guides/$slug"
+          params={{ slug: pillar.slug }}
+          className="mt-5 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          Read the {pillar.topic} guide
+        </Link>
 
         <div className="mt-8 space-y-3 pb-6">
           {kids.map((k) => {
@@ -63,9 +75,7 @@ function PillarPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{k.definition}</p>
                 )}
                 {k.workflow.length > 0 && (
-                  <p className="mt-2 font-mono text-xs text-accent">
-                    {k.workflow.join("  →  ")}
-                  </p>
+                  <p className="mt-2 font-mono text-xs text-accent">{k.workflow.join("  →  ")}</p>
                 )}
                 {grandKids.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -85,9 +95,7 @@ function PillarPage() {
             );
           })}
           {kids.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No guides are recorded under this pillar yet.
-            </p>
+            <p className="text-sm text-muted-foreground">No guides sit under this area yet.</p>
           )}
         </div>
       </section>

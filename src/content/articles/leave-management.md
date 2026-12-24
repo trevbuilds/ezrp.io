@@ -88,10 +88,10 @@ Termination payout accuracy :: Final payments requiring correction after the eve
 These points apply in Australia only.
 
 - **Annual leave accrual**: Full-time and part-time employees accrue four weeks a year on ordinary hours, from the first day. Some shiftworkers get more. Accrual continues through paid leave. It stops during unpaid annual, personal and parental leave. Casuals do not get paid annual leave.[^2]
-- **Liability**: AASB 119 measures short-term paid leave at the undiscounted amount the employer expects to pay, including unused leave that carries forward. It lists long service leave separately, among other long-term benefits.[^4] Agree with finance which balances fall in each group before building the report.
+- **Liability**: AASB 119 measures short-term paid leave at the undiscounted amount the employer expects to pay, including unused leave that carries forward.[^4] It lists long service leave separately, among other long-term benefits.[^8] Agree with finance which balances fall in each group before building the report.
 - **Family and domestic violence leave**: 10 days of paid leave a year for full-time, part-time and casual employees. It is available in full from the first day, renews on the work anniversary and does not carry over. Payslips must not mention it.[^5] It breaks two common assumptions in leave engines: that casuals have no paid leave, and that balances build up.
 - **Unpaid parental leave**: Available after 12 months of continuous service, including for casuals who work regular and systematic hours and expect to continue. An employee can ask to extend beyond 12 months, and the employer must answer in writing within 21 days.[^6] A set number of days can be taken flexibly. The number depends on the date of birth or placement, so hold it as a dated rule.
-- **Employer-funded paid parental leave**: Where a child is stillborn or dies on or after 7 November 2025, the employer cannot refuse or cancel the leave unless the employee asks or a listed exception applies.[^7] Remove any automatic step that ends the leave when a birth record changes.
+- **Employer-funded paid parental leave**: Where a child is stillborn or dies on or after 7 November 2025, the employer cannot refuse or cancel the leave for that reason unless a listed exception applies.[^7] Remove any automatic step that ends the leave when a birth record changes.
 
 ## Sources
 
@@ -103,4 +103,5 @@ AASB 119 Employee Benefits :: Australian Accounting Standards Board :: https://s
 Family and domestic violence leave fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/minimum-workplace-entitlements/family-and-domestic-violence-leave :: Entitlement, renewal, casual pay rate, payslips and confidentiality
 Parental leave and related entitlements fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/minimum-workplace-entitlements/parental-leave-and-related-entitlements :: Eligibility, extension requests, flexible days and return to work
 Stillbirth, premature birth or death of a child :: Fair Work Ombudsman :: https://www.fairwork.gov.au/leave/parental-leave/during-parental-leave/stillbirth-premature-birth-or-death-of-a-child :: Protection of employer-funded paid parental leave from 7 November 2025
+AASB 119 Employee Benefits: Other long-term employee benefits (from July 2026) :: Australian Accounting Standards Board :: https://standards.aasb.gov.au/node/4074 :: Long service leave as an other long-term benefit
 ```

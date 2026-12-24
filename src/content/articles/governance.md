@@ -35,11 +35,11 @@ Review :: Governance itself reviewed — forums that decide nothing get removed.
 
 ```checks
 A forum too big to decide :: One ACT programme's steering committee averaged about 25 attendees and often could not reach consensus[^2]. Name the voting members and let the rest listen.
-The chair keeps changing :: The same programme board had five chairs in about four and a half years[^2]. Record the handover and what each new chair accepted.
-Accountability without power :: The UK audit office found a senior owner accountable for a strategy but unable to direct the bodies delivering it or move money between them[^3]. Test the sponsor's authority on a real decision.
-Approvals outside the forum :: Contract variations get agreed by email because the committee meets monthly. It happened on the ACT programme[^2]. Reconcile signed variations to minutes each quarter.
+The chair keeps changing :: Five different people chaired the same programme's board in about four and a half years[^2]. Record the handover and what each new chair accepted.
+Accountability without power :: A sponsor can be accountable for the outcome and still be unable to direct the areas delivering it, or move money between them. Test the sponsor's authority on a real decision.
+Approvals outside the forum :: Contract variations get signed without going to the committee. The ACT audit found no evidence that the programme's governance bodies had approved several signed variations[^2]. Reconcile signed variations to minutes each quarter.
 Gates passed early :: Work on the next milestone starts before the last is accepted, to protect a date. That is a decision and belongs in the minutes.
-Nobody can stop it :: Queensland's auditor noted a laboratory project that reported worsening performance from January 2018 and was not restructured until March 2019[^4]. Agree in advance what triggers a pause.
+Nobody can stop it :: Queensland's auditor noted a laboratory project that reported worsening performance from January 2018 and was not restructured until March 2019[^3]. Agree in advance what triggers a pause.
 Who owns the system after go-live :: If the programme and the department each think the other owns it, controls lapse in the gap. Settle it before [cutover](/guides/cutover-and-go-live).
 ```
 
@@ -77,6 +77,5 @@ Papers on time :: Circulated ahead of the meeting as required.
 ```sources
 What is governance? :: Association for Project Management :: https://www.apm.org.uk/resources/what-is-project-management/what-is-governance/ :: What governance is, delegated limits, escalation routes and independent assurance
 Human Resources Information Management System (HRIMS) Program, Report 10 of 2023 :: ACT Auditor-General :: https://www.audit.act.gov.au/__data/assets/pdf_file/0009/2358126/Report-No.-10-of-2023-Human-Resources-Information-Management-System-HRIMS-Program.pdf :: Committee size and turnover of the board chair
-Framework to review programmes, April 2021 :: UK National Audit Office :: https://www.nao.org.uk/wp-content/uploads/2021/04/Framework-to-review-programmes-update-April-2021.pdf :: A senior owner without the authority to direct delivery
 Delivering successful technology projects, Report 7 of 2020-21 :: Queensland Audit Office :: https://www.qao.qld.gov.au/reports-resources/reports-parliament/delivering-successful-technology-projects :: Late response to deteriorating project performance
 ```

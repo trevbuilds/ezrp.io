@@ -96,7 +96,7 @@ Owner :: Who in operations will answer for this after the project closes? :: Get
 Enabler :: What has to be live, and what do people have to do differently? :: Tie it to a scope line in the [scope](/scope) and to a [change impact](/guides/change-impact-and-training).
 Dis-benefit :: Who is worse off, and by how much? :: Log it beside the benefit and report the net figure.
 Cash :: Is money released, and from which budget line? :: Agree the budget reduction and its year with finance, or label the benefit non-cash.
-Review :: When is it first measured, and who sees the result? :: Where people have to change how they work, UK guidance allows six months or more before the first measure[^1]. Watch usage and errors until then.
+Review :: When is it first measured, and who sees the result? :: Where people have to change how they work, allow some months before the first measure. Watch usage and errors until then.
 Stop :: When does tracking end? :: When the target is met and holding, or the owner and sponsor formally write it off.
 ```
 
@@ -121,16 +121,16 @@ Forecast accuracy :: Final measured result against the figure in the approved bu
 
 ## Australian specifics
 
-- **Commonwealth**: The Digital Transformation Agency's benefits policy asks for documented baselines, targets and dis-benefits, a single owner per benefit in a permanent role, and benefits as a standing item at governance meetings[^2].
-- **New South Wales**: Treasury's current benefits guide replaced the 2018 framework and dropped several of its artefacts, including the benefits map and benefits profile[^3]. Check which template you were sent.
+- **Commonwealth**: The Digital Transformation Agency publishes a benefits management policy with guidance[^2]. Check it for what it expects on baselines, ownership and reporting before you design the register.
+- **New South Wales**: The state publishes its own benefits management guide[^3]. Check that the template you were sent matches the current edition.
 - **What audits find**: The ACT Auditor-General reported that a payroll and HR programme that spent $77.63 million had no benefits register, no realisation plan and no reporting of benefits to its governance bodies[^4]. Queensland's found a laboratory system business case had overstated its financial benefits[^5].
 
 ## Sources
 
 ```sources
-Guide for Effective Benefits Management in Major Projects :: UK Infrastructure and Projects Authority, hosted by APM :: https://apm.org.uk/media/5csnk4oe/guideforeffectivebenefitsmanagementinmajorprojects.pdf :: Definitions, baseline timing, maps, handover certificates, first measurement and ring-fenced funding
+Guide for Effective Benefits Management in Major Projects :: UK Infrastructure and Projects Authority, hosted by APM :: https://apm.org.uk/media/5csnk4oe/guideforeffectivebenefitsmanagementinmajorprojects.pdf :: Definitions, baseline timing, maps, handover certificates and ring-fenced funding
 Benefits management policy: guidance :: Digital Transformation Agency :: https://www.digital.gov.au/policy/benefits-management-policy/guidance :: Single permanent owner, documented baselines and targets, dis-benefits, change control and reporting
-Benefits Management Guide :: NSW Government :: https://www.nsw.gov.au/nsw-government/public-sector/financial-information-for-public-entities/centre-for-economic-evidence/nsw-government-investment-framework/benefits-management-guide :: What replaced the 2018 NSW framework and which artefacts were dropped
+Benefits Management Guide :: NSW Government :: https://www.nsw.gov.au/nsw-government/public-sector/financial-information-for-public-entities/centre-for-economic-evidence/nsw-government-investment-framework/benefits-management-guide :: The state's guide to managing benefits
 Human Resources Information Management System (HRIMS) Program, Report 10 of 2023 :: ACT Auditor-General :: https://www.audit.act.gov.au/__data/assets/pdf_file/0009/2358126/Report-No.-10-of-2023-Human-Resources-Information-Management-System-HRIMS-Program.pdf :: Programme cost and the missing benefits register, plan and reporting
 Delivering successful technology projects, Report 7 of 2020-21 :: Queensland Audit Office :: https://www.qao.qld.gov.au/reports-resources/reports-parliament/delivering-successful-technology-projects :: Overstated financial benefits in a system business case
 ```

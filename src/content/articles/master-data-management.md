@@ -114,7 +114,7 @@ Duplicate rules :: What counts as the same supplier or item? :: Block on exact i
 Sensitive fields :: Which changes can move money? :: Bank, terms, credit limit and pay fields need a second person. Check imports too: Dynamics 365, for one, lets you choose whether imported bank changes skip approval.[^5]
 Numbering :: Does the code carry meaning? :: Use plain numbers. Codes with meaning are wrong after the first reorganisation.
 Merging :: What happens to open transactions when two records merge? :: Test it first. Treat a merge as permanent, since it can change who a past transaction belongs to.
-Quality rules :: Which rules are tested, and who sees failures? :: APRA's data risk guide, written for the entities it regulates, wants at least one metric per quality dimension.[^6] That is a sound minimum for anyone.
+Quality rules :: Which rules are tested, and who sees failures? :: Set at least one metric per quality dimension. APRA's data risk guide, written for the entities it regulates, is a useful reference.[^6]
 Retirement :: When is a record blocked? :: Set an inactivity period per record type. Block first, archive later.
 ```
 

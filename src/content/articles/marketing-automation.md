@@ -91,7 +91,7 @@ Customer lifetime value :: Total value a customer is expected to bring over the 
 - **Spam rules**: Consent before sending, accurate sender details, and a free unsubscribe that works for at least 30 days after the message and needs no login.[^1] You stay responsible when an agency sends for you or when you bought the list.[^1]
 - **Direct marketing by other means**: Australian Privacy Principle 7 applies where the Spam and Do Not Call Register Acts do not. Sensitive information needs consent.[^2]
 - **Tracking pixels**: The privacy regulator expects due diligence before you deploy one, the least data collected, notice to visitors, and a way to opt out where it drives targeted ads.[^3]
-- **Manipulative design**: From 1 July 2027 the unfair trading practices ban covers conduct that manipulates consumers or unreasonably distorts their choices and causes detriment, including design that pressures them.[^4] Review countdown timers and hard-to-find opt-outs before then.
+- **Manipulative design**: From 1 July 2027 the unfair trading practices ban covers conduct that manipulates consumers or unreasonably distorts their choices and causes, or is likely to cause, detriment, including design that pressures them.[^4] Review countdown timers and hard-to-find opt-outs before then.
 
 ## Sources
 

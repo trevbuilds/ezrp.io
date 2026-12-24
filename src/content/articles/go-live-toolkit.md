@@ -40,7 +40,7 @@ Hypercare :: Elevated support until the first full cycle — including the first
 ```checks
 Conditional yeses :: Before Queensland Health's finance system went live, 17 of 19 entities endorsed readiness with conditions, producing 128 caveats[^3]. Count them, group them and close them with dates.
 Readiness that is really a forecast :: Three days before that go-live, 26 of 50 final readiness activities were complete[^3]. Report done and on track as separate numbers.
-Shared services :: Accounts payable had none of its readiness activities marked complete, and the hospitals were shown only a summary[^3]. Ask to see the certificates of the teams you depend on.
+Shared services :: When its readiness certificate was approved, accounts payable had none of its activities marked complete, and the hospitals were shown only a summary[^3]. Ask to see the certificates of the teams you depend on.
 Delegations and role mapping :: Approval workflows fail when positions, limits or whole units are missing. Test with the real organisation structure, days before.
 Outside parties :: Banks, clearing houses, bureaus, freight carriers and big suppliers have their own change windows and freeze dates.
 The extra months :: Going live and four months of heightened support cost that programme a further $33.5 million[^3]. Fund the tail before the gate.

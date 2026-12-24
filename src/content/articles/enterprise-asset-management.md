@@ -93,6 +93,6 @@ Compliance inspection currency :: Mandated inspections completed on time.
 ```sources
 ISO 55001:2024 updated guidance on requirements :: ISO/TC 251 :: https://committee.iso.org/files/live/sites/tc251/files/guidance/ISO%20TC251%20ISO55001%20Rev3.pdf :: The 2024 requirement for a decision-making framework and criteria
 Model Code of Practice, managing risks of plant in the workplace :: Safe Work Australia :: https://www.safeworkaustralia.gov.au/system/files/documents/1705/mcop-managing-risks-of-plant-in-the-workplace-v3.pdf :: Competent-person inspection, registrable plant and record keeping
-Fault management in Asset Management :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/supply-chain/asset-management/setup-for-work-orders/fault-management :: Structured symptom, cause and remedy codes per asset type
+Fault management in Asset Management :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/supply-chain/asset-management/setup-for-work-orders/fault-management :: Coded fault symptoms, causes and remedies on a work order
 AASB 116 Property, Plant and Equipment, recognition :: AASB :: https://standards.aasb.gov.au/node/79 :: Expensing servicing, capitalising replacements and inspections, derecognising what is replaced
 ```

@@ -36,7 +36,7 @@ Close :: [Benefits](/guides/benefits-realisation) handed to operational owners, 
 ```checks
 The client's own work :: The ACT Auditor-General found that the partner's narrative reports on an HR and payroll programme left out the workstreams run by the government itself[^2]. Those are often the ones that slip.
 Silence at the top :: On the same programme the strategic board had no formal advice on performance from June 2019 to April 2021[^2]. Check when each forum last saw the numbers.
-Reports that lose detail :: A simplified status report dropped detail on money and benefits[^2]. When a report gets shorter, ask what went.
+Reports that lose detail :: A simplified status report left out the programme's overall financial position[^2]. When a report gets shorter, ask what went.
 Assurance nobody tabled :: Reviews were done and not put in front of the governance bodies[^2]. An unread review protects nobody.
 Internal time :: Staff hours lent to the programme go unrecorded, so the true cost and the overload are both invisible.
 An undated risk register :: With no dates and duplicate entries, nobody can tell which risks are live. Close or refresh each one monthly.

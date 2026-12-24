@@ -7,7 +7,15 @@
 export const aliasesBySlug: Record<string, string[]> = {
   "3-way-matching": ["three way match", "3 way match", "invoice matching", "match exceptions"],
   aba: ["aba file", "direct entry", "becs", "cemtex", "bank file", "bsb"],
-  "accounts-payable": ["ap", "payables", "creditors", "supplier invoices", "p2p"],
+  "accounts-payable": [
+    "ap",
+    "payables",
+    "creditors",
+    "supplier invoices",
+    "p2p",
+    "paid an invoice twice",
+    "paying an invoice twice",
+  ],
   "accounts-receivable": [
     "ar",
     "receivables",

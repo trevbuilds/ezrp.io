@@ -23,7 +23,7 @@ Supply and demand planning :: Requirements compared with stock and capacity, and
   - Separate the forecast, the safety stock setting and the person who overrides both.
 Supplier management :: Suppliers [qualified](/guides/supplier-onboarding), contracted and measured against what was agreed.
 Purchase ordering :: Demand converted to commitment, priced from contract rather than memory.
-Goods receiving :: What arrived recorded accurately and promptly. Three-way matching holds an invoice billed for more than was received.[^2]
+Goods receiving :: What arrived recorded accurately and promptly. Three-way matching holds an invoice billed for more than was received, beyond tolerance.[^2]
 Inventory control :: [Stock](/guides/inventory-management) counted, valued, located and aged, with accuracy verified rather than assumed.
 Order fulfilment :: Customer demand met from available stock or capacity, allocated by policy.
 Logistics management :: [Movement](/guides/logistics) planned, executed and tracked through to proof of delivery.

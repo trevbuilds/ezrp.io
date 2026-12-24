@@ -100,7 +100,7 @@ Self-service usage :: How far customers resolve their own issues through the kno
 
 - **Major problem, customer's choice**: When a product has a major problem the consumer chooses a refund or a replacement. For a minor one the business fixes it free within a reasonable time.[^2] Build the choice into the case type so agents don't have to remember it.
 - **It's your problem, not the maker's**: You can't send the customer to the manufacturer. You provide the remedy, then recover the cost from the manufacturer where the fault is theirs.[^2] That recovery is a claim someone has to raise, so scope it.
-- **Return freight**: Large, heavy or installed items are collected at your cost.[^2] See [order processing](/guides/order-processing) for the returns path.
+- **Return freight**: Large, heavy or installed items are collected at your cost if they are faulty.[^2] See [order processing](/guides/order-processing) for the returns path.
 - **Some business customers too**: The guarantees reach many business purchases, but not goods bought to resell or use up in production.[^3]
 
 ISO 10002 is the reference for a complaints process. It covers planning, resourcing, handling, analysis and audit, in organisations of any size.[^4] Feed what you learn to [quality control](/guides/quality-control).

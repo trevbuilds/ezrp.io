@@ -15,7 +15,7 @@ An organisation that operates in more than one state does not have a payroll tax
 - **Grouping catches people out**: Related businesses are assessed as one group with one threshold between them, and the test is broader than a corporate group[^2].
 - **Interstate wages shrink the threshold**: Wages paid in other states count when working out how much of a state's threshold you can claim[^2].
 - **The wage definition is wider than pay**: Superannuation, fringe benefits, share schemes and many contractor payments are wages for this purpose, even when payroll does not treat them that way[^3].
-- **Surcharges sit on top**: Victoria and Queensland add further charges for large employers[^4][^5], so one state can need more than one calculation.
+- **Large employers pay more**: Victoria and Queensland add further charges for them[^4][^5]. The ACT sets its general rate by the group's Australia-wide wages[^9], and the Northern Territory has had a higher rate for its largest employers since 1 July 2026[^10].
 
 ## The workflow
 
@@ -65,7 +65,7 @@ Exclusion :: Can a member be left out of the group? :: Sometimes, if its busines
 Contractors :: Have contractor payments been assessed against the contractor provisions? :: Take the accounts payable list, remove clear goods purchases, and test the rest contract by contract.
 Day counts :: Can we evidence the days a contractor worked? :: In NSW one exemption covers up to 90 days in a financial year, any part day counts as a day, and going over makes the whole year's payments taxable[^7].
 Wage types :: Is every wage type mapped to a taxable status? :: If the mapping is a spreadsheet, it is already out of date.
-Surcharges :: Do we cross a surcharge line in any state? :: Queensland's mental health levy is tested on the group's Australian taxable wages, then charged on Queensland wages[^5].
+Surcharges :: Do we cross a surcharge or higher rate line in any state? :: Queensland's mental health levy is tested on the group's Australian taxable wages, then charged on Queensland wages[^5]. The ACT and the Northern Territory also look at Australia-wide wages[^9][^10].
 Currency :: When did we last check thresholds and rates? :: They change, and not in step across states. Name an owner and take the figures from each revenue office.
 ```
 
@@ -114,4 +114,6 @@ Calculating the mental health levy :: Queensland Revenue Office :: https://qro.q
 Nexus provisions for payroll tax :: Revenue NSW :: https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/payroll-tax/taxable-wages/nexus-provisions :: Which state wages belong to, and work overseas
 Contractors: 90-day exemption (PTA035) :: Revenue NSW :: https://www.revenue.nsw.gov.au/help-centre/resources-library/rulings/payroll/pta035v2 :: Relevant contracts and how days are counted
 Revenue Ruling PT 6.1 :: RevenueWA :: https://www.wa.gov.au/system/files/2025-07/ruling-pt6.pdf :: How Western Australia decides whether a contractor is an employee
+Calculating payroll tax :: ACT Revenue Office :: https://www.revenue.act.gov.au/business-taxes-and-levies/payroll-tax/calculating-payroll-tax :: How Australia-wide and group wages set the ACT rate
+Payroll tax rates and thresholds :: Territory Revenue Office :: https://treasury.nt.gov.au/dtf/territory-revenue-office/payroll-tax/payroll-tax-rates-and-thresholds :: The Northern Territory's higher rate for large employers
 ```

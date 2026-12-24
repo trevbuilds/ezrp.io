@@ -88,7 +88,7 @@ Traceability response time :: Time to identify affected units from a defect repo
 
 ## If you are certified
 
-ISO 9001:2026 was published in September 2026. Organisations certified to the 2015 edition have three years to move, with the timing set by their certification body. The clause structure stays the same.[^3] If the ERP project falls inside that window, plan the procedure changes once. The standard's own guidance treats nonconformities, audits, complaints and feedback as inputs to improvement,[^4] so scope the system to bring the four together.
+ISO 9001:2026 was published in September 2026. Organisations certified to the 2015 edition have three years to move, with the timing set by their certification body. It keeps the structure shared by ISO's management system standards.[^3] If the ERP project falls inside that window, plan the procedure changes once. The standard's own guidance treats nonconformities, audits, complaints and feedback as inputs to improvement,[^4] so scope the system to bring the four together.
 
 Next: [manufacturing](/guides/manufacturing), [inventory management](/guides/inventory-management), [customer support](/guides/customer-support) and [compliance](/guides/compliance).
 

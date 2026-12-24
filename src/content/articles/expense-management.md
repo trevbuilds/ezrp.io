@@ -93,10 +93,10 @@ Scope :: Which spend belongs on a card, a claim or a purchase order? :: Write th
 Card liability :: Who pays the issuer, and who pays for personal items? :: Choose company pay, individual pay or a mix. In one common design, personal items on a company-paid card reduce the next reimbursement.[^3]
 Card feed :: How do transactions arrive and find the right person? :: Settle format and frequency with the issuer first.[^3] Name who fixes rejected lines. Do not store full card numbers.
 GST evidence :: What must be held before a credit is claimed? :: A tax invoice or receipt, and above the ATO's threshold a tax invoice.[^4] When it is missing, block the credit and still pay the employee.
-Card statements :: Can the statement stand in for a tax invoice? :: Only with the detail the ATO instrument lists, and policies on private use and double claiming.[^5] Ask the issuer.
-Allowances :: Is this a reimbursement or an allowance? :: A fixed amount or a rate per kilometre is an allowance, with no GST credit.[^4] Route it to [payroll](/guides/payroll).
+Card statements :: Can the statement stand in for a tax invoice? :: Only with the detail the ATO instrument lists, and policies on private use and double claiming.[^5] The instrument dates from 2017, so check it is still in force, then ask the issuer.
+Allowances :: Is this a reimbursement or an allowance? :: A fixed amount is an allowance, with no GST credit. A rate per kilometre earns none either.[^4] Route it to [payroll](/guides/payroll).
 FBT capture :: Which facts are needed at entry? :: Private portion and any declaration. For entertainment: date, cost, kind, place, and whether each recipient is staff, an associate or someone else.[^6]
-Personal spend :: How is it repaid, and on what authority? :: A pay deduction needs genuine written agreement.[^7] Prefer direct repayment, and track the balance as a receivable.
+Personal spend :: How is it repaid, and on what authority? :: A pay deduction usually needs the employee's genuine written agreement.[^7] Prefer direct repayment, and track the balance as a receivable.
 Reimbursement route :: Payables or payroll? :: Pick one. Payables needs employee bank details that stay in step with [core HR](/guides/core-hr).
 ```
 

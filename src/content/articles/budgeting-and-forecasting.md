@@ -134,7 +134,7 @@ Variance explanations closed :: Actions from variance reports finished by their 
 
 ## Australian specifics
 
-- **Statement layout**: AASB 18 replaces AASB 101. Its amendments for for-profit entities start with annual periods beginning on or after 1 January 2027, and not-for-profit public sector entities follow from 1 January 2028.[^6] Agree the new layout with whoever owns the [general ledger](/guides/general-ledger) before you build budget reports on the old one.
+- **Statement layout**: AASB 18 replaces AASB 101. For-profit entities preparing Tier 1 statements apply it to annual periods beginning on or after 1 January 2027, and not-for-profit entities follow a year later.[^6] Agree the new layout with whoever owns the [general ledger](/guides/general-ledger) before you build budget reports on the old one.
 - **Leases**: Plan depreciation and interest for leases on the balance sheet, not rent. See [lease accounting](/guides/lease-accounting).
 
 ## Sources
@@ -145,5 +145,5 @@ Budgeting home page :: Microsoft Learn :: https://learn.microsoft.com/en-us/dyna
 Planning Modules :: Oracle :: https://docs.oracle.com/en/cloud/saas/enterprise-performance-management-common/cgsad/1_epm_cloud_overview_epbcs.html :: Financial, workforce, capital and project planning as one set
 Budget control overview :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/finance/budgeting/budget-control-overview-configuration :: Commitment checks, reservations and when control starts
 Manage Financial Resources, process definitions and measures :: APQC :: https://www.apqc.org/sites/default/files/K04087_8.0_Manage_Financial_Resources.pdf :: Budget and forecast cycle time as measures
-Changes to standards relevant to 2025-26 financial statements :: Department of Finance :: https://www.finance.gov.au/sites/default/files/2026-07/Changes_to_standards_relevant_to_2025-26_financial_statements.pdf :: AASB 18 start dates
+New Standard AASB 18 issued :: AASB :: https://aasb.gov.au/news/new-standard-aasb-18-issued/ :: AASB 18 start dates
 ```

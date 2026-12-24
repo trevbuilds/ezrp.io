@@ -91,15 +91,15 @@ Entitlement ageing :: Accrued entitlement by band, and the cash exposure in it.
 
 Portable schemes have grown quickly, so an older configuration is likely to be missing one. Position at December 2026:
 
-- **New South Wales**: Building and construction, contract cleaning and community services, all run by the Long Service Corporation[^1]. Community services started on 1 July 2025[^4].
+- **New South Wales**: Building and construction, contract cleaning and community services, all run by the Long Service Corporation[^15]. Community services started on 1 July 2025[^4].
 - **Victoria**: Community services, contract cleaning and security through the Portable Long Service Authority, with quarterly returns and levies[^5]. Construction is separate, through LeavePlus, which was called CoINVEST until 2023[^6].
-- **Queensland**: Building and construction, contract cleaning and community services, all through QLeave. The construction levy is charged on the cost of the building work. The other two are quarterly levies on employers, based on ordinary wages[^7].
+- **Queensland**: Building and construction, contract cleaning and community services, all through QLeave. The construction levy is charged on the cost of construction work above a set value. The other two are quarterly levies on employers[^7].
 - **South Australia**: Construction and community services through SA Portable Long Service Leave[^8]. Community services started on 1 October 2025[^10].
-- **ACT**: Building and construction, community sector, security and services through ACT Leave. Services covers contract cleaning, and adds hairdressing, beauty, accommodation and food services from 1 January 2027[^9].
+- **ACT**: Building and construction, community sector, security and services through ACT Leave. Services covers contract cleaning[^16], and adds hairdressing, beauty, accommodation and food services from 1 January 2027[^9].
 - **Northern Territory**: Construction through NT Build, funded by a levy on larger construction projects[^11].
 - **Western Australia and Tasmania**: Construction through MyLeave[^12] and TasBuild[^14].
 
-> The Northern Territory passed a community services scheme in 2024 and a repeal act in 2025[^13]. Older checklists still list it. Confirm a scheme is live with its own administrator before you build a return for it.
+> The Northern Territory passed an act in 2025 to repeal its community services scheme[^13]. Older checklists still list it. Confirm a scheme is live with its own administrator before you build a return for it.
 
 The balance and the booking sit in [leave management](/guides/leave-management), the payout runs through [offboarding](/guides/offboarding) and [payroll](/guides/payroll), and moving the history safely is a [data migration](/guides/data-migration) problem.
 
@@ -120,4 +120,6 @@ About NT Build :: NT Build :: https://ntbuild.com.au/about :: The Northern Terri
 Legislation changes, Construction Industry Portable Paid Long Service Leave Act 1985 :: MyLeave :: https://www.wa.gov.au/organisation/myleave-construction-long-service-board-wa/legislation-changes-construction-industry-portable-paid-long-service-leave-act-1985 :: The Western Australian construction scheme
 Portable Long Service Leave (Community Services Sector) Repeal Act 2025 :: Northern Territory Legislation :: https://legislation.nt.gov.au/Legislation/Portable-Long-Service-Leave-Community-Services-Sector-Repeal-Act-2025 :: The repeal of the community services scheme
 About TasBuild :: TasBuild :: https://tasbuild.com.au/about-tasbuild/ :: The Tasmanian construction scheme
+Portable long service schemes in NSW :: NSW Government :: https://www.nsw.gov.au/employment/rights-responsibilities/portable-long-service :: The three New South Wales schemes and who runs them
+Learn more about the Services Industry Scheme :: ACT Leave :: https://actleave.act.gov.au/learn-more-about-the-services-industry-scheme/ :: Contract cleaning within the ACT services scheme
 ```

@@ -89,6 +89,6 @@ Disposal lag :: Time between physical disposal and financial derecognition.
 
 ```sources
 ISO 55001:2024 updated guidance on requirements :: ISO/TC 251 :: https://committee.iso.org/files/live/sites/tc251/files/guidance/ISO%20TC251%20ISO55001%20Rev3.pdf :: Life cycle stages within operational planning and control
-AASB 116 Property, Plant and Equipment (2015 text) :: Federal Register of Legislation :: https://legislation.gov.au/F2015L01572/asmade/2015-09-30/text/original/epub/OEBPS/document_1/document_1.html :: Component depreciation, start and end of depreciation, annual review of lives
+AASB 116 Property, Plant and Equipment (compiled, periods from 1 January 2022) :: AASB :: https://standards.aasb.gov.au/aasb-116-dec-2021 :: Component depreciation, start and end of depreciation, annual review of lives
 AASB 116, recognition paragraphs :: AASB :: https://standards.aasb.gov.au/node/79 :: Capitalising a replacement part and derecognising the old one
 ```

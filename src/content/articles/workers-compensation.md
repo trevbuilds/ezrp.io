@@ -26,7 +26,7 @@ Wage declaration :: An estimate for the coming period, declared on the scheme's 
   - Super, fringe benefits and contractors who count as workers often come from three different systems.
 Premium calculation :: Assessed on declared wages, industry classification and claims experience.
 Claim lodgement :: Injury reported and lodged within the jurisdiction's timeframe.
-  - The clock can be as short as 48 hours from when the employer becomes aware, as in New South Wales and the ACT[^4].
+  - The clock can be as short as 48 hours from when the employer becomes aware, as in New South Wales[^10] and the ACT[^11].
 Weekly payments :: Where payroll pays the compensation, it is coded apart from wages and claimed back from the insurer.
 Return to work :: Managed actively, with suitable duties and the obligations the scheme imposes on the employer.
 Reconciliation :: Actual wages declared at the end of the period, and premium adjusted.
@@ -116,4 +116,6 @@ Renewing your accident insurance policy and declaring wages :: WorkCover Queensl
 A-Z list of liable, exempt and non-liable payments :: Revenue NSW :: https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/payroll-tax/taxable-wages/a-z-list-of-liable-exempt-and-non-liable-payments :: How payroll tax treats compensation, make-up pay and shares
 Appendix 1: Jurisdictional contacts, 30th edition :: Safe Work Australia :: https://www.safeworkaustralia.gov.au/book/comparison-workers-compensation-arrangements-australia-and-new-zealand-2025-30th-edition/appendix-1-jurisdictional-contacts :: The authority in each jurisdiction
 Employer Essentials: Injury Management Systems and Claims Process :: WorkCover WA :: https://www.workcover.wa.gov.au/wp-content/uploads/2026/05/Employer-Essentials-Injury-Management-Systems-and-Claims-Process-May-2026.pdf :: Western Australian claim and payment timeframes
+What to do after an injury :: State Insurance Regulatory Authority :: https://www.sira.nsw.gov.au/workers-compensation/what-to-do-after-an-injury :: The 48 hour notice to the insurer in New South Wales
+Who is an employer, and the employer's obligations :: WorkSafe ACT :: https://www.worksafe.act.gov.au/workers-compensation/who-is-an-employer :: The 48 hour notice to the insurer in the ACT
 ```

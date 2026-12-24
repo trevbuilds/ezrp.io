@@ -13,7 +13,7 @@ Accounts payable inherits whatever procurement hands it. An invoice with no purc
 
 - **It creates the commitment**: A purchase order records spend against budget before the supplier starts, while it can still be stopped or changed.
 - **It creates the evidence**: The goods receipt is what makes [three-way matching](/guides/3-way-matching) possible at all.
-- **It creates the supplier**: The vendor master originates here, and it is a known fraud target. Victoria's auditor-general counted nine government fraud notifications in about 18 months involving unauthorised changes to supplier records or bank details.[^2]
+- **It creates the supplier**: The vendor master originates here, and it is a known fraud target. In about 18 months, Victorian government bodies reported five unauthorised changes to supplier records and four cases where a cyber attack changed the bank details.[^2]
 
 > If you are replacing finance but not procurement, you are inheriting the purchase order and receipt data your matching engine depends on, from a system you are not changing. That dependency has to be named and tested, not assumed.
 
@@ -38,7 +38,7 @@ Renew or close :: The expiry date is acted on before it passes. Delivery is conf
 - **Vendor master control**: Dual authorisation and callback verification for creating or amending bank details. The call goes to a number found independently, never one taken from the request.[^3]
 - **Delegation of authority**: Requisition approval limits configured to mirror the [signed instrument](/guides/sod-and-rbac).
 - **Catalogue and contract pricing**: Held as data, so the order prices itself rather than relying on the buyer to remember.
-- **Receipting discipline**: Somebody accountable for recording receipt. Under three-way matching, an invoice for more than was received goes on hold.[^4]
+- **Receipting discipline**: Somebody accountable for recording receipt. Under three-way matching, an invoice billed for more than was received, beyond tolerance, goes on hold.[^4]
 - **A non-PO policy**: An explicit list of spend categories that legitimately have no purchase order, rather than treating each as an exception.
 - **A contract register**: One list with owner, value, expiry and notice date, linked to the orders raised against each contract.
 - **Probity controls**: Government buyers have to evidence conflict declarations and approvals, and publish contracts on time. Commonwealth contracts above the reporting threshold go on AusTender within 42 days.[^1] The NSW framework gives agencies 45 days from award.[^5]

@@ -11,7 +11,7 @@ intro: >-
 
 Benefits carry tax consequences that fall on the employer, and eligibility rules that vary by employment type. Getting them wrong produces an FBT liability nobody budgeted for.
 
-- **FBT is the employer's**: Not the employee's, and its year runs from 1 April to 31 March.[^1]
+- **FBT reporting is the employer's job**: Its year runs from 1 April to 31 March.[^1]
 - **Eligibility varies**: Full-time, part-time, casual and fixed-term employees may be treated differently.
 - **Packaging affects pay**: Salary sacrifice changes taxable pay. It must not reduce the earnings used to work out the employer's super guarantee.[^2]
 
@@ -89,7 +89,7 @@ Salary packaging and FBT as described here are Australian.
 - **Super**: Salary sacrificed into super does not reduce the earnings base for the super guarantee, and it does not count towards the guarantee.[^2]
 - **Reporting**: Fringe benefits above the ATO's reporting threshold go on the income statement for the income year that ends just after the FBT year. For someone who leaves between 1 April and 30 June, benefits from those months are reported in the following income year, even if no wages were paid in it.[^1] Keep leavers' records open to a year-end adjustment.
 - **Electric cars**: Private use of an eligible electric car is exempt from FBT and still reportable. Plug-in hybrids stopped counting as zero or low emissions vehicles on 1 April 2025, though some earlier arrangements can continue. The ATO says further changes to the electric car discount have been proposed and are not yet law.[^3]
-- **Work-related items**: From 1 April 2027, portable devices, tools and similar items provided through salary sacrifice lose their FBT exemption.[^2] Check any packaging menu that offers them.
+- **Work-related items**: The ATO says that from 1 April 2027, portable devices, tools and similar items provided through salary sacrifice will lose their FBT exemption.[^2] Check any packaging menu that offers them.
 
 ## Sources
 

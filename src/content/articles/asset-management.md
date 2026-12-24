@@ -88,5 +88,5 @@ Disposal processing time :: Days from physical disposal to retirement in the reg
 Manage Financial Resources, process definitions and measures :: APQC :: https://www.apqc.org/sites/default/files/K04087_8.0_Manage_Financial_Resources.pdf :: What fixed asset accounting covers: policy, register changes, physical inventories, depreciation and reporting data
 Asset leasing get started :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/finance/asset-leasing/asset-leasing-quick-start :: How a lease posts through the fixed asset register
 IFRS 16 Leases, 2026 issued text :: IFRS Foundation :: https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ifrs16.html :: Disclosure of right-of-use assets by class
-AASB 116 Property, Plant and Equipment (2015 text) :: Federal Register of Legislation :: https://legislation.gov.au/F2015L01572/asmade/2015-09-30/text/original/epub/OEBPS/document_1/document_1.html :: When depreciation starts and stops, useful life and its annual review
+AASB 116 Property, Plant and Equipment (compiled, periods from 1 January 2022) :: AASB :: https://standards.aasb.gov.au/aasb-116-dec-2021 :: When depreciation starts and stops, useful life and its annual review
 ```

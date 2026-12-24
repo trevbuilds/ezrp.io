@@ -20,7 +20,7 @@ Software and implementation partner fees are the visible costs because someone s
 ```steps
 Scope definition :: What is in, and explicitly what is not, before any number is produced.
 Cost modelling :: Software, implementation, internal effort, backfill, data, integration, change, training and infrastructure.
-  - Price each interface in the [integration catalogue](/guides/integration-catalogue). A business case for the ACT programme had not fully accounted for connecting about 28 business systems[^1].
+  - Price each interface in the [integration catalogue](/guides/integration-catalogue). A business case for the ACT programme had not fully accounted for the integration work[^1].
   - Give a range early and say when it will narrow.
 Contingency :: Sized against assessed risk, held centrally, released against evidence, and reassessed at each decision point[^2].
 Business case :: Costs against benefits, with named benefit owners and a baseline.

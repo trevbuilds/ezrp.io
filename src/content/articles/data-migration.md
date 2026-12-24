@@ -66,7 +66,7 @@ For each object, record the source total, the target total, every rejected recor
 - **Inventory and assets**: Quantity and value by location or class, with units of measure checked by someone who handles the stock.
 - **People**: Headcount, leave balances and year-to-date amounts, by employee.
 - **Bank details**: Every supplier and employee account compared with the source, field by field.
-- **Duplicates across the two systems**: Check invoices entered after go-live against invoices already paid in the old system. The audit above found this check had not been run, and duplicate payments had to be recovered.[^1]
+- **Duplicates across the two systems**: Check invoices entered after go-live against invoices already paid in the old system. The audit above found this check had not been run, and the department then had to start recovering overpayments.[^1]
 
 The person who owns the data signs, by object, against evidence. A project manager's signature on a defect count is not sign-off.
 
@@ -96,11 +96,11 @@ Decommissioning :: When does the old licence end? :: Test retrieval of real reco
 Retention rules apply whether or not a record was migrated.
 
 - **Tax**: Most business records must be kept for five years from when they were prepared or obtained, or the transaction was completed, whichever is later. Some must be kept longer.[^4]
-- **Changing systems**: The ATO expects the original data to be capable of being reconstructed after a system change. Keep documentation of the old system, and any encryption keys needed to read its records.[^5]
-- **Companies**: Financial records must be kept for at least seven years. Electronic records are allowed if hard copy can be produced in a reasonable time.[^6]
-- **Employee records**: Seven years, legible, in English and readily accessible to a Fair Work Inspector. They cannot be altered except to correct an error, so a conversion that rewrites pay or hours history is a problem.[^7]
-- **Payroll reporting**: Moving year-to-date amounts to new [payroll](/guides/payroll) software affects Single Touch Payroll. If the amounts are carried over and the software or employee identifiers in the report change, the ATO has to be told. One method, zeroing out, needs access to the old software, so settle it before switching off.[^8]
-- **Personal information**: Where the Australian Privacy Principles apply, information no longer needed has to be destroyed or de-identified, archives and back-ups included, unless a law requires it to be kept.[^9]
+- **Changing systems**: The ATO says you need to be able to reconstruct the original data if your record-keeping system changes, and to provide encryption keys when asked.[^4] Keep the old system's documentation with them.
+- **Companies**: Financial records must be kept for at least seven years. Electronic records are allowed if hard copy can be produced in a reasonable time.[^5]
+- **Employee records**: Seven years, legible, in English and readily accessible to a Fair Work Inspector. They cannot be altered except to correct an error, so a conversion that rewrites pay or hours history is a problem.[^6]
+- **Payroll reporting**: Moving year-to-date amounts to new [payroll](/guides/payroll) software affects Single Touch Payroll. If the amounts are carried over and the software or employee identifiers in the report change, the ATO has to be told. One method, zeroing out, needs access to the old software, so settle it before switching off.[^7]
+- **Personal information**: Where the Australian Privacy Principles apply, you have to take reasonable steps to destroy or de-identify information you no longer need, archives and back-ups included, unless a law requires it to be kept.[^8]
 
 Set one retention schedule by record type, take the longest rule that applies, and give the archive an owner and an end date.
 
@@ -122,8 +122,7 @@ Post-go-live corrections :: Migrated records changed in the first month because 
 Queensland Health's new finance and supply chain management system :: Queensland Audit Office :: https://www.qao.qld.gov.au/reports-resources/reports-parliament/queensland-healths-new-finance-supply-chain-management-system :: Migration on the critical path, and duplicate payments across old and new systems
 Manage configuration and migration data for Dynamics 365 projects :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/guidance/implementation-guide/data-management-configuration-data-migration :: Migration scope, and testing migration in more than one cycle
 Transition to new solutions successfully with the cutover process :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/guidance/implementation-guide/prepare-go-live-cutover-strategy :: What a cutover rehearsal should copy from the real one
-Overview of record-keeping rules for business :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/record-keeping-for-business/overview-of-record-keeping-rules-for-business :: Five-year rule and when the period starts
-TR 2018/2 Income tax: record keeping and access - electronic records :: Australian Taxation Office :: https://www.ato.gov.au/law/view/document?docid=TXR%2FTR20182%2FNAT%2FATO%2F00001 :: Reconstructing original data, system documentation and encryption keys
+Overview of record-keeping rules for business :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/record-keeping-for-business/overview-of-record-keeping-rules-for-business :: Five-year rule, when the period starts, and what applies when systems change
 Company record keeping :: Australian Securities and Investments Commission :: https://www.asic.gov.au/for-business-and-companies/companies/company-building-blocks/company-record-keeping :: Seven-year rule for company financial records
 Record-keeping and pay slips fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/rights-and-obligations/record-keeping-pay-slips :: Employee record retention, form and alteration
 Changing your payroll solution or employees' Payroll IDs :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/in-detail/single-touch-payroll-phase-2-employer-reporting-guidelines/changing-your-payroll-solution-or-employees-payroll-ids :: Year-to-date amounts when payroll software changes
