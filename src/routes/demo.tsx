@@ -49,11 +49,11 @@ const TAKE: { step: string; what: string; as: string }[] = [
   {
     step: "Scope",
     what: "What fits, what needs setting up and what is missing",
-    as: "Excel",
+    as: "Word or Excel",
   },
-  { step: "Plan", what: "Tasks, owners, risks and gates", as: "Excel" },
-  { step: "Deliver", what: "Where each task and risk stands", as: "Excel or print" },
-  { step: "Benefit", what: "Baselines, targets and who owns them", as: "Excel or print" },
+  { step: "Plan", what: "Tasks, owners, risks and gates", as: "Excel or PowerPoint" },
+  { step: "Deliver", what: "Where each task and risk stands", as: "Excel, PowerPoint or PDF" },
+  { step: "Benefit", what: "Baselines, targets and who owns them", as: "Excel, PowerPoint or PDF" },
 ];
 
 function Demo() {

@@ -72,7 +72,7 @@ export function SampleProject({ thread, start = 0 }: { thread: Thread; start?: n
                     type="button"
                     onClick={() => film.pick(i)}
                     aria-current={on ? "step" : undefined}
-                    className="group block h-full w-full px-1.5 pb-2.5 text-left transition hover:bg-muted/60 md:px-3 md:pb-4 md:first:pl-6"
+                    className="group flex h-full w-full flex-col justify-start px-1.5 pb-2.5 text-left transition hover:bg-muted/60 md:px-3 md:pb-4 md:first:pl-6"
                   >
                     <span className="-mx-1.5 block h-[3px] bg-border md:-mx-3">
                       <i className="block h-full bg-primary" style={{ width: `${fill * 100}%` }} />
