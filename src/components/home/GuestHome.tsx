@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from "react";
 
 import { DropZone } from "@/components/DropZone";
+import { OpenSample } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
 import { CommandCentre } from "./CommandCentre";
 import { EngineStage } from "./EngineStage";
@@ -88,6 +89,13 @@ export function GuestHome() {
           </h2>
           <div className="mx-auto mt-9 max-w-[720px]">
             <DropZone hero />
+            <p className="mt-6 text-[15px] text-[#c9cee0]">
+              Rather look first?{" "}
+              <OpenSample className="font-medium text-[#f6f1ea] underline underline-offset-4">
+                Open a finished project
+              </OpenSample>
+              , made up from start to finish.
+            </p>
           </div>
         </section>
       </div>
