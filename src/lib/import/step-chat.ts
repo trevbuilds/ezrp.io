@@ -7,8 +7,16 @@
  */
 import { aiFetch } from "@/lib/allowance";
 import { projectTitle } from "@/lib/saved-projects";
-import { startBenefits, type Benefit, type Benefits } from "./benefits";
 import {
+  baselineOf,
+  setBenefitTrack,
+  startBenefits,
+  targetOf,
+  type Benefit,
+  type Benefits,
+} from "./benefits";
+import {
+  ADDED_IN_CHAT,
   cleanPlan,
   CONSTRAINT_FIELDS,
   setRisk,
@@ -117,7 +125,7 @@ export function stepContext(step: Step, s: Session): { text: string; ids: string
     case "benefit": {
       const d: Benefits | null = s.benefits.data;
       body = d
-        ? `# Objectives\n${d.objectives.map((o) => `- ${o}`).join("\n")}\n# Benefits (id | title | measure | baseline | target | target month | owner | who | status)\n${lines(d.benefits, (b) => `- ${id("benefit", b.id)} | ${cut(b.title, 100)} | ${cut(b.measure, 80)} | ${b.baselineValue ?? b.baseline} ${b.unit} | ${b.targetValue ?? b.target} | ${b.targetMonth} | ${b.owner} | ${s.benefitTrack[b.id]?.who ?? ""} | ${s.benefitTrack[b.id]?.status ?? ""}`)}`
+        ? `# Objectives\n${d.objectives.map((o) => `- ${o}`).join("\n")}\n# Benefits (id | title | measure | baseline | target | target month | owner | who | status)\n${lines(d.benefits, (b) => `- ${id("benefit", b.id)} | ${cut(b.title, 100)} | ${cut(b.measure, 80)} | ${baselineOf(b, s.benefitTrack[b.id]) ?? b.baseline} ${b.unit} | ${targetOf(b, s.benefitTrack[b.id]) ?? b.target} | ${b.targetMonth} | ${b.owner} | ${s.benefitTrack[b.id]?.who ?? ""} | ${s.benefitTrack[b.id]?.status ?? ""}`)}`
         : "# Benefits\n(not worked out yet)";
       break;
     }
@@ -409,7 +417,7 @@ function applyPlan(edits: Edit[], summary: string) {
           gate: 1,
           owner: "",
           kind: "task",
-          from: "Added in chat",
+          from: ADDED_IN_CHAT,
         };
         d = { ...d, tasks: [...d.tasks, withGate(patch(base, e, TRACK_TASK), e)] };
         changedPlan = true;
@@ -438,7 +446,7 @@ function applyPlan(edits: Edit[], summary: string) {
           title: "",
           level: "medium",
           owner: "",
-          from: "Added in chat",
+          from: ADDED_IN_CHAT,
           mitigation: "",
         };
         d = { ...d, risks: [...d.risks, patch(base, e, TRACK_RISK)] };
@@ -483,6 +491,11 @@ function applyBenefits(edits: Edit[], summary: string) {
       };
       changed = true;
     }
+    // The page shows the tracked number once there is one, so change that too.
+    const now = d.benefits.find((b) => b.id === e.id);
+    if (now && has(e, "baselineValue"))
+      setBenefitTrack(e.id, { baselineValue: now.baselineValue });
+    if (now && has(e, "targetValue")) setBenefitTrack(e.id, { targetValue: now.targetValue });
     if (has(e, "who") || has(e, "status"))
       setSession((cur) => ({
         benefitTrack: {

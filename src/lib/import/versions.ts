@@ -1,5 +1,6 @@
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
+import { onProjectReset, sameProject } from "./project-epoch";
 import { getSession, type Intake, type Session } from "./session";
 
 /**
@@ -139,6 +140,8 @@ export function stopAll() {
   for (const c of running.values()) c.abort();
 }
 
+onProjectReset(stopAll);
+
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
   return {
     at: p.madeAt ?? new Date().toISOString(),
@@ -187,13 +190,21 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
  */
 export async function generate<T, R = T>(opts: {
   mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+  /** What it is made from. Its fingerprint tells later whether that has changed. */
   text: string;
+  /** What is sent, when that is tidier than `text`. Changing it never marks work out of date. */
+  send?: string;
   stream?: string;
   get: () => Kept<T> | undefined;
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
 }): Promise<void> {
   const s = getSession();
+  // Nothing is written once this tab has moved to another project.
+  const here = sameProject();
+  const set = (p: Kept<T>) => {
+    if (here()) opts.set(p);
+  };
   const prev = opts.get();
   const history = withCurrent(prev);
   const inputs = fingerprint(opts.mode, opts.text, s.intake, opts.stream ?? "");
@@ -207,7 +218,7 @@ export async function generate<T, R = T>(opts: {
   let data: T | null = null;
   let thoughts = "";
   const show = () =>
-    opts.set({
+    set({
       data,
       status: "working",
       history,
@@ -217,7 +228,7 @@ export async function generate<T, R = T>(opts: {
     });
   show();
   const finished = (p: Kept<T>) =>
-    opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+    set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
   const draftLabel =
     opts.mode === "scope"
       ? "scope"
@@ -249,7 +260,7 @@ export async function generate<T, R = T>(opts: {
       {
         mode: opts.mode,
         files: s.workbooks.map((w) => w.fileName),
-        text: opts.text,
+        text: opts.send ?? opts.text,
         context: s.intake,
         ...(opts.stream ? { stream: opts.stream } : {}),
       },
@@ -268,6 +279,7 @@ export async function generate<T, R = T>(opts: {
       },
       ctl.signal,
     );
+    if (!here()) return;
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
     void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
       const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
@@ -278,7 +290,7 @@ export async function generate<T, R = T>(opts: {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
       if (running.get(key) !== ctl) return;
-      opts.set(
+      set(
         prev?.data && prev.status === "done"
           ? (() => {
               const { error: _e, ...rest } = prev;
@@ -289,7 +301,7 @@ export async function generate<T, R = T>(opts: {
       return;
     }
     // Ran out of room: keep what came through rather than throw it away.
-    if (err instanceof TooLongError) {
+    if (err instanceof TooLongError && here()) {
       const partial = parsePartialJson<R>(err.text);
       if (partial) {
         finished({ data: parse(partial), status: "done", cut: err.message });
@@ -306,7 +318,7 @@ export async function generate<T, R = T>(opts: {
       }
     }
     const error = err instanceof Error ? err.message : "Something went wrong.";
-    opts.set(
+    set(
       prev?.data && prev.status === "done"
         ? { ...prev, error }
         : { data: null, status: "error", error, history },

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Download, Printer } from "lucide-react";
+import { ArrowRight, Download, Presentation, Printer } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 
 import {
@@ -22,7 +22,8 @@ import {
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { SiteShell } from "@/components/SiteShell";
-import { StatusReportDeck, type StatusReportModel } from "@/components/StatusReportDeck";
+import { StatusReportDeck } from "@/components/StatusReportDeck";
+import type { StatusReportModel } from "@/lib/import/status-report";
 import { Button } from "@/components/ui/button";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
@@ -261,6 +262,22 @@ function DeliverPage() {
                 }
               >
                 <Download /> Export plan (Excel)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  const [{ statusDeck }, { downloadPptx }] = await Promise.all([
+                    import("@/lib/import/decks"),
+                    import("@/lib/pptx-write"),
+                  ]);
+                  downloadPptx(
+                    `${exportStem(s.intake.organisation || name, "status")}.pptx`,
+                    statusDeck({ ...report, asOf: new Date() }),
+                  );
+                }}
+              >
+                <Presentation /> Status pack (PowerPoint)
               </Button>
               <Button size="sm" variant="outline" onClick={() => window.print()}>
                 <Printer /> Status report (PDF)

@@ -1,4 +1,11 @@
-import { numberSteps, type Lane, type Flow, type Step } from "./process-map";
+import {
+  drawable,
+  numberSteps,
+  type Flow,
+  type Lane,
+  type PartialMap,
+  type Step,
+} from "./process-map";
 
 /**
  * Lays a process out the way Trev's client maps in Miro do: one vertical lane
@@ -369,4 +376,19 @@ export function roundedPath(pts: Point[], r = 9): string {
     );
   }
   return out.join(" ");
+}
+
+/** The drawn steps as numbered lines, for a request that has to cite them. */
+export function stepLines(map: PartialMap): string {
+  const { lanes, steps, flows } = drawable(map);
+  const { order } = flowOrder(steps, flows);
+  const nums = numberSteps(order);
+  const lane = new Map(lanes.map((l) => [l.id, l.name]));
+  return order
+    .map((s) => {
+      const n = nums.get(s.id)!;
+      const pain = s.pain ? ` Pain point: ${s.pain}` : "";
+      return `${s.kind === "gap" ? n : `Step ${n}`} (${lane.get(s.lane) ?? s.lane}): ${s.title}${s.detail ? `. ${s.detail}` : ""}${pain}`;
+    })
+    .join("\n");
 }

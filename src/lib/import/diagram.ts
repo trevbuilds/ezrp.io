@@ -438,8 +438,6 @@ export function readBpmn(xml: string): DiagramSheet[] {
     }
     if (t.name === "process" && !t.close) {
       processId = t.attrs["id"] ?? "";
-      const pool = pools.get(processId);
-      if (pool && !lanes.length) lanes.push({ id: `pool:${processId}`, name: pool });
     } else if (t.close) {
       if (t.name === "textAnnotation" && annotation !== null) {
         if (clean(annotation)) notes.push(clean(annotation));
@@ -457,10 +455,15 @@ export function readBpmn(xml: string): DiagramSheet[] {
             : BPMN_EVENT.test(t.name)
               ? "event"
               : "task";
+      // A pool with no lanes of its own is the lane: every pool, not just the first.
+      const pool = `pool:${processId}`;
+      const own = laneOfNode.get(id);
+      if (!own && pools.has(processId) && !lanes.some((l) => l.id === pool))
+        lanes.push({ id: pool, name: pools.get(processId)! });
       steps.push({
         id,
         text: name || (shape === "start" ? "Start" : shape === "end" ? "End" : shape === "decision" ? "Decision" : t.name),
-        lane: laneOfNode.get(id) ?? (pools.has(processId) && lanes.some((l) => l.id === `pool:${processId}`) ? `pool:${processId}` : undefined),
+        lane: own ?? (pools.has(processId) ? pool : undefined),
         shape,
         x: n++,
         y: 0,
