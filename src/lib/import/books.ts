@@ -1,0 +1,484 @@
+/**
+ * The workbooks each step hands over, built from the project alone so a page
+ * and the whole-project pack download the same file.
+ */
+import { cleanBrief } from "@/lib/import/brief";
+import {
+  cleanPlan,
+  currentGate,
+  decisionKey,
+  decisionStatusOf,
+  dispositionLabel,
+  dueDates,
+  FITS,
+  fitLabel,
+  gateDates,
+  gotchaLabel,
+  integrationOpen,
+  isRiskOpen,
+  statusOf,
+  toIso,
+  type Blueprint,
+  type BlueprintStage,
+  type DesignDecision,
+} from "@/lib/import/phase2";
+import type { DecisionChoice, Session } from "@/lib/import/session";
+import type { StatusReportModel } from "@/lib/import/status-report";
+import type { Readme, SheetOut } from "@/lib/xlsx-write";
+
+export type Book = { sheets: SheetOut[]; readme: Readme };
+
+/** Which value streams an export covers. The pages pass the Areas filter; the pack passes everything. */
+export type Areas = {
+  all: boolean;
+  shown: string[];
+  inLens: (mapRef: string | undefined) => boolean;
+};
+const EVERYTHING: Areas = { all: true, shown: [], inLens: () => true };
+
+/** The chosen vendor, or nothing while it is still open. */
+export const vendorOf = (s: Session) =>
+  s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
+
+const PLAN_AS = { decision: "Design decision", test: "Test", task: "Task", risk: "Risk" } as const;
+
+/** Every gotcha with the question to ask and how it is carried into the plan. */
+export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
+  const done = s.runs.filter((r) => r.status === "done");
+  const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
+  const gotchas = (s.gotchas.data?.gotchas ?? []).filter(
+    (g) => g?.id && g.title && areas.inLens(g.map),
+  );
+  return {
+    name: "Gotchas",
+    about: "What usually trips teams up on your steps, and the question to ask before you commit",
+    columns: [
+      ["Kind", "Decide before design, Check in a pilot, Validate first, or Good to know."],
+      ["Ask the vendor or partner", "The question to put to them, in writing where you can."],
+      [
+        "In the plan as",
+        "How the gotcha is carried into the plan, or Left out if you set it aside.",
+      ],
+      [
+        "Where to check",
+        "The published source to read for yourself. General advice, not a vendor's answer.",
+      ],
+    ],
+    widths: [8, 20, 40, 60, 50, 30, 14, 18, 40],
+    rows: [
+      [
+        "ID",
+        "Kind",
+        "Gotcha",
+        "What happens",
+        "Ask the vendor or partner",
+        "Comes from (map)",
+        "Steps",
+        "In the plan as",
+        "Where to check",
+      ],
+      ...gotchas.map((g) => [
+        g.id,
+        gotchaLabel[g.kind] ?? g.kind,
+        g.title,
+        g.body,
+        g.ask,
+        mapName.get(g.map) ?? g.map,
+        (g.steps ?? []).join(", "),
+        s.leftOut.includes(g.id) ? "Left out" : PLAN_AS[s.gotchaAs?.[g.id] ?? g.planAs],
+        g.source,
+      ]),
+    ],
+  };
+}
+
+/** The gotchas on their own, for vendor demos and reference calls. */
+export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  const sheet = gotchaSheet(s, areas);
+  if (sheet.rows.length < 2) return null;
+  const vendor = vendorOf(s) || s.gotchas.data?.vendor || "";
+  const left = sheet.rows.slice(1).filter((r) => r[7] === "Left out").length;
+  return {
+    sheets: [sheet],
+    readme: {
+      title: "Gotchas and vendor questions",
+      project: s.intake.organisation || "",
+      summary: `What usually trips teams up${vendor ? ` on ${vendor}` : ""}, matched to steps on your own maps, with the question to ask before you commit. Take it to vendor demos, reference calls and design workshops.${areas.all ? "" : ` This export covers the areas you had selected: ${areas.shown.join(", ")}.`}`,
+      stats: [
+        ["Gotchas", sheet.rows.length - 1],
+        ["Carried into the plan", sheet.rows.length - 1 - left],
+        ["Left out", left],
+      ],
+      howTo: [
+        "Sort by Kind. Settle the Decide before design rows first: they change the design if you leave them.",
+        "Send the questions to the vendor or partner ahead of a demo and ask for the answer on your own data.",
+        "Read the source for each one yourself before relying on it.",
+      ],
+      notes: [
+        "This is general advice from published material, not a statement from the vendor. Products and licences change, so check the current position.",
+        "Gotchas you leave out stay in this file marked Left out, so the decision to set them aside is on record.",
+      ],
+    },
+  };
+}
+
+/** The scope workbook: lines, modules, what stays outside, gotchas and the notes log. */
+export function scopeBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  const scope = s.scope.data;
+  if (!scope) return null;
+  const done = s.runs.filter((r) => r.status === "done");
+  const out = new Set(s.modulesOut ?? []);
+  const inArea = (scope.lines ?? []).filter(
+    (l) => l?.id && l.text && l.module && areas.inLens(l.map),
+  );
+  const lines = inArea.filter((l) => !out.has(l.module));
+  const modules = (scope.modules ?? []).filter(
+    (m) =>
+      m?.id && m.name && !out.has(m.id) && (areas.all || inArea.some((l) => l.module === m.id)),
+  );
+  const tally = FITS.map((f) => ({ f, n: lines.filter((l) => l.fit === f).length }));
+  const vendor = vendorOf(s);
+  const notesLog = s.scopeNotes ?? [];
+  const modName = new Map(modules.map((m) => [m.id, m.name]));
+  const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
+  const org = s.intake.organisation || "";
+  const lens = areas;
+  const gotchas = gotchaSheet(s, areas);
+  const sheets: SheetOut[] = [
+    {
+      name: "Scope lines",
+      about: "Every line in scope, the map step it came from and a first-pass fit",
+      columns: [
+        [
+          "ID",
+          "Reference for the scope line. Quote it in workshops, the plan and change requests.",
+        ],
+        ["Module", "The ERP module the line sits in."],
+        ["Scope line", "What the new system or process has to do."],
+        ["Comes from (map)", "The current-state map that put this line in scope."],
+        ["Steps", "Step numbers on that map. Open the map to see the evidence."],
+        [
+          "First-pass fit",
+          "Fits as standard, Needs configuring, Gap, or Validate first. A first view to test with the vendor, not a verdict.",
+        ],
+        ["What to do", "The next action to settle the line."],
+        ["Actions", "Actions agreed for the line, as recorded in ezrp."],
+        ["Comments", "Comments on the line, as recorded in ezrp."],
+      ],
+      widths: [8, 22, 60, 36, 14, 20, 50, 40, 40],
+      rows: [
+        [
+          "ID",
+          "Module",
+          "Scope line",
+          "Comes from (map)",
+          "Steps",
+          "First-pass fit",
+          "What to do",
+          "Actions",
+          "Comments",
+        ],
+        ...lines.map((l) => [
+          l.id,
+          modName.get(l.module) ?? l.module,
+          l.text,
+          mapName.get(l.map) ?? l.map,
+          (l.steps ?? []).join(", "),
+          fitLabel[l.fit] ?? l.fit,
+          l.todo ?? "",
+          l.actions ?? "",
+          l.comments ?? "",
+        ]),
+      ],
+    },
+    {
+      name: "Modules",
+      about: "The modules in scope, why each is in and how many lines it holds",
+      widths: [26, 60, 12],
+      rows: [
+        ["Module", "Why it's in", "Scope lines"],
+        ...modules.map((m) => [m.name, m.why, lines.filter((l) => l.module === m.id).length]),
+      ],
+    },
+    {
+      name: "Outside the programme",
+      about: "Areas that stay as they are or are still to be decided",
+      widths: [26, 14, 60],
+      rows: [
+        ["Area", "Status", "Note"],
+        ...(scope.outside ?? []).map((o) => [
+          o.name,
+          o.kind === "stays" ? "Stays as it is" : "Not decided",
+          o.note,
+        ]),
+      ],
+    },
+    {
+      name: "Actions and comments log",
+      about: "Every action and comment recorded against a scope line",
+      widths: [22, 12, 40, 50, 40],
+      rows: [
+        ["When", "Kind", "Scope line", "Entry", "Previous"],
+        ...notesLog.map((n) => [n.at, n.kind, n.lineText, n.text, n.prev ?? ""]),
+      ],
+    },
+  ];
+  if (gotchas.rows.length > 1) sheets.splice(3, 0, gotchas);
+  const readme: Readme = {
+    title: "Scope pack",
+    project: org,
+    summary: `What your current-state maps pull into scope for the new ERP${vendor ? ` (${vendor})` : ""}. Every scope line traces back to a step, a pain point or a gap on one of your ${done.length} maps, with a first-pass view of how well a standard system fits it. Use it to brief vendors, run fit-gap workshops and agree the scope baseline.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+    stats: [
+      ["Scope lines", lines.length],
+      ["Modules", modules.length],
+      ...tally.map(({ f, n }): [string, number] => [fitLabel[f], n]),
+      ["Maps it is built from", done.length],
+    ],
+    howTo: [
+      "Start with Modules to see the shape of the scope, then filter Scope lines by module.",
+      "Walk each line with the people who own the process. Check the map steps it cites still hold.",
+      "Take the Gap and Validate first lines to the vendor first: they carry the most risk and cost.",
+      "Settle each line's fit and next action, then agree the scope with your sponsor. That becomes your scope baseline.",
+      "After the baseline, change scope through a change request rather than by editing this file, so the plan and costs move with it.",
+    ],
+    notes: [
+      "First-pass fit is a starting view from general ERP knowledge, not a vendor's answer. Confirm it in demos or fit-gap workshops.",
+      "Outside the programme lists what stays as it is or is still to be decided. Undecided areas are scope risk until someone decides them.",
+      "IDs stay the same when you export again, so you can compare versions line by line.",
+    ],
+  };
+  return { sheets, readme };
+}
+
+function blueprintSheet(stream: string, b: Blueprint, choices: DecisionChoice = {}) {
+  const yours = (d: DesignDecision) => {
+    const c = choices[decisionKey(stream, d)];
+    if (c?.status === "accepted") return "Accepted";
+    if (c?.status === "alternative") return c.note?.trim() || "Decided differently";
+    return "Still to decide";
+  };
+  const stages = b.stages ?? [];
+  const r = (label: string, f: (st: BlueprintStage) => string) => [label, ...stages.map(f)];
+  const rows: SheetOut["rows"] = [
+    r("Stage", (st) => `${st.name}: ${st.goal}`),
+    r("Touchpoints", (st) => st.touch),
+    r(`${b.actor} does`, (st) => st.does),
+    r(`${b.actor} feels`, (st) => st.feels),
+    r(`Frontstage (${b.frontActor})`, (st) => st.front),
+    r(`Backstage (${b.backActor})`, (st) => st.back),
+    r("Systems and records", (st) => `${dispositionLabel[st.disposition] ?? ""}: ${st.system}`),
+    r("Today, from the maps", (st) => `${st.today} (${(st.steps ?? []).join(", ")})`),
+    r("Moment that matters", (st) => st.moment),
+    r("What good looks like", (st) => st.good),
+    [],
+    ["Basis", b.basis ?? "Generic good practice, not drawn from the current state."],
+    [],
+    ["Decide your future state", "Who", "You end with"],
+    ...(b.decide ?? []).map((d, i) => [`${i + 1}. ${d.step}`, d.who, d.output]),
+    [],
+    ["Decision", "Stage", "Our recommendation", "Your decision", "Why", "Confidence", "Evidence"],
+    ...(b.decisions ?? []).map((d) => [
+      d.question,
+      d.stage,
+      d.recommendation,
+      yours(d),
+      d.why,
+      d.confidence,
+      (d.steps ?? []).join(", "),
+    ]),
+  ];
+  const sections = rows
+    .map((row, i) =>
+      i > 0 && (row[0] === "Decide your future state" || row[0] === "Decision") ? i : -1,
+    )
+    .filter((i) => i > 0);
+  return {
+    name: `Blueprint ${stream}`.slice(0, 31).replace(/[\\/?*[\]:]/g, " "),
+    about: `Future-state service blueprint for ${stream}, stage by stage`,
+    widths: [26, ...stages.map(() => 34)],
+    labelCol: true,
+    sections,
+    rows,
+  };
+}
+
+/** The service design workbook: a sheet per blueprint, the systems and the integration register. */
+export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  const connects = s.connects.data;
+  const done = s.runs.filter((r) => r.status === "done");
+  const ints = (connects?.integrations ?? []).filter(
+    (i) => i?.id && i.what && i.from && i.to && areas.inLens(i.map),
+  );
+  const touched = new Set(ints.flatMap((i) => [i.from, i.to]));
+  const systems = (connects?.systems ?? []).filter(
+    (x) => x?.id && x.name && (areas.all || touched.has(x.id)),
+  );
+  const open = ints.filter(integrationOpen).length;
+  const name = (id: string) =>
+    id === "erp" ? "ERP" : (systems.find((x) => x.id === id)?.name ?? id);
+  const mapName = new Map(done.map((r) => [r.id, r.map.name ?? r.name]));
+  const blueprints = Object.entries(s.blueprints)
+    .filter(([, p]) => p.status === "done" && p.data)
+    .map(([v, p]) => ({ v, b: p.data! }));
+  if (!blueprints.length && !systems.length && !ints.length) return null;
+  const org = s.intake.organisation || "";
+  const lens = areas;
+  const sheets: SheetOut[] = [
+    ...blueprints.map(({ v, b }) => blueprintSheet(v, b, s.decisionChoice)),
+    {
+      name: "Systems",
+      about: "Every system around the ERP and what happens to it",
+      columns: [
+        ["Side", "Sends in: the system feeds the ERP. Receives: the ERP feeds it."],
+        ["Disposition", "Adopt, configure, integrate, retain, retire, or still to decide."],
+      ],
+      widths: [26, 30, 10, 14, 60],
+      rows: [
+        ["System", "What it does", "Side", "Disposition", "Note"],
+        ...systems.map((x) => [
+          x.name,
+          x.role,
+          x.side === "in" ? "Sends in" : "Receives",
+          dispositionLabel[x.disposition] ?? x.disposition,
+          x.note,
+        ]),
+      ],
+    },
+    {
+      name: "Integrations",
+      about:
+        "The integration register: what moves between systems, how, and what is still to decide",
+      columns: [
+        ["ID", "Reference for the integration. Use it in design documents and the plan."],
+        ["What moves", "The data or document that crosses between the two systems."],
+        [
+          "How it works today",
+          "Today's method, taken from your maps (file, re-keying, manual upload and so on).",
+        ],
+        ["Pattern", "The suggested integration pattern for the future state."],
+        ["Agreed", "Yes once the design authority has agreed it; To decide until then."],
+        ["Decision needed", "The open question that blocks the integration design."],
+      ],
+      widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
+      rows: [
+        [
+          "ID",
+          "From",
+          "To",
+          "What moves",
+          "How it works today",
+          "Pattern",
+          "Disposition",
+          "Note",
+          "Agreed",
+          "Comes from (map)",
+          "Steps",
+          "Decision needed",
+        ],
+        ...ints.map((i) => [
+          i.id,
+          name(i.from),
+          name(i.to),
+          i.what,
+          i.today,
+          i.pattern,
+          dispositionLabel[i.disposition] ?? i.disposition,
+          i.dispositionNote,
+          i.agreed ? "Yes" : "To decide",
+          mapName.get(i.map) ?? i.map,
+          (i.steps ?? []).join(", "),
+          i.decision,
+        ]),
+      ],
+    },
+  ];
+  const readme: Readme = {
+    title: "Service design pack",
+    project: org,
+    summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+    stats: [
+      ["Blueprints", blueprints.length],
+      ["Systems", systems.length],
+      ["Integrations", ints.length],
+      ["Integration decisions open", open],
+    ],
+    howTo: [
+      "Open a Blueprint sheet. Read across a stage from the customer's touchpoint down to the system that records it.",
+      'Compare the generic rows with "Today, from the maps" to see where the biggest change is.',
+      'Work through "Decide your future state" with the people named, then settle each design decision. Our recommendation and confidence are a starting point.',
+      "Use Systems and Integrations to agree what is retired, retained or integrated. Close each open decision before build starts.",
+    ],
+    notes: [
+      "Future-state rows are best practice, not designed from today's process, on purpose: copying today's process into a new system keeps today's problems.",
+      "Step references (such as P2P-4) point to steps on your current-state maps, which are the evidence.",
+    ],
+  };
+  return { sheets: sheets.filter((x) => x.rows.length > 1), readme };
+}
+
+/** Where the programme stands today: what the status pack and the status report are drawn from. */
+export function statusModel(s: Session, asOf = new Date()): StatusReportModel | null {
+  const plan = cleanPlan(s.plan.data);
+  if (!plan?.tasks.length) return null;
+  const tr = s.tracker;
+  const from = new Date(s.startedAt ?? asOf);
+  const gates = gateDates(s.intake.golive, from, s.constraints?.date);
+  const due = dueDates(plan, gates, from);
+  const here = currentGate(plan, tr);
+  const dueOf = (id: string) => tr.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "");
+  const gateTasks = plan.tasks.filter((t) => t.gate === here);
+  const openRisks = plan.risks.filter((r) => isRiskOpen(tr, r.id));
+  const openDecisions = gateTasks.filter(
+    (t) => t.kind === "decision" && decisionStatusOf(tr, t.id) === "Open",
+  );
+  const today = toIso(asOf);
+  return {
+    name: plan.name || s.scope.data?.title || "Your programme",
+    organisation: s.intake.organisation?.trim() ?? "",
+    vendor: vendorOf(s),
+    asOf,
+    gates,
+    here,
+    plan,
+    tracker: tr,
+    brief: cleanBrief(s.brief),
+    dueOf,
+    allDone: plan.tasks.filter((t) => statusOf(tr, t.id) === "Done").length,
+    gateDone: gateTasks.filter((t) => statusOf(tr, t.id) === "Done").length,
+    gateTotal: gateTasks.length,
+    openRisks,
+    highRisks: openRisks.filter((r) => r.level === "high").length,
+    noOwnerRisks: openRisks.filter((r) => !tr.risks[r.id]?.who?.trim()).length,
+    openDecisions,
+    overdueDecisions: openDecisions.filter((t) => {
+      const d = dueOf(t.id);
+      return d && d < today;
+    }).length,
+  };
+}
+
+/** What the pack would hold right now, without building any file: for showing what's ready. */
+export function packContents(s: Session) {
+  const maps = s.runs.filter((r) => r.status === "done").length;
+  const plan = cleanPlan(s.plan.data);
+  const change = s.change?.requests?.length || s.change?.baselines?.length;
+  return [
+    { step: "Map", what: "Current-state maps", ready: maps > 0, count: maps },
+    { step: "Scope", what: "Scope statement and fit-gap", ready: !!s.scope.data, count: 0 },
+    {
+      step: "Scope",
+      what: "Service design and integrations",
+      ready: !!designBook(s),
+      count: 0,
+    },
+    { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
+    { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
+    {
+      step: "Benefit",
+      what: "Benefits register",
+      ready: !!s.benefits.data?.benefits?.length,
+      count: 0,
+    },
+    { step: "Change control", what: "Change register", ready: !!change, count: 0 },
+  ] as const;
+}
