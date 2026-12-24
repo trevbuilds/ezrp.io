@@ -21,7 +21,7 @@ GST is set at entry and proved at period end.
 
 ```steps
 Set the codes :: Give every item, account, customer and supplier a default tax code.
-  - Separate taxable, GST-free, input taxed and out of scope. Three show no GST, and they report differently[^3].
+  - Separate taxable, GST-free, input taxed and out of scope. Three show no GST, but GST-free and input taxed sales count in total sales and out of scope amounts do not[^3].
   - Keep capital purchases apart if you report them separately.
 Code the transaction :: Apply the default, then correct the exceptions.
   - Mixed invoices, such as insurance and council rates, need the GST shown on the invoice[^3].
@@ -123,9 +123,9 @@ Corrections :: Errors found after lodgement, by direction and cause.
 
 ## Australian specifics
 
-- **Due dates**: Monthly statements are due on the 21st of the next month. Quarterly ones are due on the 28th of the month after the quarter, except the December quarter, which is due 28 February[^5]. Online and agent lodgers may get longer.
+- **Due dates**: Monthly statements are due on the 21st of the next month. Quarterly ones are due on the 28th of the month after the quarter, except the December quarter, which is due 28 February[^5]. Online and agent lodgers may get longer, except for the December quarter[^5].
 - **Who lodges when**: Larger businesses must report monthly, and the ATO can direct others to[^5]. The ATO publishes the turnover figures.
-- **Correcting errors**: Where you reported too much GST, a later statement can fix it within the credit time limit. Where you reported too little, a later statement can only be used inside a shorter time limit and a value limit, both set by turnover[^6]. Beyond them, revise the original while it is still open to review.
+- **Correcting errors**: Where you reported too much GST, a later statement can fix it if you lodge that one while the original is still open to review. Where you reported too little, a later statement can only be used inside a shorter time limit and a value limit, both set by turnover[^6]. Beyond them, revise the original while it is still open to review.
 - **Reverse charge**: Some offshore purchases make the buyer liable for the GST. The purchase then shows in both the sales and the purchases labels[^7].
 - **No ABN**: If a supplier does not quote an ABN, you generally have to withhold from the payment and report it with PAYG withholding[^8].
 

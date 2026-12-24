@@ -11,7 +11,7 @@ intro: >-
 
 A payment run is the most consequential routine transaction in the finance system. It is high-volume, largely automated, and hard to undo once released, which is an unusual and dangerous combination.
 
-- **Hard to reverse**: Approval can be withdrawn; a released payment can only be recovered by asking, and banks warn that misdirected funds may be difficult to get back.[^1]
+- **Hard to reverse**: Approval can be withdrawn; a released payment can only be recovered by asking, and one major bank warns that misdirected funds may be difficult to get back.[^1]
 - **Concentrated**: One run can carry thousands of payments and millions of dollars on a single release.
 - **Routine**: Familiarity erodes scrutiny. The control has to be structural rather than attentional.
 - **Terms-sensitive**: Paying early costs working capital. Paying late costs supplier relationships and, for Commonwealth agencies, interest.[^2]
@@ -61,7 +61,7 @@ Delegation :: Do the release limits match the signed delegation exactly? :: Comp
 Bank details :: Does the proposal flag suppliers whose banking changed recently? :: Hold the first payment after a change until someone confirms it by calling a number sourced independently.
 Name checks :: Are account names checked against the bank, and at what point? :: Confirmation of Payee has run across Australian banks since July 2025.[^3] In business banking it can appear when a payee is added or edited,[^1] so ask your bank whether file payments are covered.
 Terms :: Are we paying to terms, or paying everything on the same cycle? :: Paying early is a working-capital decision being made by default.
-Timing :: Which payments must land the same day, and which rail carries them? :: Bulk files clear in scheduled exchanges on business days.[^4] The New Payments Platform runs around the clock.[^3] Agree which cases justify the faster route.
+Timing :: Which payments must land the same day, and which rail carries them? :: Bulk files clear in scheduled exchanges on weekdays, except national public holidays.[^4] The New Payments Platform runs around the clock.[^3] Agree which cases justify the faster route.
 Recovery :: What happens when a payment goes to the wrong account? :: Know the bank's recall process and its time limits before you need them.
 ```
 
@@ -93,7 +93,7 @@ Unreconciled payments :: Payments not matched to a [bank statement line](/guides
 
 - Domestic bulk payment runs use the ABA file format. The [EFT files](/guides/eft-files) guide covers the alternatives and what is happening to the clearing system underneath.
 - [Superannuation](/guides/superannuation) needs its own data message alongside the money, so plan it as a separate process.
-- **Large businesses**: The Payment Times Reporting Scheme requires entities above an income threshold, including corporate Commonwealth entities, to report every six months.[^5] On-time payment becomes a published number.
+- **Large businesses**: The Payment Times Reporting Scheme requires entities above a consolidated revenue threshold, including corporate Commonwealth entities,[^7] to report every six months.[^5] The reports go on a public register.[^8]
 - **Commonwealth agencies**: Under the pay on-time policy, non-corporate entities work to 20 calendar days, or 5 for Peppol eInvoices, until 31 December 2026.[^6] From 1 January 2027 the maximum becomes 10 business days however the invoice arrives, with interest on late payment.[^2] Change the terms in the system and the reports together. See [e-invoicing](/guides/e-invoicing).
 
 ## Sources
@@ -105,4 +105,6 @@ Payments System Board Annual Report 2026: policy issues :: Reserve Bank of Austr
 BECS Procedures, version E071 :: AusPayNet :: https://auspaynet.com.au/sites/default/files/2025-07/BECS%20Procedures%20-%20Version%20E071%20-%20Effective%201%20September%202025%20-%20Public.pdf :: Scheduled weekday file exchanges
 Payment Times Reporting Scheme :: Treasury :: https://treasury.gov.au/small-business/PTRS :: Who reports and how often
 RMG 417 Supplier Pay On-Time or Pay Interest Policy, current :: Department of Finance :: https://www.finance.gov.au/procurement-and-grants/procurement/procurement-guidance/rmg-417-supplier-pay-time-or-pay-interest-policy :: Payment terms in force until 31 December 2026
+Information sheet 10: Reforms to Payment Times Reporting :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/guidance/regulatory-resources/information-sheet-10 :: The consolidated revenue test and corporate Commonwealth entities
+Regulator's update, August 2026 :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2026-08/regulators-update-august-2026.pdf :: The public reports register
 ```

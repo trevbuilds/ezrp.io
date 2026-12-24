@@ -59,7 +59,7 @@ Manual rate :: How many adjustments does a typical run need, and why? :: The rea
 Validation :: What is checked before release, automatically? :: Negative net and missing bank details should never reach a file.
 Provenance :: Can we show why an individual was paid what they were? :: Required for a dispute, an audit, and any underpayment review.
 Reconciliation :: Does the payroll journal reconcile to the ledger without help? :: If it needs a person each cycle, the interface is incomplete.
-Off-cycle :: How are out-of-cycle payments handled? :: They are the least controlled path and deserve the most scrutiny. Super on them has its own due date, tied to the next regular payday[^1].
+Off-cycle :: How are out-of-cycle payments handled? :: They are the least controlled path and deserve the most scrutiny. Super on them has its own due date, usually tied to the next regular payday[^1].
 Responses :: Where do fund rejections and STP errors land? :: In a queue with an owner. A corrected contribution still has to meet the original date.
 Members :: Can the software verify a fund member before the first contribution? :: Employers send a member verification request from 1 July 2026 where their software supports it[^4]. Ask for the release that does.
 ```
@@ -95,7 +95,7 @@ Two clocks now start at every payday: the pay event and the super contribution. 
 
 ```sources
 Payment deadlines for Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/payment-deadlines-for-payday-super :: The 7 business day rule and out-of-cycle payments
-Single Touch Payroll (whole section) :: Australian Taxation Office :: https://www.ato.gov.au/api/public/content/0-8f5e298a-5654-4d0e-91bb-a0178e6d3f24 :: Lodging the pay event on or before pay day
+Rules of reporting through STP :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/rules-of-reporting-through-stp :: Lodging the pay event on or before pay day
 Single Touch Payroll reporting under Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/single-touch-payroll-reporting-under-payday-super :: Super amounts in the pay event
 Payday Super and SuperStream for super funds :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/managing-superstream/payday-super-and-superstream-for-super-funds :: Fund response times and member verification requests
 ```

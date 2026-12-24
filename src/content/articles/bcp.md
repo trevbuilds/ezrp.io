@@ -65,7 +65,7 @@ Backlog :: How long can we run by hand before we can't catch up? :: That limit m
 
 - **Pay still falls due**: Employees must be paid at least monthly, and most awards and agreements set the cycle.[^3] Keep a tested way to run [payroll](/guides/payroll), such as repeating the last bank file and correcting it later.
 - **APRA-regulated entities**: CPS 230 has banks, insurers and super fund licensees set three tolerances for each critical operation: longest disruption, most data lost and lowest service level. It also requires a yearly continuity exercise. A disruption beyond tolerance is notified to APRA within 24 hours.[^4] The current version applies from 1 July 2026.
-- **Ransomware payments**: Since 30 May 2025, businesses over a turnover threshold and responsible entities for some critical infrastructure must report a ransomware payment within 72 hours of making it.[^5] Put the name of the person who reports it in the plan. Home Affairs publishes the threshold.
+- **Ransomware payments**: Since 30 May 2025, businesses over a turnover threshold and responsible entities for some critical infrastructure must report a ransomware payment within 72 hours of making it, or of learning it was made for them.[^5] Put the name of the person who reports it in the plan. Home Affairs publishes the threshold.
 
 ## Metrics and KPIs to track
 

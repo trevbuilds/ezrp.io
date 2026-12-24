@@ -17,7 +17,7 @@ Payday Super replaced quarterly super for earnings paid from 1 July 2026. Contri
 - **It is visible**: Year-to-date qualifying earnings and super liability go to the ATO with every pay event, so the ATO can compare what was owed with what funds received[^4].
 - **It compounds**: A pay code classified wrongly is a new shortfall every payday until somebody checks.
 
-> Qualifying earnings is where the errors live. It covers ordinary time earnings, all commissions and salary sacrificed amounts that would have counted if paid as salary. Overtime is out for ordinary employees, and expense allowances are out[^2]. Record each decision against the pay code, with the reason.
+> Qualifying earnings is where the errors live. It covers ordinary time earnings, all commissions and salary sacrificed amounts that would have counted if paid as salary. Overtime is generally out, and expense allowances are out[^2]. Record each decision against the pay code, with the reason.
 
 ## The workflow
 
@@ -43,7 +43,7 @@ Shortfall response :: A missed amount is paid to the fund first, then a voluntar
 The standard is 7 business days after payday. A business day excludes weekends and any day that is a public holiday across the whole of any state or territory, even one where you have no staff. A local show day still counts as a business day[^1].
 
 - **New employee or new fund**: The first contribution has 20 business days after payday. This covers a new starter, a rehire under a new arrangement, and an existing employee moving to a new fund after you stop paying the old one[^1].
-- **Out-of-cycle payment**: A bonus, commission, back payment or advance paid outside the regular schedule is due with the next regular payday's super, 7 business days after that payday[^1].
+- **Out-of-cycle payment**: A bonus, commission, back payment or advance paid outside the regular schedule is due with the next regular payday's super, 7 business days after that payday[^1]. If no regular payday follows, as with a leaver, it is not out-of-cycle[^10] and the 7 business days run from the payment itself.
 - **Exceptional circumstances**: Where the ATO makes a determination for a class of employers, such as for a natural disaster or a widespread outage, the due date is the later of 20 business days after payday or 20 business days after the determination. It cannot be made for one employer's own system failure[^1].
 - **Overlapping dates**: If an extended date runs past the due date for the next payday, that next payday takes the same extended date[^1].
 
@@ -80,7 +80,7 @@ Due dates :: Can the system hold a different due date for a new starter, a chang
 Rejections :: Who works rejected contributions, and how fast? :: Funds have 3 business days to respond[^7], which leaves little of the 7. Set a same-day target.
 Late contributions :: Do we know which payday a late payment is applied to? :: The employer cannot choose. It goes to the earliest payday still short[^6], so one miss can leave later paydays short as well.
 Choice of fund :: How do we handle an employee who makes no choice? :: Request the stapled fund through ATO online services. The default fund applies only when there is neither a choice nor a stapled fund[^5].
-Back pay :: When we correct an underpayment, does super follow? :: Yes. From 1 July 2026 super is worked out on when qualifying earnings are paid, even if the work was done earlier[^8]. Paid off-cycle, it is due with the next regular payday.
+Back pay :: When we correct an underpayment, does super follow? :: Yes. From 1 July 2026 super is worked out on when qualifying earnings are paid, even if the work was done earlier[^8]. Paid off-cycle, it is due with the next regular payday, if there is one.
 Contribution base :: Does the system stop at the maximum contribution base, and should it? :: The base is an annual figure. Super that an award or agreement requires can continue past it[^6], so set this per population.
 Shortfall process :: Who decides on a voluntary disclosure, and how quickly? :: Pay the fund first. Agree the decision path in advance, because a disclosure only helps before the assessment is issued[^3].
 ```
@@ -135,4 +135,5 @@ Paying super on payday (whole section) :: Australian Taxation Office :: https://
 Payday Super and SuperStream for super funds :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/managing-superstream/payday-super-and-superstream-for-super-funds :: The fund's 3 business days and New Payments Platform acceptance
 How to manage super during the changeover :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/payday-super/payday-super-how-to-manage-super-during-the-changeover :: The last quarter, how changeover payments are applied and the clearing house closure
 Record-keeping and pay slips fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/rights-and-obligations/record-keeping-pay-slips :: Super records and the 7 year retention period
+LI 2026/20: Out-of-Cycle Qualifying Earnings Determination 2026 :: Australian Taxation Office :: https://www.ato.gov.au/law/view/pdf/ldt/li2026-020.pdf :: When a payment counts as out-of-cycle, and when it does not
 ```

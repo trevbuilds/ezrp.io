@@ -89,7 +89,7 @@ Invoices on hold :: Count, value and age, by hold reason.
 - **No ABN, withhold**: If a supplier does not quote an ABN and the payment is above the ATO's threshold, you generally have to withhold tax at the top rate and send it to the ATO.[^4] Some payments are exempt, and you need a record of why. Paying in full on a promise to quote it later is not allowed.[^4]
 - **Recipient created tax invoices**: Where you issue the invoice on the supplier's behalf, separate rules set when that is valid and what you are responsible for.[^5] Common in agriculture, transport and contracting. It needs its own process path.
 - **GST coding**: Coding at entry decides what reaches the activity statement. See [GST and BAS](/guides/gst-and-bas).
-- **Payment times**: Large businesses above the scheme's income threshold report supplier payment times every six months.[^6] Received date, invoice date and paid date all have to be captured cleanly.
+- **Payment times**: Large businesses above the scheme's consolidated revenue threshold[^7] report every six months on how quickly they pay small business suppliers.[^6] Received date, invoice date and paid date all have to be captured cleanly.
 
 ## Sources
 
@@ -100,4 +100,5 @@ Local Government 2023 :: Audit Office of New South Wales :: https://www.audit.ns
 Withholding if ABN is not provided :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/payg-withholding/payments-you-need-to-withhold-from/withholding-from-suppliers/withholding-if-abn-not-provided :: When to withhold and what to keep
 Tax invoices :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices :: Recipient created tax invoices
 Payment Times Reporting Scheme :: Treasury :: https://treasury.gov.au/small-business/PTRS :: Who reports and how often
+Information sheet 10: Reforms to Payment Times Reporting :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/guidance/regulatory-resources/information-sheet-10 :: The consolidated revenue test
 ```

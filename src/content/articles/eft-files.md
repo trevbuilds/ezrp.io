@@ -18,7 +18,7 @@ The file format sits at the boundary between the finance system and the bank, an
 ## Formats in use
 
 - **ABA / Direct Entry**: The usual Australian file for bulk supplier and payroll payments. Fixed-width, 120 characters a record,[^1] lodged in batch.
-- **ISO 20022 (pain.001)**: XML with richer, structured data. Ask your bank which version it takes and through which channel. Australia's high-value and real-time systems are moving to harmonised ISO 20022 messaging for cross-border payments by the end of 2027.[^2] Swift recommends pain.001 for corporate payment initiation.[^3]
+- **ISO 20022 (pain.001)**: XML with richer, structured data. Ask your bank which version it takes and through which channel. The RBA expects Australia's high-value and real-time systems to adopt harmonised ISO 20022 messaging for cross-border payments by the end of 2027.[^2] Swift recommends pain.001 for corporate payment initiation.[^3]
 - **SWIFT MT101**: An older cross-border payment instruction, still used where an offshore account is involved. Swift has set no deadline for corporates to stop sending it.[^3] Your bank may set its own, so ask.
 - **Bank-proprietary files**: BPAY batches, payee check files and older international formats that only one bank reads.
 
@@ -26,9 +26,9 @@ The file format sits at the boundary between the finance system and the bank, an
 
 The file is an instruction. The rail is how the money moves, and one file format can feed more than one rail.
 
-- **BECS**: The Bulk Electronic Clearing System that ABA files feed. It is still the main system for bulk payments.[^4]
-- **NPP**: Near real-time, around the clock.[^2] It handles single credit transfers today. Some banks accept a batch and send it over the NPP,[^5] but a shared bulk capability has not been agreed.[^4]
-- **PayTo**: An NPP service that lets a business pull payment from a customer's account under an agreement, as a direct debit does. It is a collections tool and does not pay suppliers.
+- **BECS**: The Bulk Electronic Clearing System that ABA files feed. It is still Australia's primary account-to-account system.[^4]
+- **NPP**: Near real-time, around the clock.[^2] It handles single credit transfers today. Many banks and payment providers offer or are building their own batch services for it,[^5] but a shared bulk capability has not been agreed.[^4]
+- **PayTo**: An NPP service that lets a business pull payment from a customer's account under an agreement, as a direct debit does. Treat it as a collections tool, and ask your bank before planning supplier payments on it.
 - **RTGS**: Same-day settlement for urgent or high-value payments, usually keyed or sent singly.
 
 > One organisation usually runs several of these at once — ABA for domestic suppliers, SuperStream for superannuation, a card platform for expenses, and something else again for international. The reconciliation burden comes from the number of channels, not the volume in any one of them.

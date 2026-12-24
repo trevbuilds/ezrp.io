@@ -51,7 +51,7 @@ Credit holds released by a phone call :: Sales asks, someone lifts the hold, and
 The collector's own notes :: Promises to pay live in an inbox or a notebook. When the collector is away, chasing starts again from nothing.
 Billing from outside the ERP :: A field, usage or membership system raises invoices and sends totals. Disputes cannot be answered from the receivables ledger.
 Bank details for refunds :: A customer asks for a refund to a new account by email. It carries the same fraud risk as a supplier bank change, usually with fewer checks.
-Debts passing twelve months unpaid :: On a non-cash GST basis these can need an activity statement adjustment even with no write-off, and so can a later recovery.[^4]
+Debts overdue by twelve months :: On a non-cash GST basis these can need an activity statement adjustment even with no write-off, and so can a later recovery.[^4]
 ```
 
 ## Scope lines this usually becomes
@@ -62,7 +62,7 @@ Orders over the credit limit stop until an authorised person releases them :: st
 Reminder sequences differ by customer segment and pause during a dispute :: configure :: Check whether the pause is by invoice or whole account.
 Disputes carry a reason code, an owner and a due date :: configure :: Some products need a separate collections module.
 Refunds and changed refund bank details need a second approver :: configure :: Ask who can change a customer bank account today.
-Unpaid debts reaching twelve months are flagged for GST review :: gap :: Often a report. Agree who acts on it.
+Debts overdue by twelve months are flagged for GST review :: gap :: Often a report. Agree who acts on it.
 Customers can view invoices, pay and raise a query online :: validate :: Portals are often separately licensed.
 ```
 
@@ -82,14 +82,14 @@ Unapplied cash :: Value of receipts not matched to an invoice at period end.
 ## Australian specifics
 
 - **Card surcharges**: From 1 October 2026 eftpos, Mastercard and Visa no longer allow surcharges. Business-to-business payments are not generally exempt, and an older invoice paid by card after that date can be caught.[^5] Take those surcharges out of billing rules, payment pages and invoice wording.
-- **GST on bad debts**: Writing off a debt, or having it unpaid for 12 months or more, may lead to an adjustment if you account for GST on a non-cash basis.[^4] Agree the hand-off with whoever prepares [the activity statement](/guides/gst-and-bas).
+- **GST on bad debts**: Writing off a debt, or having it overdue for 12 months or more, may lead to an adjustment if you account for GST on a non-cash basis.[^4] Agree the hand-off with whoever prepares [the activity statement](/guides/gst-and-bas).
 - **Bulk payment files**: The future of the BECS framework was under industry review as at May 2026, with a roadmap for account-to-account payments targeted for the end of the year.[^6] Ask vendors what they support today before you lock in a [collection method](/guides/payments).
 
 ## Sources
 
 ```sources
 Manage Financial Resources, process definitions and measures :: APQC :: https://www.apqc.org/sites/default/files/K04087_8.0_Manage_Financial_Resources.pdf :: Scope of customer credit, invoicing, receipts, collections and adjustments
-AASB 15 Revenue from Contracts with Customers :: AASB :: https://standards.aasb.gov.au/node/56 :: What a receivable is and that AASB 9 applies to it
+AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/56 :: What a receivable is and that AASB 9 applies to it
 RG 96 Debt collection guideline: for collectors and creditors :: ASIC and ACCC :: https://asic.gov.au/regulatory-resources/find-a-document/regulatory-guides/rg-96-debt-collection-guideline-for-collectors-and-creditors/ :: Who the debt collection guideline applies to
 Types of adjustments :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/completing-your-bas-for-gst/making-adjustments-on-your-activity-statements/types-of-adjustments :: GST adjustments for bad and long-overdue debts
 Removal of card payment surcharges from 1 October 2026 :: Reserve Bank of Australia :: https://www.rba.gov.au/payments-and-infrastructure/review-of-retail-payments-regulation/2026-03/conclusions-paper/faqs/index.html :: Surcharge rules and business payments

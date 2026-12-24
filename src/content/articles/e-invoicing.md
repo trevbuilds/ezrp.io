@@ -133,7 +133,7 @@ Failed message age :: Time from a delivery failure to someone acting on it.
 - **Commonwealth agencies**: By December 2026, non-corporate entities must work with their providers on automated processing of received e-invoices and on sending. Set-ups that turn e-invoices into PDFs should be replaced.[^3]
 - **Payment terms**: The five-day Commonwealth term for e-invoices ends on 31 December 2026. The new policy sets one maximum of 10 business days for every channel.[^8]
 - **Recipient created tax invoices**: Optional for agencies for now, because Peppol self-billing is not widely supported.[^3] Keep a separate path.
-- **Large businesses**: Those in the Payment Times Reporting Scheme must flag e-invoices in their reports,[^2] so the ERP has to record the channel.
+- **Large businesses**: Those in the Payment Times Reporting Scheme must disclose their e-invoicing policy and flag e-invoices in their reports.[^2] The regulator treats a payment as e-invoice capable when you are set up to receive e-invoices and no rule blocks or reroutes them.[^9] Check the current field definition before you build the report.
 - **New Zealand**: Agencies above a set invoice volume had to be able to receive or send by 1 January 2026.[^4]
 - **Tax**: Tax invoice rules still apply. See [GST and BAS](/guides/gst-and-bas).
 
@@ -148,4 +148,5 @@ eInvoicing Ready product register :: Australian Taxation Office :: https://softw
 A-NZ Peppol BIS Billing 3.0 (retired) :: A-NZ Peppol :: https://www.github.com/A-NZ-PEPPOL/A-NZ-PEPPOL-BIS-3.0 :: Move to PINT A-NZ
 eInvoicing for software developers :: Australian Taxation Office :: https://softwaredevelopers.ato.gov.au/eInvoicing :: Shared specification, twice-yearly updates
 RMG 417, from 1 January 2027 :: Department of Finance :: https://www.finance.gov.au/sites/default/files/2026-09/RMG-417_Application-of-the-Commonwealth-Supplier-Pay-on-Time-or-Pay-Interest-Policy_20270101.pdf :: Single payment maximum for all channels
+Education sessions: questions and answers :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2025-04/education-sessions-questions-and-answers.pdf :: When a payment counts as e-invoice capable
 ```

@@ -15,6 +15,8 @@ Capitalisation :: Costs meeting the policy threshold are capitalised; the rest a
   - The person who accepts the asset records the date. Finance cannot infer it from the last invoice.
   - Capture location, custodian and serial number now, while someone can still see them.
 Depreciation :: Cost allocated over useful life on the chosen method, run and posted each period.
+  - It starts when the asset is available for use, which can be before the last invoice arrives.[^4]
+  - It stops when the asset is classified as held for sale or derecognised, whichever comes first.[^4]
 Revaluation or impairment :: Carrying value adjusted where your policy is to revalue that class of asset, or where an asset is impaired.
 Transfer :: Asset moves cost centre, location or entity, with the register updated.
 Disposal :: Asset sold, scrapped or written off, with gain or loss recognised and the asset retired in the register.
@@ -25,7 +27,7 @@ Disposal :: Asset sold, scrapped or written off, with gain or loss recognised an
 
 ```qa
 Capitalisation policy :: What is the threshold, and does it apply per item or per group? :: Set a documented threshold with clear treatment for bulk purchases of individually low-value items, and configure it in the system rather than relying on judgement.
-Asset categories and useful lives :: How granular are categories, and what default life and method does each carry? :: Define categories that suit both internal and tax reporting, each with a default method and life that can be overridden with approval.
+Asset categories and useful lives :: How granular are categories, and what default life and method does each carry? :: Define categories that suit both internal and tax reporting, each with a default method and life that can be overridden with approval. Set the accounting life on how long you expect to use the asset, and review it and the residual value at least each financial year end.[^4]
 Multiple books :: Do you need separate accounting, tax and possibly regulatory depreciation? The register supplies data for all three.[^1] :: Configure parallel books early. Retrofitting a tax book across an existing register is expensive and error-prone.
 Work in progress :: How do costs accumulate before an asset is placed in service? :: Use a capital work-in-progress account fed from projects, with a defined trigger and approval for capitalisation.
 Componentisation :: Are major components with different lives tracked separately? :: Split large components that are replaced on their own cycle, agree the rule with your auditor, and accept the added register volume.
@@ -86,4 +88,5 @@ Disposal processing time :: Days from physical disposal to retirement in the reg
 Manage Financial Resources, process definitions and measures :: APQC :: https://www.apqc.org/sites/default/files/K04087_8.0_Manage_Financial_Resources.pdf :: What fixed asset accounting covers: policy, register changes, physical inventories, depreciation and reporting data
 Asset leasing get started :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/finance/asset-leasing/asset-leasing-quick-start :: How a lease posts through the fixed asset register
 IFRS 16 Leases, 2026 issued text :: IFRS Foundation :: https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ifrs16.html :: Disclosure of right-of-use assets by class
+AASB 116 Property, Plant and Equipment (2015 text) :: Federal Register of Legislation :: https://legislation.gov.au/F2015L01572/asmade/2015-09-30/text/original/epub/OEBPS/document_1/document_1.html :: When depreciation starts and stops, useful life and its annual review
 ```

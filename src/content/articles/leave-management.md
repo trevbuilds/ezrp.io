@@ -87,7 +87,7 @@ Termination payout accuracy :: Final payments requiring correction after the eve
 
 These points apply in Australia only.
 
-- **Annual leave accrual**: Full-time and part-time employees accrue four weeks a year on ordinary hours, from the first day. Accrual continues through paid leave. It stops during unpaid annual, personal and parental leave. Casuals do not get paid annual leave.[^2]
+- **Annual leave accrual**: Full-time and part-time employees accrue four weeks a year on ordinary hours, from the first day. Some shiftworkers get more. Accrual continues through paid leave. It stops during unpaid annual, personal and parental leave. Casuals do not get paid annual leave.[^2]
 - **Liability**: AASB 119 measures short-term paid leave at the undiscounted amount the employer expects to pay, including unused leave that carries forward. It lists long service leave separately, among other long-term benefits.[^4] Agree with finance which balances fall in each group before building the report.
 - **Family and domestic violence leave**: 10 days of paid leave a year for full-time, part-time and casual employees. It is available in full from the first day, renews on the work anniversary and does not carry over. Payslips must not mention it.[^5] It breaks two common assumptions in leave engines: that casuals have no paid leave, and that balances build up.
 - **Unpaid parental leave**: Available after 12 months of continuous service, including for casuals who work regular and systematic hours and expect to continue. An employee can ask to extend beyond 12 months, and the employer must answer in writing within 21 days.[^6] A set number of days can be taken flexibly. The number depends on the date of birth or placement, so hold it as a dated rule.

@@ -88,7 +88,7 @@ Early attrition :: Hires leaving within twelve months.
 These points apply in Australia only.
 
 - **Applicant privacy**: The employee records exemption does not reach records about unsuccessful applicants. Recruitment providers handling another organisation's people are also outside it.[^1] Plan notice, access and deletion for candidates as a separate job from employee records.
-- **Screening tools**: Since 10 December 2026, organisations covered by the Privacy Act must say in their privacy policy which computer programs make decisions that could significantly affect people, or substantially inform them. The regulator names tools that sort, rank or shortlist applicants.[^2] List every one you use, including features switched on by default.
+- **Screening tools**: Since 10 December 2026, organisations covered by the Privacy Act must explain in their privacy policy where computer programs using personal information make, or substantially inform, decisions that could significantly affect people. The regulator names tools that sort, rank or shortlist applicants.[^2] List every one you use, including features switched on by default.
 - **Fixed term limits**: Unless an exception applies, a fixed term contract cannot run beyond 2 years including renewals, or be renewed more than once. If the limit is breached the end date stops applying and the job continues.[^3] Check previous contracts for the same work before the offer goes out.
 - **Casual or permanent**: A person is a casual if there is no firm advance commitment to ongoing work and they are entitled to a casual loading or a casual rate.[^4] The requisition and the offer template should force that choice, because the answer sets leave, notice and the statements they are given.
 

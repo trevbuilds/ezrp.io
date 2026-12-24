@@ -98,7 +98,7 @@ Retry and replay :: When do automatic retries stop, and who may resend after tha
 Support :: Who watches, who fixes data, who fixes code, and who calls the other party? :: Name all four per interface. Data errors go to the business team that owns the record. Rank interfaces by what an hour stopped costs, so you know which ones wake somebody.
 Outside parties :: What have we agreed with the bank, bureau or carrier? :: Who owns each part, how often it is reviewed, and how it ends, planned or in an emergency.[^9]
 Data in messages :: What personal or bank data does the platform store, and for how long? :: Mask it in logs, limit who can open a message, and set retention.
-Credentials :: Where are secrets kept, and who renews them? :: A secrets vault, never code or configuration files.[^4] One [account per interface](/guides/security), with a renewal date.
+Credentials :: Where are secrets kept, and who renews them? :: A secrets vault[^4], never code or configuration files. One [account per interface](/guides/security), with a renewal date.
 Certificates :: Can we renew without a project? :: Automate it. The maximum life of public TLS certificates falls in steps from 398 days to 47 days, starting in March 2026 and ending in March 2029.[^6]
 Versions :: How does a consumer learn that a message is changing? :: Add fields freely, never change the meaning of one. Track vendor notices too: NetSuite disables all SOAP endpoints with release 2028.2.[^7]
 ```

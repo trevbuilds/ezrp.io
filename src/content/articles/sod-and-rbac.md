@@ -22,11 +22,11 @@ Risk identification :: The transactions that matter, and which combinations crea
 Conflict matrix :: Documented in business language, owned by finance and risk. List activities down and across, and mark each pair that conflicts.[^1] The same two duties over different assets are often fine, so judge the asset as well as the person.
 Role design :: Roles built so a single role never contains a conflict. In role-based access, permissions attach to roles and people get them only through a role.[^2] A permission granted straight to a user breaks the model.
 Assignment rules :: Which roles can be held together, and which cannot. The standard model has two kinds: static rules limit which roles a person can be given, dynamic rules limit which they can use in one session.[^2]
-Detection :: Conflict reporting run regularly, not only at audit. Check what your tool skips. Dynamics 365 finance, for example, does not verify conflicts for users who get roles through directory groups.[^3]
+Detection :: Conflict reporting run regularly, not only at audit. Check what your tool skips. Dynamics 365 finance, for example, does not verify conflicts for users who get roles through Active Directory domain groups.[^3]
 Mitigation :: Where a conflict is unavoidable, a documented compensating control. If the system lets you override the rule, record the reason. Dynamics 365 finance makes you enter one.[^3]
 ```
 
-> In a small finance team some conflicts cannot be separated. That is a legitimate position only if it is identified, documented and compensated — usually by independent review of the specific transaction.[^5] Silence is not a mitigation.
+> In a small finance team some conflicts cannot be separated. That is a legitimate position only if it is identified, documented and compensated — for example by independent review of the transactions.[^5] Silence is not a mitigation.
 
 ## What a current-state map usually misses
 

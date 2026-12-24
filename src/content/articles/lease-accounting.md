@@ -138,5 +138,5 @@ IFRS 16 Leases :: IFRS Foundation :: https://www.ifrs.org/issued-standards/list-
 IFRS 16 Leases, 2026 issued text :: IFRS Foundation :: https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ifrs16.html :: Identification, measurement, remeasurement, modification, presentation and disclosure
 Identifying a lease (RMG 110) :: Department of Finance :: https://www.finance.gov.au/budget-and-financial-reporting/financial-reporting-and-accounting/technical-accounting-policy-and-guidance/rmg-110-accounting-leases/identifying-lease :: Substitution rights, exemptions and the choices Finance makes for Commonwealth entities
 Asset leasing get started :: Microsoft Learn :: https://learn.microsoft.com/en-us/dynamics365/finance/asset-leasing/asset-leasing-quick-start :: How a lease module ties to accounts payable and fixed assets
-AASB 16 Leases, compiled standard :: AASB :: https://www.aasb.gov.au/admin/file/content105/c9/AASB16_02-16_COMPnov22_01-24.pdf :: Not-for-profit and public sector paragraphs
+AASB 16 Leases (compiled, periods from 1 January 2024) :: AASB :: https://www.aasb.gov.au/admin/file/content105/c9/AASB16_02-16_COMPnov22_01-24.pdf :: Not-for-profit and public sector paragraphs
 ```

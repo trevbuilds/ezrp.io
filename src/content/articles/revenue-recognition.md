@@ -143,9 +143,9 @@ These lines need clear ownership in the [financial close](/guides/financial-clos
 
 ```sources
 IFRS 15 Revenue from Contracts with Customers, 2026 issued text :: IFRS Foundation :: https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ifrs15.html :: Contract tests, performance obligations, timing and modifications
-AASB 15 Revenue from Contracts with Customers :: AASB :: https://standards.aasb.gov.au/node/56 :: Variable consideration, allocation, contract balances and contract costs
+AASB 15 Revenue from Contracts with Customers (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/56 :: Variable consideration, allocation, contract balances and contract costs
 Subscription billing overview :: Microsoft Learn :: https://learn.microsoft.com/en-au/dynamics365/finance/accounts-receivable/subscription-billing-summary :: How one ERP splits recurring billing, deferral and allocation
 AASB 15 Appendix F, guidance for not-for-profit entities :: AASB :: https://standards.aasb.gov.au/node/133 :: Enforceability and sufficiently specific promises
-AASB 1058 Income of Not-for-Profit Entities :: AASB :: https://standards.aasb.gov.au/node/112 :: Capital grants, residual income and scope
+AASB 1058 Income of Not-for-Profit Entities (compiled, periods from 1 July 2021) :: AASB :: https://standards.aasb.gov.au/node/112 :: Capital grants, residual income and scope
 Approved minutes, 18 to 19 June 2026 :: AASB :: https://www.aasb.gov.au/media/zfxclbc1/approvedaasbminutesm221_18-19june2026.pdf :: Status of the not-for-profit revenue and income reviews
 ```

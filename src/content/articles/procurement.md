@@ -92,7 +92,7 @@ Expired contracts in use :: Contracts past their end date with orders or invoice
 ## Australian specifics
 
 - **Modern slavery**: Entities with consolidated revenue of $100 million or more report yearly on supply chain risks and what they did about them.[^6] Record what is bought and where it comes from, or the statement has no data behind it.
-- **Payment terms**: Large businesses report how quickly they pay small suppliers, and the slowest can be identified publicly.[^7] Agree terms with [accounts payable](/guides/accounts-payable) before they go into a template contract.
+- **Payment terms**: Large businesses report how quickly they pay small suppliers,[^7] and the slowest can have that status published.[^8] Agree terms with [accounts payable](/guides/accounts-payable) before they go into a template contract.
 - **Which rules apply**: Government buyers follow their own jurisdiction's framework. Get the current instrument before designing approval steps.
 
 ## Sources
@@ -104,5 +104,6 @@ Protecting against business email compromise :: Australian Signals Directorate :
 Two-, three- and four-way matching :: Oracle :: https://docs.oracle.com/cd/A60725_05/html/comnls/us/ap/point04.htm :: Holds where more is billed than received
 Internal controls and governance 2025: procurement and technology :: Audit Office of New South Wales :: https://www.audit.nsw.gov.au/our-work/reports/internal-controls-and-governance-2025-procurement-and-technology :: Late orders and the contract disclosure deadline
 Modern Slavery Act :: Attorney-General's Department :: https://www.ag.gov.au/crime/modern-slavery/modern-slavery-act :: Who reports on supply chain risks
-Information sheet 10: Reforms to Payment Times Reporting :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/guidance/regulatory-resources/information-sheet-10 :: Who reports and how slow payers are identified
+Information sheet 10: Reforms to Payment Times Reporting :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/guidance/regulatory-resources/information-sheet-10 :: Who reports and how slow payers are defined
+Regulator's update, August 2026 :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2026-08/regulators-update-august-2026.pdf :: Publication of slow payer status
 ```

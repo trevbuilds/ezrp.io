@@ -129,7 +129,7 @@ Access conflicts :: People who can both change a supplier and release a payment.
 - **Contractor reporting**: The ATO's taxable payments report needs each contractor's name, address, and ABN if known, with gross, GST and withheld amounts.[^5]
 - **Labour hire**: In Victoria a business can be penalised for using an unlicensed provider. Commercial cleaners and security guards can fall within the scheme. Paper certificates are not enough, so check the register and keep the result.[^6] Check the rule in each other state you work in.
 - **Payment times**: Reporters must use the regulator's tool to identify small business suppliers. They cannot leave out payments because their system failed to record ABNs.[^7]
-- **Modern slavery**: Entities with consolidated revenue of $100 million or more report on supply chain risks. A 2023 review recommended wider coverage and penalties, so confirm the current rules.[^8] Smaller suppliers may still get a customer's questionnaire.
+- **Modern slavery**: Entities with consolidated revenue of $100 million or more report on supply chain risks. A 2023 review recommended a lower threshold and penalties.[^8] In 2026 the government announced plans for civil penalties and a criminal offence of failing to prevent modern slavery, not yet law as at August 2026.[^10] Confirm the current rules. Smaller suppliers may still get a customer's questionnaire.
 
 ## Sources
 
@@ -143,4 +143,5 @@ Labour hire hosts :: Labour Hire Authority (Victoria) :: https://www.labourhirea
 Education sessions: questions and answers :: Payment Times Reporting Regulator :: https://paymenttimes.gov.au/sites/ptrs.gov.au/files/2025-04/education-sessions-questions-and-answers.pdf :: Identifying small business suppliers and missing ABNs
 Modern Slavery Act :: Attorney-General's Department :: https://www.ag.gov.au/crime/modern-slavery/modern-slavery-act :: Who reports and the recommended reforms
 Businesses come on board as Confirmation of Payee enters its second year :: Australian Payments Plus :: https://www.auspayplus.com.au/?p=8854 :: What the service checks and how businesses use it
+Modern slavery reforms to reshape corporate compliance obligations :: MinterEllison :: https://www.minterellison.com/insights/2026/08/modern-slavery-reforms-to-reshape-corporate-compliance-obligations :: The 2026 reform announcement and its status
 ```

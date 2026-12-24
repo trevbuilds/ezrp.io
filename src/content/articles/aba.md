@@ -89,7 +89,7 @@ Unreconciled payments :: Payments in the file not matched to a bank statement li
 ## Australian specifics
 
 - ABA files feed the Bulk Electronic Clearing System (BECS). The June 2030 target for closing BECS was withdrawn in December 2025, and no new date will be set until roadmap milestones are delivered.[^5] Build for ABA now and keep the bank interface replaceable. The [EFT files](/guides/eft-files) guide has the timeline and the other formats.
-- The **New Payments Platform** is taking a growing share of account-to-account payments, but it processes them one at a time. Whether it will carry bulk files is still being worked out.[^5]
+- The **New Payments Platform** is carrying growing volumes, but it processes payments one at a time. Whether it will carry bulk files is still being worked out.[^5]
 - **Superannuation** goes through SuperStream, which pairs a data message with a payment. The payment leg can itself be a Direct Entry credit,[^6] so the difference from a supplier run is the matching data and reference, not the rail. See [superannuation](/guides/superannuation).
 - BECS does not exchange files on national public holidays, meaning days gazetted in every state and territory. A holiday in one state does not stop the exchange,[^2] though it can delay when a payee there sees the money. Your bank's own cut-off time still applies, so take both from the bank.
 

@@ -22,7 +22,7 @@ Data ownership :: Each data class assigned a single owning system. One-way flow 
 Pattern selection :: Batch, event, API or file chosen per interface with a reason.
   - Synchronous calls suit small payloads where the caller can't go on without the answer.[^1]
   - Asynchronous messages can wait in a queue while the other system is down.[^1]
-  - Batches cut traffic, but the data is older and the load arrives in spikes.[^1]
+  - Batches cut traffic, but the data is older and the load can arrive in spikes.[^1]
 Specification :: Payload, frequency, volumes, error handling and reprocessing agreed, and written into the [technical specification](/guides/technical-specifications). Include the key that identifies a repeat, so a message sent twice is posted once.[^2]
 Build and test :: Including the failure cases, not only the happy path.
 Monitoring :: Every interface observed, with alerting on failure and on silence. An [integration platform](/guides/middleware) gives one place to do it.

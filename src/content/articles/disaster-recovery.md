@@ -52,7 +52,7 @@ The licence and login to recover with :: Keys and administrator passwords stored
 - **Runbooks for non-experts**: The person available at 3am may not be the person who built it.
 - **Dependency mapping**: Recovery order across systems and interfaces.
 - **Regular testing**: Including a full failover, not only component restores.
-- **Offline and immutable copies**: Assume ransomware will reach any backup it can. Guidance from the US cyber agency is to keep several copies in separate, segmented places, hold some offline, make them impossible to alter or delete, and test the restore.[^3]
+- **Offline and immutable copies**: Assume ransomware will reach any backup it can. Guidance from the US cyber agency is to keep several copies in separate, segmented places, hold some offline, and make them impossible to alter or delete.[^3] Then test the restore.
 
 ## Questions to ask
 
@@ -83,7 +83,7 @@ Coverage :: Systems with agreed, signed objectives.
 ```sources
 SP 800-34 Rev. 1, Contingency Planning Guide for Federal Information Systems :: National Institute of Standards and Technology :: https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-34r1.pdf :: Definitions of maximum tolerable downtime, RTO and RPO, and how they relate
 The NIST Cybersecurity Framework (CSF) 2.0 :: National Institute of Standards and Technology :: https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf :: Verifying backups before use and restored systems before normal running (RC.RP-03, RC.RP-05)
-StopRansomware: Medusa Ransomware (AA25-071A) :: Cybersecurity and Infrastructure Security Agency (US) :: https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-071a :: Offline, separated, immutable backups and testing the restore
+StopRansomware: Medusa Ransomware (AA25-071A) :: Cybersecurity and Infrastructure Security Agency (US) :: https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-071a :: Offline, separated and immutable backups
 Prudential Standard CPS 230 Operational Risk Management (July 2026) :: APRA :: https://www.apra.gov.au/system/files/2026-05/Prudential%20Standard%20-%20CPS%20230%20Operational%20Risk%20Management%20-%20clean.pdf :: Tolerances for data loss and disruption set for each critical operation
 State Government 2025: Information Systems Audit Results :: Office of the Auditor General, Western Australia :: https://audit.wa.gov.au/reports-and-publications/reports/state-government-2025-information-systems-audit-results/ :: Findings and recommendations on recovery and backup testing
 ```

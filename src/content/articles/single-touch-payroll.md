@@ -56,7 +56,7 @@ Year-to-date balances edited outside the pay run :: Balance adjustments change w
 
 ## What you need in place
 
-- **Disaggregated reporting**: STP Phase 2 needs gross broken into components, such as paid leave, allowances and overtime, rather than sent as a single figure[^9]. The split has to follow from how pay codes are configured.
+- **Disaggregated reporting**: An STP report carries the components that make up pay, such as paid leave, allowances and overtime[^9]. The split has to follow from how pay codes are configured.
 - **Employment and income type coding**: Each employee is given the right income type. Closely held payees, working holiday makers, inbound assignees and labour mobility workers each have their own[^6].
 - **A compliant channel**: Through the payroll system or an intermediary.
 - **Response monitoring**: Someone checking that each event was accepted, and that no employee inside it was not.
@@ -72,7 +72,7 @@ Responses :: Who confirms each event was accepted? :: If the answer is nobody, a
 Corrections :: How do we restate a prior period? :: Year-to-date restatement, not an adjusting entry. Full file replacement is not a correction tool, and it only works on the latest pay event[^5].
 Overpayments :: What do we recover, and how is it reported? :: Net if repaid in the same financial year. Gross if it relates to a previous year, with an update event for each affected year[^5].
 Terminations :: Does a final pay report the date and the right reason code? :: The reason affects how unused leave and termination payments are reported[^4]. Test one redundancy and one resignation.
-Closely held payees :: Do we have any, and are they reported on the right cycle? :: Employers with 19 or fewer payees can report them quarterly. With 20 or more they are reported like everyone else[^8]. The concession covers STP, not the super deadline.
+Closely held payees :: Do we have any, and are they reported on the right cycle? :: Employers with 19 or fewer payees can report them quarterly. With 20 or more they are reported like everyone else[^8]. The concession covers STP. The super deadline still applies to every worker owed super, directors included[^10].
 System change :: What happens to year-to-date figures when payroll moves mid-year? :: Employees moved between payroll solutions are reported with a transfer cessation reason in the old one[^4]. Agree which system finalises which months before [cutover](/guides/cutover-and-go-live).
 ```
 
@@ -110,7 +110,7 @@ STP to ledger variance :: Unexplained difference in gross and withholding betwee
 
 ```sources
 Single Touch Payroll reporting under Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/single-touch-payroll-reporting-under-payday-super :: Qualifying earnings and super liability reporting, and the July 2027 cut-off
-Single Touch Payroll (whole section) :: Australian Taxation Office :: https://www.ato.gov.au/api/public/content/0-8f5e298a-5654-4d0e-91bb-a0178e6d3f24 :: Reporting on or before pay day, and out-of-cycle payments
+Rules of reporting through STP :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/rules-of-reporting-through-stp :: Reporting on or before pay day, and out-of-cycle payments
 Finalising your STP data :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/finalising-your-stp-data :: Finalisation dates, amendments and income statements
 When an employee transfers or leaves :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/when-an-employee-transfers-or-leaves :: Cessation dates, reasons and moves between payroll systems
 Correcting information reported through STP :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/correcting-information-reported-through-stp :: Correction time limits, overpayments, child support and full file replacement
@@ -118,4 +118,5 @@ Income types :: Australian Taxation Office :: https://www.ato.gov.au/businesses-
 Fixing Single Touch Payroll errors in Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/single-touch-payroll-reporting-under-payday-super/fixing-single-touch-payroll-errors-in-payday-super :: Correcting qualifying earnings and the evidence to keep
 Concessional reporting :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/concessional-reporting :: Closely held payees, micro employers and inbound assignees
 Expansion of STP (Phase 2) :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/in-detail/single-touch-payroll-phase-2-employer-reporting-guidelines/expansion-of-stp-phase-2 :: Reporting the components that make up gross
+Payment deadlines for Payday Super :: Australian Taxation Office :: https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/payment-deadlines-for-payday-super :: Which workers the super deadline covers
 ```
