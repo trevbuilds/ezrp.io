@@ -27,6 +27,7 @@ import {
   type Readme,
   type SheetOut,
 } from "@/lib/xlsx-write";
+import { mapBpmn, mapDrawio } from "@/lib/map-diagram";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
 
 export type MapExport = {
@@ -178,6 +179,7 @@ function mapReadme(m: MapExport): Readme {
       "Rank the pain points by severity. They become the case for change and the benefits you will measure.",
       "Use the step numbers when you talk about the process: scope lines, the plan and benefits all cite them.",
       "Drop the PNG or SVG into slides or a workshop board. The SVG stays sharp at any size and can be edited in most drawing tools.",
+      "To keep working on the map in your own tool, open the .drawio file in draw.io (diagrams.net) or import the .bpmn file into a BPMN modelling tool.",
     ],
     notes: [
       "Sources points to the sheet and cell in your files that each step came from.",
@@ -323,30 +325,85 @@ export function downloadMapXlsx(m: MapExport) {
   downloadBlob(`${mapBase(m)}-steps.xlsx`, stepsXlsx(m));
 }
 
-/** Everything for one map in a zip, with a README.md that explains each file. */
-export async function downloadMapPack(m: MapExport) {
+type PackFile = { name: string; about: string; data: string | Uint8Array };
+
+/** The files that make up one map, each with a line saying what it is for. */
+export async function mapFiles(m: MapExport, lean = false): Promise<PackFile[]> {
   const base = mapBase(m);
   const png = new Uint8Array(await (await brandedPng(m)).arrayBuffer());
   const xlsx = new Uint8Array(await stepsXlsx(m).arrayBuffer());
-  const files: [string, string][] = [
-    [`${base}.png`, "The map as a picture, ready for slides, documents and email."],
-    [`${base}.svg`, "The map as a vector drawing: sharp at any size, editable in drawing tools."],
-    [`${base}-steps.xlsx`, "Every step, pain point, question, stakeholder and requirement as tables, with a README sheet."],
-    [`${base}-steps.csv`, "The same steps as plain CSV, for importing into other tools."],
-    [`${base}.json`, "The full map data, for loading into other tools."],
+  const files: PackFile[] = [
+    {
+      name: `${base}.png`,
+      about: "The map as a picture, ready for slides, documents and email.",
+      data: png,
+    },
+    {
+      name: `${base}.svg`,
+      about: "The map as a vector drawing: sharp at any size, editable in drawing tools.",
+      data: brandedSvg(m).text,
+    },
+    {
+      name: `${base}.drawio`,
+      about:
+        "The map as an editable diagram for draw.io (diagrams.net): lanes, steps and arrows you can move and relabel.",
+      data: mapDrawio(m.map),
+    },
+    {
+      name: `${base}.bpmn`,
+      about:
+        "The map as BPMN 2.0, for process modelling tools that import BPMN. Lanes run across the page.",
+      data: mapBpmn(m.map),
+    },
+    {
+      name: `${base}-steps.xlsx`,
+      about:
+        "Every step, pain point, question, stakeholder and requirement as tables, with a README sheet.",
+      data: xlsx,
+    },
   ];
-  const readme = readmeMarkdown(mapReadme(m), files);
+  if (lean) return files;
+  return [
+    ...files,
+    {
+      name: `${base}-steps.csv`,
+      about: "The same steps as plain CSV, for importing into other tools.",
+      data: stepsCsv(m),
+    },
+    {
+      name: `${base}.json`,
+      about: "The full map data, for loading into other tools.",
+      data: JSON.stringify(m.map, null, 2),
+    },
+  ];
+}
+
+/** Everything for one map in a zip, with a README.md that explains each file. */
+export async function downloadMapPack(m: MapExport) {
+  const base = mapBase(m);
+  const files = await mapFiles(m);
+  const readme = readmeMarkdown(
+    mapReadme(m),
+    files.map((f) => [f.name, f.about]),
+  );
   downloadBlob(
     `${base}.zip`,
     zipBlob([
       [`${base}/README.md`, readme],
-      [`${base}/${base}.png`, png],
-      [`${base}/${base}.svg`, brandedSvg(m).text],
-      [`${base}/${base}-steps.xlsx`, xlsx],
-      [`${base}/${base}-steps.csv`, stepsCsv(m)],
-      [`${base}/${base}.json`, JSON.stringify(m.map, null, 2)],
+      ...files.map((f): [string, string | Uint8Array] => [`${base}/${f.name}`, f.data]),
     ]),
   );
+}
+
+export function downloadMapDrawio(m: MapExport) {
+  downloadBlob(
+    `${mapBase(m)}.drawio`,
+    new Blob([mapDrawio(m.map)], { type: "application/vnd.jgraph.mxfile" }),
+  );
+}
+
+export function downloadMapBpmn(m: MapExport) {
+  downloadBlob(`${mapBase(m)}.bpmn`, new Blob([mapBpmn(m.map)], { type: "application/xml" }));
 }
 
 export function downloadMapCsv(m: MapExport) {
