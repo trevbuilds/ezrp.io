@@ -11,3 +11,7 @@
 - [x] Add email/password sign-up, sign-in, recovery and Google/Lovable options.
 - [x] Add private display-name profiles and account editing.
 - [x] Verify profile saving after reload, sign-out, invalid sign-in, mobile forms and profile privacy; keep the library public. Email delivery and external provider redirects require a real inbox/provider account.
+
+- [ ] Switch all site-funded AI calls to AI Gateway without changing their prompts, model selection or interfaces.
+- [ ] Retain ANTHROPIC_API_KEY as requested; verify the app no longer reads it.
+- [ ] Verify Gateway streaming, structured responses and existing tests.

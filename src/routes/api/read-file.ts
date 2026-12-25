@@ -1,3 +1,4 @@
+import { requestMessage, type MessageContent } from "@/lib/ai-gateway.server";
 import { costUsd, mergeUsage, resolveModel, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -95,15 +96,6 @@ export const Route = createFileRoute("/api/read-file")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!process.env["ANTHROPIC_API_KEY"] && !request.headers.get("x-ai-key")) {
-          return Response.json(
-            {
-              message:
-                "Reading files isn't switched on yet: the AI key is missing from the site's settings.",
-            },
-            { status: 503 },
-          );
-        }
         // Refuse oversized bodies before reading them into memory.
         const length = Number(request.headers.get("content-length") ?? 0);
         if (length > MAX_TOTAL_CHARS + 100_000) {
@@ -129,7 +121,7 @@ export const Route = createFileRoute("/api/read-file")({
         const key = allowed.key ?? "";
         const model = await resolveModel("read-file", { userId: allowed.userId });
 
-        const content: unknown[] = [];
+        const content: Exclude<MessageContent, string> = [];
         for (const p of parts) {
           if (p.note) content.push({ type: "text", text: p.note });
           content.push(
@@ -149,14 +141,7 @@ export const Route = createFileRoute("/api/read-file")({
           text: `File: ${fileName}\n\n${purpose === "document" ? DOCUMENT_TASK : FIGURES_TASK}`,
         });
 
-        const upstream = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
+        const upstream = await requestMessage({
             model,
             max_tokens: 32000,
             stream: true,
@@ -166,8 +151,7 @@ export const Route = createFileRoute("/api/read-file")({
               effort: "low",
               format: { type: "json_schema", schema: readJsonSchema },
             },
-          }),
-        });
+          }, key);
 
         if (!upstream.ok || !upstream.body) {
           const detail = await upstream.text().catch(() => "");
