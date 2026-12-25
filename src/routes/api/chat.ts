@@ -65,7 +65,8 @@ function answerStream(
   upstream: ReadableStream<Uint8Array>,
   onDone: (usage: Usage | null) => Promise<void>,
 ) {
-  const reader = upstream.pipeThrough(new TextDecoderStream()).getReader();
+  const reader = upstream.getReader();
+  const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let usage: Usage | null = null;
   let buffer = "";
@@ -88,7 +89,7 @@ function answerStream(
             controller.close();
             return;
           }
-          buffer += value;
+          buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";
           let text = "";
