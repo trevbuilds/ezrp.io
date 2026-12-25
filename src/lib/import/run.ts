@@ -347,7 +347,8 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
     more: {
       ...intake.more,
       ...(!intake.more["Integrations in play"] && c.systems?.length
-        ? { "Integrations in play": c.systems.join(", ") }
+        ? // Stored comma-separated, so a comma inside a name would split it.
+          { "Integrations in play": c.systems.map((x) => x.replace(/,/g, ";")).join(", ") }
         : {}),
       ...(!intake.more["Systems being replaced"] && c.replacing?.length
         ? { "Systems being replaced": c.replacing.join(", ") }
@@ -696,7 +697,8 @@ export async function startMaps() {
   // Signed out, only queue what the daily allowance covers. The rest stay
   // chosen but unmapped, and draw once the person signs in.
   // Someone on their own AI key pays for their own maps, so nothing is held back.
-  if (getAuthState().status !== "signed-in" && !getOwnKey()) fresh = fresh.slice(0, mapsLeftSignedOut(existing));
+  if (getAuthState().status !== "signed-in" && !getOwnKey())
+    fresh = fresh.slice(0, mapsLeftSignedOut(existing));
   if (!fresh.length) return;
   setSession({
     runs: [
