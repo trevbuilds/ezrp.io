@@ -44,6 +44,8 @@ const totals = sampleMaps.reduce(
   { steps: 0, pains: 0, gaps: 0 },
 );
 
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
 /** The line above each scene: what is happening, and the count so far. */
 export function Caption({ text, tally }: { text: string; tally: string }) {
   return (
@@ -94,7 +96,7 @@ function NotesScene({ t, thread, narrow }: SceneProps) {
             ? "Four processes found in one workbook."
             : "Start with the notes you already have."
         }
-        tally={`${Math.round((interviews.length + 9) * share)} notes read · ${Math.round(totals.pains * share)} pain points · ${Math.round(totals.gaps * share)} gaps`}
+        tally={`${many(Math.round((interviews.length + 9) * share), "note")} read · ${many(Math.round(totals.pains * share), "pain point")} · ${many(Math.round(totals.gaps * share), "gap")}`}
       />
       <div className="px-4 md:px-6">
         <div className="overflow-hidden rounded-lg border border-border">
@@ -249,7 +251,7 @@ function MapScene({ t, thread, narrow }: SceneProps) {
         tally={
           wall
             ? `4 maps · ${totals.steps} steps · ${totals.pains} pain points · ${totals.gaps} gaps`
-            : `${c.steps} steps · ${c.pains} pain points · ${c.gaps} gaps`
+            : `${many(c.steps, "step")} · ${many(c.pains, "pain point")} · ${many(c.gaps, "gap")}`
         }
       />
       <div className="px-4 md:px-6">
@@ -321,7 +323,7 @@ function ScopeScene({ t, thread, narrow }: SceneProps) {
     <>
       <Caption
         text="The maps become a scope, with a first call on every line."
-        tally={`${seen.length} scope lines · ${by("standard")} fit as standard · ${by("gap")} gaps`}
+        tally={`${many(seen.length, "scope line")} · ${by("standard")} fit as standard · ${many(by("gap"), "gap")}`}
       />
       <div className="relative px-4 md:px-6">
         <div className="mb-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
@@ -408,7 +410,7 @@ function PlanScene({ t, thread, narrow }: SceneProps) {
     <>
       <Caption
         text="The scope becomes a plan with five gates and an owner on every task."
-        tally={`${n} tasks · ${kind("decision")} decisions · ${kind("test")} tests`}
+        tally={`${many(n, "task")} · ${many(kind("decision"), "decision")} · ${many(kind("test"), "test")}`}
       />
       <div className="px-4 md:px-6">
         <div ref={box} className="overflow-hidden">

@@ -23,16 +23,22 @@ export function OpenSample({ className, children }: { className?: string; childr
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
 
+  // Name the scenario up front. Left to add it itself, the map page would
+  // rewrite its address on arrival and keep this page's scroll position.
+  const toMap = () => {
+    const scenario = getSession().activeScenarioId;
+    void navigate({ to: "/map", search: scenario ? { scenario } : {} });
+  };
   const open = () => {
     setAsking(false);
     startNewProject();
     setSession(sampleSession());
-    void navigate({ to: "/map" });
+    toMap();
   };
   const start = () => {
     const s = getSession();
     if (!hasWork(s)) open();
-    else if (s.project?.name === SAMPLE_NAME) void navigate({ to: "/map" });
+    else if (s.project?.name === SAMPLE_NAME) toMap();
     else setAsking(true);
   };
   const signedIn = getAuthState().status === "signed-in";
