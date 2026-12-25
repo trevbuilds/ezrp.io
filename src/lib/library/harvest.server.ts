@@ -1,3 +1,4 @@
+import { requestMessage, type MessageContent } from "@/lib/ai-gateway.server";
 /**
  * Library web harvest — ops/admin only.
  *
@@ -578,18 +579,10 @@ async function resolveQueryUrls(
   budget: HarvestBudget,
 ): Promise<{ urls: string[]; spent: number }> {
   if (budget.remainingUsd < 0.02) return { urls: [], spent: 0 };
-  const key = process.env["ANTHROPIC_API_KEY"];
-  if (!key) return { urls: [], spent: 0 };
+  const key = ""; // Site-funded calls use AI Gateway.
 
   const model = await resolveModel("harvest");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
+  const res = await requestMessage({
       model,
       max_tokens: 800,
       messages: [
@@ -609,8 +602,7 @@ List at most 3 URLs from the search results that are free to read (no paywall). 
           max_uses: 1,
         },
       ],
-    }),
-  });
+    }, key);
   if (!res.ok) {
     console.error("harvest query resolve error", res.status, (await res.text()).slice(0, 300));
     return { urls: [], spent: 0 };
@@ -707,27 +699,7 @@ async function classifyPage(
 ): Promise<{ result: ClassifyResult; spent: number } | null> {
   if (page.status !== "ok" || !page.raw_text) return null;
   if (budget.remainingUsd < 0.01) return null;
-  const key = process.env["ANTHROPIC_API_KEY"];
-  if (!key) {
-    // No key: heuristic slot match only — still queues for admin, no invention.
-    const slots = slotCatalogue(pack);
-    const lower = `${page.title} ${page.raw_text.slice(0, 2000)}`.toLowerCase();
-    const hit =
-      slots.find((s) => lower.includes(s.slug.replace(/-/g, " ")) || lower.includes(s.topic.toLowerCase())) ??
-      null;
-    return {
-      result: {
-        slug: hit?.slug ?? null,
-        topic: hit?.topic ?? page.title.slice(0, 120),
-        intro: page.raw_text.slice(0, 280),
-        body: page.raw_text.slice(0, 1200),
-        note: hit
-          ? "Heuristic match only (no model key). Admin must review — nothing published."
-          : "No model key; no confident slot. Admin must review.",
-      },
-      spent: 0,
-    };
-  }
+  const key = ""; // Site-funded calls use AI Gateway.
 
   const slots = slotCatalogue(pack);
   const model = await resolveModel("harvest");
@@ -754,19 +726,11 @@ ${condensed}
 Answer only JSON in <result></result>:
 {"slug":"…"|null,"topic":"…","intro":"…","body":"…","ai":"…","note":"…"}`;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
+  const res = await requestMessage({
       model,
       max_tokens: 1800,
       messages: [{ role: "user", content: prompt }],
-    }),
-  });
+    }, key);
   if (!res.ok) {
     console.error("harvest classify error", res.status, (await res.text()).slice(0, 300));
     return null;
@@ -1174,18 +1138,10 @@ export async function searchWeb(
   if (!user && budget.remainingUsd < 0.03) {
     throw new Error("Weekly harvest budget is spent. Raise HARVEST_WEEKLY_BUDGET_USD to search.");
   }
-  const key = user ? user.key : process.env["ANTHROPIC_API_KEY"];
-  if (!key) throw new Error("AI search isn't configured.");
+  const key = user?.key ?? "";
 
   const model = await resolveModel("harvest");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
+  const res = await requestMessage({
       model,
       max_tokens: 1500,
       messages: [
@@ -1201,8 +1157,7 @@ At most 8 results. Only URLs that appeared in the search results. Do not invent 
         },
       ],
       tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }],
-    }),
-  });
+    }, key);
   if (!res.ok) {
     console.error("harvest search error", res.status, (await res.text()).slice(0, 300));
     throw new Error("Search failed. Try again in a moment.");

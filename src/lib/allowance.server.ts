@@ -368,10 +368,9 @@ export async function spendAllowance(
   artefact?: SpendArtefact,
 ): Promise<Allowance> {
   const userId = await userFrom(request);
-  const siteKey = process.env["ANTHROPIC_API_KEY"];
   const own = ownKeyFrom(request);
   if (own) return { ok: true, userId, key: own, meter: null, ownKey: true };
-  const ok = (meter: Meter) => ({ ok: true as const, userId, key: siteKey, meter, ownKey: false });
+  const ok = (meter: Meter) => ({ ok: true as const, userId, key: undefined, meter, ownKey: false });
   const meta = artefactMeta(artefact);
 
   const subject = userId ? `u:${userId}` : await visitorFrom(request);

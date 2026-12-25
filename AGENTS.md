@@ -12,3 +12,4 @@
 - Keep accounts optional on public library routes; the existing external auth store owns the single identity-change subscriber and is initialised from the root so account state and saved work stay consistent.
 - Store editable account names in owner-only `public.profiles`, created by an Auth lifecycle trigger; profile fields must never convey permissions.
 - Use the generated Lovable broker wrapper for social sign-in and keep recovery at a public `/reset-password` page so returning email links can update passwords.
+- Site-funded AI uses `@lovable.dev/ai-gateway` server-side; the internal Messages adapter preserves native payloads and product model IDs. Only explicit visitor-owned keys use direct Anthropic transport, so the saved site Anthropic credential is never a fallback.

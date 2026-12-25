@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
+import { streamResponse, GatewayError } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
 const Body = z.object({
@@ -65,11 +64,6 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env["LOVABLE_API_KEY"];
-        if (!key) {
-          return new Response("AI is not configured yet.", { status: 500 });
-        }
-
         const parsed = Body.safeParse(await request.json());
         if (!parsed.success) {
           return new Response("Please describe the change you are scoping.", { status: 400 });
@@ -93,19 +87,10 @@ export const Route = createFileRoute("/api/chat")({
         }
         const screen = screenNote(parsed.data.screen, admin);
 
-        const lovable = createOpenAI({
-          baseURL: "https://ai.gateway.lovable.dev/v1",
-          apiKey: key,
-          headers: {
-            "Lovable-API-Key": key,
-            "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-          },
-        });
-
         const gatewayModel = "openai/gpt-6-astra";
-        const result = streamText({
-          model: lovable.responses(gatewayModel),
-          system: [
+        const result = await streamResponse({
+          model: gatewayModel,
+          instructions: [
             "You are the EZRP library assistant for ezrp.io, answering questions about ERP scoping and delivery from the guide library.",
             "Help the user understand the change they are considering and point them to the guides that cover it.",
             "Use Australian English (organise, minimise, localisation, programme when referring to a change programme).",
@@ -124,32 +109,36 @@ export const Route = createFileRoute("/api/chat")({
             "GUIDE RECORDS:",
             context.length ? context.join("\n\n") : "(no matching records)",
           ].join("\n"),
-          prompt: parsed.data.question,
-          providerOptions: {
-            openai: {
-              forceReasoning: true,
-              reasoningEffort: "low",
-              reasoningSummary: "auto",
-              store: false,
-              include: ["reasoning.encrypted_content"],
-            },
-          },
-          async onFinish({ usage }) {
-            const input = usage?.inputTokens ?? 0;
-            const output = usage?.outputTokens ?? 0;
-            // Gateway is not Claude — record milli-$ from a thrifty estimate so admin totals move.
-            const usd = Math.max(0.001, (input * 0.15 + output * 0.6) / 1_000_000);
-            await recordSpend(allowed.meter, "chat", usd, {
-              meta: {
-                model: gatewayModel,
-                ...(input ? { input_tokens: input } : {}),
-                ...(output ? { output_tokens: output } : {}),
-              },
-            }).catch(() => {});
-          },
+          input: parsed.data.question,
+          reasoning: { effort: "low", summary: "auto" },
+          include: ["reasoning.encrypted_content"],
         });
 
-        return result.toTextStreamResponse();
+        const encoder = new TextEncoder();
+        return new Response(new ReadableStream<Uint8Array>({
+          async start(controller) {
+            let completed = false;
+            try {
+              for await (const event of result) {
+                if (event.type === "response.output_text.delta") controller.enqueue(encoder.encode(event.delta));
+                if (event.type === "response.completed") {
+                  completed = true;
+                  const input = event.response.usage?.input_tokens ?? 0;
+                  const output = event.response.usage?.output_tokens ?? 0;
+                  const usd = Math.max(0.001, (input * 0.15 + output * 0.6) / 1_000_000);
+                  await recordSpend(allowed.meter, "chat", usd, {
+                    meta: { model: gatewayModel, ...(input ? { input_tokens: input } : {}), ...(output ? { output_tokens: output } : {}) },
+                  }).catch(() => {});
+                }
+              }
+              if (!completed) throw new Error("The AI response ended before completion.");
+              controller.close();
+            } catch (error) {
+              if (error instanceof GatewayError) console.error("Library chat Gateway failed", { code: error.code, ids: error.ids });
+              controller.error(new Error("The AI service couldn't complete this answer."));
+            }
+          },
+        }), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
       },
     },
   },
