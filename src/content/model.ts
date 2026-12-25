@@ -242,6 +242,12 @@ export const subModules: SubModule[] = [
     module: "financial-accounting",
     dependsOn: ["general-ledger", "accounts-payable", "accounts-receivable"],
   },
+  {
+    slug: "budgeting-and-forecasting",
+    name: "Planning & Budgeting",
+    module: "financial-accounting",
+    dependsOn: ["general-ledger"],
+  },
 
   // Human Capital Management
   { slug: "core-hr", name: "Core HR", module: "human-capital-management" },
@@ -266,6 +272,12 @@ export const subModules: SubModule[] = [
   {
     slug: "learning-and-development",
     name: "Learning & Development",
+    module: "human-capital-management",
+    dependsOn: ["core-hr"],
+  },
+  {
+    slug: "performance-management",
+    name: "Performance",
     module: "human-capital-management",
     dependsOn: ["core-hr"],
   },
@@ -353,6 +365,7 @@ export const subModules: SubModule[] = [
   },
 
   // Project & Portfolio Management
+  { slug: "portfolio-and-investment", name: "Portfolio Planning", module: "project-management" },
   { slug: "project-planning", name: "Project Planning", module: "project-management" },
   {
     slug: "resource-planning",
@@ -382,6 +395,7 @@ export const subModules: SubModule[] = [
   },
   { slug: "data-warehousing", name: "Data Warehousing", module: "data-services" },
   { slug: "data-migration", name: "Data Migration", module: "data-services" },
+  { slug: "master-data-management", name: "Master Data", module: "data-services" },
 
   // Integration
   { slug: "integration-catalogue", name: "Integration Catalogue", module: "integration" },
@@ -417,6 +431,46 @@ export const subModules: SubModule[] = [
 ];
 
 export const subModuleBySlug = new Map(subModules.map((s) => [s.slug, s]));
+
+/**
+ * Topics whose sub-module does not share their slug or an ancestor's.
+ *
+ * Without this, picking fixed assets, sales or performance on Scope named a
+ * topic with no sub-module behind it, so the phases, the prerequisites and the
+ * build artefacts all came back empty: a scope that looked finished and said
+ * nothing.
+ */
+export const subModuleByTopic: Record<string, string> = {
+  "asset-management": "asset-accounting",
+  "order-to-fulfil": "order-processing",
+  "fulfil-to-invoice": "accounts-receivable",
+  "invoice-to-cash": "accounts-receivable",
+  "sales-force-automation": "sales",
+  "contact-to-lead": "marketing-automation",
+  "lead-to-opportunity": "sales",
+  "opportunity-to-quote": "sales",
+  "quote-to-order": "sales",
+  compliance: "core-hr",
+  "workforce-analytics": "core-hr",
+  "data-models": "master-data-management",
+  "development-standards": "middleware",
+  "environment-and-deployment-management": "middleware",
+  bcp: "disaster-recovery",
+  "process-mapping": "governance",
+  "fit-to-standard": "governance",
+  "erp-project-budgeting": "governance",
+  "benefits-realisation": "governance",
+  testing: "go-live-toolkit",
+  "cutover-and-go-live": "go-live-toolkit",
+  "change-impact-and-training": "change-people-and-adoption",
+  "warehouse-management": "inventory-management",
+  "returns-and-credits": "order-processing",
+  "pricing-and-rebates": "sales",
+  "contingent-workforce": "core-hr",
+  "health-and-safety": "core-hr",
+  "hypercare-and-support": "go-live-toolkit",
+  "legacy-decommissioning": "data-migration",
+};
 
 /**
  * Order a set of sub-modules into phases: everything with no unmet
@@ -551,6 +605,15 @@ export const streams: Stream[] = [
     parent: null,
     primaryModule: "financial-accounting",
     modules: ["financial-accounting"],
+  },
+
+  {
+    slug: "plan-to-perform",
+    name: "Plan-to-Perform",
+    parent: null,
+    primaryModule: "financial-accounting",
+    // The budget is built in finance, on positions from HR and projects from PPM.
+    modules: ["financial-accounting", "human-capital-management", "project-management"],
   },
 
   // ------------------------------------------------- Procure-to-Pay (L2)

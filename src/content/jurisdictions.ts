@@ -50,7 +50,8 @@ export const jurisdictions: JurisdictionProfile[] = [
     name: "New South Wales",
     revenueOffice: "Revenue NSW",
     longServiceLeave: "Long Service Leave Act 1955 (NSW)",
-    portableSchemes: "Building and construction, through the Long Service Payments Corporation.",
+    portableSchemes:
+      "Building and construction, contract cleaning and community services, through the Long Service Corporation.",
     workersCompensation:
       "icare, with the scheme regulated by the State Insurance Regulatory Authority.",
     procurement:
@@ -66,7 +67,7 @@ export const jurisdictions: JurisdictionProfile[] = [
     revenueOffice: "State Revenue Office Victoria",
     longServiceLeave: "Long Service Leave Act 2018 (Vic)",
     portableSchemes:
-      "Community services, contract cleaning and security, through the Portable Long Service Authority.",
+      "Community services, contract cleaning and security, through the Portable Long Service Authority. Construction is separate, through LeavePlus (formerly CoINVEST).",
     workersCompensation: "WorkSafe Victoria.",
     procurement:
       "Victorian Government Purchasing Board policies, with the Social Procurement Framework applying to how spend is directed as well as how it is approved.",
@@ -80,7 +81,8 @@ export const jurisdictions: JurisdictionProfile[] = [
     name: "Queensland",
     revenueOffice: "Queensland Revenue Office",
     longServiceLeave: "Industrial Relations Act 2016 (Qld)",
-    portableSchemes: "Building and construction and community services, through QLeave.",
+    portableSchemes:
+      "Building and construction, contract cleaning and community services, through QLeave. The construction levy falls on the project; the other two fall on the employer.",
     workersCompensation:
       "WorkCover Queensland, with the scheme overseen by the Office of Industrial Relations.",
     procurement: "Queensland Procurement Policy.",
@@ -96,21 +98,21 @@ export const jurisdictions: JurisdictionProfile[] = [
     longServiceLeave: "Long Service Leave Act 1958 (WA)",
     portableSchemes: "Construction, through MyLeave.",
     workersCompensation: "WorkCover WA, with cover placed through approved insurers.",
-    procurement: "Western Australian Procurement Rules, administered by the Department of Finance.",
+    procurement: "Western Australian Procurement Rules.",
     publicFinance: "Financial Management Act 2006 (WA)",
     auditor: "Office of the Auditor General Western Australia",
     economicRegulator: "Economic Regulation Authority",
-    note: "Western Australia has its own industrial relations system for some employers, so which system an employee sits under is a question to settle before award interpretation is configured, not after.",
+    note: "Western Australia has its own industrial relations system, covering unincorporated employers, local government and most of the state public sector, so which system an employee sits under is a question to settle before award interpretation is configured, not after.",
   },
   {
     code: "SA",
     name: "South Australia",
     revenueOffice: "RevenueSA",
     longServiceLeave: "Long Service Leave Act 1987 (SA)",
-    portableSchemes: "Construction, through the industry long service leave board.",
+    portableSchemes: "Construction and community services, through SA Portable Long Service Leave.",
     workersCompensation: "ReturnToWorkSA.",
     procurement:
-      "The South Australian Government procurement framework, administered through Treasury and Finance.",
+      "Treasurer's Instruction 18 (Procurement), with the Procurement Governance Policy under it.",
     publicFinance: "Public Finance and Audit Act 1987 (SA)",
     auditor: "Auditor-General's Department",
     economicRegulator: "Essential Services Commission of South Australia",
@@ -122,7 +124,8 @@ export const jurisdictions: JurisdictionProfile[] = [
     revenueOffice: "State Revenue Office Tasmania",
     longServiceLeave: "Long Service Leave Act 1976 (Tas)",
     portableSchemes: "Construction, through TasBuild.",
-    workersCompensation: "WorkCover Tasmania, with cover placed through licensed insurers.",
+    workersCompensation:
+      "Overseen by the WorkCover Tasmania Board with WorkSafe Tasmania, with cover placed through licensed insurers.",
     procurement: "Treasurer's Instructions covering procurement.",
     publicFinance: "Financial Management Act 2016 (Tas)",
     auditor: "Tasmanian Audit Office",
@@ -135,7 +138,7 @@ export const jurisdictions: JurisdictionProfile[] = [
     revenueOffice: "ACT Revenue Office",
     longServiceLeave: "Long Service Leave Act 1976 (ACT)",
     portableSchemes:
-      "The broadest portable coverage in the country — construction, cleaning, security and community sector — through ACT Leave.",
+      "The broadest portable coverage in the country, through ACT Leave: building and construction, community sector, security, and services. Services covers contract cleaning, and from 1 January 2027 hairdressing, beauty, accommodation and food services.",
     workersCompensation: "Private insurers under the territory scheme, regulated by WorkSafe ACT.",
     procurement: "Government Procurement Act 2001 (ACT).",
     publicFinance: "Financial Management Act 1996 (ACT)",
@@ -169,17 +172,17 @@ export const jurisdictionFields: Array<{
   {
     key: "revenueOffice",
     label: "Payroll tax",
-    why: "A state tax with its own threshold, rate and grouping rules. An employer over the line in more than one state registers, lodges and pays in each of them.",
+    why: "A state tax with its own threshold and rate. Grouping rules are largely harmonised, so related businesses are usually assessed together everywhere. An employer over the line in more than one state registers, lodges and pays in each of them.",
   },
   {
     key: "longServiceLeave",
     label: "Long service leave",
-    why: "A state entitlement. Accrual, qualifying period and what counts as continuous service all vary, and the payroll system has to hold the rule that applies to where the employee works.",
+    why: "A state entitlement, unless an older federal award or agreement still applies. Accrual, qualifying period and what counts as continuous service all vary, and the payroll system has to hold the rule that applies to where the employee works.",
   },
   {
     key: "portableSchemes",
     label: "Portable schemes",
-    why: "In some industries the entitlement follows the worker rather than the employer, and the employer owes returns and levies to the scheme regardless of whether anyone has taken leave.",
+    why: "In some industries the entitlement follows the worker rather than the employer, and returns and levies are owed to the scheme regardless of whether anyone has taken leave. The levy usually falls on the employer; some construction schemes charge it on the project.",
   },
   {
     key: "workersCompensation",

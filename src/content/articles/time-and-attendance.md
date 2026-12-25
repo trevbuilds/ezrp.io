@@ -1,14 +1,15 @@
 ---
 slug: time-and-attendance
 source: authored
+checked: 2026-12-25
 intro: >-
   Time and attendance is the bridge between what people actually did and what the organisation pays and books for it.
-  In award-driven environments it is also where most payroll error, and most underpayment exposure, originates.
+  In award-driven environments, errors made here become payroll errors and underpayment exposure.
 ---
 
 ## Why it matters
 
-- **Pay accuracy**: Almost every payroll defect traces back to a time or interpretation defect.
+- **Pay accuracy**: Payroll pays what time capture sends it. A wrong hour here is a wrong payslip later.
 - **Compliance**: Award and agreement conditions are applied here, at shift level, thousands of times a period.
 - **Cost control**: Overtime, penalties and agency use are visible before they are paid, not after.
 - **Coverage and safety**: Fatigue rules, minimum breaks and skill coverage are enforceable only if time is captured.
@@ -20,7 +21,7 @@ intro: >-
 The chain runs from planned demand to payable hours. Each hand-off is a place where accuracy is either preserved or lost.
 
 ```steps
-Roster built and published :: Shifts are planned against demand, availability, skills and rule constraints, then published to employees.
+Roster built and published :: Shifts are planned against demand, availability, skills and rule constraints, then published to employees. See [rostering](/guides/rostering-and-scheduling).
 Time captured :: Actual attendance is recorded at the point of work rather than reconstructed later.
   - Clock, kiosk or biometric terminal on site.
   - Mobile capture, often with geofencing, for field work.
@@ -28,13 +29,24 @@ Time captured :: Actual attendance is recorded at the point of work rather than 
 Exceptions raised :: Missed punches, unplanned absence, early and late starts and unapproved overtime are flagged automatically.
 Correction :: The employee or manager resolves exceptions against the roster and the actual event.
 Manager approval :: The person accountable for the cost approves the time before it becomes payable.
-Award interpretation :: Approved raw time is converted into payable hours under the applicable rule set.
+Award interpretation :: Approved raw time is converted into payable hours under the applicable rule set. See [award interpretation](/guides/award-interpretation).
   - Ordinary hours separated from overtime.
   - Penalties applied by day, time of day and shift pattern.
   - Allowances, higher duties and on-call applied.
-Leave reconciled :: Absence is matched to approved leave and offset against balances.
-Payroll export :: Payable hours are transferred to payroll before the input cut-off, with a reconciliation of what was sent.
-Cost allocation and reporting :: Hours and cost are allocated to cost centres, projects or work orders and reported.
+Leave reconciled :: Absence is matched to [approved leave](/guides/leave-management) and offset against balances.
+Payroll export :: Payable hours are transferred to [payroll](/guides/payroll) before the input cut-off, with a reconciliation of what was sent.
+Cost allocation and reporting :: Hours and cost are allocated to cost centres, [projects](/guides/project-costing) or work orders and reported.
+```
+
+## What a current-state map usually misses
+
+```checks
+The timesheet someone fills in for the crew :: A supervisor enters hours from memory or from the roster. The record shows planned time and calls it worked time.
+Time approved by default at cut-off :: Unapproved shifts are pushed through so people get paid. If it is not on the map, nobody owns the correction the week after.
+Rounding and auto-deducted breaks :: Set years ago in the clock. Someone who works through a break is underpaid every time, and no one sees the rule.
+Call-outs, on-call and work done from home at night :: Texted to a manager and paid as a note. Hours are missing from fatigue checks and from the record.
+The second timesheet for costing :: Project or work order hours kept apart from payroll hours. The two never agree, and month end is spent explaining why.
+Changes made after approval :: Edits by an administrator with no reason recorded. They are hard to defend in a dispute.
 ```
 
 ## How a business implements it
@@ -64,14 +76,14 @@ Cost allocation and reporting :: Hours and cost are allocated to cost centres, p
 
 Solutions range from lightweight capture apps to full workforce management platforms that roster, interpret and cost.
 
-- **UKG (Kronos) Dimensions**: Enterprise workforce management with deep rule and rostering capability.
-- **Humanforce**: Australian workforce management strong in shift-based and award-driven industries.
-- **Deputy**: Rostering and time capture for small to mid-size shift workforces.
-- **Tanda**: Australian time, rostering and award interpretation feeding payroll.
-- **WorkForce Software**: Complex time, absence and fatigue rules at enterprise scale.
-- **Oracle Time and Labor**: Native time capture and interpretation inside Fusion HCM.
-- **SAP Time Management**: Time evaluation integrated with SuccessFactors and payroll.
-- **Ceridian Dayforce**: Time and pay calculated continuously on one record.
+- **UKG Pro Workforce Management**: Scheduling and time and attendance for large workforces. Formerly UKG Dimensions.
+- **Humanforce**: Rostering, time capture and modern award interpretation for frontline and flexible teams.
+- **Deputy**: Rostering, mobile time capture and timesheets, with modern award calculations.
+- **Tanda**: Time clock, rostering and maintained award templates for hourly employees in Australia.
+- **WorkForce Software**: Time, scheduling and absence for large employers. Owned by ADP since October 2024.
+- **Oracle Time and Labor**: Time reporting and approval inside Oracle Fusion Cloud HR, sending time to payroll and project costing.
+- **SAP SuccessFactors Time Tracking**: Time and attendance recording that integrates with SAP payroll.
+- **Dayforce**: Time and pay calculated continuously on one record.
 
 Selection depends on how complex the rules are, whether the workforce is shift-based, and what the payroll engine can already consume.
 
@@ -93,6 +105,19 @@ Test with real pay scenarios :: Have the hardest shift patterns been tested end 
 Monitor and optimise :: Which exceptions recur, and why? :: Report exceptions by cause and site each period, and fix the roster, the rule or the behaviour that generates them.
 ```
 
+## Scope lines this usually becomes
+
+```scope
+Every edit to a recorded time keeps the original, editor and reason :: standard :: Check that administrators cannot bypass it.
+Unapproved time is escalated before cut-off and never paid silently :: configure :: Agree the fallback in writing. People still need to be paid.
+Rounding and break rules are set per award and can be audited :: configure :: Confirm each rule is lawful under the instrument first.
+Call-outs are recorded from a phone at the time they happen :: configure :: Test it with no signal.
+Changed time after pay closes produces a costed adjustment in the next run :: configure :: Test it across a rate change and a public holiday.
+One entry feeds both pay and project or work order cost :: validate :: Depends on whether one screen can serve both. See it with real codes.
+Hours sent to payroll are reconciled to hours approved, every run :: configure :: Ask for the report by name in the demonstration.
+Award rules can be re-run over past shifts to test a change :: validate :: Few buyers ask. Request it with your own shift data.
+```
+
 ## Metrics and KPIs to track
 
 ```metrics
@@ -105,4 +130,21 @@ Roster-to-actual variance :: Hours worked against hours rostered.
 Overtime ratio :: Overtime hours as a share of ordinary hours.
 Unplanned absence rate :: Rostered shifts lost to unplanned absence.
 Agency and backfill cost :: Cost of covering unfilled shifts.
+```
+
+## Australian specifics
+
+These points apply in Australia only.
+
+- **Whose hours must be recorded**: Hours worked are recorded for casuals and irregular part-timers paid by time. For other employees, record overtime hours or their start and finish times where a penalty rate or loading applies. Some awards ask for more where wages are annualised.[^1] Capture actual start and finish times for everyone who can earn overtime, including salaried people under an award.
+- **What poor records cost**: Records are kept for seven years. Where they are missing and there is no reasonable excuse, a court can require the employer to disprove the wage claim.[^1]
+- **Family and domestic violence leave**: It must not be named on the payslip. It is usually shown as ordinary hours, or as another leave type if the employee asks.[^2] Give it a pay code that prints as something else, and check every report that lists codes.
+- **Out-of-hours work**: Extra pay for being available is one of the things weighed when deciding whether refusing contact is unreasonable.[^3] Record on-call as its own type of time.
+
+## Sources
+
+```sources
+Record-keeping and pay slips fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/rights-and-obligations/record-keeping-pay-slips :: Which hours must be recorded, retention and the reverse onus
+Family and domestic violence leave fact sheet :: Fair Work Ombudsman :: https://www.fairwork.gov.au/tools-and-resources/fact-sheets/minimum-workplace-entitlements/family-and-domestic-violence-leave :: How family and domestic violence leave is shown on a payslip
+Right to disconnect :: Fair Work Ombudsman :: https://www.fairwork.gov.au/employment-conditions/hours-of-work-breaks-and-rosters/right-to-disconnect :: Extra pay for being available as a factor in the right to disconnect
 ```

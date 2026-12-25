@@ -80,7 +80,7 @@ export function FieldTested({ slug }: { slug: string }) {
   const lessons = useFieldLessons(slug);
   if (!lessons.length) return null;
   return (
-    <section className="mt-10 rounded-xl border border-[oklch(0.95_0.035_55)] bg-gradient-to-t from-white to-[oklch(0.95_0.035_55)] p-5">
+    <section className="mt-10 rounded-xl border border-border bg-gradient-to-t from-card to-[var(--tint-orange)] p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">Field-tested practice</h2>
         <span className="text-xs text-muted-foreground">
