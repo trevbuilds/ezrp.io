@@ -1,4 +1,3 @@
-import { requestMessage, type MessageContent } from "@/lib/ai-gateway.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -168,10 +167,20 @@ async function handle(request: Request): Promise<Response> {
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
   const allowed = await spendAllowance(request, "chat");
   if (!allowed.ok) return allowed.response;
-  const key = allowed.key ?? "";
+  const key = allowed.key;
+  if (!key) {
+    return Response.json({ message: "This isn't switched on yet." }, { status: 503 });
+  }
   const model = await resolveModel("chat", { userId: allowed.userId, message: parsed.data.message });
 
-  const res = await requestMessage({
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
       model,
       max_tokens: 4000,
       messages: [
@@ -184,7 +193,8 @@ async function handle(request: Request): Promise<Response> {
         effort: "low",
         format: { type: "json_schema", schema: schema(parsed.data.step) },
       },
-    }, key);
+    }),
+  });
   if (!res.ok) {
     console.error("steer error", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return Response.json({ message: "Couldn't read that just now. Try again." }, { status: 502 });

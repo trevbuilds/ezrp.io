@@ -1,4 +1,3 @@
-import { requestMessage, continuationBlocks, type MessageContent, type MessageBlocks } from "@/lib/ai-gateway.server";
 /**
  * Server half of the Library that learns: filters 2 to 4 run here, on the
  * de-identified text only, before anything is stored.
@@ -108,14 +107,21 @@ Search as few times as you need (related lessons can share a search). Then answe
 {"verdicts":[{"index":0,"established":true,"sources":["https://…"],"note":"one short line on what the source says"}]}
 List in sources only URLs that came back from your searches.`;
 
-  const messages: { role: "user" | "assistant"; content: MessageContent }[] = [
+  const messages: { role: "user" | "assistant"; content: unknown }[] = [
     { role: "user", content: prompt },
   ];
   const seen = new Map<string, string>();
   let final = "";
   const lessonsModel = await resolveModel("lessons");
   for (let turn = 0; turn < 4; turn++) {
-    const res = await requestMessage({
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
         model: lessonsModel,
         max_tokens: 8000,
         messages,
@@ -128,7 +134,8 @@ List in sources only URLs that came back from your searches.`;
           },
         ],
         output_config: { effort: "low" },
-      }, key);
+      }),
+    });
     if (!res.ok) {
       console.error(
         "lessons verify error",
@@ -142,7 +149,11 @@ List in sources only URLs that came back from your searches.`;
     const data = (await res.json()) as {
       usage?: Usage;
       stop_reason?: string;
-      content?: MessageBlocks;
+      content?: {
+        type: string;
+        text?: string;
+        content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
+      }[];
     };
     await recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, data.usage ?? null), {
       model: lessonsModel,
@@ -154,7 +165,7 @@ List in sources only URLs that came back from your searches.`;
       if (b.type === "text" && b.text) final += b.text;
     }
     if (data.stop_reason !== "pause_turn") break;
-    messages.push({ role: "assistant", content: continuationBlocks(data.content ?? []) });
+    messages.push({ role: "assistant", content: data.content });
   }
 
   const json =
@@ -205,7 +216,11 @@ export async function receive(
   lessons: Incoming[],
   terms: string[],
 ): Promise<{ title: string; outcome: Outcome }[]> {
-  const key = ""; // Site-funded calls use AI Gateway.
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key)
+    throw new Error(
+      "Sharing isn't switched on yet: the AI key is missing from the site's settings.",
+    );
 
   const results: { title: string; outcome: Outcome }[] = lessons.map((l) => ({
     title: l.title,

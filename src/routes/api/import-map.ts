@@ -1,4 +1,3 @@
-import { requestMessage, type MessageContent } from "@/lib/ai-gateway.server";
 import {
   costUsd,
   mergeUsage,
@@ -35,8 +34,9 @@ import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import
  * Nothing is stored: the request carries the cell text and the answers to the
  * intake questions; the response carries the JSON as it is written.
  *
- * The server-side AI Gateway adapter preserves native Messages events.
- * Uses AI Gateway for site-funded calls. User-facing messages never
+ * Calls the Messages API over HTTP rather than through the SDK so the
+ * dependency set (and bun.lock, which Lovable manages) stays untouched.
+ * Needs ANTHROPIC_API_KEY in the project's secrets. User-facing messages never
  * name the model provider.
  *
  * The response is newline-delimited JSON:
@@ -430,8 +430,9 @@ async function handle(request: Request): Promise<Response> {
   if (mode === "org") {
     const allowedOrg = await spendAllowance(request, "org", artefact);
     if (!allowedOrg.ok) return allowedOrg.response;
+    if (!allowedOrg.key) return Response.json({ known: false });
     const orgModel = await resolveModel("org", { userId: allowedOrg.userId });
-    return lookupOrg(allowedOrg.key ?? "", context?.organisation ?? "", files, (usd, usage) =>
+    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
       recordSpend(allowedOrg.meter, "org", usd, spendDetail(orgModel, usage)),
     );
   }
@@ -443,7 +444,15 @@ async function handle(request: Request): Promise<Response> {
   }
   const allowed = await spendAllowance(request, mode, artefact);
   if (!allowed.ok) return allowed.response;
-  const key = allowed.key ?? "";
+  const key = allowed.key;
+  if (!key) {
+    return Response.json(
+      {
+        message: "Mapping isn't switched on yet: the AI key is missing from the site's settings.",
+      },
+      { status: 503 },
+    );
+  }
   // Reading several source files at once → Vista under Auto (not a fixed Sharp).
   // Only the outline and the maps read the files. Scope onwards works from the
   // finished maps, however many files those came from, so it stays on its own task.
@@ -458,7 +467,7 @@ async function handle(request: Request): Promise<Response> {
   const reference = await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
-  const content: Exclude<MessageContent, string> = [
+  const content = [
     {
       type: "text",
       text: `${about ? `${about}\n\n` : ""}<notes>\n${text}\n</notes>`,
@@ -487,7 +496,7 @@ async function handle(request: Request): Promise<Response> {
     mode === "blueprint" ||
     mode === "benefits" ||
     mode === "lessons";
-  const phaseContent: Exclude<MessageContent, string> = [
+  const phaseContent = [
     {
       type: "text",
       text: `${about ? `${about}\n\n` : ""}<maps>\n${text}\n</maps>`,
@@ -532,7 +541,14 @@ async function handle(request: Request): Promise<Response> {
                       ? layersJsonSchema
                       : mapJsonSchema;
 
-  const upstream = await requestMessage({
+  const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
       model,
       // Generous ceilings: thinking and the answer share this budget, and a big
       // plan (60+ tasks with risks) ran out at 24k. Spend is capped elsewhere.
@@ -546,7 +562,8 @@ async function handle(request: Request): Promise<Response> {
         effort: mode === "outline" ? "low" : "medium",
         format: { type: "json_schema", schema },
       },
-    }, key);
+    }),
+  });
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text().catch(() => "");
@@ -695,13 +712,21 @@ async function lookupOrg(
 ): Promise<Response> {
   if (org.trim().length < 3) return Response.json({ known: false });
   const model = await resolveModel("org");
-  const res = await requestMessage({
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
       model,
       // Thinking shares this ceiling, so leave room for the answer after it.
       max_tokens: 4000,
       messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },
-    }, key);
+    }),
+  });
   if (!res.ok) {
     console.error("org lookup error", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return Response.json({ known: false });
