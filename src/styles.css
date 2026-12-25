@@ -1060,6 +1060,7 @@ html.dark:not(:has(.ezrp-portfolio)) .text-\[\#c2410c\]:not([class*="dark:text-"
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#b25a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2e2573\]:not([class*="dark:text-"]) { color:var(--ink-violet); }
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#333\]:not([class*="dark:text-"]) { color:var(--text-2); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1c7c3f\]:not([class*="dark:text-"]) { color:var(--ink-green); }
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1f7a46\]:not([class*="dark:text-"]) { color:var(--ink-green); }
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2b3a67\]:not([class*="dark:text-"]) { color:var(--text-2); }
 html.dark:not(:has(.ezrp-portfolio)) .text-\[\#7a3a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
