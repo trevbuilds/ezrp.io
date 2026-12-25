@@ -3,7 +3,7 @@ import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
-import { ProjectPackButton } from "@/components/ProjectPackButton";
+import { DownloadEverything, ProjectPackButton } from "@/components/ProjectPackButton";
 import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -177,6 +177,7 @@ function BenefitPage() {
                     <Download /> Export register (Excel)
                   </Button>
                   <ProjectPackButton />
+                  <DownloadEverything />
                   <Button size="sm" variant="outline" onClick={() => window.print()}>
                     <Printer /> Benefits report (PDF)
                   </Button>

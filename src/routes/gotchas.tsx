@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -148,6 +148,26 @@ function GotchasPage() {
               }
               actions={
                 <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={working || !gotchas.length}
+                    onClick={async () => {
+                      const [{ gotchasBook }, { downloadXlsx, exportStem }] = await Promise.all([
+                        import("@/lib/import/books"),
+                        import("@/lib/xlsx-write"),
+                      ]);
+                      const book = gotchasBook(s, lens);
+                      if (book)
+                        downloadXlsx(
+                          `${exportStem(s.intake.organisation || "", "gotchas")}.xlsx`,
+                          book.sheets,
+                          book.readme,
+                        );
+                    }}
+                  >
+                    <Download /> Gotchas (Excel)
+                  </Button>
                   <select
                     value={vendor || "Not chosen yet"}
                     onChange={(e) => changeVendor(e.target.value)}
