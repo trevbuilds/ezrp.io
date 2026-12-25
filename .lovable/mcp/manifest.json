@@ -15,7 +15,7 @@
       {
         "name": "search_guides",
         "title": "Search guides",
-        "description": "Search the EZRP ERP and digital transformation guide library by keyword, domain or category.",
+        "description": "Search the full text of the EZRP ERP guide library in plain words, or filter by domain or category.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
