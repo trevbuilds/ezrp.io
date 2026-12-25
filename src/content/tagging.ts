@@ -39,6 +39,14 @@ export const streamsBySlug: Record<string, string[]> = {
   "asset-management": ["acquire-to-retire-assets"],
   "cash-management": ["cash-and-treasury"],
   "bank-reconciliation": ["cash-and-treasury", "record-to-report"],
+  "expense-management": ["invoice-to-pay"],
+  "e-invoicing": ["invoice-to-pay"],
+  "financial-close": ["record-to-report"],
+  "consolidation-and-intercompany": ["record-to-report"],
+  "gst-and-bas": ["record-to-report"],
+  "budgeting-and-forecasting": ["plan-to-perform"],
+  "lease-accounting": ["acquire-to-retire-assets"],
+  "revenue-recognition": ["fulfil-to-invoice", "bill-to-recognise"],
 
   // -------------------------------------------- Human Capital Management
   "human-capital-management": ["hire-to-retire"],
@@ -59,8 +67,8 @@ export const streamsBySlug: Record<string, string[]> = {
   "rostering-and-scheduling": ["capture-to-approve"],
   "leave-management": ["capture-to-approve"],
   "award-interpretation": ["capture-to-approve", "calculate-to-disburse"],
-  "performance-management": ["manage-to-develop"],
-  "learning-and-development": ["manage-to-develop"],
+  "performance-management": ["manage-to-develop", "performance-and-development"],
+  "learning-and-development": ["manage-to-develop", "performance-and-development"],
   "workforce-analytics": ["manage-to-develop"],
   benefits: ["benefits-and-compliance"],
   compliance: ["benefits-and-compliance"],
@@ -79,6 +87,7 @@ export const streamsBySlug: Record<string, string[]> = {
   // -------------------------------------- Project & Portfolio Management
   "project-management": ["plan-to-deliver-project"],
   billing: ["bill-to-recognise"],
+  "portfolio-and-investment": ["idea-to-investment"],
 
   // ------------------------------------------------- Data & Analytics
   "data-services": ["source-to-insight"],
@@ -86,12 +95,14 @@ export const streamsBySlug: Record<string, string[]> = {
   "data-models": ["source-to-insight"],
   "data-warehousing": ["source-to-insight"],
   "data-migration": ["migrate-to-steady-state", "plan-to-cutover"],
+  "master-data-management": ["govern-to-trust"],
 
   // ------------------------------------------------------- Integration
   integration: ["specify-to-live"],
   "integration-catalogue": ["specify-to-live"],
   "development-standards": ["specify-to-live"],
   "environment-and-deployment-management": ["specify-to-live", "plan-to-cutover"],
+  middleware: ["detect-to-recover", "specify-to-live"],
 
   // ------------------------------------------------ Security & Identity
   security: ["identity-to-access"],
@@ -111,10 +122,15 @@ export const streamsBySlug: Record<string, string[]> = {
   "cutover-and-go-live": ["plan-to-cutover"],
   "cutover-checklist": ["plan-to-cutover"],
   "functional-module-implementation": ["plan-to-cutover"],
+  "process-mapping": ["initiate-to-gate"],
+  "fit-to-standard": ["initiate-to-gate"],
+  testing: ["plan-to-cutover"],
 
   // --------------------------------------------- Supply Chain, Mfg, Change
   "supply-chain-management": ["plan-to-replenish"],
   procurement: ["source-to-contract", "requisition-to-receipt"],
+  "supplier-onboarding": ["source-to-contract"],
+  "purchase-orders-and-receipting": ["requisition-to-receipt"],
   "inventory-management": ["plan-to-replenish"],
   "order-processing": ["order-to-ship", "order-to-fulfil"],
   logistics: ["plan-to-deliver-logistics"],
@@ -127,11 +143,22 @@ export const streamsBySlug: Record<string, string[]> = {
   "resource-planning": ["resource-to-utilisation"],
   "project-costing": ["plan-to-deliver-project", "bill-to-recognise"],
   "change-people-and-adoption": ["awareness-to-adoption"],
+  "change-impact-and-training": ["impact-to-mitigation", "train-to-capable"],
+  "benefits-realisation": ["idea-to-investment"],
 
   // ------------------------------------- Enterprise Asset Management
   "enterprise-asset-management": ["plan-to-maintain"],
+  "maintenance-scheduling": ["plan-to-maintain", "detect-to-respond"],
   "asset-lifecycle-management": ["acquire-to-retire-physical"],
   "energy-management": ["detect-to-respond"],
+  "contract-management": ["source-to-contract"],
+  "contingent-workforce": ["recruit-to-onboard"],
+  "warehouse-management": ["order-to-ship", "plan-to-replenish"],
+  "returns-and-credits": ["order-to-fulfil"],
+  "pricing-and-rebates": ["opportunity-to-quote"],
+  "health-and-safety": ["benefits-and-compliance"],
+  "hypercare-and-support": ["plan-to-cutover"],
+  "legacy-decommissioning": ["migrate-to-steady-state"],
 };
 
 /**
@@ -175,6 +202,14 @@ export const considerationsBySlug: Record<string, Consideration[]> = {
   "asset-management": ["Governance", "Value", "Compliance"],
   "cash-management": ["Governance", "Compliance"],
   "bank-reconciliation": ["Governance", "Process", "Compliance"],
+  "expense-management": ["Governance", "People", "Process", "Compliance"],
+  "e-invoicing": ["Technology", "Data", "Compliance"],
+  "financial-close": ["Governance", "Process", "Data", "Compliance"],
+  "consolidation-and-intercompany": ["Governance", "Data", "Compliance"],
+  "gst-and-bas": ["Governance", "Data", "Compliance"],
+  "budgeting-and-forecasting": ["Governance", "Process", "Data", "Value"],
+  "lease-accounting": ["Governance", "Data", "Compliance"],
+  "revenue-recognition": ["Governance", "Process", "Value", "Compliance"],
 
   // People
   "core-hr": ["People", "Technology", "Data", "Compliance"],
@@ -216,6 +251,8 @@ export const considerationsBySlug: Record<string, Consideration[]> = {
   "data-models": ["Governance", "Technology", "Data"],
   "data-warehousing": ["Governance", "Technology", "Data"],
   "data-migration": ["Governance", "Technology", "Data", "Delivery"],
+  "master-data-management": ["Governance", "People", "Process", "Data"],
+  middleware: ["Governance", "Technology", "Data"],
   "integration-catalogue": ["Governance", "Technology", "Data"],
   "development-standards": ["Governance", "Technology", "Data"],
   "environment-and-deployment-management": ["Technology", "Data", "Delivery"],
@@ -232,9 +269,17 @@ export const considerationsBySlug: Record<string, Consideration[]> = {
   "cutover-and-go-live": ["Governance", "People", "Process", "Delivery"],
   "cutover-checklist": ["Governance", "Process", "Delivery"],
   "functional-module-implementation": ["Process", "Technology", "Delivery"],
+  "process-mapping": ["People", "Process", "Delivery"],
+  "fit-to-standard": ["Governance", "Process", "Technology", "Delivery"],
+  testing: ["Process", "Technology", "Data", "Delivery"],
+  "change-impact-and-training": ["People", "Delivery"],
+  "benefits-realisation": ["Governance", "Data", "Delivery", "Value"],
+  "portfolio-and-investment": ["Strategy", "Governance", "Value"],
 
   // Customer & Revenue - supply chain
   procurement: ["Governance", "Process", "Delivery", "Compliance"],
+  "supplier-onboarding": ["Governance", "Process", "Data", "Compliance"],
+  "purchase-orders-and-receipting": ["Governance", "Process", "Data"],
   "inventory-management": ["Process", "Technology", "Data", "Delivery"],
   "order-processing": ["Process", "Technology", "Delivery"],
   logistics: ["Process", "Delivery", "Compliance"],
@@ -247,7 +292,16 @@ export const considerationsBySlug: Record<string, Consideration[]> = {
 
   // Operations & Assets
   "asset-lifecycle-management": ["Governance", "Data", "Compliance"],
+  "maintenance-scheduling": ["People", "Process", "Technology", "Compliance"],
   "energy-management": ["Strategy", "Technology", "Value", "Compliance"],
+  "contract-management": ["Governance", "Process", "Value", "Compliance"],
+  "contingent-workforce": ["People", "Governance", "Process", "Compliance"],
+  "warehouse-management": ["Process", "Technology", "Data"],
+  "returns-and-credits": ["Process", "Data", "Compliance"],
+  "pricing-and-rebates": ["Governance", "Process", "Data", "Value"],
+  "health-and-safety": ["People", "Process", "Compliance"],
+  "hypercare-and-support": ["Governance", "People", "Process", "Delivery"],
+  "legacy-decommissioning": ["Governance", "Technology", "Data", "Compliance", "Delivery"],
 };
 
 /**
@@ -262,10 +316,15 @@ export const scopeBySlug: Record<string, Scope[]> = {
   "payroll-tax": ["Local-AU"],
   "long-service-leave": ["Local-AU"],
   "workers-compensation": ["Local-AU"],
+  "gst-and-bas": ["Local-AU"],
+  "e-invoicing": ["Local-AU"],
+  "expense-management": ["Common"],
   "eft-files": ["Common"],
   payments: ["Common"],
   "payroll-automation": ["Common"],
   "bank-reconciliation": ["Common"],
+  "contingent-workforce": ["Local-AU"],
+  "health-and-safety": ["Local-AU"],
 };
 
 /**
@@ -291,4 +350,9 @@ export const jurisdictionsBySlug: Record<string, Jurisdiction[]> = {
   // before interpretation is configured. Elsewhere the federal award system
   // answers it.
   "award-interpretation": ["WA"],
+  // Labour hire licensing is state law, and only these three run a scheme the
+  // guide could source.
+  "contingent-workforce": ["VIC", "QLD", "SA"],
+  // Victoria has its own act; elsewhere the model law applies as adopted.
+  "health-and-safety": [...allJurisdictions],
 };

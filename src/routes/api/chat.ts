@@ -3,9 +3,6 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { streamText } from "ai";
 import { z } from "zod";
 
-import { loadArticle } from "@/content/article-loader";
-import { guides } from "@/content/guides";
-
 const Body = z.object({
   question: z.string().min(1).max(2000),
   /** The page the chat is open on, e.g. /admin/harvest. */
@@ -22,57 +19,46 @@ function screenNote(screen: string | undefined, admin: boolean) {
       "This is the Web harvest screen (packs, seed list, Add seed, review queue). Treat requests like 'can we get X in' or 'harvest X' as requests to add X to the library via harvest: say which pack it belongs under and propose the seed searches, to be added only after the admin confirms. Do not answer as a generic guide lookup and do not say the library cannot add it.",
     );
   } else if (admin && path.startsWith("/admin")) {
-    lines.push("This is an admin screen: answer in the context of site administration where relevant.");
+    lines.push(
+      "This is an admin screen: answer in the context of site administration where relevant.",
+    );
   }
   return lines.join("\n");
 }
 
-function score(guideText: string, terms: string[]) {
-  const haystack = guideText.toLowerCase();
-  return terms.reduce((sum, t) => (haystack.includes(t) ? sum + t.length : sum), 0);
-}
-
+/**
+ * The guides that answer the question, found by the same search as /guides,
+ * with the passages that matched. The first two bring more of themselves.
+ */
 async function retrieve(question: string) {
-  const terms = question
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 2);
+  const { corpus, sectionsOf } = await import("@/lib/library/corpus");
+  const { search, tokens } = await import("@/lib/library/search");
+  const { entries, index } = await corpus();
+  const wanted = new Set(tokens(question));
 
-  const ranked = guides
-    .map((g) => {
-      const text = [
-        g.topic,
-        g.definition ?? "",
-        g.workflow.join(" "),
-        g.categories.join(" "),
-        g.parent ?? "",
-      ].join(" ");
-      return { guide: g, s: score(text, terms) };
-    })
-    .filter((r) => r.s > 0)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, 8);
-
-  // Prefer article intros when present so answers cite the same language users
-  // see on /guides/$slug, without inventing beyond the corpus.
-  const withIntros = await Promise.all(
-    ranked.map(async ({ guide }) => {
-      const article = await loadArticle(guide.slug);
-      return { guide, intro: article?.intro?.trim() || null };
-    }),
-  );
-
-  return withIntros.map(({ guide, intro }) =>
-    [
-      `TOPIC: ${guide.topic}`,
-      `PAGE: /guides/${guide.slug}`,
-      guide.parent ? `PARENT: ${guide.parent}` : "PARENT: none (top-level pillar)",
-      `CATEGORIES: ${guide.categories.join(", ") || "none recorded"}`,
-      `DEFINITION: ${guide.definition ?? "none recorded"}`,
-      intro ? `ARTICLE INTRO: ${intro}` : "ARTICLE INTRO: none recorded",
-      `WORKFLOW: ${guide.workflow.length ? guide.workflow.join(" -> ") : "none recorded"}`,
-    ].join("\n"),
-  );
+  return search(index, question, 8).flatMap((hit, rank) => {
+    const entry = entries.get(hit.slug);
+    if (!entry) return [];
+    const { guide, article } = entry;
+    const passages = (article ? sectionsOf(article).slice(1) : [])
+      .map((s) => ({ ...s, n: new Set(tokens(s.text).filter((t) => wanted.has(t))).size }))
+      .filter((s) => s.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, rank < 2 ? 3 : 1)
+      .map((s) => `PASSAGE (${s.heading}): ${s.text.slice(0, rank < 2 ? 1200 : 400)}`);
+    return [
+      [
+        `TOPIC: ${guide.topic}`,
+        `PAGE: /guides/${guide.slug}`,
+        guide.parent ? `PARENT: ${guide.parent}` : "PARENT: none (top-level pillar)",
+        `CATEGORIES: ${guide.categories.join(", ") || "none recorded"}`,
+        `DEFINITION: ${guide.definition ?? "none recorded"}`,
+        `ARTICLE INTRO: ${article?.intro?.trim() || "none recorded"}`,
+        `WORKFLOW: ${guide.workflow.length ? guide.workflow.join(" -> ") : "none recorded"}`,
+        ...passages,
+      ].join("\n"),
+    ];
+  });
 }
 
 export const Route = createFileRoute("/api/chat")({
@@ -123,7 +109,7 @@ export const Route = createFileRoute("/api/chat")({
             "You are the EZRP library assistant for ezrp.io, answering questions about ERP scoping and delivery from the guide library.",
             "Help the user understand the change they are considering and point them to the guides that cover it.",
             "Use Australian English (organise, minimise, localisation, programme when referring to a change programme).",
-            "Answer ONLY from the guide records and article intros supplied below.",
+            "Answer ONLY from the guide records, article intros and passages supplied below.",
             "Never invent definitions, workflow steps, rates, thresholds, or guides that are not listed.",
             "If a DEFINITION or ARTICLE INTRO is 'none recorded', say the library has no definition yet for that topic — do not fill the gap.",
             "Clarify the change: what is in scope, what stays as-is, which modules and value streams are dragged in, and which Local-AU topics matter when Australia is involved.",
