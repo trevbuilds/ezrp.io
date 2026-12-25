@@ -122,8 +122,11 @@ export function SiteShell({
         className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
       >
         <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>Easy Resource Planning · map the change · ERP and beyond</span>
+          <span>Easy Resource Planning, the engine that builds the engine</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
+            <Link to="/demo" className="hover:text-foreground">
+              Sample project
+            </Link>
             <Link to="/disclaimer" className="hover:text-foreground">
               Privacy
             </Link>
@@ -186,7 +189,7 @@ function Header({
           className="flex items-center gap-[10px] font-sans text-[18px] font-semibold tracking-[-0.01em]"
         >
           <LogoMark className="h-[26px] w-[26px] shrink-0" />
-          <span className="hidden sm:inline">Easy Resource Planning</span>
+          <span className="hidden whitespace-nowrap sm:inline">Easy Resource Planning</span>
           <span className="sm:hidden">ezrp</span>
           <small
             className={`font-mono text-[10px] font-medium tracking-[0.14em] ${dark ? "text-[#f6f1ea]/60" : "text-muted-foreground"}`}
@@ -218,6 +221,8 @@ function Journey({ dark }: { dark: boolean }) {
   const pick = useStoredPick();
   const s = useSession();
   const scenario = s.activeScenarioId;
+  // Visitors have a shorter header, so the names fit sooner than they do for members.
+  const guest = useAuth().status !== "signed-in";
   const steps = [
     {
       n: 1,
@@ -270,7 +275,11 @@ function Journey({ dark }: { dark: boolean }) {
             }
             aria-label={step.label}
             className={`flex items-center gap-[9px] rounded-full py-2 pl-[9px] text-[14.5px] font-medium transition ${
-              step.on ? "pr-[14px]" : "pr-[9px] min-[1700px]:pr-[14px]"
+              step.on
+                ? "pr-[14px]"
+                : guest
+                  ? "pr-[9px] min-[1360px]:pr-[14px]"
+                  : "pr-[9px] min-[1700px]:pr-[14px]"
             } ${
               step.on
                 ? dark
@@ -289,7 +298,13 @@ function Journey({ dark }: { dark: boolean }) {
               {step.done && !step.on ? "✓" : step.n}
             </i>
             {/* Phones show every step's number and only the current step's name. */}
-            <span className={step.on ? "" : "hidden min-[1700px]:inline"}>{step.label}</span>
+            <span
+              className={
+                step.on ? "" : guest ? "hidden min-[1360px]:inline" : "hidden min-[1700px]:inline"
+              }
+            >
+              {step.label}
+            </span>
             {step.to === "/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}

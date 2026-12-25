@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useWidth } from "@/hooks/use-width";
@@ -437,7 +438,11 @@ export function EngineStage({ run }: { run: number }) {
       </div>
       <p className="mt-1.5 text-[12.5px] text-[#9aa3c2]">
         Sample programme: Northbank Water, which is made up. Follow the orange card from a sticky
-        note to a result.
+        note to a result, or{" "}
+        <Link to="/demo" className="text-[#f6f1ea] underline underline-offset-2">
+          walk through the whole project
+        </Link>
+        .
       </p>
     </div>
   );

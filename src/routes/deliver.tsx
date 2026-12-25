@@ -57,6 +57,7 @@ import {
   suggestMilestonesFromGates,
 } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
+import { TasksCsvButton } from "@/components/ProjectPackButton";
 import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 
 type DeliverSearch = {
@@ -279,6 +280,7 @@ function DeliverPage() {
               >
                 <Presentation /> Status pack (PowerPoint)
               </Button>
+              <TasksCsvButton />
               <Button size="sm" variant="outline" onClick={() => window.print()}>
                 <Printer /> Status report (PDF)
               </Button>

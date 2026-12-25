@@ -14,7 +14,6 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { lovable } from "@/integrations/lovable";
 import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -247,17 +246,15 @@ export function useAuthNotice(): AuthNotice | null {
 
 export const dismissAuthNotice = () => setNotice(null);
 
-export async function signInWithProvider(
-  provider: "google" | "lovable",
-  source: string,
-): Promise<void> {
+export async function signInWithProvider(provider: "google", source: string): Promise<void> {
   setNotice(null);
   try {
     const { origin, pathname, search } = window.location;
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${origin}${pathname}${search}`,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${origin}${pathname}${search}` },
     });
-    if (result.error) setNotice(explain(result.error.message), source);
+    if (error) setNotice(explain(error.message), source);
   } catch {
     setNotice("Couldn't open sign-in. Try again.", source);
   }

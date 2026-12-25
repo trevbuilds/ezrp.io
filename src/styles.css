@@ -729,6 +729,33 @@ html:has(.ezrp-portfolio) body {
   }
 }
 
+/* Sample project: the view glides after the pen, and finished maps rise into place. */
+.ezrp-camera {
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+  will-change: transform;
+}
+@keyframes ezrp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ezrp-rise {
+  animation: ezrp-rise 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-camera {
+    transition: none;
+  }
+  .ezrp-rise {
+    animation: none;
+  }
+}
+
 /* Activity: the logo's steps climb in turn, and the working word shimmers in. */
 @keyframes ezrp-step {
   0%,

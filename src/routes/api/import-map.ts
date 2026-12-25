@@ -462,6 +462,9 @@ async function handle(request: Request): Promise<Response> {
   const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
+  // What the site's own guides say about this work: a checklist, never evidence.
+  const { libraryReference } = await import("@/lib/library/reference");
+  const reference = await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -482,7 +485,7 @@ async function handle(request: Request): Promise<Response> {
             ? ""
             : mode === "layers"
               ? LAYERS_TASK(proc, drawn ?? "")
-              : MAP_TASK(proc),
+              : reference + MAP_TASK(proc),
     },
   ];
   const phase =
@@ -501,7 +504,8 @@ async function handle(request: Request): Promise<Response> {
     {
       type: "text",
       text:
-        mode === "scope"
+        reference +
+        (mode === "scope"
           ? SCOPE_TASK
           : mode === "gotchas"
             ? GOTCHAS_TASK(context?.vendor ?? "")
@@ -513,7 +517,7 @@ async function handle(request: Request): Promise<Response> {
                   ? BENEFITS_TASK
                   : mode === "lessons"
                     ? LESSONS_TASK
-                    : PLAN_TASK(context?.golive ?? ""),
+                    : PLAN_TASK(context?.golive ?? "")),
     },
   ];
   const schema =

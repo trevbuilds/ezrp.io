@@ -32,7 +32,7 @@ function SignInDialog({ open, onOpenChange, source }: { open: boolean; onOpenCha
   const [message, setMessage] = useState<string | null>(null);
   const notice = useAuthNotice();
   const changeMode = (next: typeof mode) => { setMode(next); setError(null); setMessage(null); setPassword(""); dismissAuthNotice(); };
-  const social = async (provider: "google" | "lovable") => {
+  const social = async (provider: "google") => {
     setPending(true);
     try { await signInWithProvider(provider, source); } finally { setPending(false); }
   };

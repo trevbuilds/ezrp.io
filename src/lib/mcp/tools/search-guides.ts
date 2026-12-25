@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { guides } from "@/content/guides";
+import { guideBySlug, guides } from "@/content/guides";
 
 const toSummary = (g: (typeof guides)[number]) => ({
   slug: g.slug,
@@ -15,7 +15,8 @@ const toSummary = (g: (typeof guides)[number]) => ({
 export default defineTool({
   name: "search_guides",
   title: "Search guides",
-  description: "Search the EZRP ERP and digital transformation guide library by keyword, domain or category.",
+  description:
+    "Search the full text of the EZRP ERP guide library in plain words, or filter by domain or category.",
   inputSchema: {
     query: z.string().max(200).optional().describe("Keywords, e.g. 'accounts payable'."),
     domain: z.string().max(100).optional().describe("Business domain name to filter by."),
@@ -23,23 +24,23 @@ export default defineTool({
     limit: z.number().int().min(1).max(50).optional(),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: ({ query, domain, category, limit }) => {
-    const terms = (query ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1);
-    const results = guides
-      .filter((g) => !domain || g.domain?.toLowerCase() === domain.toLowerCase())
-      .filter((g) => !category || g.categories.some((c) => c.toLowerCase() === category.toLowerCase()))
-      .map((g) => {
-        const text = [g.topic, g.definition ?? "", g.workflow.join(" "), g.parent ?? ""].join(" ").toLowerCase();
-        const s = terms.reduce((n, t) => (text.includes(t) ? n + t.length : n), 0);
-        return { g, s };
-      })
-      .filter((r) => terms.length === 0 || r.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, limit ?? 15)
-      .map((r) => toSummary(r.g));
+  handler: async ({ query, domain, category, limit }) => {
+    const { corpus } = await import("@/lib/library/corpus");
+    const { search } = await import("@/lib/library/search");
+    const fits = (g: (typeof guides)[number]) =>
+      (!domain || g.domain?.toLowerCase() === domain.toLowerCase()) &&
+      (!category || g.categories.some((c) => c.toLowerCase() === category.toLowerCase()));
+    const asked = (query ?? "").trim();
+    const results = asked
+      ? search((await corpus()).index, asked, guides.length).flatMap((hit) => {
+          const g = guideBySlug.get(hit.slug);
+          return g && fits(g) ? [{ ...toSummary(g), passage: hit.snippet }] : [];
+        })
+      : guides.filter(fits).map((g) => ({ ...toSummary(g), passage: null }));
+    const top = results.slice(0, limit ?? 15);
     return {
-      content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-      structuredContent: { guides: results },
+      content: [{ type: "text", text: JSON.stringify(top, null, 2) }],
+      structuredContent: { guides: top },
     };
   },
 });

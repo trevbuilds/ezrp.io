@@ -1,16 +1,24 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
 import { ArticleBody } from "@/components/ArticleBody";
-import { FieldTested } from "@/components/FieldLessons";
 import { EndToEndFlow } from "@/components/EndToEndFlow";
+import { FieldTested } from "@/components/FieldLessons";
+import {
+  artefactsFor,
+  GuideArtefacts,
+  GuideHandoffs,
+  GuideSteps,
+  handoffsFor,
+  ReadNext,
+} from "@/components/GuideConnections";
 import { SiteShell } from "@/components/SiteShell";
 import { loadArticle } from "@/content/article-loader";
-import type { Article } from "@/content/article";
+import { sourcesOf, type Article } from "@/content/article";
 import { flowBySlug } from "@/content/flows";
-import { ancestorsOf, childrenOf, guideBySlug, pillarOf, type Guide } from "@/content/guides";
+import { ancestorsOf, guideBySlug, pillarOf, type Guide } from "@/content/guides";
 import { computeScope, serialisePicks } from "@/content/scope";
-import { flowsFor, inboundTo } from "@/content/integrations";
 import { setStoredPicks, useStoredPicks } from "@/hooks/use-scope";
+import { anchorOf } from "@/lib/library/anchor";
 
 export const Route = createFileRoute("/guides/$slug")({
   loader: async ({ params }) => {
@@ -45,18 +53,37 @@ export const Route = createFileRoute("/guides/$slug")({
   component: GuidePage,
 });
 
+const month = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-AU", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+/** The article with its sources lifted out, so they can close the page. */
+function splitSources(article: Article): { main: Article; sources: Article | null } {
+  const at = article.blocks.findIndex((b) => b.kind === "sources");
+  if (at < 0) return { main: article, sources: null };
+  const from = article.blocks[at - 1]?.kind === "h" ? at - 1 : at;
+  return {
+    main: {
+      ...article,
+      blocks: [...article.blocks.slice(0, from), ...article.blocks.slice(at + 1)],
+    },
+    sources: { ...article, blocks: article.blocks.slice(from, at + 1) },
+  };
+}
+
 function GuidePage() {
   const { guide, article } = Route.useLoaderData() as {
     guide: Guide;
     article: Article | null;
   };
   const trail = ancestorsOf(guide.slug);
-  const kids = childrenOf(guide.slug);
   const pillar = pillarOf(guide.slug);
-  const siblings = guide.parent
-    ? childrenOf(guide.parent).filter((g) => g.slug !== guide.slug)
-    : [];
   const flow = flowBySlug.get(guide.slug);
+  const split = article ? splitSources(article) : null;
+  const sourceCount = article ? sourcesOf(article).length : 0;
 
   // This page has no picks in its URL, so the basket is the scope here.
   const basket = useStoredPicks();
@@ -65,264 +92,233 @@ function GuidePage() {
     setStoredPicks(
       inScope ? basket.filter((slug) => slug !== guide.slug) : [...basket, guide.slug],
     );
-  /** The basket with this topic in it, for the links that lead to the scope. */
-  const withThis = serialisePicks([...basket, guide.slug]);
+
+  const contents = [
+    ...(split?.main.blocks ?? []).flatMap((b) =>
+      b.kind === "h" ? [{ id: anchorOf(b.text), label: b.text }] : [],
+    ),
+    ...(artefactsFor(guide).length
+      ? [{ id: "what-has-to-exist", label: "What has to exist before this is done" }]
+      : []),
+    ...(handoffsFor(guide.slug).length
+      ? [{ id: "data-in-and-out", label: "Data in and out" }]
+      : []),
+    ...(sourceCount ? [{ id: "sources", label: "Sources" }] : []),
+  ];
+  const toc = (
+    <ul className="space-y-2 border-l border-border text-[0.8125rem] leading-snug">
+      {contents.map((c) => (
+        <li key={c.id}>
+          <a
+            href={`#${c.id}`}
+            className="-ml-px block border-l border-transparent pl-3 text-muted-foreground transition hover:border-primary hover:text-foreground"
+          >
+            {c.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const facet =
+    "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground";
 
   return (
     <SiteShell>
-      <article className="mx-auto max-w-3xl px-5 pt-12">
-        <nav className="label-xs flex flex-wrap items-center gap-2">
-          <Link to="/guides" className="hover:text-foreground">
-            Library
-          </Link>
-          {trail.map((t) => (
-            <span key={t.slug} className="flex items-center gap-2">
-              <span>/</span>
-              <Link to="/guides/$slug" params={{ slug: t.slug }} className="hover:text-foreground">
-                {t.topic}
-              </Link>
-            </span>
-          ))}
-        </nav>
+      <div className="mx-auto max-w-3xl px-5 pt-10 md:pt-12 xl:grid xl:max-w-6xl xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-16">
+        <article className="min-w-0">
+          <nav aria-label="Where this sits" className="label-xs flex flex-wrap items-center gap-2">
+            <Link to="/guides" className="hover:text-foreground">
+              Library
+            </Link>
+            {trail.map((t) => (
+              <span key={t.slug} className="flex items-center gap-2">
+                <span aria-hidden="true">/</span>
+                <Link
+                  to="/guides/$slug"
+                  params={{ slug: t.slug }}
+                  className="hover:text-foreground"
+                >
+                  {t.topic}
+                </Link>
+              </span>
+            ))}
+          </nav>
 
-        <h1 className="mt-4 text-3xl font-bold leading-tight md:text-4xl">{guide.topic}</h1>
+          <h1 className="mt-4 text-3xl font-bold leading-tight md:text-[2.75rem]">{guide.topic}</h1>
 
-        {/* Facets: every tag is a way back into the filtered library. */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {guide.domain && (
-            <Link
-              to="/guides"
-              search={{ domain: guide.domain }}
-              className="rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground transition hover:brightness-110"
-            >
-              {guide.domain}
-            </Link>
-          )}
-          {guide.valueStream && (
-            <Link
-              to="/guides"
-              search={{ stream: guide.valueStream }}
-              className="rounded-full border border-primary px-3 py-1 text-xs text-primary transition hover:brightness-110"
-            >
-              {guide.valueStream}
-            </Link>
-          )}
-          {pillar && pillar.slug !== guide.slug && (
-            <Link
-              to="/guides"
-              search={{ module: pillar.slug }}
-              className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              {pillar.topic}
-            </Link>
-          )}
-          {guide.categories.map((c) => (
-            <Link
-              key={c}
-              to="/guides"
-              search={{ category: c }}
-              className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              {c}
-            </Link>
-          ))}
-        </div>
-
-        {(article?.intro ?? guide.definition) ? (
-          <p className="mt-5 text-lg text-muted-foreground">{article?.intro ?? guide.definition}</p>
-        ) : (
-          <p className="mt-5 text-sm text-muted-foreground">
-            No written definition recorded for this topic yet — the map position and links below are
-            what the library holds.
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+            {article?.intro ??
+              guide.definition ??
+              "Nothing written on this topic yet. What it covers and what it connects to are below."}
           </p>
-        )}
 
-        {/* The cart control: add this topic to the scope being built, from here. */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleScope}
-            aria-pressed={inScope}
-            className={`rounded border px-4 py-2 font-display text-sm font-semibold transition ${
-              inScope
-                ? "border-primary bg-primary text-primary-foreground hover:brightness-110"
-                : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
-            }`}
-          >
-            {inScope ? "In scope ✓" : "+ Add to scope"}
-          </button>
-          {basket.length > 0 && (
-            <Link
-              to="/scope"
-              search={{ pick: serialisePicks(basket) }}
-              className="rounded border border-border px-4 py-2 font-display text-sm font-semibold text-muted-foreground transition hover:border-primary hover:text-foreground"
-            >
-              View scope ({basket.length}) →
-            </Link>
+          {sourceCount > 0 && article?.checked && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Checked {month(article.checked)} against{" "}
+              <a
+                href="#sources"
+                className="font-medium text-foreground underline decoration-primary/50 underline-offset-[3px] hover:decoration-primary"
+              >
+                {sourceCount} published {sourceCount === 1 ? "source" : "sources"}
+              </a>
+            </p>
           )}
-        </div>
 
-        {guide.workflow.length > 0 && (
-          <section className="panel mt-8 rounded-lg p-5">
-            <p className="label-xs">Workflow</p>
-            <ol className="mt-3 space-y-2">
-              {guide.workflow.map((step, i) => (
-                <li key={step} className="flex gap-3 text-sm">
-                  <span className="font-mono text-xs text-primary">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+          <div className="mt-6 flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={toggleScope}
+              aria-pressed={inScope}
+              className={`min-h-10 rounded border px-4 py-2 font-display text-sm font-semibold transition ${
+                inScope
+                  ? "border-primary bg-primary text-primary-foreground hover:brightness-110"
+                  : "border-border hover:border-primary"
+              }`}
+            >
+              {inScope ? "In scope ✓" : "Add to scope"}
+            </button>
+            {basket.length > 0 && (
+              <Link
+                to="/scope"
+                search={{ pick: serialisePicks(basket) }}
+                className="inline-flex min-h-10 items-center rounded px-3 py-2 text-sm font-semibold text-primary hover:underline"
+              >
+                View scope ({basket.length})
+              </Link>
+            )}
+          </div>
 
-        {/* What this topic exchanges, and with what. */}
-        {(() => {
-          const own = flowsFor(guide.slug);
-          const incoming = inboundTo(guide.slug);
-          if (own.length === 0 && incoming.length === 0) return null;
-          return (
-            <section className="panel mt-8 rounded-lg p-5">
-              <p className="label-xs">Data in and out</p>
-              <ul className="mt-3 space-y-2">
-                {own.map((flow, index) => (
-                  <li key={`o${index}`} className="text-sm">
-                    <span className="font-mono text-xs text-primary">
-                      {flow.direction === "in" ? "IN " : "OUT"}
-                    </span>{" "}
-                    <span className="font-semibold">{flow.payload}</span>{" "}
-                    <span className="text-muted-foreground">
-                      {flow.direction === "in" ? "from" : "to"}{" "}
-                      {guideBySlug.get(flow.counterpart)?.topic ?? flow.counterpart} ·{" "}
-                      {flow.cadence.toLowerCase()}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Without it: {flow.breaks}
-                    </span>
+          <GuideSteps guide={guide} article={article} />
+
+          {guide.workflow.length > 0 && (
+            <section className="mt-8">
+              <p className="label-xs">How the work runs</p>
+              <ol className="mt-3 flex flex-wrap items-center gap-y-2 text-sm">
+                {guide.workflow.map((step, i) => (
+                  <li key={step} className="flex items-center">
+                    {i > 0 && (
+                      <span aria-hidden="true" className="px-2 text-primary">
+                        →
+                      </span>
+                    )}
+                    <span className="font-medium">{step}</span>
                   </li>
                 ))}
-                {incoming.map((flow, index) => (
-                  <li key={`i${index}`} className="text-sm">
-                    <span className="font-mono text-xs text-primary">IN </span>{" "}
-                    <span className="font-semibold">{flow.payload}</span>{" "}
-                    <span className="text-muted-foreground">
-                      from {guideBySlug.get(flow.topic)?.topic ?? flow.topic} ·{" "}
-                      {flow.cadence.toLowerCase()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              </ol>
             </section>
-          );
-        })()}
+          )}
 
-        {/* What picking this one topic would actually imply. */}
-        {guide.streams.length > 0 &&
-          (() => {
-            const scope = computeScope([guide.slug]);
-            if (scope.topics.length < 2) return null;
-            return (
-              <section className="panel mt-8 rounded-lg p-5">
-                <p className="label-xs">If you change this</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  It implies {scope.topics.length} topics across{" "}
-                  {scope.modules.length === 1 ? "one module" : `${scope.modules.length} modules`}
-                  {scope.draggedIn.length > 0 && (
-                    <>
-                      , including{" "}
-                      <strong className="text-foreground">
-                        {scope.draggedIn
-                          .map((slug) => guideBySlug.get(slug)?.topic ?? slug)
-                          .join(" and ")}
-                      </strong>{" "}
-                      which you might not expect
-                    </>
-                  )}
-                  .
-                </p>
-                <Link
-                  to="/scope"
-                  search={{ pick: withThis }}
-                  // Put it in the basket first, so the scope page opens on a
-                  // basket that already matches and the saved scope (if there
-                  // is one) is extended rather than treated as a different scope.
-                  onClick={() => setStoredPicks(inScope ? basket : [...basket, guide.slug])}
-                  className="mt-3 inline-block rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
-                >
-                  {inScope || basket.length === 0
-                    ? "See the path ahead →"
-                    : "Add it and see the path ahead →"}
+          {contents.length > 3 && (
+            <details className="mt-8 rounded-lg border border-border px-4 py-3 xl:hidden print:hidden">
+              <summary className="cursor-pointer text-sm font-semibold">On this page</summary>
+              <div className="mt-3 pb-1">{toc}</div>
+            </details>
+          )}
+
+          {flow && <EndToEndFlow flow={flow} />}
+          {split && <ArticleBody article={split.main} />}
+
+          <GuideArtefacts guide={guide} />
+          <GuideHandoffs guide={guide} />
+          <Implied guide={guide} basket={basket} inScope={inScope} />
+          <FieldTested slug={guide.slug} />
+          {split?.sources && <ArticleBody article={split.sources} />}
+          <ReadNext guide={guide} />
+
+          <footer className="mt-10 border-t border-border pt-5 print:hidden">
+            {/* Facets: every tag is a way back into the filtered library. */}
+            <div className="flex flex-wrap items-center gap-2">
+              {guide.domain && (
+                <Link to="/guides" search={{ domain: guide.domain }} className={facet}>
+                  {guide.domain}
                 </Link>
-              </section>
-            );
-          })()}
-
-        {flow && <EndToEndFlow flow={flow} />}
-
-        {article && <ArticleBody article={article} />}
-
-        <FieldTested slug={guide.slug} />
-
-        {kids.length > 0 && (
-          <section className="mt-8">
-            <p className="label-xs">Covers</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {kids.map((k) => (
-                <Link
-                  key={k.slug}
-                  to="/guides/$slug"
-                  params={{ slug: k.slug }}
-                  className="panel rounded p-3 text-sm transition hover:border-primary"
-                >
-                  {k.topic}
+              )}
+              {guide.valueStream && (
+                <Link to="/guides" search={{ stream: guide.valueStream }} className={facet}>
+                  {guide.valueStream}
+                </Link>
+              )}
+              {guide.categories.map((c) => (
+                <Link key={c} to="/guides" search={{ category: c }} className={facet}>
+                  {c}
                 </Link>
               ))}
             </div>
-          </section>
-        )}
-
-        {siblings.length > 0 && (
-          <section className="mt-8">
-            <p className="label-xs">Alongside this</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {siblings.map((s) => (
+            <div className="mt-4 flex flex-wrap gap-5 text-sm">
+              {pillar && (
                 <Link
-                  key={s.slug}
-                  to="/guides/$slug"
-                  params={{ slug: s.slug }}
-                  className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:text-foreground"
+                  to="/pillars/$slug"
+                  params={{ slug: pillar.slug }}
+                  className="font-semibold text-primary hover:underline"
                 >
-                  {s.topic}
+                  All of {pillar.topic}
                 </Link>
-              ))}
+              )}
+              {guide.sourceUrl && (
+                <a
+                  href={guide.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Original article
+                </a>
+              )}
             </div>
-          </section>
-        )}
+          </footer>
+        </article>
 
-        <section className="mt-8 flex flex-wrap gap-4 border-t border-border pt-5 text-sm">
-          {pillar && (
-            <Link
-              to="/pillars/$slug"
-              params={{ slug: pillar.slug }}
-              className="font-semibold text-primary hover:underline"
+        {contents.length > 3 && (
+          <aside className="hidden xl:block print:hidden">
+            <nav
+              aria-label="On this page"
+              className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-4"
             >
-              All of {pillar.topic} →
-            </Link>
-          )}
-          {guide.sourceUrl && (
-            <a
-              href={guide.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Original article
-            </a>
-          )}
-        </section>
-      </article>
+              <p className="label-xs mb-3">On this page</p>
+              {toc}
+            </nav>
+          </aside>
+        )}
+      </div>
     </SiteShell>
+  );
+}
+
+/** What picking this one topic would actually imply. */
+function Implied({ guide, basket, inScope }: { guide: Guide; basket: string[]; inScope: boolean }) {
+  if (!guide.streams.length) return null;
+  const scope = computeScope([guide.slug]);
+  if (scope.topics.length < 2) return null;
+  const all = inScope ? basket : [...basket, guide.slug];
+  return (
+    <section className="panel mt-12 rounded-lg p-5 print:hidden">
+      <h2 className="text-base font-semibold">If you change this</h2>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+        It touches {scope.topics.length} topics across{" "}
+        {scope.modules.length === 1 ? "one module" : `${scope.modules.length} modules`}
+        {scope.draggedIn.length > 0 && (
+          <>
+            , including{" "}
+            <strong className="text-foreground">
+              {scope.draggedIn.map((slug) => guideBySlug.get(slug)?.topic ?? slug).join(" and ")}
+            </strong>
+            , which you might not expect
+          </>
+        )}
+        .
+      </p>
+      <Link
+        to="/scope"
+        search={{ pick: serialisePicks(all) }}
+        // Put it in the basket first, so the scope page opens on a basket that
+        // already matches and the saved scope (if there is one) is extended
+        // rather than treated as a different scope.
+        onClick={() => setStoredPicks(all)}
+        className="mt-3 inline-block rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
+      >
+        {inScope || basket.length === 0 ? "See what comes with it" : "Add it and see what comes"}
+      </Link>
+    </section>
   );
 }
