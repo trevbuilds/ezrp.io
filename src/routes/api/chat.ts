@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { streamResponse, GatewayError } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
+import { costUsd, mergeUsage, resolveModel, type Usage } from "@/lib/ai-model";
 
 const Body = z.object({
   question: z.string().min(1).max(2000),
@@ -60,6 +60,69 @@ async function retrieve(question: string) {
   });
 }
 
+/** Passes the answer text through as it arrives, and reports usage when the stream ends. */
+function answerStream(
+  upstream: ReadableStream<Uint8Array>,
+  onDone: (usage: Usage | null) => Promise<void>,
+) {
+  const reader = upstream.pipeThrough(new TextDecoderStream()).getReader();
+  const encoder = new TextEncoder();
+  let usage: Usage | null = null;
+  let buffer = "";
+  let complete = false;
+  let finished = false;
+  const finish = async () => {
+    if (finished) return;
+    finished = true;
+    await onDone(usage).catch(() => {});
+  };
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) {
+            if (!complete) throw new Error("The answer ended before it was complete.");
+            await finish();
+            controller.close();
+            return;
+          }
+          buffer += value;
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          let text = "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const event = JSON.parse(line.slice(5)) as {
+              type: string;
+              message?: { usage?: Usage };
+              usage?: Usage;
+              delta?: { type?: string; text?: string };
+            };
+            if (event.type === "error") throw new Error("The AI service stopped part way.");
+            if (event.type === "message_stop") complete = true;
+            usage = mergeUsage(usage, event.message?.usage ?? event.usage);
+            if (event.delta?.type === "text_delta") text += event.delta.text ?? "";
+          }
+          if (text) {
+            controller.enqueue(encoder.encode(text));
+            return;
+          }
+        }
+      } catch (error) {
+        console.error("chat stream error", error instanceof Error ? error.message : error);
+        await finish();
+        controller.error(error);
+      }
+    },
+    async cancel() {
+      await reader.cancel().catch(() => {});
+      await finish();
+    },
+  });
+}
+
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
@@ -72,6 +135,9 @@ export const Route = createFileRoute("/api/chat")({
         const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
         const allowed = await spendAllowance(request, "chat");
         if (!allowed.ok) return allowed.response;
+        if (!allowed.key) {
+          return new Response("AI is not configured yet.", { status: 503 });
+        }
 
         const context = await retrieve(parsed.data.question);
         let admin = false;
@@ -87,58 +153,59 @@ export const Route = createFileRoute("/api/chat")({
         }
         const screen = screenNote(parsed.data.screen, admin);
 
-        const gatewayModel = "openai/gpt-6-astra";
-        const result = await streamResponse({
-          model: gatewayModel,
-          instructions: [
-            "You are the EZRP library assistant for ezrp.io, answering questions about ERP scoping and delivery from the guide library.",
-            "Help the user understand the change they are considering and point them to the guides that cover it.",
-            "Use Australian English (organise, minimise, localisation, programme when referring to a change programme).",
-            "Answer ONLY from the guide records, article intros and passages supplied below.",
-            "Never invent definitions, workflow steps, rates, thresholds, or guides that are not listed.",
-            "If a DEFINITION or ARTICLE INTRO is 'none recorded', say the library has no definition yet for that topic — do not fill the gap.",
-            "Clarify the change: what is in scope, what stays as-is, which modules and value streams are dragged in, and which Local-AU topics matter when Australia is involved.",
-            "Map the user's description to concrete /guides/<slug> pages from the records.",
-            "When useful, nudge them toward the product path: /map to drop their own notes and get current-state maps, then Scope and Plan from those maps, and /locales for Australian federal vs state obligations.",
-            "Keep answers short: a clarifying paragraph, a short list of relevant guides with paths, and one next-step suggestion.",
-            "Always finish with a 'Sources:' line listing the guide titles and their /guides/<slug> paths you used.",
-            "If the records do not cover the change, say plainly that the library does not cover it yet, suggest the closest recorded topics, and say that new topics are added to the library by researching them from published sources and confirming with the person first. Never send them to GitHub or Feedback.",
-            "",
-            screen,
-            "",
-            "GUIDE RECORDS:",
-            context.length ? context.join("\n\n") : "(no matching records)",
-          ].join("\n"),
-          input: parsed.data.question,
-          reasoning: { effort: "low", summary: "auto" },
-          include: ["reasoning.encrypted_content"],
-        });
+        const system = [
+          "You are the EZRP library assistant for ezrp.io, answering questions about ERP scoping and delivery from the guide library.",
+          "Help the user understand the change they are considering and point them to the guides that cover it.",
+          "Use Australian English (organise, minimise, localisation, programme when referring to a change programme).",
+          "Answer ONLY from the guide records, article intros and passages supplied below.",
+          "Never invent definitions, workflow steps, rates, thresholds, or guides that are not listed.",
+          "If a DEFINITION or ARTICLE INTRO is 'none recorded', say the library has no definition yet for that topic — do not fill the gap.",
+          "Clarify the change: what is in scope, what stays as-is, which modules and value streams are dragged in, and which Local-AU topics matter when Australia is involved.",
+          "Map the user's description to concrete /guides/<slug> pages from the records.",
+          "When useful, nudge them toward the product path: /map to drop their own notes and get current-state maps, then Scope and Plan from those maps, and /locales for Australian federal vs state obligations.",
+          "Keep answers short: a clarifying paragraph, a short list of relevant guides with paths, and one next-step suggestion.",
+          "Always finish with a 'Sources:' line listing the guide titles and their /guides/<slug> paths you used.",
+          "If the records do not cover the change, say plainly that the library does not cover it yet, suggest the closest recorded topics, and say that new topics are added to the library by researching them from published sources and confirming with the person first. Never send them to GitHub or Feedback.",
+          "",
+          screen,
+          "",
+          "GUIDE RECORDS:",
+          context.length ? context.join("\n\n") : "(no matching records)",
+        ].join("\n");
 
-        const encoder = new TextEncoder();
-        return new Response(new ReadableStream<Uint8Array>({
-          async start(controller) {
-            let completed = false;
-            try {
-              for await (const event of result) {
-                if (event.type === "response.output_text.delta") controller.enqueue(encoder.encode(event.delta));
-                if (event.type === "response.completed") {
-                  completed = true;
-                  const input = event.response.usage?.input_tokens ?? 0;
-                  const output = event.response.usage?.output_tokens ?? 0;
-                  const usd = Math.max(0.001, (input * 0.15 + output * 0.6) / 1_000_000);
-                  await recordSpend(allowed.meter, "chat", usd, {
-                    meta: { model: gatewayModel, ...(input ? { input_tokens: input } : {}), ...(output ? { output_tokens: output } : {}) },
-                  }).catch(() => {});
-                }
-              }
-              if (!completed) throw new Error("The AI response ended before completion.");
-              controller.close();
-            } catch (error) {
-              if (error instanceof GatewayError) console.error("Library chat Gateway failed", { code: error.code, ids: error.ids });
-              controller.error(new Error("The AI service couldn't complete this answer."));
-            }
+        const model = await resolveModel("chat", {
+          userId: allowed.userId,
+          message: parsed.data.question,
+        });
+        const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-api-key": allowed.key,
+            "anthropic-version": "2023-06-01",
           },
-        }), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+          body: JSON.stringify({
+            model,
+            // Thinking shares this ceiling, so leave room for the answer after it.
+            max_tokens: 4000,
+            stream: true,
+            system,
+            messages: [{ role: "user", content: parsed.data.question }],
+            output_config: { effort: "low" },
+          }),
+        });
+        if (!upstream.ok || !upstream.body) {
+          const detail = await upstream.text().catch(() => "");
+          console.error("chat error", upstream.status, detail.slice(0, 300));
+          return new Response("Couldn't answer just now. Try again.", { status: 502 });
+        }
+
+        return new Response(
+          answerStream(upstream.body, async (usage) => {
+            await recordSpend(allowed.meter, "chat", costUsd(model, usage), { model, usage });
+          }),
+          { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } },
+        );
       },
     },
   },
