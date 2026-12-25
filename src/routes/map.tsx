@@ -815,7 +815,8 @@ function MoreQuestions({
   const strip = (x: string) => x.replace(/\s*\(.*\)\s*$/, "").trim();
   const found: string[] = [];
   const addFound = (x: string | undefined) => {
-    const v = (x ?? "").trim();
+    // A comma would split the name in the stored list.
+    const v = (x ?? "").trim().replace(/,/g, ";");
     if (
       v &&
       v.toLowerCase() !== "erp" &&
