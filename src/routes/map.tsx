@@ -1317,7 +1317,7 @@ function Results({ s }: { s: Session }) {
           ref={rail}
           className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start xl:overflow-y-auto xl:overscroll-contain"
         >
-          <div className="min-h-[4rem] shrink space-y-1.5 overflow-y-auto pr-1">
+          <div className="min-h-[9rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {groups.map((g) => (
               <div key={g.stream} className="space-y-1.5">
                 <p className="sticky top-0 z-[1] bg-background px-1 pb-0.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
@@ -1616,7 +1616,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="flex min-h-[17rem] flex-1 shrink-0 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[22rem]">
+    <div className="flex min-h-[17rem] flex-1 shrink-0 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[19rem]">
       <StepChatBody
         step="map"
         inlined
