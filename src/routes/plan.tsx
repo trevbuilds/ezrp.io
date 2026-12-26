@@ -22,6 +22,7 @@ import {
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ProjectPackButton, TasksCsvButton } from "@/components/ProjectPackButton";
+import { SendToJiraButton } from "@/components/SendToJira";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
@@ -285,6 +286,7 @@ function PlanPage() {
               >
                 <Download /> Export plan (Excel)
               </Button>
+              {!!plan?.tasks.length && !working && <SendToJiraButton />}
               {!!plan?.tasks.length && !working && <TasksCsvButton />}
               {!!plan?.tasks.length && !working && <ProjectPackButton />}
             </>

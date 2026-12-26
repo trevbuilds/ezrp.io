@@ -58,6 +58,7 @@ import {
 } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 import { TasksCsvButton } from "@/components/ProjectPackButton";
+import { SendToJiraButton } from "@/components/SendToJira";
 import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 
 type DeliverSearch = {
@@ -280,6 +281,7 @@ function DeliverPage() {
               >
                 <Presentation /> Status pack (PowerPoint)
               </Button>
+              <SendToJiraButton />
               <TasksCsvButton />
               <Button size="sm" variant="outline" onClick={() => window.print()}>
                 <Printer /> Status report (PDF)
