@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { PACKS, formatAud, type PackId } from "@/lib/credit-packs";
+import { track } from "@/lib/funnel";
 
 const GUIDED_MAIL =
   "mailto:trevin@nimaladasa.org?subject=Guided%20scope%20review%20(Easy%20Resource%20Planning)";
@@ -24,6 +25,7 @@ export function BuyCredits({
   async function buy(pack: PackId) {
     setBusy(pack);
     setError(null);
+    track("pack", pack);
     try {
       const { startCheckout } = await import("@/lib/checkout.functions");
       const { url } = await startCheckout({ data: { pack } });

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { BuyCredits } from "@/components/BuyCredits";
 import { CREDITS_PER_PROCESS } from "@/lib/credit-packs";
+import { usePartner } from "@/lib/partner";
 import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
@@ -50,6 +51,7 @@ function CreditsPage() {
 }
 
 function Signed({ paid }: { paid?: string | undefined }) {
+  const partner = usePartner();
   const [balance, setBalance] = useState<number | null>(null);
   const [waiting, setWaiting] = useState(!!paid);
 
@@ -102,7 +104,7 @@ function Signed({ paid }: { paid?: string | undefined }) {
       <section>
         <h2 className="font-display text-xl font-medium">Buy credits</h2>
         <div className="mt-3">
-          <BuyCredits guided />
+          <BuyCredits guided={!partner} />
         </div>
       </section>
       <section className="max-w-[30rem]">

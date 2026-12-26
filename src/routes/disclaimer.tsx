@@ -104,7 +104,7 @@ function TrustPage() {
                 ],
                 [
                   "How far visitors get",
-                  "A random id in your browser records the steps reached (visit, sample, notes added, map, sign-in, scope, plan, download, limits hit), when, and which site or campaign link you came from. It never holds file names or anything you type. When you sign in it is linked to your account. It is due to be deleted after 13 months. Turn on Do Not Track or Global Privacy Control in your browser and it is not recorded.",
+                  "A random id in your browser records the steps reached (visit, sample, notes added, map, sign-in, scope, plan, download, limits hit, buy a pack), when, and which site or campaign link you came from. It never holds file names or anything you type. When you sign in it is linked to your account. It is due to be deleted after 13 months. Turn on Do Not Track or Global Privacy Control in your browser and it is not recorded.",
                 ],
               ]}
             />
@@ -180,6 +180,10 @@ function TrustPage() {
                   "The database and sign-in. Holds accounts, saved work and usage records, in Sydney.",
                 ],
                 ["Lovable", "Hosts the website and runs its server code."],
+                [
+                  "Stripe",
+                  "Takes payment if you buy a pack. Your card or wallet details go only to Stripe; we keep the pack, amount and date.",
+                ],
                 [
                   "Google",
                   "Google sign-in, if you use it, web fonts, and page view statistics through Google Analytics.",
