@@ -52,6 +52,8 @@ export type ScopeSnapshot = {
   gotchas: { id: string; title: string }[];
   connects: Connects | null;
   maps: string[];
+  /** Names of modules left out of the programme. Baselines made before this was kept don't have it. */
+  modulesOut?: string[];
   /** What the scope was made from, so putting it back keeps its out-of-date flag right. */
   inputs?: string;
   basis?: string[];
@@ -195,6 +197,10 @@ export function scopeSnapshot(s: Session): ScopeSnapshot | null {
       .map((g) => ({ id: g.id, title: g.title })),
     connects: s.connects.status === "done" ? s.connects.data : null,
     maps: s.runs.filter((r) => r.status === "done").map((r) => r.map.name ?? r.name),
+    modulesOut: (s.modulesOut ?? []).flatMap((id) => {
+      const name = data.modules?.find((m) => m?.id === id)?.name;
+      return name ? [name] : [];
+    }),
     ...(s.scope.inputs ? { inputs: s.scope.inputs } : {}),
     ...(s.scope.basis ? { basis: s.scope.basis } : {}),
   };
@@ -265,6 +271,15 @@ export function diffScope(base: ScopeSnapshot, now: ScopeSnapshot): ChangeItem[]
   const mods = match(base.data.modules ?? [], now.data.modules ?? [], (m) => norm(m.name));
   for (const m of mods.added) push({ kind: "added", what: "Module", text: m.name });
   for (const m of mods.removed) push({ kind: "removed", what: "Module", text: m.name });
+
+  if (base.modulesOut) {
+    const out = match(base.modulesOut, now.modulesOut ?? [], norm);
+    for (const m of out.added)
+      push({ kind: "changed", what: "Module", text: m, from: "in scope", to: "left out" });
+    for (const m of out.removed)
+      if (now.data.modules.some((x) => norm(x.name) === norm(m)))
+        push({ kind: "changed", what: "Module", text: m, from: "left out", to: "in scope" });
+  }
 
   const lines = match(base.data.lines ?? [], now.data.lines ?? [], (l) => norm(l.text));
   for (const l of lines.added)
@@ -745,6 +760,13 @@ export function revertToBaseline(area: BaselineArea) {
         history: withCurrent(cur.scope),
       },
       leftOut: snap.leftOut,
+      ...(snap.modulesOut
+        ? {
+            modulesOut: snap.data.modules
+              .filter((m) => snap.modulesOut!.some((name) => norm(name) === norm(m.name)))
+              .map((m) => m.id),
+          }
+        : {}),
       ...(snap.gotchaAs ? { gotchaAs: snap.gotchaAs } : {}),
       ...(snap.connects
         ? {
@@ -762,7 +784,16 @@ export function revertToBaseline(area: BaselineArea) {
     const snap = b.plan;
     setSession((cur) => {
       const tasks = { ...cur.tracker.tasks };
-      for (const [id, due] of Object.entries(snap.due)) tasks[id] = { ...tasks[id], due };
+      // Only dates someone had set by hand go back as set by hand. The rest
+      // follow their gate again, so they still move when go-live does.
+      const byHand = new Set(snap.set ?? Object.keys(snap.due));
+      for (const [id, due] of Object.entries(snap.due)) {
+        if (byHand.has(id)) tasks[id] = { ...tasks[id], due };
+        else if (tasks[id]?.due) {
+          const { due: _due, ...rest } = tasks[id]!;
+          tasks[id] = rest;
+        }
+      }
       const { date: _d, ...rest } = cur.constraints ?? {};
       return {
         plan: {

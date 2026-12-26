@@ -6,7 +6,9 @@
  * point back to the step it came from.
  */
 
-import { drawable, numberSteps, type PartialMap } from "./process-map";
+import { asPains, asRequirements, drawable, numberSteps, type PartialMap } from "./process-map";
+import { sameProject } from "./project-epoch";
+import { followIds, steadyIds } from "./stable-ids";
 import { flowOrder } from "./swimlane-layout";
 import { getSession, setSession, type MapRun, type Session } from "./session";
 import {
@@ -455,6 +457,10 @@ export const extKindLabel: Record<ExtKind, string> = {
   decide: "Decide",
 };
 /** A module or capability beyond the ERP's standard core. */
+/** Still waiting on someone: marked to decide, or with a question nobody has settled. */
+export const integrationOpen = (i: Pick<Integration, "disposition" | "decision" | "agreed">) =>
+  i.disposition === "decide" || (!!i.decision?.trim() && !i.agreed);
+
 export type Extension = { id: string; name: string; kind: ExtKind; why: string };
 /** An architecture layer that runs across the ERP and the systems around it. */
 export type Layer = { id: string; name: string; what: string; parts: string[]; note: string };
@@ -546,6 +552,75 @@ export const connectsJsonSchema = obj({
 export function stepNumbers(map: PartialMap): Map<string, string> {
   const { steps, flows } = drawable(map);
   return numberSteps(flowOrder(steps, flows).order);
+}
+
+/** The most map text sent with one step. Leaves room for scope and the rest under the endpoint's limit. */
+export const MAPS_BUDGET = 260_000;
+
+/**
+ * The maps as sent to the AI. The same digest, tidied: requirements name step
+ * numbers rather than hidden ids, and a gap says it is open once. A project
+ * with dozens of maps drops the supporting layers first, never the steps, so
+ * a big programme still gets a scope and a plan.
+ */
+export function mapsForAi(runs: MapRun[], budget = MAPS_BUDGET): string {
+  const layers = [["workshops"], ["personas"], ["impacts"], ["stakeholders"], ["requirements"]];
+  let slim = runs.map((r) => {
+    if (r.status !== "done") return r;
+    const nums = stepNumbers(r.map);
+    return {
+      ...r,
+      map: {
+        ...r.map,
+        steps: (r.map.steps ?? []).map((s) =>
+          s?.kind === "gap" && /^gap:?\s*(still open)?$/i.test((s.detail ?? "").trim())
+            ? { ...s, detail: "" }
+            : s,
+        ),
+        ...(r.map.requirements
+          ? {
+              requirements: asRequirements(r.map).map((q) => ({ ...q, from: comesFrom(q.from, nums) })),
+            }
+          : {}),
+      } as PartialMap,
+    };
+  });
+  let text = digestMaps(slim);
+  for (const drop of layers) {
+    if (text.length <= budget) return text;
+    slim = slim.map((r) => ({
+      ...r,
+      map: Object.fromEntries(
+        Object.entries(r.map).filter(([k]) => !drop.includes(k)),
+      ) as PartialMap,
+    }));
+    text = digestMaps(slim);
+  }
+  if (text.length <= budget) return text;
+  // Still too long: keep every step and pain, and cut the wording short.
+  const cut = (v: string | undefined, n: number) =>
+    v && v.length > n ? `${v.slice(0, n - 1).trimEnd()}…` : (v ?? "");
+  return digestMaps(
+    slim.map((r) => ({
+      ...r,
+      map: {
+        ...r.map,
+        steps: (r.map.steps ?? []).map((s) =>
+          s ? { ...s, detail: cut(s.detail, 60), pain: cut(s.pain, 90) } : s,
+        ),
+        whereItGoesWrong: asPains(r.map.whereItGoesWrong).map((p) => ({
+          ...p,
+          text: cut(p.text, 120),
+        })),
+      } as PartialMap,
+    })),
+  );
+}
+
+/** What a requirement came from, naming the step number people see rather than the step's id. */
+export function comesFrom(from: string | undefined, nums: Map<string, string>): string {
+  const n = nums.get((from ?? "").trim());
+  return n ? (n.startsWith("G") ? n : `Step ${n}`) : (from ?? "");
 }
 
 /** A compact, numbered text version of every finished map. */
@@ -674,29 +749,114 @@ function digestGotchas(g: Gotchas | null, left: string[], as: Session["gotchaAs"
 
 type PhaseKey = "scope" | "gotchas" | "plan" | "connects";
 
-function runPhase<T>(key: PhaseKey, text: string) {
+/** Marks what a person added themselves, so making the step again keeps it. */
+export const ADDED_IN_CHAT = "Added in chat";
+
+/** Every id the versions of a step have used, so none is given to something new. */
+function idsIn<T>(p: Phase<T> | undefined, pick: (data: T) => ({ id?: string } | null)[]): string[] {
+  const all = [...(p?.data ? [p.data] : []), ...(p?.history ?? []).map((v) => v.data)];
+  return all.flatMap((d) => pick(d).flatMap((x) => (x?.id ? [x.id] : [])));
+}
+
+/** A new scope with its modules and lines under the ids they had before. */
+export function steadyScope(s: Session): (raw: Scope) => Scope {
+  const prev = s.scope.data;
+  if (!prev) return (raw) => raw;
+  const modules = steadyIds(
+    prev.modules ?? [],
+    [...idsIn(s.scope, (d) => d.modules ?? []), ...(s.modulesOut ?? [])],
+    (m) => m.name ?? "",
+  );
+  const lines = steadyIds(
+    prev.lines ?? [],
+    idsIn(s.scope, (d) => d.lines ?? []),
+    (l) => l.text ?? "",
+  );
+  return (raw) => {
+    const m = modules(raw.modules ?? []);
+    const l = lines(raw.lines ?? []);
+    return carryScopeNotes(prev, {
+      ...raw,
+      modules: m.items,
+      lines: l.items.map((x) =>
+        x?.module && m.renamed.has(x.module) ? { ...x, module: m.renamed.get(x.module)! } : x,
+      ),
+    });
+  };
+}
+
+/** New gotchas under the ids they had, so what was left out stays with the right one. */
+export function steadyGotchas(s: Session): (raw: Gotchas) => Gotchas {
+  const ids = steadyIds(
+    s.gotchas.data?.gotchas ?? [],
+    [...idsIn(s.gotchas, (d) => d.gotchas ?? []), ...s.leftOut, ...Object.keys(s.gotchaAs ?? {})],
+    (g) => g.title ?? "",
+  );
+  return (raw) => ({ ...raw, gotchas: ids(raw.gotchas ?? []).items });
+}
+
+/**
+ * A new plan whose tasks and risks keep the ids their owners, dates and
+ * statuses are recorded under. Anything added by hand comes along too.
+ */
+export function steadyPlan(s: Session): (raw: Plan) => Plan {
+  const prev = s.plan.data;
+  const tasks = steadyIds(
+    prev?.tasks ?? [],
+    [...idsIn(s.plan, (d) => d.tasks ?? []), ...Object.keys(s.tracker.tasks)],
+    (t) => t.title ?? "",
+  );
+  const risks = steadyIds(
+    prev?.risks ?? [],
+    [...idsIn(s.plan, (d) => d.risks ?? []), ...Object.keys(s.tracker.risks)],
+    (r) => r.title ?? "",
+  );
+  return (raw) => {
+    const t = tasks(raw.tasks ?? []);
+    const r = risks(raw.risks ?? []);
+    const own = <T extends { id: string; from: string }>(was: T[] | undefined, now: T[]) =>
+      (was ?? []).filter((x) => x?.from === ADDED_IN_CHAT && !now.some((y) => y?.id === x.id));
+    const plan = followIds(
+      { ...raw, tasks: t.items, risks: r.items },
+      new Map([...t.renamed, ...r.renamed]),
+    );
+    return {
+      ...plan,
+      tasks: [...plan.tasks, ...own(prev?.tasks, plan.tasks)],
+      risks: [...plan.risks, ...own(prev?.risks, plan.risks)],
+    };
+  };
+}
+
+function runPhase<T>(key: PhaseKey, parse?: (raw: T) => T) {
+  const s = getSession();
   return generate<T>({
     mode: key,
-    text,
+    text: inputText[key](s),
+    send: inputText[key](s, mapsForAi),
+    ...(parse ? { parse } : {}),
     get: () => getSession()[key] as Phase<T>,
     set: (p) => setSession({ [key]: p } as Partial<Session>),
   });
 }
 
-/** What each step is made from, as sent to the AI. */
+/**
+ * What each step is made from. Fingerprints use the plain digest, so work
+ * already made stays up to date; what is sent uses mapsForAi.
+ */
 export const inputText = {
-  scope: (s: Session) => digestMaps(s.runs),
-  gotchas: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
-  connects: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
-  plan: (s: Session) =>
-    `${digestMaps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
+  scope: (s: Session, maps = digestMaps) => maps(s.runs),
+  gotchas: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
+  connects: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
+  plan: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
     }${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
-  blueprint: (s: Session, stream: string) => {
+  blueprint: (s: Session, stream: string, maps = digestMaps) => {
     const scope = s.scope.data;
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
     const scopeText = scope
@@ -705,7 +865,7 @@ export const inputText = {
           s.modulesOut,
         )
       : "(not worked out yet)";
-    return `${digestMaps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
+    return `${maps(streamMaps(s.runs, stream))}\n\n# Scope for this value stream\n${scopeText}${
       s.connects.data ? `\n\n# Systems\n${digestConnects(s.connects.data)}` : ""
     }`;
   },
@@ -741,22 +901,24 @@ function carryScopeNotes(prev: Scope | null | undefined, next: Scope): Scope {
 }
 
 export function startScope() {
-  const prev = getSession().scope.data;
   return generate<Scope>({
     mode: "scope",
     text: inputText.scope(getSession()),
+    send: inputText.scope(getSession(), mapsForAi),
     get: () => getSession().scope,
     set: (p) => setSession({ scope: p }),
-    parse: (raw) => carryScopeNotes(prev, raw as Scope),
+    parse: steadyScope(getSession()),
   });
 }
 
 export function startGotchas() {
-  return runPhase<Gotchas>("gotchas", inputText.gotchas(getSession()));
+  return runPhase<Gotchas>("gotchas", steadyGotchas(getSession()));
 }
 
 export async function startPlan() {
-  await runPhase<Plan>("plan", inputText.plan(getSession()));
+  const here = sameProject();
+  await runPhase<Plan>("plan", steadyPlan(getSession()));
+  if (!here()) return;
   // Outside system cards become Decisions rows after the plan lands.
   if (getSession().plan.data) syncOutsideDecisions();
 }
@@ -832,7 +994,7 @@ export function valueStreams(runs: MapRun[]): string[] {
 
 /** Every system on the maps, how each is likely to be treated, and the hand-offs between them. */
 export function startConnects() {
-  return runPhase<Connects>("connects", inputText.connects(getSession()));
+  return runPhase<Connects>("connects");
 }
 
 /** The future-state service blueprint for one value stream. */
@@ -841,6 +1003,7 @@ export function startBlueprint(stream: string) {
     mode: "blueprint",
     stream,
     text: inputText.blueprint(getSession(), stream),
+    send: inputText.blueprint(getSession(), stream, mapsForAi),
     get: () => getSession().blueprints[stream],
     set: (p) => setSession((cur) => ({ blueprints: { ...cur.blueprints, [stream]: p } })),
   });
@@ -870,6 +1033,12 @@ export const fmtShort = (d: Date) =>
 export const fmtMonth = (d: Date) =>
   d.toLocaleDateString("en-AU", { month: "short", year: "numeric" });
 
+/** Work isn't due on a weekend: Saturday and Sunday move back to Friday. */
+function weekday(d: Date): Date {
+  const back = d.getDay() === 6 ? 1 : d.getDay() === 0 ? 2 : 0;
+  return back ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, 12) : d;
+}
+
 /** A default due date for each task: spread across its gate's window. */
 export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<string, Date> {
   const out = new Map<string, Date>();
@@ -881,7 +1050,7 @@ export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<stri
       const f = (i + 1) / (tasks.length + 1);
       out.set(
         t.id,
-        new Date(start.getTime() + (end.getTime() - start.getTime()) * (0.3 + 0.7 * f)),
+        weekday(new Date(start.getTime() + (end.getTime() - start.getTime()) * (0.3 + 0.7 * f))),
       );
     });
   }
@@ -1068,12 +1237,13 @@ export function setRisk(id: string, patch: RiskTrack) {
 }
 
 /**
- * Builds the plan, working out the scope and the integrations first if they
- * haven't been. The page shows each step as it runs; Stop (stopAll) ends the
+ * Builds the plan, working out the scope, the integrations and the vendor
+ * gotchas first if they haven't been. The page shows each step as it runs; Stop (stopAll) ends the
  * step under way and the chain does not go on to the next one.
  */
 export async function buildPlan() {
   const run = stopEpoch();
+  const here = sameProject();
   const stopped = () => stopEpoch() !== run;
   // Clear an old failure so it doesn't sit above the steps while they run.
   if (getSession().plan.status === "error" || getSession().plan.stopped)
@@ -1082,6 +1252,7 @@ export async function buildPlan() {
       return { plan: { ...rest, status: cur.plan.data ? "done" : "idle" } };
     });
   if (!getSession().scope.data) await startScope();
+  if (!here()) return;
   if (stopped()) return markPlanStopped();
   const scope = getSession().scope;
   if (!scope.data) {
@@ -1091,9 +1262,13 @@ export async function buildPlan() {
     }));
     return;
   }
-  // Integrations and system decisions become plan tasks, so work them out first.
-  // The plan still runs without them if they fail.
-  if (!getSession().connects.data) await startConnects();
+  // Integrations and vendor gotchas become plan tasks and risks, so work them
+  // out first, side by side. The plan still runs without them if they fail.
+  await Promise.all([
+    getSession().connects.data ? null : startConnects(),
+    getSession().gotchas.data ? null : startGotchas(),
+  ]);
+  if (!here()) return;
   if (stopped()) return markPlanStopped();
   await startPlan();
 }
@@ -1105,7 +1280,9 @@ function markPlanStopped() {
   );
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** The calendar day where the person is. toISOString would give the day before in Australia. */
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const toIso = iso;
 
 /** The plan as a workbook: tasks, risks, gates. */

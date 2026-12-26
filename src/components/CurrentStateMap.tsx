@@ -10,6 +10,7 @@ import {
   Plus,
   Printer,
   X,
+  Workflow,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -57,7 +58,9 @@ import { useSession } from "@/lib/import/session";
 import { flowOrder, layoutMap, type PlacedStep } from "@/lib/import/swimlane-layout";
 import type { Version } from "@/lib/import/versions";
 import {
+  downloadMapBpmn,
   downloadMapCsv,
+  downloadMapDrawio,
   downloadMapJson,
   downloadMapPack,
   downloadMapPng,
@@ -510,7 +513,10 @@ export function CurrentStateMap({
                     </span>
                   )}
                   {!w.closed && w.strategies && (
-                    <span className="mt-2 block text-xs text-[#6b6b6b]">Has strategies recorded</span>
+                    <span className="mt-2 block text-xs text-[#6b6b6b]">
+                      <span className="print:hidden">Has strategies recorded</span>
+                      <span className="hidden print:inline">Options: {w.strategies}</span>
+                    </span>
                   )}
                 </button>
               ))}
@@ -644,7 +650,14 @@ export function CurrentStateMap({
                     <p>{q.text}</p>
                     <span className="mt-1 block text-xs capitalize text-[#6b6b6b]">
                       {q.status ?? "open"}
-                      {q.answer ? ` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}` : ""}
+                      {q.answer && (
+                        <span className="normal-case">
+                          <span className="print:hidden">
+                            {` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}`}
+                          </span>
+                          <span className="hidden print:inline">{` · ${q.answer}`}</span>
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -1896,7 +1909,7 @@ function Exports({
         type="button"
         className={`${btn} border-[#08122c] bg-[#08122c] text-white hover:border-[#ed6531]`}
         onClick={run(downloadMapPack)}
-        title="PNG, SVG, Excel, CSV and JSON in one zip, with a README"
+        title="PNG, SVG, draw.io, BPMN, Excel, CSV and JSON in one zip, with a README"
       >
         <Package className="size-3.5" /> Map pack (.zip)
       </button>
@@ -1917,6 +1930,22 @@ function Exports({
         }}
       >
         <Printer className="size-3.5" /> PDF
+      </button>
+      <button
+        type="button"
+        className={btn}
+        onClick={run(downloadMapDrawio)}
+        title="An editable diagram for draw.io (diagrams.net)"
+      >
+        <Workflow className="size-3.5" /> draw.io
+      </button>
+      <button
+        type="button"
+        className={btn}
+        onClick={run(downloadMapBpmn)}
+        title="BPMN 2.0, for process modelling tools"
+      >
+        <Workflow className="size-3.5" /> BPMN
       </button>
       <button type="button" className={btn} onClick={run(downloadMapXlsx)}>
         <FileSpreadsheet className="size-3.5" /> Steps (Excel)

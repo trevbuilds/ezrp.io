@@ -7,20 +7,21 @@
 import type { ReactNode } from "react";
 
 import { LogoMark } from "@/components/Logo";
-import type { PlanBrief } from "@/lib/import/brief";
 import {
   fmtMonth,
   fmtShort,
   GATES,
   statusOf,
   WORKSTREAMS,
-  type Plan,
-  type PlanTask,
-  type Tracker,
   toIso,
 } from "@/lib/import/phase2";
-
-export type Rag = "green" | "amber" | "red";
+import {
+  programmeRag,
+  ragReason,
+  workstreamRag,
+  type Rag,
+  type StatusReportModel,
+} from "@/lib/import/status-report";
 
 const RAG_LABEL: Record<Rag, string> = {
   green: "Green",
@@ -39,55 +40,6 @@ const RAG_DOT: Record<Rag, string> = {
   amber: "bg-[#c98a00]",
   red: "bg-[#b42323]",
 };
-
-export type StatusReportModel = {
-  name: string;
-  organisation: string;
-  vendor: string;
-  asOf: Date;
-  gates: Date[];
-  here: number;
-  plan: Plan;
-  tracker: Tracker;
-  brief: PlanBrief;
-  dueOf: (id: string) => string;
-  /** Task progress */
-  allDone: number;
-  gateDone: number;
-  gateTotal: number;
-  openRisks: Plan["risks"];
-  highRisks: number;
-  noOwnerRisks: number;
-  openDecisions: PlanTask[];
-  overdueDecisions: number;
-};
-
-/** Overall programme RAG from open risks, decisions and current-gate task health. */
-export function programmeRag(m: StatusReportModel): Rag {
-  const gateTasks = m.plan.tasks.filter((t) => t.gate === m.here);
-  const atRisk = gateTasks.filter((t) => statusOf(m.tracker, t.id) === "At risk").length;
-  const waiting = gateTasks.filter((t) => statusOf(m.tracker, t.id) === "Waiting").length;
-
-  if (m.highRisks > 0 || m.overdueDecisions > 0 || atRisk > 0) return "red";
-  if (m.noOwnerRisks > 0 || m.openDecisions.length > 0 || waiting > 0 || m.openRisks.length > 2)
-    return "amber";
-  return "green";
-}
-
-function workstreamRag(
-  plan: Plan,
-  tracker: Tracker,
-  workstream: string,
-  gate: number,
-): Rag | null {
-  const tasks = plan.tasks.filter((t) => t.workstream === workstream && t.gate === gate);
-  if (!tasks.length) return null;
-  if (tasks.every((t) => statusOf(tracker, t.id) === "Done")) return "green";
-  if (tasks.some((t) => statusOf(tracker, t.id) === "At risk")) return "red";
-  if (tasks.some((t) => statusOf(tracker, t.id) === "Waiting")) return "amber";
-  if (tasks.every((t) => statusOf(tracker, t.id) === "Not started")) return "amber";
-  return "green";
-}
 
 function periodLabel(d: Date) {
   return d.toLocaleDateString("en-AU", {
@@ -436,28 +388,6 @@ export function StatusReportDeck({ model }: { model: StatusReportModel }) {
       </Slide>
     </div>
   );
-}
-
-function ragReason(m: StatusReportModel, rag: Rag): string {
-  if (rag === "red") {
-    const bits: string[] = [];
-    if (m.highRisks) bits.push(`${m.highRisks} high risk${m.highRisks === 1 ? "" : "s"} open`);
-    if (m.overdueDecisions)
-      bits.push(`${m.overdueDecisions} decision${m.overdueDecisions === 1 ? "" : "s"} overdue`);
-    const atRisk = m.plan.tasks.filter(
-      (t) => t.gate === m.here && statusOf(m.tracker, t.id) === "At risk",
-    ).length;
-    if (atRisk) bits.push(`${atRisk} task${atRisk === 1 ? "" : "s"} at risk this gate`);
-    return bits.join("; ") || "Material issues need attention this period.";
-  }
-  if (rag === "amber") {
-    const bits: string[] = [];
-    if (m.openDecisions.length) bits.push(`${m.openDecisions.length} decisions waiting`);
-    if (m.noOwnerRisks) bits.push(`${m.noOwnerRisks} risks without an owner`);
-    if (m.openRisks.length) bits.push(`${m.openRisks.length} open risks`);
-    return bits.join("; ") || "Watch items — keep pressure on owners.";
-  }
-  return "On track against the current gate plan.";
 }
 
 function Slide({

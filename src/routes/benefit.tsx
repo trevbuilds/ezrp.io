@@ -3,6 +3,7 @@ import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
+import { DownloadEverything, ProjectPackButton } from "@/components/ProjectPackButton";
 import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import {
   startBenefits,
   statusOfBenefit,
   targetOf,
+  targetText,
   type Benefit,
   type BenefitStatus,
   type BenefitTrack,
@@ -100,7 +102,7 @@ function BenefitPage() {
   const benefits = (data?.benefits ?? []).filter((b) => b?.id && b.title);
   const track = s.benefitTrack;
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
-  const live = goLive(s.intake.golive, s.constraints?.date);
+  const live = goLive(s);
   const nowMonth = monthsSince(live);
   const picked =
     (search.b && benefits.some((b) => b.id === search.b) ? search.b : null) ??
@@ -174,6 +176,8 @@ function BenefitPage() {
                   >
                     <Download /> Export register (Excel)
                   </Button>
+                  <ProjectPackButton />
+                  <DownloadEverything />
                   <Button size="sm" variant="outline" onClick={() => window.print()}>
                     <Printer /> Benefits report (PDF)
                   </Button>
@@ -340,10 +344,14 @@ function BenefitPage() {
                                 onSave={(v) => editBenefit(b.id, { owner: v })}
                               />
                               <input
+                                key={t?.who ?? ""}
                                 defaultValue={t?.who ?? ""}
                                 placeholder="Name a person"
                                 onClick={(e) => e.stopPropagation()}
-                                onBlur={(e) => setBenefitTrack(b.id, { who: e.target.value })}
+                                onBlur={(e) => {
+                                  if (e.target.value !== (t?.who ?? ""))
+                                    setBenefitTrack(b.id, { who: e.target.value });
+                                }}
                                 aria-label={`Person who owns ${b.id}`}
                                 className="mt-1 w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-[12px] text-muted-foreground hover:border-border focus:border-border focus:bg-white"
                               />
@@ -557,6 +565,7 @@ function PainToPayoff({
 }) {
   const s = useSession();
   const lane = (map: string) => s.runs.find((r) => r.id === map)?.map.name ?? "";
+  const words = (b: Benefit) => targetText(b, s.benefitTrack[b.id]);
   const shown = benefits.slice(0, 4);
   const col = "flex flex-col gap-2.5 border-l border-dashed border-border px-2.5 first:border-l-0";
   const node = "rounded-[9px] border px-3 py-2 text-[13px]";
@@ -591,7 +600,7 @@ function PainToPayoff({
             </div>
             <div className={`${node} border-[1.5px] border-[oklch(0.55_0.12_155)] bg-white`}>
               <span className={tag}>Benefit · {b.id}</span>
-              {b.target ? `${b.target}: ` : ""}
+              {words(b) ? `${words(b)}: ` : ""}
               {b.measure}
             </div>
             <div className={`${node} border-transparent bg-[oklch(0.19_0.055_265)] text-[#f6f1ea]`}>
@@ -649,7 +658,7 @@ function PainToPayoff({
                       className={`${node} ${on} border-[1.5px] border-[oklch(0.55_0.12_155)] bg-white`}
                     >
                       <span className={tag}>{b.id}</span>
-                      {b.target ? `${b.target}: ` : ""}
+                      {words(b) ? `${words(b)}: ` : ""}
                       {b.measure}
                     </div>
                   );
@@ -708,8 +717,12 @@ function BenefitDetail({
       {label}
       <input
         type="number"
+        key={v ?? "none"}
         defaultValue={v ?? ""}
-        onBlur={(e) => on(e.target.value === "" ? null : Number(e.target.value))}
+        onBlur={(e) => {
+          const n = e.target.value === "" ? null : Number(e.target.value);
+          if (n !== v) on(n);
+        }}
         className="mt-1 block w-24 rounded-md border border-border px-2 py-1 font-mono text-sm text-foreground"
       />
     </label>
@@ -718,14 +731,7 @@ function BenefitDetail({
   return (
     <section className="rounded-xl border border-border bg-white p-4 text-[#1a1a1a]">
       <h2 className="text-lg font-semibold">
-        <span
-          contentEditable
-          suppressContentEditableWarning
-          className="outline-none"
-          onBlur={(e) => editBenefit(b.id, { title: e.currentTarget.textContent ?? b.title })}
-        >
-          {b.id} {b.title}
-        </span>{" "}
+        {b.id} {b.title}{" "}
         <span className="text-sm font-normal text-muted-foreground">
           target (dashed) against actual · owner: {b.owner || "not set"}
         </span>
@@ -796,9 +802,12 @@ function BenefitDetail({
         <label className="text-xs text-muted-foreground">
           Who owns it
           <input
+            key={t?.who ?? ""}
             defaultValue={t?.who ?? ""}
             placeholder={b.owner}
-            onBlur={(e) => setBenefitTrack(b.id, { who: e.target.value })}
+            onBlur={(e) => {
+              if (e.target.value !== (t?.who ?? "")) setBenefitTrack(b.id, { who: e.target.value });
+            }}
             className="mt-1 block w-44 rounded-md border border-border px-2 py-1 text-sm text-foreground"
           />
         </label>

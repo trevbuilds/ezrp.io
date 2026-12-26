@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 
 import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
+import { logEvent } from "@/lib/activity-log.server";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -33,6 +34,7 @@ import {
   type HarvestPackId,
 } from "@/content/packs";
 import { bandOfModule } from "@/content/model";
+import { collectContext } from "./harvest";
 import type {
   HarvestBudget,
   HarvestItemRow,
@@ -85,6 +87,98 @@ function stripHtml(html: string): { title: string; text: string } {
     .trim()
     .slice(0, MAX_RAW_CHARS);
   return { title: title.slice(0, 300), text };
+}
+
+/** Section markers kept inside raw_text so the seed view can list followed pages without a schema change. */
+export const FOLLOWED_OPEN = "[[followed]]";
+export const FOLLOWED_CLOSE = "[[/followed]]";
+
+/** Prefix on classifier_note when a queue item includes model-sourced content. */
+export const AI_KNOWLEDGE_FLAG = "[AI knowledge included, date-sensitive]";
+
+const CHILD_MAX = Number(process.env["HARVEST_MAX_CHILDREN"] ?? 8);
+const CHILD_WANT = /overview|introduc|concept|process|flow|workflow|lifecycle|setup|configur|manage|create|capabilit|key|plan|billing|invoice|resource|cost|integrat|limit|security|role|get-started|about|business/i;
+const CHILD_SKIP = /release|what-?s-?new|troubleshoot|download|pricing|licen[cs]|privacy|terms|cookie|sign-?in|login|\.(pdf|zip|png|jpg|svg)(\?|$)|\/(api|reference|samples?|tutorials?)\//i;
+
+/** Same-site links under the seed's own docs section, best-looking first. */
+function childLinks(html: string, base: string): { url: string; label: string }[] {
+  let root: URL;
+  try {
+    root = new URL(base);
+  } catch {
+    return [];
+  }
+  const prefix = root.pathname.replace(/\/[^/]*$/, "/");
+  const out = new Map<string, { url: string; label: string; score: number }>();
+  const re = /<a\b[^>]*?href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const m of html.matchAll(re)) {
+    let u: URL;
+    try {
+      u = new URL(m[1] ?? "", root);
+    } catch {
+      continue;
+    }
+    u.hash = "";
+    u.search = "";
+    if (u.hostname !== root.hostname || !u.pathname.startsWith(prefix)) continue;
+    if (u.href === root.href || u.pathname === root.pathname) continue;
+    if (CHILD_SKIP.test(u.pathname)) continue;
+    const label = (m[2] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (label.length < 3) continue;
+    const hay = `${u.pathname} ${label}`;
+    const depth = u.pathname.slice(prefix.length).split("/").filter(Boolean).length;
+    const score = (CHILD_WANT.test(hay) ? 10 : 0) - depth;
+    const prev = out.get(u.href);
+    if (!prev || score > prev.score) out.set(u.href, { url: u.href, label, score });
+  }
+  return [...out.values()].sort((a, b) => b.score - a.score).slice(0, CHILD_MAX);
+}
+
+async function getHtml(url: string): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      redirect: "follow",
+      headers: {
+        "user-agent": "EZRP-LibraryHarvest/1.0 (+https://ezrp.io; ops harvest)",
+        accept: "text/html,application/xhtml+xml",
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return (await res.text()).slice(0, 500_000);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Follow the best child links of a landing page (same docs section, one level,
+ * capped). No AI. Returns the combined text plus which pages were followed.
+ */
+async function crawlSection(
+  rootUrl: string,
+  rootHtml: string,
+  rootText: string,
+): Promise<{ text: string; followed: { url: string; title: string }[] }> {
+  const links = childLinks(rootHtml, rootUrl);
+  const followed: { url: string; title: string }[] = [];
+  const parts: string[] = [`## ${rootUrl}\n${rootText}`];
+  for (const link of links) {
+    if (!hostAllowed(link.url)) continue;
+    const html = await getHtml(link.url);
+    if (!html) continue;
+    const { title, text } = stripHtml(html);
+    if (text.length < 300) continue;
+    followed.push({ url: link.url, title: title || link.label });
+    parts.push(`## ${title || link.label} (${link.url})\n${text.slice(0, 9000)}`);
+  }
+  const header = followed.length
+    ? `${FOLLOWED_OPEN}\n${followed.map((f) => `${f.url} | ${f.title}`).join("\n")}\n${FOLLOWED_CLOSE}\n`
+    : "";
+  return { text: `${header}${parts.join("\n\n")}`.slice(0, 90_000), followed };
 }
 
 const PAYWALL_MARKERS =
@@ -377,7 +471,10 @@ function isPublicHttpUrl(url: string): boolean {
   }
 }
 
-async function fetchPublicPage(url: string, opts?: { allowOffList?: boolean }): Promise<PageRow> {
+async function fetchPublicPage(
+  url: string,
+  opts?: { allowOffList?: boolean; crawl?: boolean },
+): Promise<PageRow> {
   const cached = await getCachedPage(url);
   if (cached) return cached;
 
@@ -446,12 +543,17 @@ async function fetchPublicPage(url: string, opts?: { allowOffList?: boolean }): 
         error: "Page text too thin to classify.",
       });
     }
+    let full = text;
+    if (opts?.crawl) {
+      const crawled = await crawlSection(url, html, text);
+      if (crawled.followed.length) full = crawled.text;
+    }
     return upsertPage({
       url,
       url_hash,
       title,
-      raw_text: text,
-      content_hash: sha256(text),
+      raw_text: full,
+      content_hash: sha256(full),
       status: "ok",
       http_status: res.status,
       error: null,
@@ -629,13 +731,16 @@ async function classifyPage(
 
   const slots = slotCatalogue(pack);
   const model = await resolveModel("harvest");
+  const condensed = collectContext(page.raw_text, 120).join("\n").slice(0, 14000);
   const prompt = `You classify one public web page into an existing EZRP guide slot for the ${pack} pack.
 
 Rules:
 - Pick at most one slug from the catalogue below, or null if none fit.
 - Never invent a new slug.
 - Never invent facts that are not in the page text.
-- Extract a short Australian-English intro (1–2 sentences) and a short body excerpt grounded only in the page.
+- Extract a short Australian-English intro (1–2 sentences).
+- "body": condense the page text into short bullet lines (use "- "), grounded only in the page: capabilities, process steps, roles, key settings, integrations and limits. Skip navigation, legal and marketing text.
+- "ai": only if the page text is thin or silent on something a practitioner would expect, add up to 6 short bullet lines of well-established general knowledge about this topic, one per line starting "- ". Leave "ai" empty if you are not confident. Never put page facts here and never invent figures, prices or version numbers.
 - If the page is marketing fluff with no practice content, set slug null and say so in note.
 
 Catalogue (slug | topic | wikiDefNull):
@@ -644,10 +749,10 @@ ${slots.map((s) => `${s.slug} | ${s.topic} | ${s.defNull}`).join("\n")}
 Page title: ${page.title}
 Page URL: ${page.url}
 Page text:
-${page.raw_text.slice(0, 12000)}
+${condensed}
 
 Answer only JSON in <result></result>:
-{"slug":"…"|null,"topic":"…","intro":"…","body":"…","note":"…"}`;
+{"slug":"…"|null,"topic":"…","intro":"…","body":"…","ai":"…","note":"…"}`;
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -658,7 +763,7 @@ Answer only JSON in <result></result>:
     },
     body: JSON.stringify({
       model,
-      max_tokens: 900,
+      max_tokens: 1800,
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -681,6 +786,7 @@ Answer only JSON in <result></result>:
     topic?: string;
     intro?: string;
     body?: string;
+    ai?: string;
     note?: string;
   } = {};
   try {
@@ -691,7 +797,7 @@ Answer only JSON in <result></result>:
         slug: null,
         topic: page.title.slice(0, 120),
         intro: "",
-        body: page.raw_text.slice(0, 800),
+        body: collectContext(page.raw_text, 8).join("\n").slice(0, 800),
         note: "Classifier returned unreadable JSON.",
       },
       spent: usd,
@@ -700,13 +806,17 @@ Answer only JSON in <result></result>:
   const slug =
     typeof parsed.slug === "string" && guideBySlug.has(parsed.slug) ? parsed.slug : null;
   const guide = slug ? guideBySlug.get(slug) : undefined;
+  const ai = (parsed.ai ?? "").trim().slice(0, 1500);
+  const body = (parsed.body ?? "").slice(0, 4500);
   return {
     result: {
       slug,
       topic: (parsed.topic || guide?.topic || page.title).slice(0, 200),
       intro: (parsed.intro ?? "").slice(0, 600),
-      body: (parsed.body ?? "").slice(0, 4000),
-      note: (parsed.note ?? "").slice(0, 400),
+      body: ai
+        ? `${body}\n\nFrom AI knowledge (not on the cited pages; date-sensitive, verify before publishing):\n${ai}`
+        : body,
+      note: `${ai ? `${AI_KNOWLEDGE_FLAG} ` : ""}${parsed.note ?? ""}`.slice(0, 420),
     },
     spent: usd,
   };
@@ -770,7 +880,10 @@ async function queueItem(input: {
 export async function runHarvest(opts?: {
   pack?: HarvestPackId;
   limit?: number;
+  /** Client-chosen id so the page can poll this run's progress. */
+  runId?: string;
 }): Promise<HarvestRunSummary> {
+  const run = opts?.runId ?? "";
   const budget = await harvestBudget();
   const summary: HarvestRunSummary = {
     fetched: 0,
@@ -793,14 +906,21 @@ export async function runHarvest(opts?: {
   const seeds = (await listSeeds()).filter((s) => s.enabled);
   const scoped = opts?.pack ? seeds.filter((s) => s.pack === opts.pack) : seeds;
   const limit = Math.min(opts?.limit ?? MAX_PAGES_PER_RUN, MAX_PAGES_PER_RUN);
+  await logEvent("harvest", `Harvest started: ${scoped.length} seeds${opts?.pack ? ` (${opts.pack})` : ""}`, {
+    run,
+    step: "start",
+    seeds: scoped.length,
+    spent: budget.spentUsd,
+    cap: budget.capUsd,
+  });
 
-  const work: { pack: HarvestPackId; seedId: string; url: string }[] = [];
+  const work: { pack: HarvestPackId; seedId: string; url: string; crawl?: boolean }[] = [];
   let queryResolves = 0;
 
   for (const seed of scoped) {
     if (work.length >= limit) break;
     if (seed.kind === "url") {
-      work.push({ pack: seed.pack, seedId: seed.id, url: seed.value });
+      work.push({ pack: seed.pack, seedId: seed.id, url: seed.value, crawl: true });
       continue;
     }
     if (queryResolves >= MAX_QUERY_RESOLVES_PER_RUN) {
@@ -813,6 +933,7 @@ export async function runHarvest(opts?: {
       break;
     }
     queryResolves += 1;
+    await logEvent("harvest", `Searching: ${seed.label}`, { run, step: "resolve", label: seed.label });
     const { urls } = await resolveQueryUrls(seed.value, liveBudget);
     for (const url of urls) {
       if (work.length >= limit) break;
@@ -821,6 +942,22 @@ export async function runHarvest(opts?: {
     if (!urls.length) summary.skipped.push(`No allowed URLs for query: ${seed.label}`);
   }
 
+  await logEvent("harvest", `Fetching ${work.length} pages`, { run, step: "plan", total: work.length });
+  let done = 0;
+  const pageLog = async (job: { url: string }, outcome: string) => {
+    done += 1;
+    const b = await harvestBudget();
+    await logEvent("harvest", `${outcome}: ${job.url}`, {
+      run,
+      step: "page",
+      done,
+      total: work.length,
+      url: job.url,
+      outcome,
+      spent: b.spentUsd,
+      cap: b.capUsd,
+    });
+  };
   for (const job of work) {
     const liveBudget = await harvestBudget();
     summary.budget = liveBudget;
@@ -830,7 +967,7 @@ export async function runHarvest(opts?: {
     }
 
     const before = await getCachedPage(job.url);
-    const page = await fetchPublicPage(job.url);
+    const page = await fetchPublicPage(job.url, job.crawl ? { crawl: true } : {});
     if (before && before.status === page.status && before.content_hash === page.content_hash) {
       summary.cached += 1;
     } else {
@@ -841,10 +978,12 @@ export async function runHarvest(opts?: {
 
     if (page.status === "paywall") {
       summary.paywalled += 1;
+      await pageLog(job, "paywalled");
       continue;
     }
     if (page.status !== "ok") {
       summary.errors += 1;
+      await pageLog(job, `error (${page.error ?? page.status})`);
       continue;
     }
 
@@ -856,16 +995,19 @@ export async function runHarvest(opts?: {
     const alreadyQueued = (count ?? 0) > 0;
     if (alreadyQueued && !recorded.changed && !recorded.isFirst) {
       summary.skipped.push(`Unchanged: ${page.url}`);
+      await pageLog(job, "unchanged");
       continue;
     }
     if (alreadyQueued && !recorded.changed) {
       summary.skipped.push(`Already classified: ${page.url}`);
+      await pageLog(job, "already classified");
       continue;
     }
 
     const classified = await classifyPage(job.pack, page, liveBudget);
     if (!classified) {
       summary.skipped.push(`Classify skipped: ${page.url}`);
+      await pageLog(job, "classify skipped");
       continue;
     }
     summary.classified += 1;
@@ -878,9 +1020,15 @@ export async function runHarvest(opts?: {
     });
     if (outcome === "queued") summary.queued += 1;
     if (outcome === "updated") summary.updated += 1;
+    await pageLog(job, outcome === "deduped" ? "already queued" : `${outcome} for review`);
   }
 
   summary.budget = await harvestBudget();
+  await logEvent(
+    "harvest",
+    `Harvest finished: ${summary.queued} queued, ${summary.paywalled} paywalled, ${summary.errors} errors`,
+    { run, step: "done", ...summary, skipped: undefined, budget: undefined, spent: summary.budget.spentUsd, cap: summary.budget.capUsd },
+  );
   if (summary.queued > 0) {
     const { notifyAdmins } = await import("@/lib/notifications.server");
     const n = summary.queued;
@@ -1144,6 +1292,11 @@ export async function addWebResults(input: {
     if (r === "queued") out.queued += 1;
     else out.deduped += 1;
   }
+  await logEvent(
+    "harvest",
+    `Web search adds: ${out.queued} queued, ${out.deduped} duplicate, ${out.paywalled} paywalled, ${out.failed.length} failed`,
+    { step: "web_add", queued: out.queued },
+  );
   if (out.queued > 0) {
     const { notifyAdmins } = await import("@/lib/notifications.server");
     const n = out.queued;

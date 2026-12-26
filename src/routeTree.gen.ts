@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BenefitRouteImport } from './routes/benefit'
 import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as DeliverRouteImport } from './routes/deliver'
+import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
@@ -33,11 +34,13 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
+import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminModelsRouteImport } from './routes/admin.models'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiLibraryFindRouteImport } from './routes/api/library-find'
 import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-search'
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
@@ -82,6 +85,11 @@ const ChangesRoute = ChangesRouteImport.update({
 const DeliverRoute = DeliverRouteImport.update({
   id: '/deliver',
   path: '/deliver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignRoute = DesignRouteImport.update({
@@ -180,6 +188,11 @@ const AdminHarvestRoute = AdminHarvestRouteImport.update({
   path: '/harvest',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLiveRoute = AdminLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminModelsRoute = AdminModelsRouteImport.update({
   id: '/models',
   path: '/models',
@@ -203,6 +216,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiImportMapRoute = ApiImportMapRouteImport.update({
   id: '/api/import-map',
   path: '/api/import-map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLibraryFindRoute = ApiLibraryFindRouteImport.update({
+  id: '/api/library-find',
+  path: '/api/library-find',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLibrarySearchRoute = ApiLibrarySearchRouteImport.update({
@@ -313,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -331,11 +350,13 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -363,6 +384,7 @@ export interface FileRoutesByTo {
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -381,10 +403,12 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -413,6 +437,7 @@ export interface FileRoutesById {
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -431,11 +456,13 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
@@ -466,6 +493,7 @@ export interface FileRouteTypes {
     | '/benefit'
     | '/changes'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -484,11 +512,13 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -516,6 +546,7 @@ export interface FileRouteTypes {
     | '/benefit'
     | '/changes'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -534,10 +565,12 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -565,6 +598,7 @@ export interface FileRouteTypes {
     | '/benefit'
     | '/changes'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -583,11 +617,13 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
     | '/admin/harvest'
+    | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
     | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
@@ -617,6 +653,7 @@ export interface RootRouteChildren {
   BenefitRoute: typeof BenefitRoute
   ChangesRoute: typeof ChangesRoute
   DeliverRoute: typeof DeliverRoute
+  DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
   DisclaimerRoute: typeof DisclaimerRoute
   ExploreRoute: typeof ExploreRoute
@@ -635,6 +672,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiLibraryFindRoute: typeof ApiLibraryFindRoute
   ApiLibrarySearchRoute: typeof ApiLibrarySearchRoute
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
@@ -688,6 +726,13 @@ declare module '@tanstack/react-router' {
       path: '/deliver'
       fullPath: '/deliver'
       preLoaderRoute: typeof DeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design': {
@@ -823,6 +868,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHarvestRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/live': {
+      id: '/admin/live'
+      path: '/live'
+      fullPath: '/admin/live'
+      preLoaderRoute: typeof AdminLiveRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/models': {
       id: '/admin/models'
       path: '/models'
@@ -856,6 +908,13 @@ declare module '@tanstack/react-router' {
       path: '/api/import-map'
       fullPath: '/api/import-map'
       preLoaderRoute: typeof ApiImportMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/library-find': {
+      id: '/api/library-find'
+      path: '/api/library-find'
+      fullPath: '/api/library-find'
+      preLoaderRoute: typeof ApiLibraryFindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/library-search': {
@@ -1032,6 +1091,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
   AdminHarvestRoute: typeof AdminHarvestRoute
+  AdminLiveRoute: typeof AdminLiveRoute
   AdminModelsRoute: typeof AdminModelsRoute
   AdminUsageRoute: typeof AdminUsageRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
@@ -1041,6 +1101,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
   AdminHarvestRoute: AdminHarvestRoute,
+  AdminLiveRoute: AdminLiveRoute,
   AdminModelsRoute: AdminModelsRoute,
   AdminUsageRoute: AdminUsageRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
@@ -1055,6 +1116,7 @@ const rootRouteChildren: RootRouteChildren = {
   BenefitRoute: BenefitRoute,
   ChangesRoute: ChangesRoute,
   DeliverRoute: DeliverRoute,
+  DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
   DisclaimerRoute: DisclaimerRoute,
   ExploreRoute: ExploreRoute,
@@ -1074,6 +1136,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiLibraryFindRoute: ApiLibraryFindRoute,
   ApiLibrarySearchRoute: ApiLibrarySearchRoute,
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,

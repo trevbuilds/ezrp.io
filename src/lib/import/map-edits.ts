@@ -14,6 +14,7 @@ import {
   questionKey,
 } from "./process-map";
 import { getSession, setSession, type MapRun } from "./session";
+import { likeness, titleWords } from "./stable-ids";
 import type { Version } from "./versions";
 
 /**
@@ -60,6 +61,22 @@ export type AssumptionEditFields = {
 export const MAP_HISTORY_KEEP = 8;
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+const alike = (a: string, b: string) => likeness(titleWords(a), titleWords(b));
+
+/** The free item most like the one edited, when any is alike enough to be it reworded. */
+function closest<T>(items: T[], free: (x: T) => boolean, score: (x: T) => number): number {
+  let best = -1;
+  let top = 0.5;
+  items.forEach((x, i) => {
+    const s = free(x) ? score(x) : 0;
+    if (s >= top) {
+      best = i;
+      top = s + 1e-9;
+    }
+  });
+  return best;
+}
 
 const sourcesKey = (sources: string[] | undefined) =>
   (sources ?? [])
@@ -108,6 +125,13 @@ function patchRunMap(
   });
 }
 
+/** A step under the same id that is still the same step: shared sources, or much the same words. */
+function sameStep(edit: Step, now: Step): boolean {
+  const was = new Set((edit.sources ?? []).map((r) => r.trim().toLowerCase()));
+  if ((now.sources ?? []).some((r) => was.has(r.trim().toLowerCase()))) return true;
+  return [...matchTitles(edit)].some((t) => alike(t, now.title) >= 0.5);
+}
+
 /** Titles that can identify this edit when the model issues a new step id. */
 function matchTitles(edit: Step): Set<string> {
   const out = new Set<string>();
@@ -131,10 +155,12 @@ export function matchEditedStep(
   used: Set<string>,
 ): Step | undefined {
   const free = candidates.filter((s) => s?.id && !used.has(s.id));
-  const byId = free.find((s) => s.id === edit.id);
-  if (byId) return byId;
-
   const titles = matchTitles(edit);
+  // Ids are numbered afresh in every drawing ("s2"), so the same id only counts
+  // when the step also reads the same or comes from the same place in the notes.
+  const byId = free.find((s) => s.id === edit.id);
+  if (byId && (titles.has(norm(byId.title)) || sameStep(edit, byId))) return byId;
+
   const byTitleLane = free.filter(
     (s) => titles.has(norm(s.title)) && (!edit.lane || s.lane === edit.lane),
   );
@@ -187,8 +213,9 @@ function applyEditOnto(match: Step, edit: Step): Step {
 }
 
 /**
- * Re-apply user step edits onto a newly drawn map. Unmatched edits stay only
- * in Versions (the previous drawing); we never invent steps to carry them.
+ * Re-apply user step edits onto a newly drawn map. Gaps the person added come
+ * along even though no drawing has them. Other edits with no match stay only in
+ * Versions (the previous drawing); we never invent steps to carry them.
  */
 export function mergeStepEdits(previous: PartialMap | undefined, next: PartialMap): PartialMap {
   const edits = (previous?.steps ?? []).filter((s): s is Step => !!s?.edited && !!s.id);
@@ -200,7 +227,19 @@ export function mergeStepEdits(previous: PartialMap | undefined, next: PartialMa
 
   for (const edit of edits) {
     const match = matchEditedStep(edit, concrete, used);
-    if (!match) continue;
+    if (!match) {
+      if (!edit.id.startsWith(OWN_GAP) || !next.lanes?.length) continue;
+      const lane = (previous?.lanes ?? []).find((l) => l?.id === edit.lane)?.name ?? "";
+      const home = next.lanes.find((l) => l?.name && norm(l.name) === norm(lane)) ?? next.lanes[0]!;
+      const ids = new Set(concrete.map((s) => s.id));
+      const { next: arrows, ...rest } = edit;
+      steps.push({
+        ...rest,
+        lane: home.id,
+        ...(arrows ? { next: arrows.filter((a) => ids.has(a.to)) } : {}),
+      });
+      continue;
+    }
     used.add(match.id);
     const i = steps.findIndex((s) => s?.id === match.id);
     if (i < 0) continue;
@@ -214,14 +253,26 @@ export function mergeStepEdits(previous: PartialMap | undefined, next: PartialMa
   return { ...next, steps };
 }
 
+/** Prefix of the ids given to gaps a person adds. */
+const OWN_GAP = "user-gap-";
+
 function mergePains(previous: PartialMap | undefined, next: PartialMap): PartialMap {
   const edits = asPains(previous?.whereItGoesWrong).filter((p) => p.edited);
   if (!edits.length) return next;
   const pains = asPains(next.whereItGoesWrong).map((p) => ({ ...p }));
   const used = new Set<string>();
   for (const edit of edits) {
-    const i = pains.findIndex((p) => !used.has(painKey(p)) && painKey(p) === painKey(edit));
-    if (i < 0) continue;
+    const free = (p: MapPain) => !used.has(painKey(p));
+    let i = pains.findIndex((p) => free(p) && painKey(p) === painKey(edit));
+    if (i < 0) i = closest(pains, free, (p) => alike(`${edit.title} ${edit.text}`, `${p.title} ${p.text}`));
+    if (i < 0) {
+      // Not in the new drawing, but someone worked on it: keep what they wrote.
+      if (edit.strategies || edit.notes) {
+        pains.push({ ...edit });
+        used.add(painKey(edit));
+      }
+      continue;
+    }
     used.add(painKey(pains[i]!));
     pains[i] = {
       ...pains[i]!,
@@ -242,10 +293,17 @@ function mergeQuestions(previous: PartialMap | undefined, next: PartialMap): Par
   const questions = asQuestions(next.openQuestions).map((q) => ({ ...q }));
   const used = new Set<string>();
   for (const edit of edits) {
-    const i = questions.findIndex(
-      (q) => !used.has(questionKey(q)) && questionKey(q) === questionKey(edit),
-    );
-    if (i < 0) continue;
+    const free = (q: MapQuestion) => !used.has(questionKey(q));
+    let i = questions.findIndex((q) => free(q) && questionKey(q) === questionKey(edit));
+    if (i < 0) i = closest(questions, free, (q) => alike(edit.text, q.text));
+    if (i < 0) {
+      // Answered questions drop out of a redraw. The answer is still worth having.
+      if (edit.answer || edit.notes) {
+        questions.push({ ...edit });
+        used.add(questionKey(edit));
+      }
+      continue;
+    }
     used.add(questionKey(questions[i]!));
     questions[i] = { ...questions[i]!, ...edit, text: edit.text, edited: true };
   }
@@ -320,6 +378,8 @@ export function updateStep(runId: string, stepId: string, fields: StepEditFields
   patchRunStep(runId, stepId, "Edited step", (step) => withEditMeta(step, fields));
 }
 
+const RENAMED = "Renamed map";
+
 /** Update the map's display name (process title). */
 export function updateMapName(runId: string, name: string) {
   const trimmed = name.trim();
@@ -333,8 +393,10 @@ export function updateMapName(runId: string, name: string) {
           ? {
               ...r,
               name: trimmed,
+              // A new name is wording, not a new input: it doesn't put the map out of date.
+              drawnAs: r.drawnAs ?? r.name,
               map: { ...r.map, name: trimmed },
-              history: pushMapSnapshot(run, "Renamed map"),
+              history: pushMapSnapshot(run, RENAMED),
               madeAt: new Date().toISOString(),
             }
           : r,
@@ -407,7 +469,7 @@ export function addGap(
 ): string | null {
   const title = fields.title.trim();
   if (!title || !fields.lane) return null;
-  const id = `user-gap-${Date.now().toString(36)}`;
+  const id = `${OWN_GAP}${Date.now().toString(36)}`;
   let created: string | null = null;
   patchRunMap(runId, "Added a gap", (map, run) => {
     const lanes = map.lanes ?? run.map.lanes ?? [];
@@ -512,11 +574,36 @@ export function addAssumption(
   return index;
 }
 
-/** Undo the latest map edit / redraw by restoring history[0]. */
+/** Edits carry a note saying what they were; a redraw or a restore is a version of its own. */
+const isEdit = (v: Version<PartialMap>) => !!v.note && v.note !== BEFORE_RESTORE;
+const BEFORE_RESTORE = "Before restore";
+
+/**
+ * Undo the latest map edit. Each press steps back one edit. A redraw is put
+ * back as a version instead, so a drawing is never thrown away.
+ */
 export function undoMapEdit(runId: string): boolean {
   const run = getSession().runs.find((r) => r.id === runId);
-  if (!run?.history?.length) return false;
-  restoreMapVersion(runId, 0);
+  const last = run?.history?.[0];
+  if (!run || !last) return false;
+  if (!isEdit(last)) {
+    restoreMapVersion(runId, 0);
+    return true;
+  }
+  setSession((s) => ({
+    runs: s.runs.map((r) =>
+      r.id === runId
+        ? {
+            ...r,
+            map: last.data,
+            madeAt: last.at,
+            ...(last.note === RENAMED && last.data.name ? { name: last.data.name } : {}),
+            ...(last.inputs ? { inputs: last.inputs } : {}),
+            history: (r.history ?? []).slice(1),
+          }
+        : r,
+    ),
+  }));
   return true;
 }
 
@@ -526,7 +613,7 @@ export function restoreMapVersion(runId: string, index: number) {
   const pick = run?.history?.[index];
   if (!run || !pick) return;
   const rest = (run.history ?? []).filter((_, i) => i !== index);
-  const history = pushMapSnapshot({ ...run, history: rest }, "Before restore");
+  const history = pushMapSnapshot({ ...run, history: rest }, BEFORE_RESTORE);
   setSession((s) => ({
     runs: s.runs.map((r) => {
       if (r.id !== runId) return r;

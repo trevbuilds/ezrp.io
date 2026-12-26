@@ -39,6 +39,8 @@ import {
   type Finding,
   type OrgGuess,
 } from "@/lib/import/run";
+import { updateQuestion } from "@/lib/import/map-edits";
+import { useOwnKey } from "@/lib/allowance";
 import {
   getSession,
   pickedSheets,
@@ -249,7 +251,8 @@ function Questions({ s }: { s: Session }) {
 
   const ready = s.outlineStatus === "done" && s.chosen.length > 0;
   const signedIn = useAuth().status === "signed-in";
-  const capped = !signedIn && s.chosen.length > SIGNED_OUT_MAPS;
+  const ownKey = useOwnKey();
+  const capped = !signedIn && !ownKey && s.chosen.length > SIGNED_OUT_MAPS;
   const fit = s.outline?.fit;
   const offTopic = fit?.erp === "no" && !s.fitOk;
   const go = () => {
@@ -673,10 +676,19 @@ function ReadingPanel({ s }: { s: Session }) {
 
 function Processes({ s }: { s: Session }) {
   const procs = s.outline?.processes ?? [];
-  const toggle = (id: string) =>
-    setSession((cur) => ({
-      chosen: cur.chosen.includes(id) ? cur.chosen.filter((c) => c !== id) : [...cur.chosen, id],
-    }));
+  // What is unticked is remembered by name, so reading the files again leaves it off.
+  const pick = (ids: string[], on: boolean) =>
+    setSession((cur) => {
+      const names = procs.filter((p) => ids.includes(p.id)).map((p) => p.name);
+      const others = (cur.unticked ?? []).filter((n) => !names.includes(n));
+      return {
+        chosen: on
+          ? [...cur.chosen, ...ids.filter((id) => !cur.chosen.includes(id))]
+          : cur.chosen.filter((c) => !ids.includes(c)),
+        unticked: on ? others : [...others, ...names],
+      };
+    });
+  const toggle = (id: string) => pick([id], !s.chosen.includes(id));
 
   if (s.outlineStatus === "error") {
     return (
@@ -724,13 +736,7 @@ function Processes({ s }: { s: Session }) {
                 {ids.length > 0 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setSession((cur) => ({
-                        chosen: all
-                          ? cur.chosen.filter((c) => !ids.includes(c))
-                          : [...cur.chosen, ...ids.filter((id) => !cur.chosen.includes(id))],
-                      }))
-                    }
+                    onClick={() => pick(ids, !all)}
                     className="text-xs text-muted-foreground underline hover:text-foreground"
                   >
                     {all ? "Clear this stream" : "Pick all in this stream"}
@@ -809,7 +815,8 @@ function MoreQuestions({
   const strip = (x: string) => x.replace(/\s*\(.*\)\s*$/, "").trim();
   const found: string[] = [];
   const addFound = (x: string | undefined) => {
-    const v = (x ?? "").trim();
+    // A comma would split the name in the stored list.
+    const v = (x ?? "").trim().replace(/,/g, ";");
     if (
       v &&
       v.toLowerCase() !== "erp" &&
@@ -1419,7 +1426,7 @@ function Results({ s }: { s: Session }) {
                     organisation={s.intake.organisation}
                     files={files}
                     rows={rows}
-                    preparedAt={s.startedAt ?? new Date().toISOString()}
+                    preparedAt={shown.madeAt ?? s.startedAt ?? new Date().toISOString()}
                     lookup={lookup}
                     live={shown.status !== "done"}
                     focusNum={
@@ -1563,7 +1570,14 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
     .slice(0, 3);
 
   // A fact or an answer: kept as context, and the map it's about is redrawn.
+  // Files aren't kept once the tab closes, so on a reopened project the answer
+  // goes on the map itself and nothing is redrawn.
   const keepAsNote = (answer: string, reply?: string, to = replyTo) => {
+    const canRedraw = getSession().workbooks.length > 0;
+    if (to && !canRedraw) {
+      const at = asQuestions(to.run.map.openQuestions).findIndex((q) => q.text === to.q);
+      if (at >= 0) updateQuestion(to.run.id, at, { text: to.q, answer, status: "answered" });
+    }
     const entry = to ? `${to.run.name}: Q: ${to.q} A: ${answer}` : answer;
     setSession((cur) => {
       const prev = cur.intake.more[MISSED_KEY] ?? "";
@@ -1577,6 +1591,10 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
     // Redraw only the map the answer is about. A general note is kept as
     // context; every map then shows as out of date, to regenerate by choice.
     const targets = to ? [to.run] : focus ? done.filter((r) => r.id === focus) : [];
+    if (!canRedraw)
+      return to
+        ? `Thanks. Your answer is on "${to.run.name}". To redraw the map with it, add the files again: they aren't kept once the tab closes.`
+        : reply || "Thanks, added to your context for the steps after this one.";
     for (const r of targets) retryMap(r.id);
     return targets.length === 1
       ? `Thanks. Redrawing "${targets[0]!.name}" with that. The last version is kept.`

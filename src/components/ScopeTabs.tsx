@@ -92,7 +92,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
 
   return (
     <div
-      className="sticky z-30 -mx-5 bg-background/95 px-5 backdrop-blur md:-mx-8 md:px-8 print:hidden"
+      className="sticky z-30 -mx-4 bg-background/95 px-4 backdrop-blur md:-mx-6 md:px-6 print:hidden"
       style={{ top }}
     >
       <nav

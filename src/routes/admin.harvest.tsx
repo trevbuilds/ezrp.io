@@ -6,7 +6,8 @@ import { HarvestWebSearch } from "@/components/HarvestWebSearch";
 import { Button } from "@/components/ui/button";
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
 import { harvestPacks, type HarvestPackId } from "@/content/packs";
-import { collectContext } from "@/lib/library/harvest";
+import { collectContext, followedPages } from "@/lib/library/harvest";
+import type { HarvestProgress } from "@/lib/library/harvest.functions";
 import type {
   HarvestBudget,
   HarvestItemRow,
@@ -47,6 +48,7 @@ function HarvestAdminPage() {
   const [sel, setSel] = useState<string | null>(null);
   const [packFilter, setPackFilter] = useState<HarvestPackId | "all">("all");
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<HarvestProgress | null>(null);
   const [runNote, setRunNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -132,6 +134,19 @@ function HarvestAdminPage() {
     setRunning(true);
     setRunNote(null);
     setError(null);
+    setProgress(null);
+    const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    let polling = true;
+    const tick = async () => {
+      try {
+        const { getHarvestProgress } = await import("@/lib/library/harvest.functions");
+        const p = await getHarvestProgress({ data: { runId } });
+        if (polling) setProgress(p);
+      } catch {
+        /* keep the last reading */
+      }
+    };
+    const timer = window.setInterval(() => void tick(), 1500);
     try {
       const { runLibraryHarvest } = await import("@/lib/library/harvest.functions");
       // All packs / high limit: walk the full enabled seed list (weekly budget still gates).
@@ -139,6 +154,7 @@ function HarvestAdminPage() {
         data: {
           ...(packFilter === "all" ? {} : { pack: packFilter }),
           limit: 500,
+          runId,
         },
       });
       setBudget(summary.budget);
@@ -160,6 +176,9 @@ function HarvestAdminPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Harvest run failed.");
     } finally {
+      polling = false;
+      window.clearInterval(timer);
+      await tick();
       setRunning(false);
     }
   }
@@ -275,6 +294,7 @@ function HarvestAdminPage() {
 
         {error ? <p className="basis-full text-sm text-destructive">{error}</p> : null}
         {runNote ? <p className="basis-full text-sm text-muted-foreground">{runNote}</p> : null}
+        {running || progress ? <RunProgress p={progress} running={running} /> : null}
       </section>
 
       {sec === "search" && (
@@ -432,6 +452,28 @@ function HarvestAdminPage() {
                                         ) : null}
                                         {viewingVersion.raw_text ? (
                                           <div>
+                                            {followedPages(viewingVersion.raw_text).length ? (
+                                              <details className="mb-2" open>
+                                                <summary className="cursor-pointer text-xs text-muted-foreground">
+                                                  {followedPages(viewingVersion.raw_text).length} pages
+                                                  followed from this page
+                                                </summary>
+                                                <ul className="mt-1 space-y-0.5 text-xs">
+                                                  {followedPages(viewingVersion.raw_text).map((f) => (
+                                                    <li key={f.url} className="break-all">
+                                                      <a
+                                                        href={f.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="text-primary underline-offset-2 hover:underline"
+                                                      >
+                                                        {f.title || f.url}
+                                                      </a>
+                                                    </li>
+                                                  ))}
+                                                </ul>
+                                              </details>
+                                            ) : null}
                                             <p className="label-xs">Collected context</p>
                                             <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
                                               {collectContext(viewingVersion.raw_text).map(
@@ -626,6 +668,11 @@ function HarvestAdminPage() {
                 {selected.classifier_note ? (
                   <div>
                     <p className="label-xs">Classifier note</p>
+                    {selected.classifier_note.startsWith("[AI knowledge") ? (
+                      <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                        Includes AI knowledge · date-sensitive · verify against the cited page
+                      </span>
+                    ) : null}
                     <p className="mt-1 text-sm">{selected.classifier_note}</p>
                   </div>
                 ) : null}
@@ -683,5 +730,51 @@ function SeedValueLink({ seed }: { seed: HarvestSeedRow }) {
     >
       {seed.value}
     </a>
+  );
+}
+
+function RunProgress({ p, running }: { p: HarvestProgress | null; running: boolean }) {
+  const total = p?.total ?? null;
+  const pct = total ? Math.min(100, Math.round(((p?.done ?? 0) / total) * 100)) : null;
+  const stage = !p?.started
+    ? "Starting…"
+    : p.finished
+      ? "Finished"
+      : total == null
+        ? p.resolving
+          ? `Finding pages: ${p.resolving}`
+          : "Finding pages…"
+        : `Fetching page ${Math.min(p.done + 1, total)} of ${total}`;
+  return (
+    <div className="basis-full rounded-xl border border-border bg-white p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+        <span className="font-medium">
+          {stage}
+          {running && !p?.finished ? "…" : ""}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {p?.seeds != null ? `${p.seeds} seeds · ` : ""}
+          {total != null ? `${p?.done ?? 0}/${total} pages · ` : ""}
+          {p?.spent != null && p.cap != null
+            ? `${formatAdminMoney(p.spent)} of ${formatAdminMoney(p.cap)} this week`
+            : ""}
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full bg-primary transition-all ${pct == null && running ? "w-1/4 animate-pulse" : ""}`}
+          style={pct != null ? { width: `${pct}%` } : undefined}
+        />
+      </div>
+      {p?.recent.length ? (
+        <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs text-muted-foreground">
+          {p.recent.map((r, i) => (
+            <li key={i} className="break-all">
+              <span className="tabular-nums">{formatAdminWhen(r.at)}</span> · {r.message}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

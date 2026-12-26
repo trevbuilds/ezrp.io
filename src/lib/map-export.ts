@@ -6,7 +6,19 @@
  */
 
 import { BRAND, LOCKUP_SVG_INNER } from "@/lib/brand-assets";
-import { counts, type PartialMap, type Step } from "@/lib/import/process-map";
+import {
+  asAssumptions,
+  asImpacts,
+  asPains,
+  asQuestions,
+  asRequirements,
+  asStakeholders,
+  asWorkshops,
+  counts,
+  type PartialMap,
+  type Step,
+} from "@/lib/import/process-map";
+import { comesFrom } from "@/lib/import/phase2";
 import {
   exportStem,
   longDate,
@@ -15,6 +27,7 @@ import {
   type Readme,
   type SheetOut,
 } from "@/lib/xlsx-write";
+import { mapBpmn, mapDrawio } from "@/lib/map-diagram";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
 
 export type MapExport = {
@@ -104,8 +117,23 @@ const HEAD = [
   "System",
   "Pain point",
   "Severity",
+  "Options for the pain",
+  "How it will be resolved",
+  "Checked",
   "Sources",
 ];
+
+/** What people did with a gap or a step while validating the map. */
+const checked = (s: Step) =>
+  s.kind === "gap"
+    ? s.closed
+      ? "Gap closed: not needed"
+      : "Gap still open"
+    : s.filledFromGap
+      ? "Was a gap, now filled"
+      : s.edited
+        ? "Edited by hand"
+        : "";
 
 function stepRows(m: MapExport): (string | number)[][] {
   const lanes = new Map((m.map.lanes ?? []).map((l) => [l.id, l.name]));
@@ -119,6 +147,9 @@ function stepRows(m: MapExport): (string | number)[][] {
     s.tag ?? "",
     s.pain ?? "",
     s.severity ?? "",
+    s.strategies ?? "",
+    s.resolution ?? "",
+    checked(s),
     (s.sources ?? []).join(" "),
   ]);
 }
@@ -148,6 +179,7 @@ function mapReadme(m: MapExport): Readme {
       "Rank the pain points by severity. They become the case for change and the benefits you will measure.",
       "Use the step numbers when you talk about the process: scope lines, the plan and benefits all cite them.",
       "Drop the PNG or SVG into slides or a workshop board. The SVG stays sharp at any size and can be edited in most drawing tools.",
+      "To keep working on the map in your own tool, open the .drawio file in draw.io (diagrams.net) or import the .bpmn file into a BPMN modelling tool.",
     ],
     notes: [
       "Sources points to the sheet and cell in your files that each step came from.",
@@ -159,7 +191,7 @@ function mapReadme(m: MapExport): Readme {
 const stepsSheet = (m: MapExport): SheetOut => ({
   name: "Steps",
   about: "Every step in flow order, with its lane, system, pain point and source",
-  widths: [7, 22, 10, 40, 50, 22, 18, 44, 10, 24],
+  widths: [7, 22, 10, 40, 50, 22, 18, 44, 10, 34, 34, 20, 24],
   columns: [
     ["#", "Step number, the same as on the map."],
     ["Lane", "Who does the step: a role, team or outside party."],
@@ -167,12 +199,119 @@ const stepsSheet = (m: MapExport): SheetOut => ({
     ["Done by", "The named role or person, where the notes give one."],
     ["System", "The system or tool used for the step."],
     ["Pain point", "What goes wrong at this step today. Severity is high, medium or low."],
+    ["Checked", "What was decided in validation: gaps closed or filled, steps edited."],
     ["Sources", "Sheet and cell references in your files."],
   ],
   rows: [HEAD, ...stepRows(m)],
 });
 
-export const stepsXlsx = (m: MapExport) => xlsxBlob([stepsSheet(m)], mapReadme(m));
+/** Everything under the diagram, one sheet per kind. Kinds with nothing in them are left out. */
+export function layerSheets(m: Pick<MapExport, "map" | "nums">): SheetOut[] {
+  const { map, nums } = m;
+  const src = (x: { sources?: string[] }) => (x.sources ?? []).join(" ");
+  const sheets: SheetOut[] = [
+    {
+      name: "Pain points",
+      about: "The biggest problems with the process today, and what was agreed about each",
+      widths: [36, 70, 40, 40, 12],
+      rows: [
+        ["Pain point", "What happens", "Options", "Notes", "Status"],
+        ...asPains(map.whereItGoesWrong).map((p) => [
+          p.title,
+          p.text,
+          p.strategies ?? "",
+          p.notes ?? "",
+          p.closed ? "Closed" : "Open",
+        ]),
+      ],
+    },
+    {
+      name: "Questions",
+      about: "What someone still has to ask to finish the map, with the answers so far",
+      widths: [60, 60, 36, 12],
+      rows: [
+        ["Question", "Answer", "Notes", "Status"],
+        ...asQuestions(map.openQuestions).map((q) => [
+          q.text,
+          q.answer ?? "",
+          q.notes ?? "",
+          (q.status ?? "open").replace(/^./, (c) => c.toUpperCase()),
+        ]),
+      ],
+    },
+    {
+      name: "Assumptions",
+      about: "Facts the map rests on that someone should confirm",
+      widths: [60, 40, 40, 14],
+      rows: [
+        ["Assumption", "Options", "Notes", "Status"],
+        ...asAssumptions(map.assumptions).map((a) => [
+          a.text,
+          a.strategies ?? "",
+          a.notes ?? "",
+          (a.status ?? "assumed").replace(/^./, (c) => c.toUpperCase()),
+        ]),
+      ],
+    },
+    {
+      name: "Stakeholders",
+      about: "Who is involved or affected, and how hard the change lands on them",
+      columns: [["RACI", "Responsible, accountable, consulted or informed, where the notes say."]],
+      widths: [30, 24, 8, 10, 56, 40, 24],
+      rows: [
+        ["Name", "Area", "RACI", "Impact", "What they do here", "Note", "Sources"],
+        ...asStakeholders(map).map((s) => [
+          s.name,
+          s.area,
+          s.raci,
+          s.impact,
+          s.does,
+          s.note,
+          src(s),
+        ]),
+      ],
+    },
+    {
+      name: "Change impacts",
+      about: "What changes for each group, and what they need before go-live",
+      widths: [28, 22, 10, 44, 44, 36, 36, 24],
+      rows: [
+        ["Who", "Area", "Severity", "Today", "Tomorrow", "Training", "Ready when", "Sources"],
+        ...asImpacts(map).map((i) => [
+          i.who,
+          i.area,
+          i.severity,
+          i.today,
+          i.tomorrow,
+          i.training,
+          i.readiness,
+          src(i),
+        ]),
+      ],
+    },
+    {
+      name: "Requirements",
+      about: "Draft requirements the process already implies, each traced to a step, gap or pain",
+      widths: [70, 16, 12, 24, 24],
+      rows: [
+        ["Requirement", "Kind", "Status", "Comes from", "Sources"],
+        ...asRequirements(map).map((r) => [r.text, r.kind, r.status, comesFrom(r.from, nums), src(r)]),
+      ],
+    },
+    {
+      name: "Workshops",
+      about: "The sessions still needed to finish and confirm the map",
+      widths: [36, 50, 14, 40, 44],
+      rows: [
+        ["Workshop", "Purpose", "Phase", "Who to invite", "You leave with"],
+        ...asWorkshops(map).map((w) => [w.name, w.purpose, w.phase, w.attendees, w.outputs]),
+      ],
+    },
+  ];
+  return sheets.filter((s) => s.rows.length > 1);
+}
+
+export const stepsXlsx = (m: MapExport) => xlsxBlob([stepsSheet(m), ...layerSheets(m)], mapReadme(m));
 
 export async function downloadMapPng(m: MapExport) {
   downloadBlob(`${mapBase(m)}.png`, await brandedPng(m));
@@ -186,30 +325,85 @@ export function downloadMapXlsx(m: MapExport) {
   downloadBlob(`${mapBase(m)}-steps.xlsx`, stepsXlsx(m));
 }
 
-/** Everything for one map in a zip, with a README.md that explains each file. */
-export async function downloadMapPack(m: MapExport) {
+type PackFile = { name: string; about: string; data: string | Uint8Array };
+
+/** The files that make up one map, each with a line saying what it is for. */
+export async function mapFiles(m: MapExport, lean = false): Promise<PackFile[]> {
   const base = mapBase(m);
   const png = new Uint8Array(await (await brandedPng(m)).arrayBuffer());
   const xlsx = new Uint8Array(await stepsXlsx(m).arrayBuffer());
-  const files: [string, string][] = [
-    [`${base}.png`, "The map as a picture, ready for slides, documents and email."],
-    [`${base}.svg`, "The map as a vector drawing: sharp at any size, editable in drawing tools."],
-    [`${base}-steps.xlsx`, "Every step as a table, with a README sheet and a column guide."],
-    [`${base}-steps.csv`, "The same steps as plain CSV, for importing into other tools."],
-    [`${base}.json`, "The full map data, for loading into other tools."],
+  const files: PackFile[] = [
+    {
+      name: `${base}.png`,
+      about: "The map as a picture, ready for slides, documents and email.",
+      data: png,
+    },
+    {
+      name: `${base}.svg`,
+      about: "The map as a vector drawing: sharp at any size, editable in drawing tools.",
+      data: brandedSvg(m).text,
+    },
+    {
+      name: `${base}.drawio`,
+      about:
+        "The map as an editable diagram for draw.io (diagrams.net): lanes, steps and arrows you can move and relabel.",
+      data: mapDrawio(m.map),
+    },
+    {
+      name: `${base}.bpmn`,
+      about:
+        "The map as BPMN 2.0, for process modelling tools that import BPMN. Lanes run across the page.",
+      data: mapBpmn(m.map),
+    },
+    {
+      name: `${base}-steps.xlsx`,
+      about:
+        "Every step, pain point, question, stakeholder and requirement as tables, with a README sheet.",
+      data: xlsx,
+    },
   ];
-  const readme = readmeMarkdown(mapReadme(m), files);
+  if (lean) return files;
+  return [
+    ...files,
+    {
+      name: `${base}-steps.csv`,
+      about: "The same steps as plain CSV, for importing into other tools.",
+      data: stepsCsv(m),
+    },
+    {
+      name: `${base}.json`,
+      about: "The full map data, for loading into other tools.",
+      data: JSON.stringify(m.map, null, 2),
+    },
+  ];
+}
+
+/** Everything for one map in a zip, with a README.md that explains each file. */
+export async function downloadMapPack(m: MapExport) {
+  const base = mapBase(m);
+  const files = await mapFiles(m);
+  const readme = readmeMarkdown(
+    mapReadme(m),
+    files.map((f) => [f.name, f.about]),
+  );
   downloadBlob(
     `${base}.zip`,
     zipBlob([
       [`${base}/README.md`, readme],
-      [`${base}/${base}.png`, png],
-      [`${base}/${base}.svg`, brandedSvg(m).text],
-      [`${base}/${base}-steps.xlsx`, xlsx],
-      [`${base}/${base}-steps.csv`, stepsCsv(m)],
-      [`${base}/${base}.json`, JSON.stringify(m.map, null, 2)],
+      ...files.map((f): [string, string | Uint8Array] => [`${base}/${f.name}`, f.data]),
     ]),
   );
+}
+
+export function downloadMapDrawio(m: MapExport) {
+  downloadBlob(
+    `${mapBase(m)}.drawio`,
+    new Blob([mapDrawio(m.map)], { type: "application/vnd.jgraph.mxfile" }),
+  );
+}
+
+export function downloadMapBpmn(m: MapExport) {
+  downloadBlob(`${mapBase(m)}.bpmn`, new Blob([mapBpmn(m.map)], { type: "application/xml" }));
 }
 
 export function downloadMapCsv(m: MapExport) {

@@ -16,6 +16,7 @@ import type {
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
 import type { Outline, PartialMap } from "./process-map";
+import { projectLetGo } from "./project-epoch";
 import {
   ensureScenarios,
   syncActiveFromProjection,
@@ -57,6 +58,8 @@ export type MapRun = {
   error?: string;
   /** Fingerprint of the notes and answers the map was drawn from. */
   inputs?: string;
+  /** The name it was drawn under, once someone has renamed it. */
+  drawnAs?: string;
   /** When the current map was drawn (ISO). */
   madeAt?: string;
   /** Earlier drawings, newest first. */
@@ -84,6 +87,8 @@ export type Session = {
   outlineStatus: "idle" | "reading" | "done" | "error";
   outlineError?: string | undefined;
   chosen: string[];
+  /** Names of processes the person took the tick off, so a re-read leaves them off. */
+  unticked?: string[];
   runs: MapRun[];
   startedAt: string | null;
   scope: Phase<Scope>;
@@ -318,6 +323,8 @@ export function setSession(update: Partial<Session> | ((s: Session) => Partial<S
 
 export function resetSession() {
   state = initial;
+  // Stops whatever was running for the last project; none of it can write here.
+  projectLetGo();
   save();
   for (const l of listeners) l();
 }

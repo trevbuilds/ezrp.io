@@ -49,10 +49,16 @@
 import type { SpendMeta, Usage } from "@/lib/ai-model";
 import { usageToSpendMeta } from "@/lib/ai-model";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_SECRET_ENV,
+  SUPABASE_URL,
+} from "@/integrations/supabase/config";
 
 export type GenerationKind =
   | "outline"
   | "map"
+  | "layers"
   | "org"
   | "read-file"
   | "chat"
@@ -74,7 +80,9 @@ export const COSTS: Record<GenerationKind, number> = {
   chat: 1,
   "read-file": 1,
   outline: 1,
-  map: 2,
+  // A map is two calls: the drawing, then its people and change lists.
+  map: 1,
+  layers: 1,
   scope: 2,
   gotchas: 1,
   plan: 3,
@@ -99,7 +107,7 @@ export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
 export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
 
 /** What a visitor without an account can run. Everything else asks them to sign in. */
-const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "org", "read-file", "chat"]);
+const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "layers", "org", "read-file", "chat"]);
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
 
@@ -135,12 +143,9 @@ export async function userFrom(request: Request): Promise<string | null> {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return null;
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!url || !key) return null;
   try {
-    const res = await fetch(`${url}/auth/v1/user`, {
-      headers: { apikey: key, authorization: `Bearer ${token}` },
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
     const user = (await res.json()) as { id?: unknown };
@@ -157,7 +162,7 @@ async function visitorFrom(request: Request): Promise<string> {
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     request.headers.get("x-real-ip") ??
     "unknown";
-  const salt = process.env["ALLOWANCE_SALT"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "ezrp";
+  const salt = process.env["ALLOWANCE_SALT"] ?? process.env[SUPABASE_SECRET_ENV] ?? "ezrp";
   const bytes = new TextEncoder().encode(`${salt}:${ip}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -391,7 +396,7 @@ export async function spendAllowance(
     const mine = spent.people.get(meter);
     const people = spent.people.size + (mine ? 0 : 1);
     const share = DAILY_BUDGET / Math.max(1, people);
-    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map");
+    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map" || kind === "layers");
     if (mine && mine.usd >= share && !firstMap && !(await hasGrantedCredits(userId))) {
       const refresh = new Date(new Date(mine.first).getTime() + 24 * 3600_000).toISOString();
       return userId

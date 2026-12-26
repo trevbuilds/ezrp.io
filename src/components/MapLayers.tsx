@@ -8,6 +8,7 @@ import {
   asWorkshops,
   type PartialMap,
 } from "@/lib/import/process-map";
+import { comesFrom, stepNumbers } from "@/lib/import/phase2";
 
 /**
  * BA elicitation layers that sit under the process swimlanes: stakeholders
@@ -68,7 +69,10 @@ export function MapLayers({ map, live = false }: Props) {
   const personas = useMemo(() => asPersonas(map), [map]);
   const impacts = useMemo(() => asImpacts(map), [map]);
   const workshops = useMemo(() => asWorkshops(map), [map]);
-  const requirements = useMemo(() => asRequirements(map), [map]);
+  const requirements = useMemo(() => {
+    const nums = stepNumbers(map);
+    return asRequirements(map).map((r) => ({ ...r, from: comesFrom(r.from, nums) }));
+  }, [map]);
 
   const available = useMemo(() => {
     const n: Record<MapLayerId, number> = {
