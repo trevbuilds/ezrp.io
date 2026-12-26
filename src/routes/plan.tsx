@@ -189,13 +189,21 @@ function PlanPage() {
   }, [search.section, plan]);
 
   const gates = useMemo(
-    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
-    [s.intake.golive, s.startedAt, s.constraints?.date],
+    () =>
+      gateDates(
+        s.intake.golive,
+        new Date(s.startedAt ?? Date.now()),
+        s.constraints?.date,
+        s.constraints?.blackout,
+      ),
+    [s.intake.golive, s.startedAt, s.constraints?.date, s.constraints?.blackout],
   );
   const due = useMemo(
     () =>
-      plan ? dueDates(plan, gates, new Date(s.startedAt ?? Date.now())) : new Map<string, Date>(),
-    [plan, gates, s.startedAt],
+      plan
+        ? dueDates(plan, gates, new Date(s.startedAt ?? Date.now()), s.constraints?.blackout)
+        : new Map<string, Date>(),
+    [plan, gates, s.startedAt, s.constraints?.blackout],
   );
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";

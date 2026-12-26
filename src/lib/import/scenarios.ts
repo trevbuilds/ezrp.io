@@ -661,7 +661,7 @@ export function suggestMilestonesFromGates() {
   const gates = gateDates(
     s.intake.golive,
     new Date(s.startedAt ?? Date.now()),
-    s.constraints?.date,
+    s.constraints?.date, s.constraints?.blackout,
   );
   const lines: BriefLine[] = GATES.map((g, i) => {
     const d = gates[i]!;

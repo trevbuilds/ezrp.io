@@ -253,7 +253,12 @@ export function editBenefit(id: string, patch: Partial<Benefit>) {
  * day, so a project without a fixed date never reached it.
  */
 export const goLive = (s: Pick<Session, "intake" | "startedAt" | "constraints">) =>
-  gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date)[3]!;
+  gateDates(
+    s.intake.golive,
+    new Date(s.startedAt ?? Date.now()),
+    s.constraints?.date,
+    s.constraints?.blackout,
+  )[3]!;
 
 /** Whole months since go-live (negative before it). */
 export function monthsSince(d: Date, now = new Date()): number {

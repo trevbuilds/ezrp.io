@@ -715,17 +715,19 @@ export function digestMaps(runs: MapRun[]): string {
 }
 const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Number(n) || 0);
 
-function digestScope(scope: Scope, modulesOut: string[] = []): string {
+// Both digests also run while the step they read is being written, to tell
+// whether later steps are out of date, so any field may still be missing.
+function digestScope(scope: Partial<Scope>, modulesOut: string[] = []): string {
   const left = new Set(modulesOut);
   const mods = new Map(
-    scope.modules.filter((m) => m?.id && !left.has(m.id)).map((m) => [m.id, m.name]),
+    (scope.modules ?? []).filter((m) => m?.id && !left.has(m.id)).map((m) => [m.id, m.name]),
   );
-  return scope.lines
+  return (scope.lines ?? [])
     .filter((l) => l?.module && !left.has(l.module))
     .map((l) => {
       const action = (l.actions ?? "").trim() || l.todo;
       const bits = [
-        `map "${l.map}" ${l.steps.join(", ")}`,
+        `map "${l.map}" ${(l.steps ?? []).join(", ")}`,
         action ? `action: ${action}` : "",
         (l.comments ?? "").trim() ? `comment: ${l.comments!.trim()}` : "",
       ].filter(Boolean);
@@ -736,8 +738,8 @@ function digestScope(scope: Scope, modulesOut: string[] = []): string {
 
 function digestGotchas(g: Gotchas | null, left: string[], as: Session["gotchaAs"] = {}): string {
   if (!g) return "";
-  return g.gotchas
-    .filter((x) => !left.includes(x.id))
+  return (g.gotchas ?? [])
+    .filter((x) => x?.id && !left.includes(x.id))
     .map(
       (x) =>
         `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${as[x.id] ?? x.planAs}): ${x.ask}`,
@@ -785,14 +787,36 @@ export function steadyScope(s: Session): (raw: Scope) => Scope {
   };
 }
 
+/**
+ * Something the AI tied to several maps ("ap-invoice; payment-run", steps
+ * "ap-invoice G2") pinned to the first one it names. Pages look a map up by its
+ * id, so a list of ids shows as raw text and drops out of every area filter.
+ */
+export function pinToMap(runs: MapRun[]) {
+  const ids = new Set(runs.map((r) => r.id));
+  return <T extends { map: string; steps: string[] }>(x: T): T => {
+    const steps = (x?.steps ?? []).filter((v) => typeof v === "string");
+    if (!x || (ids.has(x.map) && !steps.some((v) => /[\s:]/.test(v.trim())))) return x;
+    const named = (x.map ?? "").split(/[;,|]/).map((v) => v.trim()).filter((v) => ids.has(v));
+    const split = steps.map((v) => {
+      const id = [...ids].find((k) => v.trim().startsWith(k) && /^[\s:·-]/.test(v.trim().slice(k.length)));
+      return { id, step: id ? v.trim().slice(id.length).replace(/^[\s:·-]+/, "") : v.trim() };
+    });
+    const map = named[0] ?? split.find((v) => v.id)?.id;
+    if (!map) return x;
+    return { ...x, map, steps: split.filter((v) => !v.id || v.id === map).map((v) => v.step) };
+  };
+}
+
 /** New gotchas under the ids they had, so what was left out stays with the right one. */
 export function steadyGotchas(s: Session): (raw: Gotchas) => Gotchas {
+  const pin = pinToMap(s.runs);
   const ids = steadyIds(
     s.gotchas.data?.gotchas ?? [],
     [...idsIn(s.gotchas, (d) => d.gotchas ?? []), ...s.leftOut, ...Object.keys(s.gotchaAs ?? {})],
     (g) => g.title ?? "",
   );
-  return (raw) => ({ ...raw, gotchas: ids(raw.gotchas ?? []).items });
+  return (raw) => ({ ...raw, gotchas: ids((raw.gotchas ?? []).map(pin)).items });
 }
 
 /**
@@ -861,7 +885,7 @@ export const inputText = {
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
     const scopeText = scope
       ? digestScope(
-          { ...scope, lines: scope.lines.filter((l) => ids.has(l.map)) },
+          { ...scope, lines: (scope.lines ?? []).filter((l) => l && ids.has(l.map)) },
           s.modulesOut,
         )
       : "(not worked out yet)";
@@ -994,7 +1018,11 @@ export function valueStreams(runs: MapRun[]): string[] {
 
 /** Every system on the maps, how each is likely to be treated, and the hand-offs between them. */
 export function startConnects() {
-  return runPhase<Connects>("connects");
+  const pin = pinToMap(getSession().runs);
+  return runPhase<Connects>("connects", (raw) => ({
+    ...raw,
+    integrations: (raw.integrations ?? []).map(pin),
+  }));
 }
 
 /** The future-state service blueprint for one value stream. */
@@ -1018,14 +1046,69 @@ const MONTHS: Record<string, number> = {
   "Not set yet": 12,
 };
 
-/** Target dates for the five gates, from today and the go-live answer. */
-export function gateDates(golive: string, from = new Date(), fixed?: string): Date[] {
+const MONTH_NAMES = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const MONTH =
+  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+
+/**
+ * The whole months a blackout rules out, from words like "no changes in July"
+ * or "December to January". Words with no month, or with days in the month
+ * ("1 to 14 July"), rule out no month: there is nothing safe to work out.
+ */
+export function blackoutMonths(words: string | undefined): Set<number> {
+  const out = new Set<number>();
+  const text = (words ?? "").toLowerCase();
+  const at = (m: string) => MONTH_NAMES.indexOf(m.slice(0, 3));
+  if (new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH})\\b`).test(text)) return out;
+  if (new RegExp(`\\b(?:${MONTH})\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\d)`).test(text)) return out;
+  for (const [, a, b] of text.matchAll(
+    new RegExp(`\\b(${MONTH})\\s*(?:to|until|through|-|–)\\s*(${MONTH})\\b`, "g"),
+  ))
+    for (let m = at(a!); ; m = (m + 1) % 12) {
+      out.add(m);
+      if (m === at(b!)) break;
+    }
+  // "may" is also a plain word, so on its own it needs "in", "during" or "and" before it.
+  for (const [, lead, m] of text.matchAll(new RegExp(`(\\w+)?\\s*\\b(${MONTH})\\b`, "g")))
+    if (m !== "may" || /^(in|during|and|or|all|of)$/.test(lead ?? "")) out.add(at(m!));
+  return out.size < 12 ? out : new Set();
+}
+
+/** The last day before the blackout this day falls in, or the first day after it. */
+function outside(d: Date, shut: Set<number>, way: "before" | "after"): Date {
+  if (!shut.has(d.getMonth())) return d;
+  let [y, m] = [d.getFullYear(), d.getMonth()];
+  while (shut.has(((m % 12) + 12) % 12)) m += way === "before" ? -1 : 1;
+  return way === "before" ? new Date(y, m + 1, 0, 12) : new Date(y, m, 1, 12);
+}
+
+/**
+ * Target dates for the five gates, from today and the go-live answer. A gate
+ * needs the business, so none falls in a blackout: the first three close
+ * before it, and a go-live nobody has fixed waits until after it.
+ */
+export function gateDates(
+  golive: string,
+  from = new Date(),
+  fixed?: string,
+  blackout?: string,
+): Date[] {
   const months = MONTHS[golive] ?? 12;
   const day = 24 * 3600 * 1000;
   const at4 = fixed ? new Date(`${fixed}T00:00:00`).getTime() : NaN;
   const span = at4 > from.getTime() + 30 * day ? at4 - from.getTime() : months * 30.4 * day;
   const at = (f: number) => new Date(from.getTime() + span * f);
-  return [at(0.08), at(0.4), at(0.78), at(1), new Date(from.getTime() + span + 90 * day)];
+  const gates = [at(0.08), at(0.4), at(0.78), at(1), new Date(from.getTime() + span + 90 * day)];
+  const shut = blackoutMonths(blackout);
+  if (!shut.size) return gates;
+  const isFixed = at4 > from.getTime() + 30 * day;
+  for (let i = 0; i < 3; i++) {
+    const d = weekday(outside(gates[i]!, shut, "before"));
+    // Too close to the start or the gate before it: leave the date and let the plan's risks say so.
+    if (d.getTime() > (i ? gates[i - 1]! : from).getTime() + 7 * day) gates[i] = d;
+  }
+  if (!isFixed) gates[3] = weekdayOn(outside(gates[3]!, shut, "after"));
+  return gates;
 }
 
 export const fmtShort = (d: Date) =>
@@ -1039,9 +1122,26 @@ function weekday(d: Date): Date {
   return back ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, 12) : d;
 }
 
-/** A default due date for each task: spread across its gate's window. */
-export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<string, Date> {
+/** A date moved later never lands on a weekend either: it goes on to Monday. */
+function weekdayOn(d: Date): Date {
+  const on = d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0;
+  return on ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + on, 12) : d;
+}
+
+/** A default due date for each task: spread across its gate's window, outside any blackout. */
+export function dueDates(
+  plan: Plan,
+  gates: Date[],
+  from = new Date(),
+  blackout?: string,
+): Map<string, Date> {
   const out = new Map<string, Date>();
+  const shut = blackoutMonths(blackout);
+  const clear = (d: Date, end: Date) => {
+    if (!shut.has(d.getMonth())) return d;
+    const later = weekdayOn(outside(d, shut, "after"));
+    return later <= end ? later : weekday(outside(d, shut, "before"));
+  };
   for (let g = 1; g <= 5; g++) {
     const tasks = plan.tasks.filter((t) => t.gate === g);
     const start = g === 1 ? from : gates[g - 2]!;
@@ -1050,7 +1150,10 @@ export function dueDates(plan: Plan, gates: Date[], from = new Date()): Map<stri
       const f = (i + 1) / (tasks.length + 1);
       out.set(
         t.id,
-        weekday(new Date(start.getTime() + (end.getTime() - start.getTime()) * (0.3 + 0.7 * f))),
+        clear(
+          weekday(new Date(start.getTime() + (end.getTime() - start.getTime()) * (0.3 + 0.7 * f))),
+          end,
+        ),
       );
     });
   }
@@ -1430,9 +1533,21 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
   if (!p) return null;
   return {
     name: p.name ?? "",
-    tasks: (p.tasks ?? []).filter((t) => t?.id && t.title && t.gate >= 1 && t.gate <= 5),
+    // Shown while it is still being written, so the newest task or risk can
+    // stop part way through: every field the pages read has to be there.
+    tasks: (p.tasks ?? [])
+      .filter((t) => t?.id && t.title && t.gate >= 1 && t.gate <= 5)
+      .map((t) => ({ ...t, owner: t.owner ?? "", kind: t.kind ?? "task", from: t.from ?? "" })),
     shaped: (p.shaped ?? []).filter((x) => x?.constraint && x.effect),
-    risks: (p.risks ?? []).filter((r) => r?.id && r.title),
+    risks: (p.risks ?? [])
+      .filter((r) => r?.id && r.title)
+      .map((r) => ({
+        ...r,
+        level: r.level ?? "medium",
+        owner: r.owner ?? "",
+        from: r.from ?? "",
+        mitigation: r.mitigation ?? "",
+      })),
     thread: {
       source: p.thread?.source ?? "",
       steps: (p.thread?.steps ?? []).filter((x) => x?.label),

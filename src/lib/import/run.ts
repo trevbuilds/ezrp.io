@@ -41,6 +41,7 @@ type Req = {
   text: string;
   context: Intake;
   process?: { id: string; name: string; covers: string };
+  others?: string[];
   drawn?: string;
   stream?: string;
   projectId?: string;
@@ -65,7 +66,15 @@ export class StoppedError extends Error {
 }
 
 /** The most the mapping endpoint takes (LIMITS in routes/api/import-map.ts). */
-const MOST = { files: 60, short: 200, note: 8000, name: 300, covers: 2000, drawn: 60_000 };
+const MOST = {
+  files: 60,
+  short: 200,
+  note: 8000,
+  name: 300,
+  covers: 2000,
+  others: 60,
+  drawn: 60_000,
+};
 
 /** Long notes keep their newest lines: they are added to at the end. */
 function newest(note: string): string {
@@ -110,6 +119,9 @@ export function fitRequest<T extends Req>(req: T): T {
             covers: (req.process.covers ?? "").slice(0, MOST.covers),
           },
         }
+      : {}),
+    ...(req.others
+      ? { others: req.others.slice(0, MOST.others).map((x) => x.slice(0, MOST.name)) }
       : {}),
   };
 }
@@ -578,6 +590,7 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
         text,
         context: s.intake,
         process: { id: run.id, name: run.name, covers: run.covers },
+        others: s.runs.filter((r) => r.id !== run.id).map((r) => r.name),
         // Same key on EmptyMap retry so app credits aren't taken twice.
         idempotencyKey: `map:${run.id}:${inputs}`,
         ...(currentProjectId() ? { projectId: currentProjectId()! } : {}),

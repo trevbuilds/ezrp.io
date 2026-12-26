@@ -82,6 +82,8 @@ const Body = z.object({
   process: z
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
     .optional(),
+  /** mode "map": the processes that get a map of their own, so this one stops where they start. */
+  others: z.array(z.string().max(300)).max(60).optional(),
   /** mode "layers": the map's steps as drawn, numbered, so the lists can cite them. */
   drawn: z.string().max(LIMITS.drawn).optional(),
   stream: z.string().max(200).optional(),
@@ -137,12 +139,21 @@ Order the processes by how much the notes say about them, most first. There are 
 
 - links: how the processes hand off to each other, as arrows between process ids, so a reader can see how they tie together end to end. label: what passes between them, in a few words ("Approved PO", "Invoice ready to pay"). Only hand-offs the notes support or that are plain from the process names; leave it empty if there are none.`;
 
-const MAP_TASK = (p: {
-  id: string;
-  name: string;
-  covers: string;
-}) => `Draw the current-state map for one process: "${p.name}" (id "${p.id}"). What the sources say about it: ${p.covers}
-
+const MAP_TASK = (
+  p: {
+    id: string;
+    name: string;
+    covers: string;
+  },
+  others: string[] = [],
+) => `Draw the current-state map for one process: "${p.name}" (id "${p.id}"). What the sources say about it: ${p.covers}
+${
+  others.length
+    ? `
+These have a map of their own: ${others.map((o) => `"${o}"`).join(", ")}. Where the work passes to one of them, finish with one end step that names it ("Hand over to supplier payment run") and leave its steps, pain points and gaps to its map. Where one of them passes work here, name it in the start step. This only trims what belongs to them: everything the sources say about "${p.name}" itself still goes on this map.
+`
+    : ""
+}
 Pull together everything every source says about this process: a transcript may cover the middle, a procedure the approvals, an old Visio map the overall order. Where they overlap, merge them into one flow and cite each source that supports a step.
 
 The map is read top to bottom in vertical swimlanes, one lane per actor.
@@ -246,7 +257,7 @@ const GOTCHAS_TASK = (vendor: string) => `${
 This is general advice, not a statement of fact about the product: phrase it as what is typical or common, never as a guarantee. Only include what you are confident is broadly true.
 
 - vendor: the system named, or "Vendor-neutral".
-- gotchas: 5 to 10, most important first. kind: "decide" (a design decision to make before design starts), "pilot" (prove it with their own data early), "validate" (the maps leave it open), "know" (good to know, plan for it). title: at most 12 words. body: two or three sentences that start from what their map shows today, then what typically happens in the system. ask: the one question to put to their implementer. map and steps: where it lands on their maps (step numbers or gap ids). planAs: how it should enter the plan. source: the kind of public source to check it against, named ("${vendor || "Vendor"} documentation: approval management", "Australian Payments Network: BECS direct entry"). search: a web search query that would find that source.`;
+- gotchas: 5 to 10, most important first. kind: "decide" (a design decision to make before design starts), "pilot" (prove it with their own data early), "validate" (the maps leave it open), "know" (good to know, plan for it). title: at most 12 words. body: two or three sentences that start from what their map shows today, then what typically happens in the system. ask: the one question to put to their implementer. map: the one map it matters most on, by its id alone. steps: the step numbers or gap ids on that map only; when it touches another map too, say so by name in body. planAs: how it should enter the plan. source: the kind of public source to check it against, named ("${vendor || "Vendor"} documentation: approval management", "Australian Payments Network: BECS direct entry"). search: a web search query that would find that source.`;
 
 const PLAN_TASK = (
   golive: string,
@@ -407,7 +418,18 @@ async function handle(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ message: badRequest(parsed.error) }, { status: 400 });
   }
-  const { mode, files, text, context, process: proc, drawn, stream, projectId, idempotencyKey } =
+  const {
+    mode,
+    files,
+    text,
+    context,
+    process: proc,
+    others,
+    drawn,
+    stream,
+    projectId,
+    idempotencyKey,
+  } =
     parsed.data;
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
   const artefact = {
@@ -485,7 +507,7 @@ async function handle(request: Request): Promise<Response> {
             ? ""
             : mode === "layers"
               ? LAYERS_TASK(proc, drawn ?? "")
-              : reference + MAP_TASK(proc),
+              : reference + MAP_TASK(proc, others),
     },
   ];
   const phase =

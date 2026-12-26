@@ -279,6 +279,19 @@ export function asQuestions(
     .filter((q): q is MapQuestion => !!q);
 }
 
+/** What the maps still ask and nobody has answered, once each, with the map it is on. */
+export function openQuestionsOn(
+  maps: { id: string; name: string; map: PartialMap }[],
+): { text: string; mapId: string; mapName: string }[] {
+  const seen = new Set<string>();
+  return maps.flatMap(({ id, name, map }) =>
+    asQuestions(map.openQuestions)
+      .filter((q) => !q.answer?.trim() && (q.status ?? "open") === "open")
+      .filter((q) => !seen.has(normKey(q.text)) && seen.add(normKey(q.text)))
+      .map((q) => ({ text: q.text, mapId: id, mapName: map.name ?? name })),
+  );
+}
+
 export function asPains(raw: ProcessMap["whereItGoesWrong"] | undefined | null): MapPain[] {
   return (raw ?? []).filter((p): p is MapPain => !!p && typeof p.title === "string" && !!p.title.trim());
 }

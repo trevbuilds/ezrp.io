@@ -117,8 +117,8 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
   const plan = cleanPlan(s.plan.data);
   if (plan?.tasks.length) {
     const from = new Date(s.startedAt ?? asOf);
-    const gates = gateDates(s.intake.golive, from, s.constraints?.date);
-    const due = dueDates(plan, gates, from);
+    const gates = gateDates(s.intake.golive, from, s.constraints?.date, s.constraints?.blackout);
+    const due = dueDates(plan, gates, from, s.constraints?.blackout);
     out.push(
       {
         path: `3 Plan/${stem("plan")}.xlsx`,

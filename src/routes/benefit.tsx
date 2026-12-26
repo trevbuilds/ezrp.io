@@ -798,7 +798,7 @@ function BenefitDetail({
       )}
       <p className="mt-1 text-[13px] text-muted-foreground">
         {b.howMeasured
-          ? `Measured from ${b.howMeasured.replace(/^./, (c) => c.toLowerCase())}. `
+          ? `Measured from ${b.howMeasured.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}. `
           : ""}
         The owner confirms the number at each review.
       </p>

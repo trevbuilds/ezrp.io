@@ -88,7 +88,12 @@ export function TasksCsvButton() {
         const plan = cleanPlan(s.plan.data);
         if (!plan?.tasks.length) return;
         const from = new Date(s.startedAt ?? Date.now());
-        const due = dueDates(plan, gateDates(s.intake.golive, from, s.constraints?.date), from);
+        const due = dueDates(
+          plan,
+          gateDates(s.intake.golive, from, s.constraints?.date, s.constraints?.blackout),
+          from,
+          s.constraints?.blackout,
+        );
         downloadBlob(
           `${exportStem(s.intake.organisation || plan.name, "tasks-for-import")}.csv`,
           new Blob([tasksCsv(plan, s.tracker, due)], { type: "text/csv;charset=utf-8" }),
