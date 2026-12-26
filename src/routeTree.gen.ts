@@ -58,6 +58,7 @@ import { Route as ProgrammesIndexRouteImport } from './routes/programmes/index'
 import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
+import { Route as ApiConnectCallbackRouteImport } from './routes/api/connect.callback'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
 import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin.users.$userId.index'
 import { Route as AdminUsersUserIdProjectsProjectIdRouteImport } from './routes/admin.users.$userId.projects.$projectId'
@@ -308,6 +309,11 @@ const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
   path: '/$userId',
   getParentRoute: () => AdminUsersRoute,
 } as any)
+const ApiConnectCallbackRoute = ApiConnectCallbackRouteImport.update({
+  id: '/api/connect/callback',
+  path: '/api/connect/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   id: '/build/template/$slug',
   path: '/build/template/$slug',
@@ -374,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
+  '/api/connect/callback': typeof ApiConnectCallbackRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
+  '/api/connect/callback': typeof ApiConnectCallbackRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
@@ -480,6 +488,7 @@ export interface FileRoutesById {
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
+  '/api/connect/callback': typeof ApiConnectCallbackRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
@@ -536,6 +545,7 @@ export interface FileRouteTypes {
     | '/locales/'
     | '/programmes/'
     | '/admin/users/$userId'
+    | '/api/connect/callback'
     | '/build/template/$slug'
     | '/admin/users/'
     | '/admin/users/$userId/'
@@ -587,6 +597,7 @@ export interface FileRouteTypes {
     | '/guides'
     | '/locales'
     | '/programmes'
+    | '/api/connect/callback'
     | '/build/template/$slug'
     | '/admin/users'
     | '/admin/users/$userId'
@@ -641,6 +652,7 @@ export interface FileRouteTypes {
     | '/locales/'
     | '/programmes/'
     | '/admin/users/$userId'
+    | '/api/connect/callback'
     | '/build/template/$slug'
     | '/admin/users/'
     | '/admin/users/$userId/'
@@ -688,6 +700,7 @@ export interface RootRouteChildren {
   GuidesIndexRoute: typeof GuidesIndexRoute
   LocalesIndexRoute: typeof LocalesIndexRoute
   ProgrammesIndexRoute: typeof ProgrammesIndexRoute
+  ApiConnectCallbackRoute: typeof ApiConnectCallbackRoute
   BuildTemplateSlugRoute: typeof BuildTemplateSlugRoute
 }
 
@@ -1036,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersUserIdRouteImport
       parentRoute: typeof AdminUsersRoute
     }
+    '/api/connect/callback': {
+      id: '/api/connect/callback'
+      path: '/api/connect/callback'
+      fullPath: '/api/connect/callback'
+      preLoaderRoute: typeof ApiConnectCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build/template/$slug': {
       id: '/build/template/$slug'
       path: '/build/template/$slug'
@@ -1152,6 +1172,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesIndexRoute: GuidesIndexRoute,
   LocalesIndexRoute: LocalesIndexRoute,
   ProgrammesIndexRoute: ProgrammesIndexRoute,
+  ApiConnectCallbackRoute: ApiConnectCallbackRoute,
   BuildTemplateSlugRoute: BuildTemplateSlugRoute,
 }
 export const routeTree = rootRouteImport
