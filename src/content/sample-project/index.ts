@@ -1,3 +1,4 @@
+import { SAMPLE_NAME } from "./name";
 import { emptyBrief } from "@/lib/import/brief";
 import type { Outline } from "@/lib/import/process-map";
 import { emptySession, type Session } from "@/lib/import/session";
@@ -22,7 +23,7 @@ import {
  * it: a finished project on every step, with nothing left for the AI to run.
  */
 
-export const SAMPLE_NAME = "Sample: Northbank Water (fictional)";
+export { SAMPLE_NAME };
 
 const outline: Outline = {
   title: "Northbank finance and payroll renewal",

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState, type DragEvent } from "react";
 
 import { DropZone } from "@/components/DropZone";
@@ -72,12 +73,62 @@ function Hero() {
   );
 }
 
+const CONSULTANT_POINTS: { title: string; text: string }[] = [
+  {
+    title: "Check every line",
+    text: "Map steps cite the place in your files they came from. Treat it as a first draft to test with your client, not a finished deliverable.",
+  },
+  {
+    title: "Your name on the files",
+    text: "Tick “I do this work for clients” in your profile and your Word, Excel, PowerPoint and map files carry your firm’s name instead of ours.",
+  },
+  {
+    title: "Australian detail",
+    text: "The library covers ABA files, superannuation, Single Touch Payroll and award interpretation in their own guides.",
+  },
+];
+
+/** For the people who run discovery for a living. */
+function ForConsultants() {
+  return (
+    <section id="consultants" className="scroll-mt-24 pt-16 md:pt-24">
+      <h2 className={`${DISPLAY} text-[34px] leading-[1.04] md:text-[48px]`}>
+        For the people who run discovery for a living.
+      </h2>
+      <p className="mb-8 mt-3.5 max-w-[680px] text-[17px] leading-relaxed text-muted-foreground">
+        For independent ERP consultants and small implementation partners. Start from your own
+        workshop notes and leave with maps, a scope and a plan you can edit and hand over.
+      </p>
+      <div className="flex flex-wrap items-stretch gap-4">
+        {CONSULTANT_POINTS.map((p) => (
+          <div
+            key={p.title}
+            className="min-w-0 flex-[1_1_280px] rounded-2xl border border-border bg-card p-[22px]"
+          >
+            <h3 className="text-[17px] font-semibold">{p.title}</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{p.text}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px]">
+        <OpenSample className="min-h-11 rounded-lg bg-[#c9501d] px-5 font-semibold text-white hover:bg-[#b4471a]">
+          Open the sample project
+        </OpenSample>
+        <Link to="/disclaimer" className="underline underline-offset-4">
+          What happens to client notes
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 /** The homepage for visitors who are not signed in. */
 export function GuestHome() {
   return (
     <SiteShell homeMode="guest" hero={<Hero />}>
       <div className="mx-auto max-w-[1344px] px-4 md:px-12">
         <CommandCentre />
+        <ForConsultants />
         <section
           id="start"
           className="ezrp-hero mt-20 scroll-mt-24 rounded-3xl px-4 py-14 text-center text-[#f6f1ea] md:py-20"

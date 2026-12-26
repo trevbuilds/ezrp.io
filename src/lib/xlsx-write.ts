@@ -11,7 +11,8 @@
  *   column widths, landscape fit-to-width printing and an ezrp footer.
  */
 
-import { BRAND, LOCKUP_PNG_BASE64, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { BRAND, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { exportMark, joined } from "@/lib/partner";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
 
 export type Cell = string | number;
@@ -71,7 +72,7 @@ const hex = (c: string) => `FF${c.replace("#", "").toUpperCase()}`;
 
 /** "Acme Water", "scope" → "Acme-Water-scope-2026-12-09". */
 export function exportStem(project: string, what: string) {
-  const name = (project || "ezrp").replace(/\W+/g, "-").replace(/^-|-$/g, "") || "ezrp";
+  const name = (project || "project").replace(/\W+/g, "-").replace(/^-|-$/g, "") || "project";
   return `${name}-${what}-${isoDay(new Date())}`;
 }
 
@@ -173,7 +174,7 @@ const fitHeight = (text: string, width: number) => {
 };
 
 const pageSetup = (title: string) =>
-  `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${esc(`&L&8${BRAND.site} · ${title.replace(/&/g, "&&")}&R&8Page &P of &N`)}</oddFooter></headerFooter>`;
+  `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${esc(`&L&8${joined([exportMark().short, title]).replace(/&/g, "&&")}&R&8Page &P of &N`)}</oddFooter></headerFooter>`;
 
 // ---------------------------------------------------------------- data sheets
 
@@ -264,11 +265,7 @@ function readmeXml(readme: Readme, sheets: SheetOut[]): string {
   add("", 52);
   add(cell("B#", readme.title, X.coverTitle), 34);
   add(
-    cell(
-      "B#",
-      `${readme.project ? `${readme.project}  ·  ` : ""}Made with ${BRAND.site} (${BRAND.name})  ·  ${longDate()}`,
-      X.coverSub,
-    ),
+    cell("B#", joined([readme.project, exportMark().madeBy, longDate()], "  ·  "), X.coverSub),
     18,
   );
   const bar = add(cell("B#", "", X.accent) + cell("C#", "", X.accent), 4);
@@ -314,22 +311,24 @@ function readmeXml(readme: Readme, sheets: SheetOut[]): string {
     for (const n of readme.notes) pair("•", n);
   }
 
-  section("About ezrp");
+  const mark = exportMark();
+  section(mark.branded ? "About ezrp" : "About this file");
   wide(
-    `${BRAND.name} (${BRAND.site}) turns what your people already know into current-state maps, a scope, a service design, a plan and a benefits register, and helps you take them through to go-live. Everything here was generated from the files and answers you gave it, then edited by you. It is general guidance, not professional advice: check it with the people who do the work before you rely on it.`,
+    `${mark.branded ? `${BRAND.name} (${BRAND.site}) turns what your people already know into current-state maps, a scope, a service design, a plan and a benefits register, and helps you take them through to go-live. ` : ""}Everything here was generated from the files and answers you gave it, then edited by you. It is general guidance, not professional advice: check it with the people who do the work before you rely on it.`,
   );
   gap(14);
-  wide(`${BRAND.site}  ·  ${readme.title}  ·  exported ${longDate()}`, X.coverSub);
+  wide(joined([mark.short, readme.title, `exported ${longDate()}`], "  ·  "), X.coverSub);
 
-  const drawing = `<drawing r:id="rId1"/>`;
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="${hex(BRAND.accent)}"/><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:C${r}"/><sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"><selection activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="3" customWidth="1"/><col min="2" max="2" width="${COVER_B}" customWidth="1"/><col min="3" max="3" width="${COVER_C}" customWidth="1"/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}${links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : ""}<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${esc(`&L&8${BRAND.site} · ${readme.title.replace(/&/g, "&&")}&R&8Page &P of &N`)}</oddFooter></headerFooter>${drawing}</worksheet>`;
+  const drawing = mark.branded ? `<drawing r:id="rId1"/>` : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="${hex(BRAND.accent)}"/><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:C${r}"/><sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"><selection activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="3" customWidth="1"/><col min="2" max="2" width="${COVER_B}" customWidth="1"/><col min="3" max="3" width="${COVER_C}" customWidth="1"/></cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}${links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : ""}<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${esc(`&L&8${joined([mark.short, readme.title]).replace(/&/g, "&&")}&R&8Page &P of &N`)}</oddFooter></headerFooter>${drawing}</worksheet>`;
 }
 
 const EMU = 9525;
 const LOGO_W = 270;
 const LOGO_H = Math.round((LOGO_W * LOCKUP_PNG_SIZE.h) / LOCKUP_PNG_SIZE.w);
 
-const DRAWING = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${14 * EMU}</xdr:rowOff></xdr:from><xdr:ext cx="${LOGO_W * EMU}" cy="${LOGO_H * EMU}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="ezrp logo" descr="${BRAND.name}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${LOGO_W * EMU}" cy="${LOGO_H * EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+const drawingXml = () =>
+  `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${14 * EMU}</xdr:rowOff></xdr:from><xdr:ext cx="${LOGO_W * EMU}" cy="${LOGO_H * EMU}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="${exportMark().branded ? BRAND.name : ""}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${LOGO_W * EMU}" cy="${LOGO_H * EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
 
 const base64Bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
@@ -357,7 +356,10 @@ export function xlsxFiles(sheets: SheetOut[], readme?: Readme): [string, string 
   const data = safeNames(sheets, readme ? ["README"] : []);
   const title = readme
     ? `${readme.title}${readme.project ? ` · ${readme.project}` : ""}`
-    : BRAND.name;
+    : exportMark().branded
+      ? BRAND.name
+      : exportMark().short || "Export";
+  const maker = esc(exportMark().short);
   const all: { name: string; xml: string; cover?: boolean }[] = [
     ...(readme ? [{ name: "README", xml: readmeXml(readme, data), cover: true }] : []),
     ...data.map((s) => ({ name: s.name, xml: sheetXml(s, title) })),
@@ -398,11 +400,11 @@ export function xlsxFiles(sheets: SheetOut[], readme?: Readme): [string, string 
     ],
     [
       "docProps/core.xml",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:subject>${esc(readme?.summary ?? "")}</dc:subject><dc:creator>${BRAND.site}</dc:creator><cp:keywords>ezrp</cp:keywords><cp:lastModifiedBy>${BRAND.site}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dc:subject>${esc(readme?.summary ?? "")}</dc:subject><dc:creator>${maker}</dc:creator><cp:lastModifiedBy>${maker}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,
     ],
     [
       "docProps/app.xml",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${BRAND.site}</Application><Company>${esc(readme?.project ?? "")}</Company></Properties>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${maker}</Application><Company>${esc(readme?.project ?? "")}</Company></Properties>`,
     ],
     [
       "xl/workbook.xml",
@@ -429,12 +431,12 @@ export function xlsxFiles(sheets: SheetOut[], readme?: Readme): [string, string 
             "xl/worksheets/_rels/sheet1.xml.rels",
             `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`,
           ],
-          ["xl/drawings/drawing1.xml", DRAWING],
+          ["xl/drawings/drawing1.xml", drawingXml()],
           [
             "xl/drawings/_rels/drawing1.xml.rels",
             `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>`,
           ],
-          ["xl/media/image1.png", base64Bytes(LOCKUP_PNG_BASE64)],
+          ["xl/media/image1.png", base64Bytes(exportMark().logoPng)],
         ] as [string, string | Uint8Array][])
       : []),
   ];
@@ -458,7 +460,7 @@ export function readmeMarkdown(readme: Readme, files: [string, string][]): strin
   const out: string[] = [
     `# ${readme.title}`,
     "",
-    `${readme.project ? `**${readme.project}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate()}`,
+    joined([readme.project && `**${readme.project}**`, exportMark().madeByMd, longDate()]),
     "",
     ...(readme.control?.length
       ? ["## Document control", "", ...readme.control.map(([k, v]) => `- **${k}:** ${v}`), ""]
@@ -488,7 +490,7 @@ export function readmeMarkdown(readme: Readme, files: [string, string][]): strin
   out.push(
     "---",
     "",
-    `${BRAND.name} (${BRAND.site}) generated this from the files and answers you gave it. It is general guidance, not professional advice: check it with the people who do the work before you rely on it.`,
+    `${exportMark().branded ? `${BRAND.name} (${BRAND.site}) generated this` : "This was generated"} from the files and answers you gave. It is general guidance, not professional advice: check it with the people who do the work before you rely on it.`,
     "",
   );
   return out.join("\n");
