@@ -3,6 +3,7 @@
  * README that says what each one is and who it is for. Built in the browser
  * from the open project, so nothing is sent anywhere to make it.
  */
+import { docControl } from "@/lib/import/doc-control";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -126,10 +127,10 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
           "The plan and tracker: every task by gate and workstream with owner, due date and status, plus the risk register.",
         forWho: "Programme and project managers",
         data: await bytes(
-          xlsxBlob(
-            planSheets(plan, s.tracker, gates, due),
-            planReadme(plan, s.tracker, gates, org || name, "plan"),
-          ),
+          xlsxBlob(planSheets(plan, s.tracker, gates, due), {
+            ...planReadme(plan, s.tracker, gates, org || name, "plan"),
+            control: docControl(s, "plan"),
+          }),
         ),
       },
       {
@@ -164,7 +165,10 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
         "The benefits register: baseline, target, owner and readings for each benefit, traced back to the pain it fixes.",
       forWho: "Benefit owners and the sponsor",
       data: await bytes(
-        xlsxBlob(benefitSheets(data, s.benefitTrack), benefitReadme(data, s.benefitTrack, org)),
+        xlsxBlob(benefitSheets(data, s.benefitTrack), {
+          ...benefitReadme(data, s.benefitTrack, org),
+          control: docControl(s),
+        }),
       ),
     });
   }
@@ -200,6 +204,14 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
     `# ${title}: project pack`,
     "",
     `${org ? `**${org}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate(asOf)}`,
+    "",
+    "## Document control",
+    "",
+    ...[
+      ["Scope", docControl(s, "scope", asOf)[0]![1]] as const,
+      ["Plan", docControl(s, "plan", asOf)[0]![1]] as const,
+      ...docControl(s, undefined, asOf).slice(1),
+    ].map(([k, v]) => `- **${k}:** ${v}`),
     "",
     "## What this is",
     "",

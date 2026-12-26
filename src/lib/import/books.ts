@@ -2,6 +2,7 @@
  * The workbooks each step hands over, built from the project alone so a page
  * and the whole-project pack download the same file.
  */
+import { docControl } from "./doc-control";
 import { cleanBrief } from "@/lib/import/brief";
 import {
   cleanPlan,
@@ -103,6 +104,7 @@ export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null 
     readme: {
       title: "Gotchas and vendor questions",
       project: s.intake.organisation || "",
+      control: docControl(s),
       summary: `What usually trips teams up${vendor ? ` on ${vendor}` : ""}, matched to steps on your own maps, with the question to ask before you commit. Take it to vendor demos, reference calls and design workshops.${areas.all ? "" : ` This export covers the areas you had selected: ${areas.shown.join(", ")}.`}`,
       stats: [
         ["Gotchas", sheet.rows.length - 1],
@@ -227,6 +229,7 @@ export function scopeBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const readme: Readme = {
     title: "Scope pack",
     project: org,
+    control: docControl(s, "scope"),
     summary: `What your current-state maps pull into scope for the new ERP${vendor ? ` (${vendor})` : ""}. Every scope line traces back to a step, a pain point or a gap on one of your ${done.length} maps, with a first-pass view of how well a standard system fits it. Use it to brief vendors, run fit-gap workshops and agree the scope baseline.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Scope lines", lines.length],
@@ -395,6 +398,7 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const readme: Readme = {
     title: "Service design pack",
     project: org,
+    control: docControl(s),
     summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Blueprints", blueprints.length],

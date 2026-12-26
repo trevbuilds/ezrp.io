@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { docControl } from "@/lib/import/doc-control";
 import { ChevronDown, Columns2, Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -22,6 +23,7 @@ import {
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ProjectPackButton, TasksCsvButton } from "@/components/ProjectPackButton";
+import { SendToJiraButton } from "@/components/SendToJira";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
@@ -287,12 +289,16 @@ function PlanPage() {
                   downloadXlsx(
                     `${exportStem(s.intake.organisation || name, "plan")}.xlsx`,
                     planSheets(plan, s.tracker, gates, due),
-                    planReadme(plan, s.tracker, gates, s.intake.organisation || name, "plan"),
+                    {
+                      ...planReadme(plan, s.tracker, gates, s.intake.organisation || name, "plan"),
+                      control: docControl(s, "plan"),
+                    },
                   )
                 }
               >
                 <Download /> Export plan (Excel)
               </Button>
+              {!!plan?.tasks.length && !working && <SendToJiraButton />}
               {!!plan?.tasks.length && !working && <TasksCsvButton />}
               {!!plan?.tasks.length && !working && <ProjectPackButton />}
             </>
