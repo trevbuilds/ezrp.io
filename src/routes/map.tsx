@@ -1315,7 +1315,7 @@ function Results({ s }: { s: Session }) {
         {/* ------------------------------------------------ left rail */}
         <aside
           ref={rail}
-          className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start"
+          className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start xl:overflow-y-auto xl:overscroll-contain"
         >
           <div className="min-h-[4rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {groups.map((g) => (
@@ -1616,7 +1616,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[12rem]">
+    <div className="flex min-h-[17rem] flex-1 shrink-0 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[22rem]">
       <StepChatBody
         step="map"
         inlined
