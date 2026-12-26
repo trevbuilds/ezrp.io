@@ -17,6 +17,7 @@ import {
   type Outcome,
 } from "@/lib/library/lessons";
 import { InfoTip } from "@/components/InfoTip";
+import { usePartner } from "@/lib/partner";
 
 const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: string }> = {
   queued: { tone: "ok", text: "Sent for review" },
@@ -35,7 +36,9 @@ const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: st
  */
 export function ShareLessons() {
   const s = useSession();
-  const on = s.shareLessons === true;
+  // Client work: a partner is never asked to share, and an old tick is not acted on.
+  const partner = usePartner();
+  const on = s.shareLessons === true && !partner;
   const p = s.lessons;
   const working = p?.status === "working";
   const ready = readyForLessons(s);
@@ -64,7 +67,7 @@ export function ShareLessons() {
   const shared = s.lessonsShared;
   const sentThis = !!shared && !!p?.madeAt && shared.at > p.madeAt;
 
-  if (!ready) return null;
+  if (!ready || partner) return null;
 
   const send = async () => {
     setSending(true);

@@ -33,12 +33,14 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
+import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
 import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminModelsRouteImport } from './routes/admin.models'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiEventRouteImport } from './routes/api/event'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
 import { Route as ApiLibraryFindRouteImport } from './routes/api/library-find'
 import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-search'
@@ -184,6 +186,11 @@ const AdminActivityRoute = AdminActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminFunnelRoute = AdminFunnelRouteImport.update({
+  id: '/funnel',
+  path: '/funnel',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminHarvestRoute = AdminHarvestRouteImport.update({
   id: '/harvest',
   path: '/harvest',
@@ -212,6 +219,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEventRoute = ApiEventRouteImport.update({
+  id: '/api/event',
+  path: '/api/event',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImportMapRoute = ApiImportMapRouteImport.update({
@@ -355,12 +367,14 @@ export interface FileRoutesByFullPath {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/event': typeof ApiEventRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
@@ -409,11 +423,13 @@ export interface FileRoutesByTo {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/event': typeof ApiEventRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
@@ -463,12 +479,14 @@ export interface FileRoutesById {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/event': typeof ApiEventRoute
   '/api/import-map': typeof ApiImportMapRoute
   '/api/library-find': typeof ApiLibraryFindRoute
   '/api/library-search': typeof ApiLibrarySearchRoute
@@ -520,12 +538,14 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
+    | '/api/event'
     | '/api/import-map'
     | '/api/library-find'
     | '/api/library-search'
@@ -574,11 +594,13 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/api/chat'
+    | '/api/event'
     | '/api/import-map'
     | '/api/library-find'
     | '/api/library-search'
@@ -627,12 +649,14 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
     | '/admin/models'
     | '/admin/usage'
     | '/admin/users'
     | '/api/chat'
+    | '/api/event'
     | '/api/import-map'
     | '/api/library-find'
     | '/api/library-search'
@@ -683,6 +707,7 @@ export interface RootRouteChildren {
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiEventRoute: typeof ApiEventRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
   ApiLibraryFindRoute: typeof ApiLibraryFindRoute
   ApiLibrarySearchRoute: typeof ApiLibrarySearchRoute
@@ -874,6 +899,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminActivityRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/funnel': {
+      id: '/admin/funnel'
+      path: '/funnel'
+      fullPath: '/admin/funnel'
+      preLoaderRoute: typeof AdminFunnelRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/harvest': {
       id: '/admin/harvest'
       path: '/harvest'
@@ -914,6 +946,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/event': {
+      id: '/api/event'
+      path: '/api/event'
+      fullPath: '/api/event'
+      preLoaderRoute: typeof ApiEventRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/import-map': {
@@ -1110,6 +1149,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
+  AdminFunnelRoute: typeof AdminFunnelRoute
   AdminHarvestRoute: typeof AdminHarvestRoute
   AdminLiveRoute: typeof AdminLiveRoute
   AdminModelsRoute: typeof AdminModelsRoute
@@ -1120,6 +1160,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
+  AdminFunnelRoute: AdminFunnelRoute,
   AdminHarvestRoute: AdminHarvestRoute,
   AdminLiveRoute: AdminLiveRoute,
   AdminModelsRoute: AdminModelsRoute,
@@ -1155,6 +1196,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiEventRoute: ApiEventRoute,
   ApiImportMapRoute: ApiImportMapRoute,
   ApiLibraryFindRoute: ApiLibraryFindRoute,
   ApiLibrarySearchRoute: ApiLibrarySearchRoute,

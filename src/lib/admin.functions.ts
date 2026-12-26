@@ -358,9 +358,7 @@ function artefactFromMeta(
   const processId = meta.process_id ?? null;
   const processName = meta.process_name ?? null;
   if (!projectId && !processId && !processName) return null;
-  const projectName = projectId
-    ? (projects.find((p) => p.id === projectId)?.name ?? null)
-    : null;
+  const projectName = projectId ? (projects.find((p) => p.id === projectId)?.name ?? null) : null;
   return { projectId, projectName, processId, processName };
 }
 
@@ -440,9 +438,7 @@ function collapseKey(
   return `${kind}|row|${id}`;
 }
 
-function collapseRows<T extends Collapsible>(
-  rows: T[],
-): { row: T; collapsedCount: number }[] {
+function collapseRows<T extends Collapsible>(rows: T[]): { row: T; collapsedCount: number }[] {
   const out: { row: T; collapsedCount: number }[] = [];
   const seen = new Map<string, number>();
   for (const row of rows) {
@@ -680,9 +676,7 @@ export const listAdminActivity = createServerFn({ method: "GET" })
           const email = (u.email ?? "").toLowerCase();
           const name = (
             nameById.get(u.id) ??
-            (typeof u.user_metadata?.["full_name"] === "string"
-              ? u.user_metadata["full_name"]
-              : "")
+            (typeof u.user_metadata?.["full_name"] === "string" ? u.user_metadata["full_name"] : "")
           ).toLowerCase();
           return email.includes(q) || name.includes(q) || u.id.toLowerCase().includes(q);
         })
@@ -812,8 +806,9 @@ export const listAdminActivity = createServerFn({ method: "GET" })
         kind: row.kind,
         label: eventLabel(row.kind, row.artefact),
         source: "claude",
-        detail: row.artefact?.processName
-          ?? (row.claude.source === "tokens" ? "Claude API spend" : "Claude API spend (recorded)"),
+        detail:
+          row.artefact?.processName ??
+          (row.claude.source === "tokens" ? "Claude API spend" : "Claude API spend (recorded)"),
         cost: null,
         claude: row.claude,
         artefact: row.artefact,
@@ -932,10 +927,9 @@ function phaseStatus(value: unknown): string | null {
   return typeof status === "string" ? status : null;
 }
 
-function summariseProject(data: unknown): Omit<
-  AdminProjectArtifact,
-  "id" | "name" | "createdAt" | "updatedAt"
-> {
+function summariseProject(
+  data: unknown,
+): Omit<AdminProjectArtifact, "id" | "name" | "createdAt" | "updatedAt"> {
   const root = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const intake =
     root["intake"] && typeof root["intake"] === "object"
@@ -1075,17 +1069,15 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       (user.app_metadata?.["provider"] ? [String(user.app_metadata["provider"])] : []);
     const bal = balance as { plan: string; balance: number; updated_at: string } | null;
     const displayName =
-      profile?.display_name?.trim() ||
-      (user.user_metadata?.["full_name"] as string) ||
-      "";
+      profile?.display_name?.trim() || (user.user_metadata?.["full_name"] as string) || "";
 
-    const projectRows = ((projects ?? []) as {
+    const projectRows = (projects ?? []) as {
       id: string;
       name: string | null;
       data: unknown;
       created_at: string;
       updated_at: string;
-    }[]);
+    }[];
     const runIndex = indexProjectRuns(projectRows);
     const projectSummaries = projectRows.map((p) => ({ id: p.id, name: p.name }));
 
@@ -1113,16 +1105,19 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       })),
     );
     const claudeUsdTotal = claudePool.reduce((sum, row) => sum + row.claude.usd, 0);
-    const claudeSpendEstimated = claudePool.filter((row) => row.rawMeta?.["backfill"] === true)
-      .length;
+    const claudeSpendEstimated = claudePool.filter(
+      (row) => row.rawMeta?.["backfill"] === true,
+    ).length;
 
-    const creditRaw = (events as {
-      id: number;
-      kind: string;
-      cost: number;
-      at: string;
-      meta: unknown;
-    }[]).map((row) => {
+    const creditRaw = (
+      events as {
+        id: number;
+        kind: string;
+        cost: number;
+        at: string;
+        meta: unknown;
+      }[]
+    ).map((row) => {
       const meta = parseSpendMeta(row.meta);
       const artefact =
         artefactFromMeta(meta, projectSummaries) ?? artefactFromRuns(row.kind, row.at, runIndex);
@@ -1152,14 +1147,16 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       collapsedCount,
     }));
 
-    const ledgerRaw = ((ledger ?? []) as {
-      id: number;
-      kind: string;
-      cost: number;
-      charged: number;
-      balance_after: number | null;
-      created_at: string;
-    }[]).map((row) => {
+    const ledgerRaw = (
+      (ledger ?? []) as {
+        id: number;
+        kind: string;
+        cost: number;
+        charged: number;
+        balance_after: number | null;
+        created_at: string;
+      }[]
+    ).map((row) => {
       const artefact = artefactFromRuns(row.kind, row.created_at, runIndex);
       return {
         id: row.id,
@@ -1192,7 +1189,10 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
     });
     const ledgerBalance = ledgerMapped.filter((r) => r.layer === "balance");
     const ledgerUsage = ledgerMapped.filter((r) => r.layer === "usage");
-    const byKindMap = new Map<string, { kind: string; count: number; cost: number; charged: number }>();
+    const byKindMap = new Map<
+      string,
+      { kind: string; count: number; cost: number; charged: number }
+    >();
     for (const row of ledgerUsage) {
       const prev = byKindMap.get(row.kind) ?? { kind: row.kind, count: 0, cost: 0, charged: 0 };
       prev.count += row.collapsedCount;
@@ -1255,13 +1255,15 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
       claudeSpendCalls: claudePool.length,
       claudeSpendEstimated,
       rates: adminMoneyRates(),
-      scopes: ((scopes ?? []) as {
-        id: string;
-        name: string | null;
-        picks: string[];
-        created_at: string;
-        updated_at: string;
-      }[]).map((s) => ({
+      scopes: (
+        (scopes ?? []) as {
+          id: string;
+          name: string | null;
+          picks: string[];
+          created_at: string;
+          updated_at: string;
+        }[]
+      ).map((s) => ({
         id: s.id,
         name: s.name,
         picks: s.picks,
@@ -1269,28 +1271,32 @@ export const getAdminUserDetail = createServerFn({ method: "GET" })
         createdAt: s.created_at,
         updatedAt: s.updated_at,
       })),
-      projects: ((projects ?? []) as {
-        id: string;
-        name: string | null;
-        data: unknown;
-        created_at: string;
-        updated_at: string;
-      }[]).map((p) => ({
+      projects: (
+        (projects ?? []) as {
+          id: string;
+          name: string | null;
+          data: unknown;
+          created_at: string;
+          updated_at: string;
+        }[]
+      ).map((p) => ({
         id: p.id,
         name: p.name,
         createdAt: p.created_at,
         updatedAt: p.updated_at,
         ...summariseProject(p.data),
       })),
-      requests: ((requests ?? []) as {
-        id: string;
-        email: string | null;
-        reason: string;
-        status: "pending" | "approved" | "declined";
-        credits: number | null;
-        created_at: string;
-        decided_at: string | null;
-      }[]).map((r) => ({
+      requests: (
+        (requests ?? []) as {
+          id: string;
+          email: string | null;
+          reason: string;
+          status: "pending" | "approved" | "declined";
+          credits: number | null;
+          created_at: string;
+          decided_at: string | null;
+        }[]
+      ).map((r) => ({
         id: r.id,
         email: r.email,
         reason: r.reason,
@@ -1490,8 +1496,7 @@ export const getAdminLiveActivity = createServerFn({ method: "GET" })
       data: unknown;
       updated_at: string;
     }[]) {
-      const root =
-        p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
+      const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
       const outlineStatus =
         typeof root["outlineStatus"] === "string" ? root["outlineStatus"] : null;
       if (outlineStatus === "reading") {
@@ -1690,19 +1695,14 @@ export const grantAdminUsage = createServerFn({ method: "POST" })
     const done = final as { plan?: string; balance?: number } | null;
     if (data.credits != null && data.credits > 0) {
       const { notifyUser } = await import("./notifications.server");
-      void notifyUser(
-        userId,
-        "credits_granted",
-        `${data.credits} credits added to your account`,
-        {
-          body:
-            data.allowanceBypass === true
-              ? "Your weekly free allowance is also bypassed for now (hourly burst still applies)."
-              : "Credits are spent once this week's free allowance runs out.",
-          href: "/map",
-          meta: { credits: data.credits, allowanceBypass: data.allowanceBypass ?? false },
-        },
-      );
+      void notifyUser(userId, "credits_granted", `${data.credits} credits added to your account`, {
+        body:
+          data.allowanceBypass === true
+            ? "Your weekly free allowance is also bypassed for now (hourly burst still applies)."
+            : "Credits are spent once this week's free allowance runs out.",
+        href: "/map",
+        meta: { credits: data.credits, allowanceBypass: data.allowanceBypass ?? false },
+      });
     } else if (data.allowanceBypass === true) {
       const { notifyUser } = await import("./notifications.server");
       void notifyUser(userId, "attention", "Your weekly usage limit was lifted", {
@@ -1737,7 +1737,10 @@ export type AdminFeedItem = {
 export const getAdminLiveFeed = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ hours: z.number().min(1).max(168).optional() }).optional().parse(d),
+    z
+      .object({ hours: z.number().min(1).max(168).optional() })
+      .optional()
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<{ items: AdminFeedItem[]; now: string }> => {
     await assertAdmin(context.claims as Record<string, unknown>);
@@ -1751,6 +1754,8 @@ export const getAdminLiveFeed = createServerFn({ method: "GET" })
       db
         .from("usage_events")
         .select("id, subject, kind, cost, at, meta")
+        // Visitor steps have their own page (/admin/funnel) and would crowd this out.
+        .not("subject", "like", "f:%")
         .gte("at", since)
         .order("id", { ascending: false })
         .limit(250),
@@ -1774,7 +1779,14 @@ export const getAdminLiveFeed = createServerFn({ method: "GET" })
         .limit(50),
     ]);
 
-    type Ev = { id: number; subject: string; kind: string; cost: number; at: string; meta: Record<string, unknown> | null };
+    type Ev = {
+      id: number;
+      subject: string;
+      kind: string;
+      cost: number;
+      at: string;
+      meta: Record<string, unknown> | null;
+    };
     const evs = (events.data ?? []) as Ev[];
     const userIds = new Set<string>();
     for (const e of evs) {
@@ -1795,7 +1807,8 @@ export const getAdminLiveFeed = createServerFn({ method: "GET" })
       if (subject === "log:sys" || subject === "$:site") return "system";
       const m = subject.match(/^(?:\$:)?u:(.+)$/);
       if (m?.[1]) return names.get(m[1]) ?? m[1].slice(0, 8);
-      if (subject.startsWith("v:") || subject.startsWith("$:v:") || subject.startsWith("$:g")) return "guest";
+      if (subject.startsWith("v:") || subject.startsWith("$:v:") || subject.startsWith("$:g"))
+        return "guest";
       return null;
     };
 
@@ -1830,20 +1843,82 @@ export const getAdminLiveFeed = createServerFn({ method: "GET" })
         costUsd: e.cost / 1000,
       });
     }
-    for (const p of (profiles.data ?? []) as { id: string; display_name: string; created_at: string }[]) {
-      out.push({ key: `p${p.id}`, at: p.created_at, type: "signup", title: "New sign-up", detail: p.display_name || "", who: p.display_name || null, costUsd: null });
+    for (const p of (profiles.data ?? []) as {
+      id: string;
+      display_name: string;
+      created_at: string;
+    }[]) {
+      out.push({
+        key: `p${p.id}`,
+        at: p.created_at,
+        type: "signup",
+        title: "New sign-up",
+        detail: p.display_name || "",
+        who: p.display_name || null,
+        costUsd: null,
+      });
     }
-    for (const p of (projects.data ?? []) as { id: string; name: string; user_id: string; updated_at: string }[]) {
-      out.push({ key: `s${p.id}${p.updated_at}`, at: p.updated_at, type: "project", title: "Project saved", detail: p.name || "Untitled", who: names.get(p.user_id) ?? p.user_id.slice(0, 8), costUsd: null });
+    for (const p of (projects.data ?? []) as {
+      id: string;
+      name: string;
+      user_id: string;
+      updated_at: string;
+    }[]) {
+      out.push({
+        key: `s${p.id}${p.updated_at}`,
+        at: p.updated_at,
+        type: "project",
+        title: "Project saved",
+        detail: p.name || "Untitled",
+        who: names.get(p.user_id) ?? p.user_id.slice(0, 8),
+        costUsd: null,
+      });
     }
-    for (const i of (items.data ?? []) as { id: string; proposed_topic: string; status: string; pack: string; created_at: string; reviewed_at: string | null }[]) {
-      out.push({ key: `h${i.id}`, at: i.created_at, type: "review", title: "Harvest item queued", detail: `${i.proposed_topic} (${i.pack})`, who: "system", costUsd: null });
+    for (const i of (items.data ?? []) as {
+      id: string;
+      proposed_topic: string;
+      status: string;
+      pack: string;
+      created_at: string;
+      reviewed_at: string | null;
+    }[]) {
+      out.push({
+        key: `h${i.id}`,
+        at: i.created_at,
+        type: "review",
+        title: "Harvest item queued",
+        detail: `${i.proposed_topic} (${i.pack})`,
+        who: "system",
+        costUsd: null,
+      });
       if (i.reviewed_at && i.status !== "pending") {
-        out.push({ key: `hr${i.id}`, at: i.reviewed_at, type: "review", title: `Harvest item ${i.status}`, detail: i.proposed_topic, who: "admin", costUsd: null });
+        out.push({
+          key: `hr${i.id}`,
+          at: i.reviewed_at,
+          type: "review",
+          title: `Harvest item ${i.status}`,
+          detail: i.proposed_topic,
+          who: "admin",
+          costUsd: null,
+        });
       }
     }
-    for (const r of (requests.data ?? []) as { id: string; email: string | null; status: string; credits: number | null; created_at: string }[]) {
-      out.push({ key: `r${r.id}`, at: r.created_at, type: "request", title: "Usage request", detail: `${r.email ?? "unknown"} · ${r.status}${r.credits ? ` · ${r.credits} credits` : ""}`, who: null, costUsd: null });
+    for (const r of (requests.data ?? []) as {
+      id: string;
+      email: string | null;
+      status: string;
+      credits: number | null;
+      created_at: string;
+    }[]) {
+      out.push({
+        key: `r${r.id}`,
+        at: r.created_at,
+        type: "request",
+        title: "Usage request",
+        detail: `${r.email ?? "unknown"} · ${r.status}${r.credits ? ` · ${r.credits} credits` : ""}`,
+        who: null,
+        costUsd: null,
+      });
     }
     out.sort((a, b) => (a.at < b.at ? 1 : -1));
     return { items: out.slice(0, 200), now: new Date().toISOString() };

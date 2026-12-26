@@ -8,7 +8,8 @@
  * Sizes are in inches on a 13.333 x 7.5 slide, type in points.
  */
 
-import { BRAND, LOCKUP_PNG_BASE64, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { BRAND, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { exportMark } from "@/lib/partner";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
 
 export const SLIDE = { w: 13.333, h: 7.5, margin: 0.6 } as const;
@@ -273,7 +274,9 @@ function holder(o: {
 
 const LOGO_H = 0.24;
 const logo = (x: number, y: number, h: number) =>
-  `<p:pic><p:nvPicPr><p:cNvPr id="20" name="Logo" descr="${BRAND.name}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr userDrawn="1"/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm({ x, y, w: (h * LOCKUP_PNG_SIZE.w) / LOCKUP_PNG_SIZE.h, h })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  !exportMark().branded
+    ? ""
+    : `<p:pic><p:nvPicPr><p:cNvPr id="20" name="Logo" descr="${BRAND.name}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr userDrawn="1"/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm({ x, y, w: (h * LOCKUP_PNG_SIZE.w) / LOCKUP_PNG_SIZE.h, h })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 const M = SLIDE.margin;
 const FULL = SLIDE.w - M * 2;
 const FOOT_Y = 6.98;
@@ -327,14 +330,14 @@ function theme(): string {
   const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
   const ln = `<a:ln w="9525">${fill}</a:ln>`;
   const fx = "<a:effectStyle><a:effectLst/></a:effectStyle>";
-  return `${DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ezrp"><a:themeElements><a:clrScheme name="ezrp">${clr("dk1", INK)}${clr("lt1", "#ffffff")}${clr("dk2", BRAND.ink)}${clr("lt2", "#f4f5f8")}${clr("accent1", BRAND.accent)}${clr("accent2", BRAND.ink)}${clr("accent3", "#3f5d8c")}${clr("accent4", "#1f7a45")}${clr("accent5", "#c98a00")}${clr("accent6", "#b42323")}${clr("hlink", "#2f6fd6")}${clr("folHlink", "#3f5d8c")}</a:clrScheme><a:fontScheme name="ezrp">${font("majorFont")}${font("minorFont")}</a:fontScheme><a:fmtScheme name="ezrp"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${ln.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${fx.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+  return `${DECL}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Project"><a:themeElements><a:clrScheme name="Project">${clr("dk1", INK)}${clr("lt1", "#ffffff")}${clr("dk2", BRAND.ink)}${clr("lt2", "#f4f5f8")}${clr("accent1", BRAND.accent)}${clr("accent2", BRAND.ink)}${clr("accent3", "#3f5d8c")}${clr("accent4", "#1f7a45")}${clr("accent5", "#c98a00")}${clr("accent6", "#b42323")}${clr("hlink", "#2f6fd6")}${clr("folHlink", "#3f5d8c")}</a:clrScheme><a:fontScheme name="Project">${font("majorFont")}${font("minorFont")}</a:fontScheme><a:fmtScheme name="Project"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${ln.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${fx.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
 }
 
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const rels = (list: [string, string, string][]) =>
   `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type.startsWith("http") ? type : `${REL}/${type}`}" Target="${target}"/>`).join("")}</Relationships>`;
 
-const pngBytes = () => Uint8Array.from(atob(LOCKUP_PNG_BASE64), (c) => c.charCodeAt(0));
+const pngBytes = () => Uint8Array.from(atob(exportMark().logoPng), (c) => c.charCodeAt(0));
 
 /** The parts of the file, by path. */
 export function pptxFiles(deck: Deck): [string, string | Uint8Array][] {
@@ -413,11 +416,11 @@ export function pptxFiles(deck: Deck): [string, string | Uint8Array][] {
     ],
     [
       "docProps/core.xml",
-      `${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(deck.title)}</dc:title><dc:creator>${BRAND.site}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,
+      `${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(deck.title)}</dc:title><dc:creator>${esc(exportMark().short)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,
     ],
     [
       "docProps/app.xml",
-      `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${BRAND.site}</Application><Slides>${n}</Slides></Properties>`,
+      `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${esc(exportMark().short)}</Application><Slides>${n}</Slides></Properties>`,
     ],
     [
       "ppt/presentation.xml",

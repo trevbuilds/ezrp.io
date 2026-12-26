@@ -27,6 +27,7 @@ import {
 import { refreshAuth, signOut, useAuth } from "@/lib/auth";
 import type { ModelChoice } from "@/lib/ai-model";
 import { ROLES } from "@/lib/import/intake-options";
+import { MAX_FIRM } from "@/lib/partner";
 import { forgetProjectOnSignOut } from "@/lib/saved-projects";
 
 export const Route = createFileRoute("/profile")({
@@ -295,23 +296,59 @@ function DefaultsPanel() {
             </select>
           </label>
         </div>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
-            checked={prefs.shareLessons}
-            onChange={(e) => set({ shareLessons: e.target.checked })}
-          />
-          <span>
-            <b className="font-medium">Help us learn from my data</b>
-            <span className="block text-muted-foreground">
-              Default for new projects only — you still confirm per project. Off until you tick it.
-              At the end of a project you see exactly what would be shared and can untick anything.
-              Names, organisations and figures are taken out first. We never scrape your work
-              without this consent; public web harvest is a separate ops queue.
+        <div className="rounded-lg border border-border p-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
+              checked={prefs.partner}
+              onChange={(e) =>
+                set({
+                  partner: e.target.checked,
+                  ...(e.target.checked ? { shareLessons: false } : {}),
+                })
+              }
+            />
+            <span>
+              <b className="font-medium">I do this work for clients</b>
+              <span className="block text-muted-foreground">
+                Your Word, Excel, PowerPoint, PDF and map files carry your firm&rsquo;s name instead
+                of our logo and name. The offer to share lessons with the Library is hidden too.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+          {prefs.partner && (
+            <label className="mt-3 block text-sm font-medium">
+              Your firm&rsquo;s name
+              <Input
+                className="mt-1.5 font-normal"
+                maxLength={MAX_FIRM}
+                value={prefs.partnerFirm}
+                onChange={(e) => set({ partnerFirm: e.target.value })}
+                placeholder="Leave empty to show no name"
+              />
+            </label>
+          )}
+        </div>
+        {!prefs.partner && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
+              checked={prefs.shareLessons}
+              onChange={(e) => set({ shareLessons: e.target.checked })}
+            />
+            <span>
+              <b className="font-medium">Help us learn from my data</b>
+              <span className="block text-muted-foreground">
+                Default for new projects only — you still confirm per project. Off until you tick
+                it. At the end of a project you see exactly what would be shared and can untick
+                anything. Names, organisations and figures are taken out first. We never scrape your
+                work without this consent; public web harvest is a separate ops queue.
+              </span>
+            </span>
+          </label>
+        )}
         <div className="flex items-center gap-3">
           <Button onClick={() => void save()} disabled={state === "saving"}>
             Save defaults

@@ -16,7 +16,8 @@ import { initAnalytics, trackPageView } from "../lib/analytics";
 import { AllowancePrompt } from "../components/AllowancePrompt";
 import { ProjectAutosave } from "../components/ProjectAutosave";
 import { ScopeAutosave } from "../components/ScopeAutosave";
-import { initialiseAuth } from "@/lib/auth";
+import { initialiseAuth, useAuth } from "@/lib/auth";
+import { trackSignedIn, trackVisit } from "@/lib/funnel";
 
 function NotFoundComponent() {
   return (
@@ -145,6 +146,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+
+  useEffect(() => trackVisit(), []);
+  useEffect(() => {
+    if (userId) void trackSignedIn(userId);
+  }, [userId]);
 
   useEffect(
     () =>

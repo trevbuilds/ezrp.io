@@ -1,5 +1,5 @@
 import { getAuthState } from "@/lib/auth";
-import { allNames, listed, logActivity } from "./activity";
+import { allNames, listed, logActivity, trackOwn } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { Constraints } from "./phase2";
@@ -465,6 +465,7 @@ function logDrawn(ids: string[], planned: number, again: boolean) {
     .runs.filter((r) => ids.includes(r.id))
     .map((r) => r.name);
   if (!names.length) return;
+  trackOwn("map");
   const rest = planned - names.length;
   const detail = [allNames(names), rest > 0 ? `${rest} of ${planned} did not finish` : ""];
   logActivity(
@@ -596,12 +597,7 @@ async function layersFor(
 }
 
 /** Draws one map. Returns whether a new drawing landed. */
-async function drawOne(
-  run: MapRun,
-  text: string,
-  files: string[],
-  attempt = 0,
-): Promise<boolean> {
+async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<boolean> {
   const signal = mapStop.signal;
   const here = sameProject();
   const s = getSession();

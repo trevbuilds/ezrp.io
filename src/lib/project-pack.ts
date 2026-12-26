@@ -24,7 +24,7 @@ import { pptxBlob } from "@/lib/pptx-write";
 import { projectTitle } from "@/lib/saved-projects";
 import { exportStem, longDate, xlsxBlob } from "@/lib/xlsx-write";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
-import { BRAND } from "@/lib/brand-assets";
+import { exportMark, joined } from "@/lib/partner";
 
 export type PackEntry = {
   /** Folder and file name inside the zip. */
@@ -212,7 +212,7 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
   const lines = [
     `# ${title}: project pack`,
     "",
-    `${org ? `**${org}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate(asOf)}`,
+    joined([org && `**${org}**`, exportMark().madeByMd, longDate(asOf)]),
     "",
     "## Document control",
     "",
@@ -272,7 +272,7 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
       "",
       ...missing.map((m) => `- ${m.what}: not made yet (${m.step}).`),
       "",
-      "Make them in ezrp, then download the pack again.",
+      "Make them in the project, then download the pack again.",
       "",
     );
   lines.push(
@@ -280,7 +280,7 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
     "",
     "- Maps show how the work happens today, from your notes. Where the notes were silent the map shows a gap, not a guess.",
     "- Fit, gotchas and future-state rows are general good practice, not a vendor's answer. Confirm them in demos and workshops.",
-    "- Dates are worked back from your go-live. Change them in ezrp and download again, so every file stays in step.",
+    "- Dates are worked back from your go-live. Change them in the project and download again, so every file stays in step.",
     "",
   );
   return lines.join("\n");
