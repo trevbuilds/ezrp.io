@@ -117,7 +117,7 @@ test("hostile text stays text, wherever it is", () => {
 
 test("a real scope statement passes the checks and comes out as balanced markup", () => {
   setSession({ scope: { status: "done", data: copy(tallowbrook.scope) } });
-  const doc = scopeDoc(getSession())!;
+  const doc = scopeDoc(getSession(), new Date(), { control: false })!;
   const xml = storageOf(
     pageDocSchema.parse(doc),
     controlSchema.parse(docControl(getSession(), "scope")),
