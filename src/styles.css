@@ -993,6 +993,7 @@ html.dark .ezrp-map-svg {
   filter: invert(0.9) hue-rotate(180deg) brightness(1.2) saturate(1.35);
 }
 html.dark .bg-white:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark .bg-white\/95:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 95%,transparent); }
 html.dark .bg-white\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 70%,transparent); }
 html.dark .text-black\/50 { color:color-mix(in oklab,var(--foreground) 50%,transparent); }
 html.dark .text-black\/45 { color:color-mix(in oklab,var(--foreground) 45%,transparent); }
@@ -1004,6 +1005,7 @@ html.dark .bg-\[\#dedaff\]:not([class*="dark:bg-"]) { background-color:var(--tin
 html.dark .bg-\[\#e3e8f0\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
 html.dark .bg-\[\#e6eefc\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
 html.dark .bg-\[\#e7f6ec\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark .bg-\[\#e8f5ec\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
 html.dark .bg-\[\#e9f0fb\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
 html.dark .bg-\[\#eef0ea\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
 html.dark .bg-\[\#eef0f4\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
