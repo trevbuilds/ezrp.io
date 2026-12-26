@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import type { ActivityEntry } from "./activity";
 import type { BenefitTrack, Benefits } from "./benefits";
 import type { ChangeControl } from "./change";
 import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
@@ -158,6 +159,10 @@ export type Session = {
   resources?: ResourceLine[];
   /** Milestones, dependencies, cutover/comms for the active scenario. */
   brief?: PlanBrief;
+  /** Who did what, oldest first. One log for the project, never per scenario. */
+  activity?: ActivityEntry[];
+  /** How many of the oldest entries have been let go to keep the log to size. */
+  activityDropped?: number;
 };
 
 export const emptyIntake: Intake = {

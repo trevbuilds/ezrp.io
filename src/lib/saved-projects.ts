@@ -18,6 +18,12 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthState } from "@/lib/auth";
 import {
+  logActivity,
+  withActivity,
+  type ActivityArea,
+  type ActivityKind,
+} from "@/lib/import/activity";
+import {
   emptySession,
   getSession,
   resetSession,
@@ -167,9 +173,29 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
   const meta = { ...project.data.project };
   if (deletedAt) meta.deletedAt = deletedAt;
   else delete meta.deletedAt;
-  const data = { ...project.data, project: meta };
+  const data = {
+    ...project.data,
+    project: meta,
+    ...withActivity(
+      project.data,
+      deletedAt ? "deleted" : "undeleted",
+      "Project",
+      deletedAt ? "Deleted the project" : "Restored the deleted project",
+    ),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
+}
+
+const archiveEntry = (archived: boolean): [ActivityKind, ActivityArea, string] =>
+  archived
+    ? ["archived", "Project", "Archived the project"]
+    : ["unarchived", "Project", "Brought the project back from the archive"];
+
+/** Archive or bring back the project open in this tab. */
+export function archiveOpenProject(archived: boolean) {
+  setSession((s) => ({ project: { ...s.project, archived } }));
+  logActivity(...archiveEntry(archived));
 }
 
 /**
@@ -178,11 +204,15 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
  */
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   if (link?.id === id) {
-    setSession((s) => ({ project: { ...s.project, archived } }));
+    archiveOpenProject(archived);
     return;
   }
   const project = await fetchProject(id);
-  const data = { ...project.data, project: { ...project.data.project, archived } };
+  const data = {
+    ...project.data,
+    project: { ...project.data.project, archived },
+    ...withActivity(project.data, ...archiveEntry(archived)),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
 }
@@ -190,22 +220,29 @@ export async function setArchived(id: string, archived: boolean): Promise<void> 
 // ---------------------------------------------------------------- titles
 
 /**
- * What to call a project: the organisation and what was mapped. Worked out on
- * every save and stored as the row's name, so the list needn't fetch the maps.
+ * What to call a project. The programme's own name once the plan or scope has
+ * one, because that is what the sponsor calls it; before that, the organisation
+ * and how much was mapped. Worked out on every save and stored as the row's
+ * name, so the list needn't fetch the maps.
  */
 export function projectTitle(data: Partial<Session>): string {
+  const clip = (t: string) => (t.length > 160 ? `${t.slice(0, 157)}…` : t);
   const own = data.project?.name?.trim();
-  if (own) return own.length > 160 ? `${own.slice(0, 157)}…` : own;
+  if (own) return clip(own);
   const org = data.intake?.organisation?.trim();
+  const named = data.plan?.data?.name?.trim() || data.scope?.data?.title?.trim();
+  if (named)
+    return clip(
+      org && !named.toLowerCase().includes(org.toLowerCase()) ? `${org}: ${named}` : named,
+    );
   const maps = (data.runs ?? []).filter((r) => r.status === "done").map((r) => r.name);
   const what =
     maps.length === 0
       ? "Untitled project"
       : maps.length <= 2
         ? maps.join(" and ")
-        : `${maps.slice(0, 2).join(", ")} and ${maps.length - 2} more`;
-  const title = org ? `${org}: ${what}` : what;
-  return title.length > 160 ? `${title.slice(0, 157)}…` : title;
+        : `${maps.length} processes mapped`;
+  return clip(org ? `${org}: ${what}` : what);
 }
 
 // ---------------------------------------------------------------- what gets saved
@@ -225,7 +262,7 @@ const busy = (s: Session) =>
   Object.values(s.blueprints).some((b) => b.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
-function snapshot(s: Session): Partial<Session> {
+export function snapshot(s: Session): Partial<Session> {
   const { workbooks: _files, excluded: _excluded, ...rest } = s;
   return rest;
 }

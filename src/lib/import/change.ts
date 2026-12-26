@@ -14,6 +14,7 @@
  * person chooses.
  */
 
+import { logActivity } from "./activity";
 import { benefitsInputsNow } from "./benefits";
 import {
   cleanPlan,
@@ -607,6 +608,13 @@ export function setBaseline(
     };
     return { ...c, baselines: [...c.baselines, b] };
   });
+  const made = baselineOf(getSession(), area)!;
+  logActivity(
+    "baselined",
+    "Change control",
+    `Baselined the ${area} as version ${made.version}, agreed by ${made.by}`,
+    made.note,
+  );
   return null;
 }
 
@@ -656,6 +664,11 @@ export function raiseChange(n: NewChange): string {
     ],
   };
   update((cur) => ({ ...cur, requests: [...cur.requests, cr] }));
+  logActivity(
+    "change-raised",
+    "Change control",
+    `Raised change request ${id} (${cr.title}), ${n.submit ? "submitted for assessment" : "as a draft"} by ${by}`,
+  );
   return id;
 }
 
@@ -691,6 +704,16 @@ export function moveChange(id: string, status: CrStatus, by: string, note: strin
           },
     ),
   }));
+  const moved = control(getSession()).requests.find((r) => r.id === id);
+  if (moved)
+    logActivity(
+      status === "Rejected" ? "change-rejected" : "change-moved",
+      "Change control",
+      status === "Rejected"
+        ? `Rejected change request ${id} (${moved.title}), decided by ${who}`
+        : `Moved change request ${id} (${moved.title}) to ${status}, by ${who}`,
+      note,
+    );
 }
 
 /**
@@ -737,6 +760,12 @@ export function implementChange(id: string, by: string): string | null {
           },
     ),
   }));
+  logActivity(
+    "change-implemented",
+    "Change control",
+    `Implemented change request ${id} (${r.title}), recorded by ${who}`,
+    made.length ? `New baseline ${made.join(", ")}` : "No baseline to update",
+  );
   return null;
 }
 
@@ -811,6 +840,12 @@ export function revertToBaseline(area: BaselineArea) {
       };
     });
   }
+  if (b?.[area])
+    logActivity(
+      "baseline-restored",
+      "Change control",
+      `Put ${area} baseline version ${b.version} back into the working copy`,
+    );
 }
 
 /** The change register as a workbook. */

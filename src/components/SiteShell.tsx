@@ -28,6 +28,7 @@ import {
   startNewProject,
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
+import { logActivity } from "@/lib/import/activity";
 import { setSession, useSession } from "@/lib/import/session";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
@@ -128,7 +129,7 @@ export function SiteShell({
               Sample project
             </Link>
             <Link to="/disclaimer" className="hover:text-foreground">
-              Privacy
+              Security and privacy
             </Link>
             <a
               href={FEEDBACK_URL}
@@ -164,7 +165,7 @@ function Header({
   wide?: boolean;
   /** Signed-in home is the project list, so the peach project bar stays off it. */
   showProjectBar?: boolean;
-  /** Signed-in home stays solid white, including when the site theme is dark. */
+  /** Signed-in home is white in light mode and follows the theme in dark. */
   product?: boolean;
 }) {
   return (
@@ -205,7 +206,7 @@ function Header({
           <LibraryMenu dark={dark} />
           <AdminNavLink dark={dark} />
           <NotificationsBell dark={dark} />
-          {!product && <ThemeToggle onHero={dark} />}
+          <ThemeToggle onHero={dark} />
           <AccountMenu dark={dark} />
         </div>
       </div>
@@ -543,10 +544,13 @@ function ProjectBar({ wide }: { wide: boolean }) {
     : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
   const rename = () => {
     const name = draft.trim();
+    const before = s.project?.name?.trim() ?? "";
     setSession((cur) => {
       const { name: _old, ...rest } = cur.project ?? {};
       return { project: name ? { ...rest, name } : rest };
     });
+    if (name !== before)
+      logActivity("details-changed", "Project", "Changed the project details: project name");
     setEditing(false);
   };
   return (

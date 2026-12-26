@@ -16,6 +16,7 @@ import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { VENDORS } from "@/lib/import/guesses";
+import { logActivity } from "@/lib/import/activity";
 import { setSession, useSession } from "@/lib/import/session";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -117,6 +118,7 @@ function GotchasPage() {
     }));
   const changeVendor = (v: string) => {
     setSession((cur) => ({ intake: { ...cur.intake, vendor: v }, leftOut: [], gotchaAs: {} }));
+    logActivity("details-changed", "Project", "Changed the project details: heading to");
     void startGotchas();
   };
 

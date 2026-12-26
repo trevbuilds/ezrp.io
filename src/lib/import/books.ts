@@ -2,6 +2,8 @@
  * The workbooks each step hands over, built from the project alone so a page
  * and the whole-project pack download the same file.
  */
+import type { ActivityEntry } from "./activity";
+import { docControl } from "./doc-control";
 import { cleanBrief } from "@/lib/import/brief";
 import {
   cleanPlan,
@@ -103,6 +105,7 @@ export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null 
     readme: {
       title: "Gotchas and vendor questions",
       project: s.intake.organisation || "",
+      control: docControl(s),
       summary: `What usually trips teams up${vendor ? ` on ${vendor}` : ""}, matched to steps on your own maps, with the question to ask before you commit. Take it to vendor demos, reference calls and design workshops.${areas.all ? "" : ` This export covers the areas you had selected: ${areas.shown.join(", ")}.`}`,
       stats: [
         ["Gotchas", sheet.rows.length - 1],
@@ -227,6 +230,7 @@ export function scopeBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const readme: Readme = {
     title: "Scope pack",
     project: org,
+    control: docControl(s, "scope"),
     summary: `What your current-state maps pull into scope for the new ERP${vendor ? ` (${vendor})` : ""}. Every scope line traces back to a step, a pain point or a gap on one of your ${done.length} maps, with a first-pass view of how well a standard system fits it. Use it to brief vendors, run fit-gap workshops and agree the scope baseline.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Scope lines", lines.length],
@@ -395,6 +399,7 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const readme: Readme = {
     title: "Service design pack",
     project: org,
+    control: docControl(s),
     summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Blueprints", blueprints.length],
@@ -414,6 +419,77 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
     ],
   };
   return { sheets: sheets.filter((x) => x.rows.length > 1), readme };
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const localDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+const localTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+
+/** What the log leaves out, said the same way on the page and in the file. */
+export const ACTIVITY_NOT_KEPT = (n: number) =>
+  n === 1 ? "1 earlier entry is not kept" : `${n.toLocaleString("en-AU")} earlier entries are not kept`;
+
+/** The activity log as a workbook: every entry kept, oldest first. */
+export function activityBook(s: Session): Book | null {
+  const log: ActivityEntry[] = s.activity ?? [];
+  if (!log.length) return null;
+  const dropped = s.activityDropped ?? 0;
+  const day = (iso: string) => localDay(new Date(iso));
+  return {
+    sheets: [
+      {
+        name: "Activity",
+        about: "Everything recorded on this project, oldest first",
+        columns: [
+          ["Date", "The day it happened, on the clock of the computer that made this file."],
+          ["Time", "The time it happened, on the same clock."],
+          ["Who", "The account signed in at the time, or Not signed in."],
+          ["Area", "The part of the project it belongs to."],
+          ["What happened", "One sentence on what was done."],
+          ["Detail", "Anything more that was kept, such as a decision note or a full list."],
+          ["Recorded (UTC)", "The same moment in UTC, for comparing across time zones."],
+        ],
+        widths: [12, 10, 30, 16, 70, 50, 26],
+        rows: [
+          ["Date", "Time", "Who", "Area", "What happened", "Detail", "Recorded (UTC)"],
+          ...log.map((e) => [
+            day(e.at),
+            localTime(new Date(e.at)),
+            e.who,
+            e.area,
+            e.text,
+            e.detail ?? "",
+            e.at,
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Activity log",
+      project: s.intake.organisation || "",
+      control: docControl(s),
+      summary:
+        "Who did what on this project, and when. Use it to see how the scope, plan and baselines came to be what they are, and who agreed each change.",
+      stats: [
+        ["Entries", log.length],
+        ["Earlier entries not kept", dropped],
+        ["First entry here", day(log[0]!.at)],
+        ["Last entry here", day(log[log.length - 1]!.at)],
+      ],
+      howTo: [
+        "Read Activity from the top for the project's history in order.",
+        "Filter by Area or Who to follow one part of the work or one person.",
+        "Read it beside the change register, which holds the full detail of each change request.",
+      ],
+      notes: [
+        "Entries are recorded in the browser by this product and can be edited by anyone with the project file, so this is a working record and not tamper-proof evidence.",
+        "Who is the account signed in at the time. Names given as agreeing or deciding something are what that person typed.",
+        "Changes to task status, owners and dates on the tracker are not recorded here, and nor are edits typed straight onto maps, scope lines, designs or benefits, or prints to PDF.",
+        ...(dropped ? [`The log keeps its latest entries only. ${ACTIVITY_NOT_KEPT(dropped)}.`] : []),
+        "Downloading this file is recorded after it is made, so this copy does not list its own download.",
+      ],
+    },
+  };
 }
 
 /** Where the programme stands today: what the status pack and the status report are drawn from. */
@@ -480,5 +556,11 @@ export function packContents(s: Session) {
       count: 0,
     },
     { step: "Change control", what: "Change register", ready: !!change, count: 0 },
+    {
+      step: "Project",
+      what: "Activity log",
+      ready: !!s.activity?.length,
+      count: s.activity?.length ?? 0,
+    },
   ] as const;
 }

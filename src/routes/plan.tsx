@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { docControl } from "@/lib/import/doc-control";
 import { ChevronDown, Columns2, Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -22,8 +23,11 @@ import {
 } from "@/components/PlanSections";
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ProjectPackButton, TasksCsvButton } from "@/components/ProjectPackButton";
+import { SendToJiraButton } from "@/components/SendToJira";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
+import { useEditLog } from "@/hooks/use-edit-log";
+import { logActivity } from "@/lib/import/activity";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import {
   buildPlan,
@@ -230,9 +234,14 @@ function PlanPage() {
               {gotchaCount} gotchas.{vendor ? ` ${vendor} ·` : ""} Target go-live{" "}
               <select
                 value={s.intake.golive || "Not set yet"}
-                onChange={(e) =>
-                  setSession((cur) => ({ intake: { ...cur.intake, golive: e.target.value } }))
-                }
+                onChange={(e) => {
+                  setSession((cur) => ({ intake: { ...cur.intake, golive: e.target.value } }));
+                  logActivity(
+                    "details-changed",
+                    "Project",
+                    "Changed the project details: target go-live",
+                  );
+                }}
                 className="rounded border border-border bg-background px-1 py-0.5 text-sm text-foreground"
                 aria-label="Target go-live"
               >
@@ -279,12 +288,16 @@ function PlanPage() {
                   downloadXlsx(
                     `${exportStem(s.intake.organisation || name, "plan")}.xlsx`,
                     planSheets(plan, s.tracker, gates, due),
-                    planReadme(plan, s.tracker, gates, s.intake.organisation || name, "plan"),
+                    {
+                      ...planReadme(plan, s.tracker, gates, s.intake.organisation || name, "plan"),
+                      control: docControl(s, "plan"),
+                    },
                   )
                 }
               >
                 <Download /> Export plan (Excel)
               </Button>
+              {!!plan?.tasks.length && !working && <SendToJiraButton />}
               {!!plan?.tasks.length && !working && <TasksCsvButton />}
               {!!plan?.tasks.length && !working && <ProjectPackButton />}
             </>
@@ -726,11 +739,16 @@ function ScenarioCompare({
 function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: string }[] }) {
   const s = useSession();
   const c = s.constraints ?? {};
-  const set = (k: keyof NonNullable<typeof s.constraints>, v: string) =>
+  const edits = useEditLog();
+  const set = (k: keyof NonNullable<typeof s.constraints>, v: string) => {
+    const label = CONSTRAINT_FIELDS.find((f) => f.key === k)?.label ?? "Fixed go-live date";
+    edits.note(`${label} (plan constraint)`, c[k], v);
     setSession((cur) => ({ constraints: { ...cur.constraints, [k]: v } }));
+  };
   const filled = Object.values(c).filter((v) => v?.trim()).length;
   return (
     <details
+      onBlur={edits.commit}
       className="group rounded-xl border border-border bg-white text-[#1a1a1a]"
       open={filled === 0 || undefined}
     >

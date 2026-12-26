@@ -3,12 +3,13 @@
  * README that says what each one is and who it is for. Built in the browser
  * from the open project, so nothing is sent anywhere to make it.
  */
+import { docControl } from "@/lib/import/doc-control";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Swimlane } from "@/components/Swimlane";
 import { benefitReadme, benefitSheets } from "@/lib/import/benefits";
-import { designBook, packContents, scopeBook, statusModel } from "@/lib/import/books";
+import { activityBook, designBook, packContents, scopeBook, statusModel } from "@/lib/import/books";
 import { registerSheets } from "@/lib/import/change";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
@@ -126,10 +127,10 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
           "The plan and tracker: every task by gate and workstream with owner, due date and status, plus the risk register.",
         forWho: "Programme and project managers",
         data: await bytes(
-          xlsxBlob(
-            planSheets(plan, s.tracker, gates, due),
-            planReadme(plan, s.tracker, gates, org || name, "plan"),
-          ),
+          xlsxBlob(planSheets(plan, s.tracker, gates, due), {
+            ...planReadme(plan, s.tracker, gates, org || name, "plan"),
+            control: docControl(s, "plan"),
+          }),
         ),
       },
       {
@@ -164,7 +165,10 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
         "The benefits register: baseline, target, owner and readings for each benefit, traced back to the pain it fixes.",
       forWho: "Benefit owners and the sponsor",
       data: await bytes(
-        xlsxBlob(benefitSheets(data, s.benefitTrack), benefitReadme(data, s.benefitTrack, org)),
+        xlsxBlob(benefitSheets(data, s.benefitTrack), {
+          ...benefitReadme(data, s.benefitTrack, org),
+          control: docControl(s),
+        }),
       ),
     });
   }
@@ -177,6 +181,15 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       about: "The baselines agreed and every change request raised against them.",
       forWho: "Change control board",
       data: await bytes(xlsxBlob(registerSheets(s))),
+    });
+  const activity = activityBook(s);
+  if (out.length && activity)
+    out.push({
+      path: `${stem("activity-log")}.xlsx`,
+      step: "Project",
+      about: "Who did what on this project, and when, as recorded in the browser.",
+      forWho: "Programme office",
+      data: await bytes(xlsxBlob(activity.sheets, activity.readme)),
     });
   if (out.length)
     out.push({
@@ -200,6 +213,14 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
     `# ${title}: project pack`,
     "",
     `${org ? `**${org}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate(asOf)}`,
+    "",
+    "## Document control",
+    "",
+    ...[
+      ["Scope", docControl(s, "scope", asOf)[0]![1]] as const,
+      ["Plan", docControl(s, "plan", asOf)[0]![1]] as const,
+      ...docControl(s, undefined, asOf).slice(1),
+    ].map(([k, v]) => `- **${k}:** ${v}`),
     "",
     "## What this is",
     "",
@@ -265,18 +286,28 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
   return lines.join("\n");
 }
 
-/** Builds the zip and downloads it. Returns how many files went in. */
-export async function downloadProjectPack(s: Session): Promise<number> {
+/** The zip and what to call it, or null when there is nothing to put in it. */
+export async function projectPackBlob(
+  s: Session,
+): Promise<{ fileName: string; blob: Blob; files: number } | null> {
   const entries = await packEntries(s);
-  if (!entries.length) return 0;
+  if (!entries.length) return null;
   const org = s.intake.organisation?.trim() || "";
   const base = exportStem(org || projectTitle(s), "project");
-  downloadBlob(
-    `${base}.zip`,
-    zipBlob([
+  return {
+    fileName: `${base}.zip`,
+    blob: zipBlob([
       [`${base}/README.md`, packReadme(s, entries)],
       ...entries.map((e): [string, string | Uint8Array] => [`${base}/${e.path}`, e.data]),
     ]),
-  );
-  return entries.length;
+    files: entries.length,
+  };
+}
+
+/** Builds the zip and downloads it. Returns how many files went in. */
+export async function downloadProjectPack(s: Session): Promise<number> {
+  const pack = await projectPackBlob(s);
+  if (!pack) return 0;
+  downloadBlob(pack.fileName, pack.blob);
+  return pack.files;
 }

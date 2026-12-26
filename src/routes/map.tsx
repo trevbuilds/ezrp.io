@@ -53,6 +53,8 @@ import {
   type Session,
 } from "@/lib/import/session";
 import { describeSheet, makeCellLookup, sheetsToText, type Workbook } from "@/lib/import/workbook";
+import { useEditLog } from "@/hooks/use-edit-log";
+import { DETAIL_LABELS } from "@/lib/import/activity";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import { withSearch } from "@/lib/import/programme-url";
 import { InfoTip } from "@/components/InfoTip";
@@ -177,10 +179,19 @@ type Auto = Partial<Record<"industry" | "size" | "orgType" | "country" | "states
 
 function Questions({ s }: { s: Session }) {
   const intake = s.intake;
-  const set = (patch: Partial<Intake>) =>
+  const edits = useEditLog();
+  const fill = (patch: Partial<Intake>) =>
     setSession((cur) => ({ intake: { ...cur.intake, ...patch } }));
-  const setMore = (k: string, v: string) =>
+  // Answers the person gives are logged; ones we fill in for them are not.
+  const set = (patch: Partial<Omit<Intake, "more">>) => {
+    for (const k of Object.keys(patch) as (keyof typeof patch)[])
+      edits.note(DETAIL_LABELS[k], intake[k], patch[k]);
+    fill(patch);
+  };
+  const setMore = (k: string, v: string) => {
+    edits.note(k, intake.more[k], v);
     setSession((cur) => ({ intake: { ...cur.intake, more: { ...cur.intake.more, [k]: v } } }));
+  };
   const guesses = useMemo(() => guessFromNotes(s.workbooks), [s.workbooks]);
   const [auto, setAuto] = useState<Auto>({});
   const [org, setOrg] = useState<{ status: "idle" | "looking" | "done"; guess?: OrgGuess }>({
@@ -189,7 +200,7 @@ function Questions({ s }: { s: Session }) {
 
   // Offer the guesses once, without overriding anything already chosen.
   useEffect(() => {
-    if (!intake.industry && guesses.industry) set({ industry: guesses.industry.value });
+    if (!intake.industry && guesses.industry) fill({ industry: guesses.industry.value });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guesses]);
 
@@ -262,7 +273,7 @@ function Questions({ s }: { s: Session }) {
   };
 
   return (
-    <div>
+    <div onBlur={edits.commit}>
       {fit && fit.erp !== "yes" && <FitWarning fit={fit} ok={!!s.fitOk} />}
       <h1 className="font-display text-3xl font-semibold tracking-[-0.028em] md:text-4xl">
         A few questions while we read your files
@@ -1315,9 +1326,9 @@ function Results({ s }: { s: Session }) {
         {/* ------------------------------------------------ left rail */}
         <aside
           ref={rail}
-          className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start"
+          className="flex flex-col gap-3 print:hidden xl:sticky xl:top-[108px] xl:self-start xl:overflow-y-auto xl:overscroll-contain"
         >
-          <div className="min-h-[4rem] shrink space-y-1.5 overflow-y-auto pr-1">
+          <div className="min-h-[9rem] shrink space-y-1.5 overflow-y-auto pr-1">
             {groups.map((g) => (
               <div key={g.stream} className="space-y-1.5">
                 <p className="sticky top-0 z-[1] bg-background px-1 pb-0.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
@@ -1616,7 +1627,7 @@ function MissedChat({ runs, focus }: { runs: MapRun[]; focus: string | null }) {
   };
 
   return (
-    <div className="flex min-h-[17rem] flex-1 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[12rem]">
+    <div className="flex min-h-[17rem] flex-1 shrink-0 flex-col rounded-xl border border-border bg-surface p-3 xl:min-h-[19rem]">
       <StepChatBody
         step="map"
         inlined
