@@ -7,6 +7,7 @@
  */
 import { aiFetch } from "@/lib/allowance";
 import { projectTitle } from "@/lib/saved-projects";
+import { logActivity, type ActivityArea } from "./activity";
 import {
   baselineOf,
   setBenefitTrack,
@@ -525,8 +526,34 @@ function applyProject(edits: Edit[]) {
   }
 }
 
+const LOG_AREA: Partial<Record<Step, ActivityArea>> = {
+  map: "Map",
+  scope: "Scope",
+  gotchas: "Scope",
+  design: "Scope",
+  plan: "Plan",
+  deliver: "Deliver",
+  benefit: "Benefit",
+};
+
 /** Applies confirmed edits to the step's data. */
 export function applyEdits(step: Step, edits: Edit[]) {
+  const before = getSession();
+  // Worded first: once applied, something removed has no name left to look up.
+  const made = describeEdits(edits).map((l) => `${l.verb} ${l.what}`);
+  applyAll(step, edits);
+  if (getSession() === before) return;
+  const area = edits.every((e) => e.kind === "project") ? "Project" : LOG_AREA[step];
+  const all = made.join("; ");
+  logActivity(
+    "chat-edit",
+    area ?? "Project",
+    `Made ${edits.length} change${edits.length === 1 ? "" : "s"} from the chat on ${stepLabel[step]}: ${all.length > 200 ? `${all.slice(0, 199)}…` : all}`,
+    all.length > 200 || made.length > 1 ? made.join("\n") : "",
+  );
+}
+
+function applyAll(step: Step, edits: Edit[]) {
   const summary = describeEdits(edits)
     .map((l) => `${l.verb} ${l.what}`)
     .join("; ")

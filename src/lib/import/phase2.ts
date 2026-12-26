@@ -15,6 +15,7 @@ import {
   fingerprint,
   generate,
   KEEP,
+  logOutput,
   restoreVersion,
   stopEpoch,
   type Kept,
@@ -1883,17 +1884,23 @@ export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {
+  const picked = (getSession()[key] as Kept<unknown> | undefined)?.history?.[index];
   setSession((cur) => {
     const p = cur[key] as Kept<unknown> | undefined;
     return p ? ({ [key]: restoreVersion(p, index) } as Partial<Session>) : {};
   });
+  if (picked) logOutput("version-restored", key, "", madeOn(picked.at));
 }
 
+const madeOn = (at: string) => `The version made on ${new Date(at).toLocaleString("en-AU")}`;
+
 export function restoreBlueprint(stream: string, index: number) {
+  const picked = getSession().blueprints[stream]?.history?.[index];
   setSession((cur) => {
     const p = cur.blueprints[stream];
     return p ? { blueprints: { ...cur.blueprints, [stream]: restoreVersion(p, index) } } : {};
   });
+  if (picked) logOutput("version-restored", "blueprint", stream, madeOn(picked.at));
 }
 
 /** Records what work made before fingerprints existed stands on now. */

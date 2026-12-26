@@ -7,6 +7,7 @@ import { SignInButton } from "@/components/SignInButton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { disconnect, listConnections, startConnect } from "@/lib/connect/connect.functions";
+import { logActivity, projectOpen } from "@/lib/import/activity";
 import {
   CONNECT_ERRORS,
   PROVIDERS,
@@ -32,7 +33,7 @@ const messageOf = (error: unknown) =>
     ? error.message
     : "That didn't work. Try again in a minute.";
 
-type Outcome = { ok: boolean; text: string };
+type Outcome = { ok: boolean; text: string; connected?: string };
 
 /** Reads how a connection attempt ended from the address, then tidies the address. */
 function takeOutcome(): Outcome | null {
@@ -49,7 +50,7 @@ function takeOutcome(): Outcome | null {
       text: CONNECT_ERRORS[failed] ?? "The connection didn't work. Try again in a minute.",
     };
   const provider = PROVIDERS.find((p) => p.id === connected);
-  return provider ? { ok: true, text: `${provider.name} is connected.` } : null;
+  return provider ? { ok: true, text: `${provider.name} is connected.`, connected: provider.name } : null;
 }
 
 /** Live connections to other tools: what is connected, and what can be. */
@@ -63,6 +64,9 @@ export function Connections() {
     const next = takeOutcome();
     if (!next) return;
     setOutcome(next);
+    // Connections belong to the account, so they are logged only against an open project.
+    if (next.connected && projectOpen())
+      logActivity("connected", "Connection", `Connected ${next.connected}`);
     box.current?.scrollIntoView({ block: "center" });
   }, []);
 
@@ -212,6 +216,9 @@ function Connected({
     onProblem(null);
     try {
       await disconnect({ data: { id: c.id } });
+      const name = PROVIDERS.find((p) => p.id === c.provider)?.name ?? c.provider;
+      if (projectOpen())
+        logActivity("disconnected", "Connection", `Disconnected ${name} (${c.siteName})`);
       await queryClient.invalidateQueries({ queryKey: ["connections"] });
     } catch (error) {
       onProblem(messageOf(error));

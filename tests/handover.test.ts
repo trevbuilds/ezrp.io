@@ -107,7 +107,7 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     packContents(getSession())
       .filter((c) => c.ready)
       .map((c) => c.what),
-  ).toEqual(["Current-state maps"]);
+  ).toEqual(["Current-state maps", "Activity log"]);
   await startScope();
   await buildPlan();
   const s = getSession();

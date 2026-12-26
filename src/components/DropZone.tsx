@@ -15,6 +15,7 @@ import { resetOutline, startOutline } from "@/lib/import/run";
 import { getPrefs } from "@/lib/account";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
+import { allNames, listed, logActivity } from "@/lib/import/activity";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
 import {
   ACCEPTED,
@@ -141,8 +142,16 @@ export function DropZone({
           }),
       outline: null,
       outlineStatus: "idle",
-      ...(adding ? {} : { runs: [] }),
+      // A new project starts its own log.
+      ...(adding ? {} : { runs: [], activity: [], activityDropped: 0 }),
     });
+    const names = read.map((w) => w.fileName);
+    logActivity(
+      "files-added",
+      "Project",
+      `Added ${names.length} file${names.length === 1 ? "" : "s"}: ${listed(names)}`,
+      allNames(names),
+    );
     resetOutline();
     void startOutline();
     if (!append) void navigate({ to: "/map" });

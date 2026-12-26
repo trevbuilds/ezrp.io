@@ -18,6 +18,12 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthState } from "@/lib/auth";
 import {
+  logActivity,
+  withActivity,
+  type ActivityArea,
+  type ActivityKind,
+} from "@/lib/import/activity";
+import {
   emptySession,
   getSession,
   resetSession,
@@ -167,9 +173,29 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
   const meta = { ...project.data.project };
   if (deletedAt) meta.deletedAt = deletedAt;
   else delete meta.deletedAt;
-  const data = { ...project.data, project: meta };
+  const data = {
+    ...project.data,
+    project: meta,
+    ...withActivity(
+      project.data,
+      deletedAt ? "deleted" : "undeleted",
+      "Project",
+      deletedAt ? "Deleted the project" : "Restored the deleted project",
+    ),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
+}
+
+const archiveEntry = (archived: boolean): [ActivityKind, ActivityArea, string] =>
+  archived
+    ? ["archived", "Project", "Archived the project"]
+    : ["unarchived", "Project", "Brought the project back from the archive"];
+
+/** Archive or bring back the project open in this tab. */
+export function archiveOpenProject(archived: boolean) {
+  setSession((s) => ({ project: { ...s.project, archived } }));
+  logActivity(...archiveEntry(archived));
 }
 
 /**
@@ -178,11 +204,15 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
  */
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   if (link?.id === id) {
-    setSession((s) => ({ project: { ...s.project, archived } }));
+    archiveOpenProject(archived);
     return;
   }
   const project = await fetchProject(id);
-  const data = { ...project.data, project: { ...project.data.project, archived } };
+  const data = {
+    ...project.data,
+    project: { ...project.data.project, archived },
+    ...withActivity(project.data, ...archiveEntry(archived)),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
 }
@@ -232,7 +262,7 @@ const busy = (s: Session) =>
   Object.values(s.blueprints).some((b) => b.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
-function snapshot(s: Session): Partial<Session> {
+export function snapshot(s: Session): Partial<Session> {
   const { workbooks: _files, excluded: _excluded, ...rest } = s;
   return rest;
 }
