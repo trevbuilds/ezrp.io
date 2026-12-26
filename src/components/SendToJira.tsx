@@ -24,7 +24,9 @@ async function planTasks(): Promise<SendTask[]> {
   const plan = cleanPlan(s.plan.data);
   if (!plan) return [];
   const from = new Date(s.startedAt ?? Date.now());
-  const due = dueDates(plan, gateDates(s.intake.golive, from, s.constraints?.date), from);
+  const { date, blackout } = s.constraints ?? {};
+  const gates = gateDates(s.intake.golive, from, date, blackout);
+  const due = dueDates(plan, gates, from, blackout);
   return tasksToSend(plan, s.tracker, due);
 }
 
