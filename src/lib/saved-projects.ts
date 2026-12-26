@@ -190,22 +190,29 @@ export async function setArchived(id: string, archived: boolean): Promise<void> 
 // ---------------------------------------------------------------- titles
 
 /**
- * What to call a project: the organisation and what was mapped. Worked out on
- * every save and stored as the row's name, so the list needn't fetch the maps.
+ * What to call a project. The programme's own name once the plan or scope has
+ * one, because that is what the sponsor calls it; before that, the organisation
+ * and how much was mapped. Worked out on every save and stored as the row's
+ * name, so the list needn't fetch the maps.
  */
 export function projectTitle(data: Partial<Session>): string {
+  const clip = (t: string) => (t.length > 160 ? `${t.slice(0, 157)}…` : t);
   const own = data.project?.name?.trim();
-  if (own) return own.length > 160 ? `${own.slice(0, 157)}…` : own;
+  if (own) return clip(own);
   const org = data.intake?.organisation?.trim();
+  const named = data.plan?.data?.name?.trim() || data.scope?.data?.title?.trim();
+  if (named)
+    return clip(
+      org && !named.toLowerCase().includes(org.toLowerCase()) ? `${org}: ${named}` : named,
+    );
   const maps = (data.runs ?? []).filter((r) => r.status === "done").map((r) => r.name);
   const what =
     maps.length === 0
       ? "Untitled project"
       : maps.length <= 2
         ? maps.join(" and ")
-        : `${maps.slice(0, 2).join(", ")} and ${maps.length - 2} more`;
-  const title = org ? `${org}: ${what}` : what;
-  return title.length > 160 ? `${title.slice(0, 157)}…` : title;
+        : `${maps.length} processes mapped`;
+  return clip(org ? `${org}: ${what}` : what);
 }
 
 // ---------------------------------------------------------------- what gets saved
