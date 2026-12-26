@@ -164,7 +164,7 @@ function Header({
   wide?: boolean;
   /** Signed-in home is the project list, so the peach project bar stays off it. */
   showProjectBar?: boolean;
-  /** Signed-in home stays solid white, including when the site theme is dark. */
+  /** Signed-in home is white in light mode and follows the theme in dark. */
   product?: boolean;
 }) {
   return (
@@ -205,7 +205,7 @@ function Header({
           <LibraryMenu dark={dark} />
           <AdminNavLink dark={dark} />
           <NotificationsBell dark={dark} />
-          {!product && <ThemeToggle onHero={dark} />}
+          <ThemeToggle onHero={dark} />
           <AccountMenu dark={dark} />
         </div>
       </div>
