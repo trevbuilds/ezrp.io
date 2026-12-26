@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { SAMPLE_NAME, sampleSession } from "@/content/sample-project";
 import { getAuthState } from "@/lib/auth";
+import { track } from "@/lib/funnel";
 import { getSession, setSession } from "@/lib/import/session";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 
@@ -36,6 +37,7 @@ export function OpenSample({ className, children }: { className?: string; childr
     toMap();
   };
   const start = () => {
+    track("sample");
     const s = getSession();
     if (!hasWork(s)) open();
     else if (s.project?.name === SAMPLE_NAME) toMap();

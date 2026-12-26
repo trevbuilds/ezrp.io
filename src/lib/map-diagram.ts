@@ -6,6 +6,7 @@
  */
 import { drawable, numberSteps, type PartialMap, type Step } from "@/lib/import/process-map";
 import { flowOrder, L, layoutMap } from "@/lib/import/swimlane-layout";
+import { exportMark } from "@/lib/partner";
 
 const xml = (s: string) =>
   s
@@ -104,7 +105,7 @@ export function mapDrawio(map: PartialMap): string {
       `<mxCell id="flow_${i + 1}" value="${xml(html(f.label ?? ""))}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;strokeColor=#33415c;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;" edge="1" parent="1" source="${stepId.get(f.from)}" target="${stepId.get(f.to)}"><mxGeometry relative="1" as="geometry"/></mxCell>`,
     );
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="ezrp.io" type="device"><diagram id="map" name="${xml(name.slice(0, 60))}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root>${cells
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="${xml(exportMark().short || "app.diagrams.net")}" type="device"><diagram id="map" name="${xml(name.slice(0, 60))}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root>${cells
     .join("")
     .replace("@POOLH@", String(bodyH + poolHead))
     .replaceAll("@LANEH@", String(bodyH))}</root></mxGraphModel></diagram></mxfile>\n`;
@@ -255,7 +256,7 @@ export function mapBpmn(map: PartialMap): string {
   });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="https://ezrp.io/bpmn" exporter="ezrp.io" exporterVersion="1">
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="${exportMark().branded ? "https://ezrp.io/bpmn" : "http://bpmn.io/schema/bpmn"}" exporter="${xml(exportMark().short || "BPMN export")}" exporterVersion="1">
 <collaboration id="Collaboration_1"><participant id="Pool" name="${xml(name)}" processRef="Process_1"/></collaboration>
 <process id="Process_1" name="${xml(name)}" isExecutable="false">
 <laneSet id="LaneSet_1">${laneSet.join("")}</laneSet>

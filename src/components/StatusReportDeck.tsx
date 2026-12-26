@@ -7,14 +7,8 @@
 import type { ReactNode } from "react";
 
 import { LogoMark } from "@/components/Logo";
-import {
-  fmtMonth,
-  fmtShort,
-  GATES,
-  statusOf,
-  WORKSTREAMS,
-  toIso,
-} from "@/lib/import/phase2";
+import { usePartner } from "@/lib/partner";
+import { fmtMonth, fmtShort, GATES, statusOf, WORKSTREAMS, toIso } from "@/lib/import/phase2";
 import {
   programmeRag,
   ragReason,
@@ -84,10 +78,7 @@ export function StatusReportDeck({ model }: { model: StatusReportModel }) {
             <RagBadge rag={rag} large />
             <div className="grid grid-cols-3 gap-6 text-sm">
               <Stat label="Tasks done" value={`${model.allDone}/${model.plan.tasks.length}`} />
-              <Stat
-                label="This gate"
-                value={`${model.gateDone}/${model.gateTotal}`}
-              />
+              <Stat label="This gate" value={`${model.gateDone}/${model.gateTotal}`} />
               <Stat
                 label="Open risks"
                 value={`${model.openRisks.length}${model.highRisks ? ` · ${model.highRisks} high` : ""}`}
@@ -406,20 +397,25 @@ function Slide({
   last?: boolean;
   children: ReactNode;
 }) {
+  const partner = usePartner();
   return (
     <section className="status-deck-slide flex flex-col border border-[#e3e8f0] bg-white text-[#1a1a1a]">
       <header className="flex items-start justify-between gap-4 border-b border-[#1a1a1a]/12 pb-3">
         <div className="flex items-center gap-2.5">
-          <LogoMark className="h-5 w-5 shrink-0 text-[#1a1a1a]" />
+          {!partner && <LogoMark className="h-5 w-5 shrink-0 text-[#1a1a1a]" />}
           <div>
-            <p className="text-[13px] font-semibold tracking-[-0.01em]">Easy Resource Planning</p>
+            <p className="text-[13px] font-semibold tracking-[-0.01em]">
+              {partner ? partner.firm : "Easy Resource Planning"}
+            </p>
             <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-black/45">
-              ezrp · status pack
+              {partner ? "Status pack" : "ezrp · status pack"}
             </p>
           </div>
         </div>
         <div className="text-right">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6b6b6b]">{kicker}</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6b6b6b]">
+            {kicker}
+          </p>
           <p className="mt-0.5 text-[15px] font-semibold tracking-[-0.02em]">{title}</p>
         </div>
       </header>

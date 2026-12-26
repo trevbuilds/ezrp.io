@@ -7,6 +7,7 @@ import { Connections } from "@/components/Connections";
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { DownloadEverything } from "@/components/ProjectPackButton";
 import { SiteShell } from "@/components/SiteShell";
+import { usePartner } from "@/lib/partner";
 import { Button } from "@/components/ui/button";
 import { useEditLog } from "@/hooks/use-edit-log";
 import { DETAIL_LABELS, logActivity } from "@/lib/import/activity";
@@ -123,6 +124,7 @@ function RemoveSource({
 function ProjectPage() {
   const [removed, setRemoved] = useState<{ name: string; maps: number } | null>(null);
   const s = useSession();
+  const partner = usePartner();
   const user = useAuth().status === "signed-in";
   const status = useProjectSaveStatus();
   const done = s.runs.filter((r) => r.status === "done");
@@ -294,32 +296,34 @@ function ProjectPage() {
                     className={input}
                   />
                 </Field>
-                <div className="sm:col-span-2">
-                  <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
-                      checked={s.shareLessons === true}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        setSession({ shareLessons: on });
-                        logActivity(
-                          "details-changed",
-                          "Project",
-                          `Turned ${on ? "on" : "off"} sharing anonymised lessons with the Library`,
-                        );
-                      }}
-                    />
-                    <span>
-                      <b className="font-medium">Help us learn from my data</b>
-                      <span className="mt-0.5 block text-muted-foreground">
-                        Opt in so anonymised lessons from this project can be reviewed for the
-                        Library. Your files and maps stay here; nothing is scraped without this
-                        tick. You can change it again on the benefit step before anything is sent.
+                {!partner && (
+                  <div className="sm:col-span-2">
+                    <label className="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
+                        checked={s.shareLessons === true}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          setSession({ shareLessons: on });
+                          logActivity(
+                            "details-changed",
+                            "Project",
+                            `Turned ${on ? "on" : "off"} sharing anonymised lessons with the Library`,
+                          );
+                        }}
+                      />
+                      <span>
+                        <b className="font-medium">Help us learn from my data</b>
+                        <span className="mt-0.5 block text-muted-foreground">
+                          Opt in so anonymised lessons from this project can be reviewed for the
+                          Library. Your files and maps stay here; nothing is scraped without this
+                          tick. You can change it again on the benefit step before anything is sent.
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                </div>
+                    </label>
+                  </div>
+                )}
                 <Field label="Industry">
                   <input
                     value={s.intake.industry}

@@ -14,6 +14,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { resetOutline, startOutline } from "@/lib/import/run";
 import { getPrefs } from "@/lib/account";
+import { track } from "@/lib/funnel";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { allNames, listed, logActivity } from "@/lib/import/activity";
@@ -148,6 +149,7 @@ export function DropZone({
       ...(adding ? {} : { runs: [], activity: [], activityDropped: 0 }),
     });
     const names = read.map((w) => w.fileName);
+    track("notes");
     logActivity(
       "files-added",
       "Project",

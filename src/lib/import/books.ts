@@ -165,8 +165,8 @@ export function scopeBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           "Fits as standard, Needs configuring, Gap, or Validate first. A first view to test with the vendor, not a verdict.",
         ],
         ["What to do", "The next action to settle the line."],
-        ["Actions", "Actions agreed for the line, as recorded in ezrp."],
-        ["Comments", "Comments on the line, as recorded in ezrp."],
+        ["Actions", "Actions agreed for the line, as recorded in the project."],
+        ["Comments", "Comments on the line, as recorded in the project."],
       ],
       widths: [8, 22, 60, 36, 14, 20, 50, 40, 40],
       rows: [
@@ -427,7 +427,9 @@ const localTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${tw
 
 /** What the log leaves out, said the same way on the page and in the file. */
 export const ACTIVITY_NOT_KEPT = (n: number) =>
-  n === 1 ? "1 earlier entry is not kept" : `${n.toLocaleString("en-AU")} earlier entries are not kept`;
+  n === 1
+    ? "1 earlier entry is not kept"
+    : `${n.toLocaleString("en-AU")} earlier entries are not kept`;
 
 /** The activity log as a workbook: every entry kept, oldest first. */
 export function activityBook(s: Session): Book | null {
@@ -485,7 +487,9 @@ export function activityBook(s: Session): Book | null {
         "Entries are recorded in the browser by this product and can be edited by anyone with the project file, so this is a working record and not tamper-proof evidence.",
         "Who is the account signed in at the time. Names given as agreeing or deciding something are what that person typed.",
         "Changes to task status, owners and dates on the tracker are not recorded here, and nor are edits typed straight onto maps, scope lines, designs or benefits, or prints to PDF.",
-        ...(dropped ? [`The log keeps its latest entries only. ${ACTIVITY_NOT_KEPT(dropped)}.`] : []),
+        ...(dropped
+          ? [`The log keeps its latest entries only. ${ACTIVITY_NOT_KEPT(dropped)}.`]
+          : []),
         "Downloading this file is recorded after it is made, so this copy does not list its own download.",
       ],
     },

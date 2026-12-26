@@ -8,6 +8,8 @@
  * or keys in an entry.
  */
 import { getAuthState } from "@/lib/auth";
+import { SAMPLE_NAME } from "@/content/sample-project/name";
+import { track, type FunnelStep } from "@/lib/funnel";
 import { onDownload } from "@/lib/zip-write";
 import { sameProject } from "./project-epoch";
 import { getSession, setSession, type Session } from "./session";
@@ -142,10 +144,16 @@ export function listed(names: string[], most = 5): string {
 /** Every name, one per line, for the detail of an entry whose sentence shortened the list. */
 export const allNames = (names: string[]) => (names.length > 5 ? names.join("\n") : undefined);
 
+/** Counts a step towards the visitor funnel, unless the open project is the ready-made sample. */
+export function trackOwn(step: FunnelStep) {
+  if (getSession().project?.name !== SAMPLE_NAME) track(step);
+}
+
 // Every file a project hands over goes through downloadBlob, one call a file.
 // A zip is one call, so what is inside it isn't logged file by file.
 onDownload((fileName) => {
   if (projectOpen()) logActivity("downloaded", "Export", `Downloaded ${fileName}`);
+  if (projectOpen()) trackOwn("export");
 });
 
 // ---------------------------------------------------------------- typed edits

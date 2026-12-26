@@ -6,6 +6,7 @@
  */
 
 import { BRAND, LOCKUP_SVG_INNER } from "@/lib/brand-assets";
+import { exportMark } from "@/lib/partner";
 import {
   asAssumptions,
   asImpacts,
@@ -84,7 +85,11 @@ export function brandedSvg(m: MapExport): { text: string; w: number; h: number }
     .join("  ·  ");
   const facts = `As at ${longDate(new Date(m.preparedAt))}  ·  ${c.steps} steps, ${c.pains} pain points, ${c.gaps} gaps  ·  Draft for revalidation`;
   const scale = 0.5;
-  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${xml(FONT)}"><title>${xml(name)}</title><rect width="${w}" height="${h}" fill="#ffffff"/><g transform="translate(${pad} 24) scale(${scale})">${LOCKUP_SVG_INNER}</g><text x="${w - pad}" y="44" text-anchor="end" font-size="12" fill="${BRAND.muted}">${xml(kicker)}</text><text x="${pad}" y="96" font-size="26" font-weight="700" fill="${BRAND.ink}">${xml(name)}</text><text x="${pad}" y="120" font-size="12.5" fill="${BRAND.muted}">${xml(facts)}</text><rect x="${pad}" y="132" width="${w - pad * 2}" height="3" fill="${BRAND.accent}"/>${new XMLSerializer().serializeToString(inner)}<line x1="${pad}" y1="${h - foot + 16}" x2="${w - pad}" y2="${h - foot + 16}" stroke="${BRAND.line}"/><text x="${pad}" y="${h - 18}" font-size="11.5" fill="${BRAND.muted}">Made with ${BRAND.site} · ${BRAND.name}</text><text x="${w - pad}" y="${h - 18}" text-anchor="end" font-size="11.5" fill="${BRAND.muted}">A draft from your notes: check it with the people in each lane before design.</text></svg>`;
+  const mark = exportMark();
+  const logo = mark.branded
+    ? `<g transform="translate(${pad} 24) scale(${scale})">${LOCKUP_SVG_INNER}</g>`
+    : `<text x="${pad}" y="44" font-size="14" font-weight="700" fill="${BRAND.ink}">${xml(mark.short)}</text>`;
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${xml(FONT)}"><title>${xml(name)}</title><rect width="${w}" height="${h}" fill="#ffffff"/>${logo}<text x="${w - pad}" y="44" text-anchor="end" font-size="12" fill="${BRAND.muted}">${xml(kicker)}</text><text x="${pad}" y="96" font-size="26" font-weight="700" fill="${BRAND.ink}">${xml(name)}</text><text x="${pad}" y="120" font-size="12.5" fill="${BRAND.muted}">${xml(facts)}</text><rect x="${pad}" y="132" width="${w - pad * 2}" height="3" fill="${BRAND.accent}"/>${new XMLSerializer().serializeToString(inner)}<line x1="${pad}" y1="${h - foot + 16}" x2="${w - pad}" y2="${h - foot + 16}" stroke="${BRAND.line}"/><text x="${pad}" y="${h - 18}" font-size="11.5" fill="${BRAND.muted}">${xml(mark.madeBy)}</text><text x="${w - pad}" y="${h - 18}" text-anchor="end" font-size="11.5" fill="${BRAND.muted}">A draft from your notes: check it with the people in each lane before design.</text></svg>`;
   return { text, w, h };
 }
 
@@ -174,7 +179,7 @@ function mapReadme(m: MapExport): Readme {
       ["As at", longDate(new Date(m.preparedAt))],
     ],
     howTo: [
-      "Walk the map with the people in each lane. Correct anything that is wrong in ezrp, then export again.",
+      "Walk the map with the people in each lane. Correct anything that is wrong in the project, then export again.",
       "Fill the gaps: each one is a question the notes did not answer.",
       "Rank the pain points by severity. They become the case for change and the benefits you will measure.",
       "Use the step numbers when you talk about the process: scope lines, the plan and benefits all cite them.",
@@ -295,7 +300,13 @@ export function layerSheets(m: Pick<MapExport, "map" | "nums">): SheetOut[] {
       widths: [70, 16, 12, 24, 24],
       rows: [
         ["Requirement", "Kind", "Status", "Comes from", "Sources"],
-        ...asRequirements(map).map((r) => [r.text, r.kind, r.status, comesFrom(r.from, nums), src(r)]),
+        ...asRequirements(map).map((r) => [
+          r.text,
+          r.kind,
+          r.status,
+          comesFrom(r.from, nums),
+          src(r),
+        ]),
       ],
     },
     {
@@ -311,7 +322,8 @@ export function layerSheets(m: Pick<MapExport, "map" | "nums">): SheetOut[] {
   return sheets.filter((s) => s.rows.length > 1);
 }
 
-export const stepsXlsx = (m: MapExport) => xlsxBlob([stepsSheet(m), ...layerSheets(m)], mapReadme(m));
+export const stepsXlsx = (m: MapExport) =>
+  xlsxBlob([stepsSheet(m), ...layerSheets(m)], mapReadme(m));
 
 export async function downloadMapPng(m: MapExport) {
   downloadBlob(`${mapBase(m)}.png`, await brandedPng(m));

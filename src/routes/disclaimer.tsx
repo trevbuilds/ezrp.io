@@ -25,6 +25,7 @@ export const Route = createFileRoute("/disclaimer")({
 const SECTIONS: { id: string; title: string }[] = [
   { id: "data", title: "What is stored and where" },
   { id: "ai", title: "What the AI model sees" },
+  { id: "suppliers", title: "Who else handles your data" },
   { id: "connections", title: "Connections to your tools" },
   { id: "delete", title: "Keeping and deleting" },
   { id: "access", title: "Who can see your work" },
@@ -87,7 +88,7 @@ function TrustPage() {
                 ],
                 [
                   "Work while signed out",
-                  "Held in the browser tab only. Closing the tab removes it. Nothing is saved on our side.",
+                  "Held in the browser tab only, and closing the tab removes it. Text you ask us to map still goes to the AI model, and we keep the usage records below.",
                 ],
                 [
                   "Work while signed in",
@@ -99,7 +100,11 @@ function TrustPage() {
                 ],
                 [
                   "Usage records",
-                  "We record page views and how many AI requests an account makes, to run the service and keep it within budget. We do not sell data.",
+                  "For each AI request we keep the time, the kind of step, what it cost and, for a map, the name of the process. They sit against your account, or against a scrambled form of your internet address if you are not signed in. We do not sell data.",
+                ],
+                [
+                  "How far visitors get",
+                  "A random id in your browser records the steps reached (visit, sample, notes added, map, sign-in, scope, plan, download, limits hit), when, and which site or campaign link you came from. It never holds file names or anything you type. When you sign in it is linked to your account. It is due to be deleted after 13 months. Turn on Do Not Track or Global Privacy Control in your browser and it is not recorded.",
                 ],
               ]}
             />
@@ -108,9 +113,49 @@ function TrustPage() {
           <Section id="ai">
             <p>
               To draw maps and draft scope, plans and registers, the text taken from your files and
-              your answers is sent to a commercial AI model through its API. The files themselves
-              are not sent, except for PDFs and pictures, which are sent a page at a time so they
-              can be read.
+              your answers is sent to Claude, an AI model made by Anthropic, through its commercial
+              API. The files themselves are not sent, except for PDFs and pictures, which are sent a
+              page at a time so they can be read.
+            </p>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>
+                <b className="text-foreground">Training.</b> Anthropic says it does not, by default,{" "}
+                <a
+                  href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  train its models on what is sent through its commercial products
+                </a>
+                .
+              </li>
+              <li>
+                <b className="text-foreground">How long it is kept there.</b> Anthropic says it{" "}
+                <a
+                  href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  deletes API inputs and outputs within 30 days
+                </a>
+                , and can keep them longer where the law requires it or where something is flagged
+                as breaking its usage policy.
+              </li>
+              <li>
+                <b className="text-foreground">Where.</b> The AI model is run by an overseas company
+                and your text may be processed outside Australia. We do not control the region.
+              </li>
+              <li>
+                <b className="text-foreground">Your own key.</b> If you add your own AI key, your
+                requests run on your account with Anthropic and under your terms with them.
+              </li>
+            </ul>
+            <p>
+              <b className="text-foreground">Working with client notes?</b> Take out people’s names,
+              bank details and anything commercially sensitive before you add them. The model needs
+              roles, systems and steps, not names. A scanned page is sent as it is, names included.
             </p>
             <p>
               Each output cites the place in your files it came from, so a reader can check a claim
@@ -123,6 +168,28 @@ function TrustPage() {
               Lessons are stripped of names in your browser and reviewed by a person before anything
               is published.
             </p>
+          </Section>
+
+          <Section id="suppliers">
+            <p>These companies handle data so the service can run.</p>
+            <Facts
+              rows={[
+                ["Anthropic", "The AI model. Receives the text described above."],
+                [
+                  "Supabase",
+                  "The database and sign-in. Holds accounts, saved work and usage records, in Sydney.",
+                ],
+                ["Lovable", "Hosts the website and runs its server code."],
+                [
+                  "Google",
+                  "Google sign-in, if you use it, web fonts, and page view statistics through Google Analytics.",
+                ],
+                [
+                  "Atlassian and Microsoft",
+                  "Only if you connect them, and only what you choose to send or open.",
+                ],
+              ]}
+            />
           </Section>
 
           <Section id="connections">
@@ -163,6 +230,16 @@ function TrustPage() {
               to be removed for good. Archived projects are kept until you delete them.
             </p>
             <p>
+              To have something removed sooner, or to ask what we hold about you, email{" "}
+              <a
+                href="mailto:trevin@nimaladasa.org?subject=EZRP%20data%20request"
+                className="text-primary hover:underline"
+              >
+                trevin@nimaladasa.org
+              </a>
+              .
+            </p>
+            <p>
               Every download is an ordinary Word, Excel, PowerPoint, PDF, draw.io or BPMN file, and
               the whole project can be taken out as one zip, so your work is never locked in.
             </p>
@@ -170,8 +247,9 @@ function TrustPage() {
 
           <Section id="access">
             <p>
-              A saved project can be opened only by the account that made it. The people who run the
-              service can open saved projects to support and fix the product.
+              A saved project can be opened only by the account that made it, and by the
+              administrators who run the service, who can open saved projects to support and fix the
+              product. Administrators are a short named list.
             </p>
           </Section>
 
@@ -188,11 +266,12 @@ function TrustPage() {
                 can export, but it is a working record kept with the project.
               </li>
               <li>An independent security certification such as SOC 2 or ISO 27001.</li>
-              <li>A signed data processing agreement and a published list of suppliers.</li>
+              <li>A signed data processing agreement.</li>
             </ul>
             <p>
               Until they are, treat this as a tool for working material rather than for records that
-              are classified or legally restricted.
+              are classified or legally restricted. If a client agreement limits who may handle
+              their material, check it against the list of suppliers above before you start.
             </p>
           </Section>
 

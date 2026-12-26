@@ -1,4 +1,4 @@
-import { logActivity, type ActivityArea } from "./activity";
+import { logActivity, trackOwn, type ActivityArea } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
 import { onProjectReset, sameProject } from "./project-epoch";
@@ -210,6 +210,7 @@ export function logOutput(
     "version-restored": "Restored an earlier version of",
     stopped: "Stopped generating",
   }[kind];
+  if (kind === "generated" && (mode === "scope" || mode === "plan")) trackOwn(mode);
   logActivity(kind, area, `${verb} ${what}${stream ? ` for ${stream}` : ""}`, detail);
 }
 
