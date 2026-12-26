@@ -128,7 +128,6 @@ test("a provider is on only when every secret is set", () => {
   for (const k of Object.keys(env)) expect(configured(jira, { ...env, [k]: "" })).toBe(false);
   expect(liveProvider("miro")).toBeNull();
   expect(PROVIDERS.filter((p) => providerState(p) === "planned").map((p) => p.id)).toEqual([
-    "microsoft",
     "miro",
     "google",
   ]);

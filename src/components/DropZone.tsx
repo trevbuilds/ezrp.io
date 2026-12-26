@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { FileSpreadsheet, Lock, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { FromMicrosoftButton } from "@/components/MicrosoftFiles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import { getPrefs } from "@/lib/account";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { allNames, listed, logActivity } from "@/lib/import/activity";
+import { logBroughtIn } from "@/lib/connect/microsoft-files";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
 import {
   ACCEPTED,
@@ -284,6 +286,7 @@ export function DropZone({
       });
       clearSlowTimer();
       await finishSession(read, adding);
+      logBroughtIn(files, read);
     } finally {
       clearSlowTimer();
       setBusy(false);
@@ -522,6 +525,11 @@ export function DropZone({
             }}
           />
         </div>
+        {!busy && (
+          <div className="mt-3 flex justify-center text-foreground">
+            <FromMicrosoftButton onFiles={(f) => void load(f)} />
+          </div>
+        )}
         {errors.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm text-[#ffb3a3]">
             {errors.map((e) => (
@@ -615,6 +623,11 @@ export function DropZone({
           }}
         />
       </div>
+      {!busy && (
+        <div className="mt-3 flex justify-center">
+          <FromMicrosoftButton onFiles={(f) => void load(f)} />
+        </div>
+      )}
       {!compact && !busy && (
         <p className="mt-3 text-sm text-muted-foreground">
           No notes handy?{" "}

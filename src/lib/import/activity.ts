@@ -55,6 +55,8 @@ export type ActivityKind =
   | "downloaded"
   | "sent-to-jira"
   | "published-to-confluence"
+  | "brought-from-microsoft"
+  | "saved-to-microsoft"
   | "connected"
   | "disconnected";
 

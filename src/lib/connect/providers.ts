@@ -12,6 +12,8 @@ export type OAuthConfig = {
   params: Record<string, string>;
   clientIdEnv: string;
   clientSecretEnv: string;
+  /** The token address takes a form, and wants the scopes again. Atlassian takes JSON. */
+  tokenForm?: true;
 };
 
 export type Provider = {
@@ -19,6 +21,8 @@ export type Provider = {
   name: string;
   /** One plain sentence on what it does, or will do. */
   does: string;
+  /** What one connection is. "site" when left out. */
+  unit?: string;
 } & ({ status: "live"; oauth: OAuthConfig } | { status: "planned" });
 
 export type LiveProvider = Extract<Provider, { status: "live" }>;
@@ -64,8 +68,21 @@ export const PROVIDERS: Provider[] = [
   {
     id: "microsoft",
     name: "Microsoft 365",
-    does: "Will read notes and transcripts from SharePoint, OneDrive and Teams, and save files back.",
-    status: "planned",
+    does: "Brings files from OneDrive and SharePoint into Map, and saves the project pack to a folder you pick. Needs a work or school account, and your organisation's Microsoft admin may have to approve it first.",
+    unit: "account",
+    status: "live",
+    oauth: {
+      // "organizations" is work and school accounts. Personal accounts have no
+      // SharePoint sites or organisation, so Graph refuses half of what we ask.
+      authorizeUrl: "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
+      tokenUrl: "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
+      // Not prompt=consent: that stops people whose admin has already approved the app.
+      params: { response_type: "code", response_mode: "query", prompt: "select_account" },
+      scopes: ["offline_access", "User.Read", "Files.ReadWrite.All", "Sites.Read.All"],
+      clientIdEnv: "MICROSOFT_CLIENT_ID",
+      clientSecretEnv: "MICROSOFT_CLIENT_SECRET",
+      tokenForm: true,
+    },
   },
   {
     id: "miro",
