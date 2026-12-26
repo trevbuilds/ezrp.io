@@ -106,6 +106,27 @@ export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
 /** One process end to end a week (13), with one redraw or question spare. */
 export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
 
+/**
+ * The sign-up grant: in an account's first 7 days, about two more processes
+ * end to end (26 credits) on top of the free week. It runs inside the daily
+ * fair share and hard stop like any free use, so it can't break the budget.
+ */
+export const SIGNUP_GRANT = 26;
+const NEW_ACCOUNT: Tier = {
+  week: FREE_ACCOUNT.week + SIGNUP_GRANT,
+  hour: FREE_ACCOUNT.week + SIGNUP_GRANT,
+  kinds: {},
+};
+const NEW_ACCOUNT_MS = 7 * 24 * 3600_000;
+/** When each signed-in account was created, as the auth server reported it. */
+const accountCreated = new Map<string, number>();
+
+function tierFor(userId: string | null): Tier {
+  if (!userId) return GUEST;
+  const created = accountCreated.get(userId);
+  return created && Date.now() - created < NEW_ACCOUNT_MS ? NEW_ACCOUNT : FREE_ACCOUNT;
+}
+
 /** What a visitor without an account can run. Everything else asks them to sign in. */
 const GUEST_KINDS = new Set<GenerationKind>([
   "outline",
@@ -155,8 +176,11 @@ export async function userFrom(request: Request): Promise<string | null> {
       headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
-    const user = (await res.json()) as { id?: unknown };
-    return typeof user.id === "string" ? user.id : null;
+    const user = (await res.json()) as { id?: unknown; created_at?: unknown };
+    if (typeof user.id !== "string") return null;
+    const created = typeof user.created_at === "string" ? Date.parse(user.created_at) : NaN;
+    if (Number.isFinite(created)) accountCreated.set(user.id, created);
+    return user.id;
   } catch {
     return null;
   }
@@ -392,7 +416,7 @@ export async function spendAllowance(
     );
   }
 
-  const tier = userId ? FREE_ACCOUNT : GUEST;
+  const tier = tierFor(userId);
   try {
     // Owner: no limits, but still meter real Claude $ so admin can see cost.
     if (await isOwner(userId)) return ok(meter);
@@ -511,7 +535,7 @@ export async function spendAllowance(
  */
 export async function usageSummary(request: Request) {
   const userId = await userFrom(request);
-  const tier = userId ? FREE_ACCOUNT : GUEST;
+  const tier = tierFor(userId);
   const subject = userId ? `u:${userId}` : await visitorFrom(request);
   let plan = "free";
   if (userId) {

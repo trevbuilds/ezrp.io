@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { BuyCredits } from "@/components/BuyCredits";
+import { CREDITS_PER_PROCESS } from "@/lib/credit-packs";
 import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
@@ -30,8 +31,8 @@ function CreditsPage() {
         <p className="label-xs">Your account</p>
         <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Credits</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Every account gets free credits each week. When you need more, buy a pack or ask us for
-          more usage.
+          Every account gets free credits each week, plus two more processes end to end in your
+          first week. When you need more, buy a pack or ask us for more usage.
         </p>
         {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
           <div className="mt-8 rounded-xl border border-border bg-card p-6">
@@ -92,13 +93,16 @@ function Signed({ paid }: { paid?: string | undefined }) {
         <p className="label-xs">Bought and granted credits</p>
         <p className="mt-1 font-display text-4xl">{balance ?? "…"}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          These are used after your free weekly credits run out.
+          {balance !== null && balance > 0
+            ? `About ${Math.max(1, Math.floor(balance / CREDITS_PER_PROCESS))} ${balance >= CREDITS_PER_PROCESS * 2 ? "processes" : "process"} end to end. `
+            : ""}
+          Used after your free weekly credits run out. They never expire.
         </p>
       </div>
       <section>
         <h2 className="font-display text-xl font-medium">Buy credits</h2>
         <div className="mt-3">
-          <BuyCredits />
+          <BuyCredits guided />
         </div>
       </section>
       <section className="max-w-[30rem]">

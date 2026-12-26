@@ -33,7 +33,7 @@ export const startCheckout = createServerFn({ method: "POST" })
       "line_items[0][quantity]": "1",
       "line_items[0][price_data][currency]": "aud",
       "line_items[0][price_data][unit_amount]": String(pack.amount),
-      "line_items[0][price_data][product_data][name]": `Easy Resource Planning: ${pack.name} (${pack.credits} credits)`,
+      "line_items[0][price_data][product_data][name]": `Easy Resource Planning: ${pack.name}, about ${pack.processes} processes (${pack.credits} credits)`,
       "line_items[0][price_data][product_data][description]": pack.blurb,
       "metadata[user_id]": userId,
       "metadata[pack]": pack.id,

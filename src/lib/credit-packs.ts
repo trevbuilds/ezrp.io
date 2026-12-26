@@ -2,7 +2,7 @@
  * Credit packs sold through Stripe Checkout. Prices are in Australian cents,
  * GST included. 13 credits is about one process end to end (map, scope, plan,
  * deliver, benefit). Credits never expire and are spent once the free week
- * runs out.
+ * runs out. We sell processes; credits are how they are counted.
  */
 export type PackId = "starter" | "project" | "programme";
 
@@ -12,6 +12,8 @@ export type Pack = {
   credits: number;
   /** Price in AUD cents, GST included. */
   amount: number;
+  /** Roughly how many processes end to end the pack covers: what we sell. */
+  processes: number;
   blurb: string;
 };
 
@@ -23,21 +25,24 @@ export const PACKS: readonly Pack[] = [
     name: "Starter",
     credits: 60,
     amount: 2900,
-    blurb: "A small project: about four processes end to end.",
+    processes: 4,
+    blurb: "A small project.",
   },
   {
     id: "project",
     name: "Project",
     credits: 250,
     amount: 9900,
-    blurb: "A value stream: about 20 processes end to end.",
+    processes: 19,
+    blurb: "A whole value stream.",
   },
   {
     id: "programme",
     name: "Programme",
     credits: 900,
     amount: 29900,
-    blurb: "A whole ERP programme: about 70 processes.",
+    processes: 69,
+    blurb: "A whole ERP programme.",
   },
 ];
 
