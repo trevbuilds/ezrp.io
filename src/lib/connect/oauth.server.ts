@@ -14,6 +14,7 @@ import {
 import { confluenceAccount } from "./confluence.server";
 import { ConnectError, RECONNECT } from "./errors";
 import { jiraAccount } from "./jira.server";
+import { microsoftAccount } from "./microsoft.server";
 import { configured, liveProvider, type LiveProvider } from "./providers";
 import type { ConnectionRow, ConnectionStore, StoredTokens } from "./store.server";
 
@@ -26,6 +27,7 @@ export type Account = { sites: Site[]; label: string | null };
 const ACCOUNTS: Record<string, (accessToken: string) => Promise<Account>> = {
   jira: jiraAccount,
   confluence: confluenceAccount,
+  microsoft: microsoftAccount,
 };
 
 // ---------------------------------------------------------------- starting
@@ -56,6 +58,9 @@ export async function authorizeUrl(
 
 // ---------------------------------------------------------------- tokens
 
+/** The refresh token is no good any more, so only the person signing in again will help. */
+const SIGN_IN_AGAIN = ["invalid_grant", "interaction_required", "consent_required"];
+
 type Tokens = { access: string; refresh: string; expiresAt: string; scopes: string };
 
 /** Never puts the provider's reply in an error: it can hold details of the account. */
@@ -63,16 +68,22 @@ async function askForTokens(
   provider: LiveProvider,
   body: Record<string, string>,
 ): Promise<Tokens | "invalid_grant"> {
+  const form = provider.oauth.tokenForm;
+  const fields = {
+    ...body,
+    ...(form ? { scope: provider.oauth.scopes.join(" ") } : {}),
+    client_id: process.env[provider.oauth.clientIdEnv]?.trim() ?? "",
+    client_secret: process.env[provider.oauth.clientSecretEnv]?.trim() ?? "",
+  };
   let res: Response;
   try {
     res = await fetch(provider.oauth.tokenUrl, {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        ...body,
-        client_id: process.env[provider.oauth.clientIdEnv]?.trim(),
-        client_secret: process.env[provider.oauth.clientSecretEnv]?.trim(),
-      }),
+      headers: {
+        "content-type": form ? "application/x-www-form-urlencoded" : "application/json",
+        accept: "application/json",
+      },
+      body: form ? new URLSearchParams(fields).toString() : JSON.stringify(fields),
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
@@ -85,7 +96,7 @@ async function askForTokens(
     scope?: string;
     error?: string;
   };
-  if (!res.ok && data.error === "invalid_grant") return "invalid_grant";
+  if (!res.ok && SIGN_IN_AGAIN.includes(data.error ?? "")) return "invalid_grant";
   if (!res.ok || !data.access_token || !data.refresh_token) {
     console.error("connect token request", provider.id, res.status, data.error ?? "");
     throw new ConnectError("exchange", `${provider.name} sign-in didn't work. Try again later.`);

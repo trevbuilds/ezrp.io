@@ -181,7 +181,7 @@ function LiveCard({
               : stale
                 ? "Connect again"
                 : connections.length
-                  ? "Connect another site"
+                  ? `Connect another ${provider.unit ?? "site"}`
                   : "Connect"}
           </Button>
         )}

@@ -1,6 +1,7 @@
 import { ListChecks, Package, Presentation } from "lucide-react";
 import { useState } from "react";
 
+import { SaveToMicrosoftButton } from "@/components/MicrosoftFiles";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/import/session";
 import { exportStem } from "@/lib/xlsx-write";
@@ -60,6 +61,12 @@ export function DownloadEverything({
       >
         <Package /> {state === "working" ? "Packing your files…" : "Download everything (.zip)"}
       </Button>
+      <SaveToMicrosoftButton
+        what="the project pack"
+        about="Every file the project can hand over, in one zip with a README."
+        build={async () => (await import("@/lib/project-pack")).projectPackBlob(getSession())}
+        empty="Nothing to save yet. Map a process first."
+      />
       <span role="status" className="text-xs text-muted-foreground empty:hidden">
         {state === "done" && "Downloaded. Start with README.md inside the zip."}
         {state === "empty" && "Nothing to download yet. Map a process first."}

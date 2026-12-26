@@ -31,7 +31,7 @@ export function ConnectDialog({
   button: ReactNode;
   title: string;
   description: string;
-  children: (onBusy: (busy: boolean) => void) => ReactNode;
+  children: (onBusy: (busy: boolean) => void, close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,11 @@ export function ConnectDialog({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          {open && children(setBusy)}
+          {open &&
+            children(setBusy, () => {
+              setBusy(false);
+              setOpen(false);
+            })}
         </DialogContent>
       </Dialog>
     </>
@@ -59,11 +63,14 @@ export type WorkingSite = { id: string; siteName: string };
 export function SiteGate({
   provider,
   name,
+  unit = "site",
   instead,
   children,
 }: {
   provider: string;
   name: string;
+  /** What one connection is. */
+  unit?: string;
   /** What to do while the connection isn't switched on. */
   instead: string;
   children: (sites: WorkingSite[]) => ReactNode;
@@ -75,7 +82,9 @@ export function SiteGate({
   if (auth.status === "signed-out")
     return (
       <div className="space-y-3 text-sm">
-        <p>Sign in, then connect your {name} site on Project settings.</p>
+        <p>
+          Sign in, then connect your {name} {unit} on Project settings.
+        </p>
         <SignInButton className="border border-border">Sign in to connect</SignInButton>
       </div>
     );
@@ -88,7 +97,7 @@ export function SiteGate({
   if (!found.data)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Looking for your {name} sites…
+        Looking for your {name} {unit}s…
       </p>
     );
   if (found.data.providers.find((p) => p.id === provider)?.state !== "ready")
@@ -104,7 +113,7 @@ export function SiteGate({
         <p>
           {sites.length
             ? `Your ${name} connection has stopped working. Connect it again on Project settings.`
-            : `No ${name} site is connected yet. Connect one on Project settings, then come back here.`}
+            : `No ${name} ${unit} is connected yet. Connect one on Project settings, then come back here.`}
         </p>
         <Button asChild size="sm">
           <Link to="/project" hash="connections">
