@@ -225,7 +225,7 @@ function GotchasPage() {
             )}
 
             <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_16rem]">
-              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))]">
                 {gotchas.map((g) => {
                   const out = s.leftOut.includes(g.id);
                   return (

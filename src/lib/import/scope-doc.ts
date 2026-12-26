@@ -7,6 +7,7 @@
 import type { Block, Doc } from "@/lib/docx-write";
 import { longDate } from "@/lib/xlsx-write";
 import { CONSTRAINT_FIELDS, fitLabel, FITS, integrationOpen, valueStreams } from "./phase2";
+import { openQuestionsOn } from "./process-map";
 import type { Session } from "./session";
 
 const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
@@ -42,6 +43,7 @@ export function scopeDoc(s: Session, asOf = new Date()): Doc | null {
     (g) => g?.id && g.kind === "decide" && !s.leftOut.includes(g.id),
   );
   const ints = (s.connects.data?.integrations ?? []).filter((i) => i?.id && integrationOpen(i));
+  const asks = openQuestionsOn(s.runs.filter((r) => r.status === "done"));
   const by = (f: string) => lines.filter((l) => l.fit === f).length;
   const streams = valueStreams(s.runs);
 
@@ -95,7 +97,7 @@ export function scopeDoc(s: Session, asOf = new Date()): Doc | null {
   for (const o of stays) blocks.push({ kind: "bullet", lead: `${o.name}.`, text: o.note });
 
   blocks.push({ kind: "h1", text: "To settle before sign-off" });
-  if (!undecided.length && !gotchas.length && !ints.length)
+  if (!undecided.length && !gotchas.length && !ints.length && !asks.length)
     blocks.push({ kind: "p", text: "Nothing is recorded as open." });
   for (const o of undecided)
     blocks.push({ kind: "bullet", lead: `In or out: ${o.name}.`, text: o.note });
@@ -111,6 +113,11 @@ export function scopeDoc(s: Session, asOf = new Date()): Doc | null {
         lead: `${i.what.replace(/\.$/, "")}.`,
         text: i.decision?.trim() || "How this will work is still to be decided.",
       });
+  }
+
+  if (asks.length) {
+    blocks.push({ kind: "h2", text: "Questions the maps leave open" });
+    for (const q of asks) blocks.push({ kind: "bullet", text: `${q.text} (${q.mapName})` });
   }
 
   blocks.push({ kind: "h1", text: "Assumptions and constraints" });

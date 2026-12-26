@@ -209,8 +209,8 @@ export function scopeSnapshot(s: Session): ScopeSnapshot | null {
 /** Gate dates and due dates as the plan and tracker show them. */
 export function schedule(s: Session, plan: Plan) {
   const from = new Date(s.startedAt ?? Date.now());
-  const gates = gateDates(s.intake.golive, from, s.constraints?.date);
-  const auto = dueDates(plan, gates, from);
+  const gates = gateDates(s.intake.golive, from, s.constraints?.date, s.constraints?.blackout);
+  const auto = dueDates(plan, gates, from, s.constraints?.blackout);
   const due: Record<string, string> = {};
   for (const t of plan.tasks) {
     const d = s.tracker.tasks[t.id]?.due ?? (auto.get(t.id) ? toIso(auto.get(t.id)!) : "");

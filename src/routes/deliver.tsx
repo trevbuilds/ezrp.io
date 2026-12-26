@@ -153,13 +153,19 @@ function DeliverPage() {
   }, [search.section, plan]);
   const from = new Date(s.startedAt ?? Date.now());
   const gates = useMemo(
-    () => gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date),
-    [s.intake.golive, s.startedAt, s.constraints?.date],
+    () =>
+      gateDates(
+        s.intake.golive,
+        new Date(s.startedAt ?? Date.now()),
+        s.constraints?.date,
+        s.constraints?.blackout,
+      ),
+    [s.intake.golive, s.startedAt, s.constraints?.date, s.constraints?.blackout],
   );
   const due = useMemo(
-    () => (plan ? dueDates(plan, gates, from) : new Map<string, Date>()),
+    () => (plan ? dueDates(plan, gates, from, s.constraints?.blackout) : new Map<string, Date>()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plan, gates],
+    [plan, gates, s.constraints?.blackout],
   );
 
   if (!done.length)
@@ -307,7 +313,7 @@ function DeliverPage() {
             {GATES[here - 1]} · {fmtShort(gateDate)} {gateDate.getFullYear()}
           </Kpi>
           <Kpi label="Open risks" value={`${openRisks.length}${high ? ` · ${high} high` : ""}`}>
-            {noOwner ? `${noOwner} with no owner yet` : "Every risk has an owner"}
+            {noOwner ? `${noOwner} without a named person yet` : "Every risk has a named person"}
           </Kpi>
           <Kpi label="Decisions waiting" value={`${decisions.length}`}>
             {overdue ? `${overdue} past their due date` : "None overdue"}

@@ -422,8 +422,8 @@ export function statusModel(s: Session, asOf = new Date()): StatusReportModel | 
   if (!plan?.tasks.length) return null;
   const tr = s.tracker;
   const from = new Date(s.startedAt ?? asOf);
-  const gates = gateDates(s.intake.golive, from, s.constraints?.date);
-  const due = dueDates(plan, gates, from);
+  const gates = gateDates(s.intake.golive, from, s.constraints?.date, s.constraints?.blackout);
+  const due = dueDates(plan, gates, from, s.constraints?.blackout);
   const here = currentGate(plan, tr);
   const dueOf = (id: string) => tr.tasks[id]?.due ?? (due.get(id) ? toIso(due.get(id)!) : "");
   const gateTasks = plan.tasks.filter((t) => t.gate === here);

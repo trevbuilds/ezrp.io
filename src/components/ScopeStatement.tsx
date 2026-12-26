@@ -20,6 +20,7 @@ import {
   valueStreams,
   type Fit,
 } from "@/lib/import/phase2";
+import { openQuestionsOn } from "@/lib/import/process-map";
 import { getSession, useSession } from "@/lib/import/session";
 import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
 
@@ -194,6 +195,7 @@ export function ScopeStatement() {
     (n, v) => n + (s.blueprints[v]?.data?.decisions ?? []).filter((d) => d?.question).length,
     0,
   );
+  const asks = openQuestionsOn(s.runs.filter((r) => r.status === "done"));
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
   const constraints = CONSTRAINT_FIELDS.filter((f) => s.constraints?.[f.key]?.trim());
@@ -407,7 +409,14 @@ export function ScopeStatement() {
                   text="future-state design decision"
                   many="future-state design decisions"
                 />
+                <Settle
+                  n={asks.length}
+                  to="/map"
+                  text="question the maps leave open"
+                  many="questions the maps leave open"
+                />
                 {!undecided.length &&
+                  !asks.length &&
                   !decideFirst.length &&
                   !intDecisions.length &&
                   !designDecisions && (
@@ -473,7 +482,7 @@ function Settle({
   many,
 }: {
   n: number;
-  to: "/gotchas" | "/design";
+  to: "/map" | "/gotchas" | "/design";
   hash?: string;
   text: string;
   many: string;
