@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { docControl } from "@/lib/import/doc-control";
 import { ArrowRight, Download, Presentation, Printer } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 
@@ -259,7 +260,10 @@ function DeliverPage() {
                   downloadXlsx(
                     `${exportStem(s.intake.organisation || name, "tracker")}.xlsx`,
                     planSheets(plan, tr, gates, due),
-                    planReadme(plan, tr, gates, s.intake.organisation || name, "tracker"),
+                    {
+                      ...planReadme(plan, tr, gates, s.intake.organisation || name, "tracker"),
+                      control: docControl(s, "plan"),
+                    },
                   )
                 }
               >
