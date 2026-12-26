@@ -6,6 +6,8 @@ import { ConnectDialog, field, messageOf, SiteGate } from "@/components/ConnectD
 import { Button } from "@/components/ui/button";
 import { jiraTargets, sendTasksToJira } from "@/lib/connect/connect.functions";
 import { MAX_TASKS, type PushResult, type SendTask } from "@/lib/connect/jira-map";
+import { logActivity } from "@/lib/import/activity";
+import { sameProject } from "@/lib/import/project-epoch";
 import { getSession } from "@/lib/import/session";
 import { currentProjectId, flushProject } from "@/lib/saved-projects";
 
@@ -98,6 +100,7 @@ function Form({
       setProblem("This project is still being saved. Try again in a few seconds.");
       return;
     }
+    const here = sameProject();
     onBusy(true);
     setDone(0);
     const sum: Total = {
@@ -131,6 +134,13 @@ function Form({
     } catch (error) {
       sum.problem = messageOf(error);
     }
+    if (here() && sum.created + sum.updated + sum.failed.length > 0)
+      logActivity(
+        "sent-to-jira",
+        "Connection",
+        `Sent tasks to Jira project ${projectKey}: ${sum.created} created, ${sum.updated} updated, ${sum.failed.length} failed`,
+        sum.problem ? "Sending stopped before every task was confirmed." : "",
+      );
     setTotal(sum);
     setDone(null);
     onBusy(false);

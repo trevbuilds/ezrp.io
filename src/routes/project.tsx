@@ -2,18 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Check, CircleDashed, FileText, Plug, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { ActivityLog } from "@/components/ActivityLog";
 import { Connections } from "@/components/Connections";
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { DownloadEverything } from "@/components/ProjectPackButton";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
+import { useEditLog } from "@/hooks/use-edit-log";
+import { DETAIL_LABELS, logActivity } from "@/lib/import/activity";
 import { CONSTRAINT_FIELDS, valueStreams } from "@/lib/import/phase2";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { setSession, useSession, type ProjectMeta } from "@/lib/import/session";
 import { useAuth } from "@/lib/auth";
 import { putMapBack, removeSource } from "@/lib/import/run";
 import { packContents } from "@/lib/import/books";
-import { projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
+import { archiveOpenProject, projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
 
 export const Route = createFileRoute("/project")({
   head: () => ({
@@ -125,12 +128,21 @@ function ProjectPage() {
   const done = s.runs.filter((r) => r.status === "done");
   const hasWork = s.outline !== null || done.length > 0;
   const meta = s.project ?? {};
-  const setMeta = (patch: Partial<ProjectMeta>) =>
+  const edits = useEditLog();
+  const setMeta = (
+    patch: Partial<Pick<ProjectMeta, "name" | "description" | "sponsor" | "phase">>,
+  ) => {
+    for (const k of Object.keys(patch) as (keyof typeof patch)[])
+      edits.note(DETAIL_LABELS[k], meta[k], patch[k]);
     setSession((cur) => ({ project: { ...cur.project, ...patch } }));
+  };
   const setIntake = (
     k: "organisation" | "role" | "industry" | "size" | "vendor" | "golive",
     v: string,
-  ) => setSession((cur) => ({ intake: { ...cur.intake, [k]: v } }));
+  ) => {
+    edits.note(DETAIL_LABELS[k], s.intake[k], v);
+    setSession((cur) => ({ intake: { ...cur.intake, [k]: v } }));
+  };
 
   if (!hasWork)
     return (
@@ -198,11 +210,7 @@ function ProjectPage() {
               : "Kept in this tab only. Sign in to save it to your account."
           }
           actions={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setMeta({ archived: !meta.archived })}
-            >
+            <Button size="sm" variant="outline" onClick={() => archiveOpenProject(!meta.archived)}>
               {meta.archived ? <ArchiveRestore /> : <Archive />}
               {meta.archived ? "Bring back from archive" : "Archive project"}
             </Button>
@@ -211,7 +219,7 @@ function ProjectPage() {
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Panel title="Details">
-            <div className="space-y-3 text-sm">
+            <div className="space-y-3 text-sm" onBlur={edits.commit}>
               <Field
                 label="Project name"
                 hint="Leave empty to name it after the organisation and maps"
@@ -292,7 +300,15 @@ function ProjectPage() {
                       type="checkbox"
                       className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
                       checked={s.shareLessons === true}
-                      onChange={(e) => setSession({ shareLessons: e.target.checked })}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setSession({ shareLessons: on });
+                        logActivity(
+                          "details-changed",
+                          "Project",
+                          `Turned ${on ? "on" : "off"} sharing anonymised lessons with the Library`,
+                        );
+                      }}
                     />
                     <span>
                       <b className="font-medium">Help us learn from my data</b>
@@ -454,6 +470,8 @@ function ProjectPage() {
             </Panel>
           </div>
         </div>
+
+        <ActivityLog />
 
         <Panel title="Take it with you" aside="everything this project has made">
           <ul className="grid gap-2 text-sm [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">

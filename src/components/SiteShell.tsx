@@ -28,6 +28,7 @@ import {
   startNewProject,
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
+import { logActivity } from "@/lib/import/activity";
 import { setSession, useSession } from "@/lib/import/session";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
@@ -535,10 +536,13 @@ function ProjectBar({ wide }: { wide: boolean }) {
     : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
   const rename = () => {
     const name = draft.trim();
+    const before = s.project?.name?.trim() ?? "";
     setSession((cur) => {
       const { name: _old, ...rest } = cur.project ?? {};
       return { project: name ? { ...rest, name } : rest };
     });
+    if (name !== before)
+      logActivity("details-changed", "Project", "Changed the project details: project name");
     setEditing(false);
   };
   return (

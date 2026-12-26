@@ -179,7 +179,10 @@ function TrustPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>Single sign-on with SAML, and sign-in with a Microsoft work account.</li>
               <li>Sharing a project with a team, with roles for who can view, edit and approve.</li>
-              <li>An activity log you can export for audit.</li>
+              <li>
+                A tamper-proof audit log held on our servers. Each project keeps an activity log you
+                can export, but it is a working record kept with the project.
+              </li>
               <li>An independent security certification such as SOC 2 or ISO 27001.</li>
               <li>A signed data processing agreement and a published list of suppliers.</li>
             </ul>

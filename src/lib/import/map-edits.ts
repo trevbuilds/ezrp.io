@@ -13,6 +13,7 @@ import {
   painKey,
   questionKey,
 } from "./process-map";
+import { logActivity } from "./activity";
 import { getSession, setSession, type MapRun } from "./session";
 import { likeness, titleWords } from "./stable-ids";
 import type { Version } from "./versions";
@@ -628,6 +629,12 @@ export function restoreMapVersion(runId: string, index: number) {
       };
     }),
   }));
+  logActivity(
+    "version-restored",
+    "Map",
+    `Restored an earlier version of the map ${run.name}`,
+    `The version made on ${new Date(pick.at).toLocaleString("en-AU")}`,
+  );
 }
 
 export function mapEditHistory(runId: string): Version<PartialMap>[] {

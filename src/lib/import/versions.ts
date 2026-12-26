@@ -1,3 +1,4 @@
+import { logActivity, type ActivityArea } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
 import { onProjectReset, sameProject } from "./project-epoch";
@@ -182,6 +183,36 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
   };
 }
 
+type Mode = "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+
+/** What each output is called in the activity log, and the step it belongs to. */
+const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
+  scope: { area: "Scope", what: "the scope" },
+  gotchas: { area: "Scope", what: "the vendor gotchas" },
+  connects: { area: "Scope", what: "the systems and integrations" },
+  blueprint: { area: "Scope", what: "the service blueprint" },
+  plan: { area: "Plan", what: "the plan" },
+  benefits: { area: "Benefit", what: "the benefits register" },
+  lessons: { area: "Benefit", what: "the lessons for the Library" },
+};
+
+/** Records what became of one output. Called only once it has been written. */
+export function logOutput(
+  kind: "generated" | "regenerated" | "version-restored" | "stopped",
+  mode: Mode,
+  stream = "",
+  detail?: string,
+) {
+  const { area, what } = LOGGED[mode];
+  const verb = {
+    generated: "Generated",
+    regenerated: "Regenerated",
+    "version-restored": "Restored an earlier version of",
+    stopped: "Stopped generating",
+  }[kind];
+  logActivity(kind, area, `${verb} ${what}${stream ? ` for ${stream}` : ""}`, detail);
+}
+
 /**
  * Runs one AI step and keeps what came before. If it fails, the previous
  * version stays on screen with the error beside it. Stopping puts the
@@ -189,7 +220,7 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
  * there wasn't one.
  */
 export async function generate<T, R = T>(opts: {
-  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+  mode: Mode;
   /** What it is made from. Its fingerprint tells later whether that has changed. */
   text: string;
   /** What is sent, when that is tidier than `text`. Changing it never marks work out of date. */
@@ -227,8 +258,16 @@ export async function generate<T, R = T>(opts: {
       ...(thoughts ? { thoughts } : {}),
     });
   show();
-  const finished = (p: Kept<T>) =>
+  const finished = (p: Kept<T>) => {
     set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+    if (here())
+      logOutput(
+        history.length ? "regenerated" : "generated",
+        opts.mode,
+        opts.stream,
+        p.cut ? "The answer ran out of room, so only the part that came through was kept." : "",
+      );
+  };
   const draftLabel =
     opts.mode === "scope"
       ? "scope"
@@ -298,6 +337,7 @@ export async function generate<T, R = T>(opts: {
             })()
           : { data: null, status: "idle", stopped: true, history },
       );
+      if (here()) logOutput("stopped", opts.mode, opts.stream);
       return;
     }
     // Ran out of room: keep what came through rather than throw it away.
