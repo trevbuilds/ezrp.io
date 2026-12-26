@@ -128,7 +128,6 @@ test("a provider is on only when every secret is set", () => {
   for (const k of Object.keys(env)) expect(configured(jira, { ...env, [k]: "" })).toBe(false);
   expect(liveProvider("miro")).toBeNull();
   expect(PROVIDERS.filter((p) => providerState(p) === "planned").map((p) => p.id)).toEqual([
-    "confluence",
     "microsoft",
     "miro",
     "google",
@@ -372,6 +371,7 @@ function connections(rows: ConnectionRow[] = []) {
   const store: ConnectionStore = {
     get: async (_u, id) => ({ ...rows.find((r) => r.id === id)! }),
     put: async (row) => void added.push(row),
+    siteIds: async () => [],
     saveTokens: async (g, t) =>
       rows.filter((r) => r.grant_id === g).forEach((r) => Object.assign(r, t)),
     markReconnect: async (g) =>

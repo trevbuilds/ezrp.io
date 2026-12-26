@@ -47,6 +47,8 @@ export interface ConnectionStore {
   get(userId: string, id: string): Promise<ConnectionRow | null>;
   /** Adds the site, or brings back the row it had before, so past sends still match. */
   put(row: NewConnection): Promise<void>;
+  /** The ids of the sites a person has connected for one provider. */
+  siteIds(userId: string, provider: string): Promise<string[]>;
   /** Gives every site under one sign-in the new tokens. */
   saveTokens(grantId: string, tokens: StoredTokens): Promise<void>;
   markReconnect(grantId: string): Promise<void>;
@@ -127,6 +129,18 @@ export const connectionStore: ConnectionStore = {
     }
     const { error } = await table("connections").update(values).eq("id", id);
     check(error);
+  },
+  async siteIds(userId, provider) {
+    const { data, error } = await (
+      await db()
+    )
+      .from("connections")
+      .select("site_id")
+      .eq("user_id", userId)
+      .eq("provider", provider)
+      .is("revoked_at", null);
+    check(error);
+    return ((data ?? []) as { site_id: string }[]).map((r) => r.site_id);
   },
   async saveTokens(grantId, tokens) {
     const { error } = await (

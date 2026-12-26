@@ -1,19 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ExternalLink, Send } from "lucide-react";
 import { useState } from "react";
 
-import { useConnections } from "@/components/Connections";
-import { SignInButton } from "@/components/SignInButton";
+import { ConnectDialog, field, messageOf, SiteGate } from "@/components/ConnectDialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { useAuth } from "@/lib/auth";
 import { jiraTargets, sendTasksToJira } from "@/lib/connect/connect.functions";
 import { MAX_TASKS, type PushResult, type SendTask } from "@/lib/connect/jira-map";
 import { getSession } from "@/lib/import/session";
@@ -24,9 +14,6 @@ import { currentProjectId, flushProject } from "@/lib/saved-projects";
  * make for one request, and this way the count moves as they land.
  */
 const BATCH = 15;
-
-const messageOf = (error: unknown) =>
-  error instanceof Error && error.message ? error.message : "That didn't work. Try again.";
 
 async function planTasks(): Promise<SendTask[]> {
   const [{ tasksToSend }, { cleanPlan, dueDates, gateDates }] = await Promise.all([
@@ -43,76 +30,27 @@ async function planTasks(): Promise<SendTask[]> {
 
 /** Sends the plan's tasks to a Jira project as issues. */
 export function SendToJiraButton() {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   return (
-    <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <Send /> Send to Jira
-      </Button>
-      <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-lg">
-          <DialogHeader>
-            <DialogTitle>Send tasks to Jira</DialogTitle>
-            <DialogDescription>
-              Each task in the plan becomes an issue in the Jira project you pick.
-            </DialogDescription>
-          </DialogHeader>
-          {open && <Body onBusy={setBusy} />}
-        </DialogContent>
-      </Dialog>
-    </>
+    <ConnectDialog
+      button={
+        <>
+          <Send /> Send to Jira
+        </>
+      }
+      title="Send tasks to Jira"
+      description="Each task in the plan becomes an issue in the Jira project you pick."
+    >
+      {(onBusy) => (
+        <SiteGate
+          provider="jira"
+          name="Jira"
+          instead="You can still download the tasks as a CSV and import that."
+        >
+          {(sites) => <Form sites={sites} onBusy={onBusy} />}
+        </SiteGate>
+      )}
+    </ConnectDialog>
   );
-}
-
-function Body({ onBusy }: { onBusy: (busy: boolean) => void }) {
-  const auth = useAuth();
-  const found = useConnections();
-  const sites = found.data?.connections.filter((c) => c.provider === "jira") ?? [];
-
-  if (auth.status === "signed-out")
-    return (
-      <div className="space-y-3 text-sm">
-        <p>Sign in, then connect your Jira site on Project settings.</p>
-        <SignInButton className="border border-border">Sign in to connect</SignInButton>
-      </div>
-    );
-  if (found.isError || found.data?.problem)
-    return (
-      <p role="alert" className="text-sm">
-        {found.data?.problem ?? messageOf(found.error)}
-      </p>
-    );
-  if (!found.data)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Looking for your Jira sites…
-      </p>
-    );
-  if (found.data.providers.find((p) => p.id === "jira")?.state !== "ready")
-    return (
-      <p className="text-sm">
-        The Jira connection isn&rsquo;t switched on yet. You can still download the tasks as a CSV
-        and import that.
-      </p>
-    );
-  const working = sites.filter((c) => !c.needsReconnect);
-  if (!working.length)
-    return (
-      <div className="space-y-3 text-sm">
-        <p>
-          {sites.length
-            ? "Your Jira connection has stopped working. Connect it again on Project settings."
-            : "No Jira site is connected yet. Connect one on Project settings, then come back here."}
-        </p>
-        <Button asChild size="sm">
-          <Link to="/project" hash="connections">
-            Go to Connections
-          </Link>
-        </Button>
-      </div>
-    );
-  return <Form sites={working} onBusy={onBusy} />;
 }
 
 type Total = Pick<PushResult, "created" | "updated" | "failed"> & {
@@ -329,6 +267,3 @@ function Result({ total, count, onAgain }: { total: Total; count: number; onAgai
     </div>
   );
 }
-
-const field =
-  "mt-1 w-full min-w-0 rounded-md border border-border bg-white px-2 py-1.5 text-sm text-[#1a1a1a]";

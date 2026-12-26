@@ -11,6 +11,7 @@ import {
   verifyState,
   withParam,
 } from "./crypto.server";
+import { confluenceAccount } from "./confluence.server";
 import { ConnectError, RECONNECT } from "./errors";
 import { jiraAccount } from "./jira.server";
 import { configured, liveProvider, type LiveProvider } from "./providers";
@@ -24,21 +25,32 @@ export type Account = { sites: Site[]; label: string | null };
 
 const ACCOUNTS: Record<string, (accessToken: string) => Promise<Account>> = {
   jira: jiraAccount,
+  confluence: confluenceAccount,
 };
 
 // ---------------------------------------------------------------- starting
 
+/**
+ * `also` is what this person already has connected through the same app.
+ * Atlassian keeps one approval per app and account, and a new one replaces its
+ * scopes, so asking for Confluence alone would cut off Jira.
+ */
 export async function authorizeUrl(
   provider: LiveProvider,
   from: { userId: string; origin: string; returnTo: string },
+  also: LiveProvider[] = [],
 ): Promise<{ url: string; nonce: string }> {
   const nonce = newNonce();
   const url = new URL(provider.oauth.authorizeUrl);
   for (const [k, v] of Object.entries(provider.oauth.params)) url.searchParams.set(k, v);
   url.searchParams.set("client_id", process.env[provider.oauth.clientIdEnv]!.trim());
-  url.searchParams.set("scope", provider.oauth.scopes.join(" "));
+  const scopes = new Set([provider, ...also].flatMap((p) => p.oauth.scopes));
+  url.searchParams.set("scope", [...scopes].join(" "));
   url.searchParams.set("redirect_uri", `${from.origin}${CALLBACK_PATH}`);
-  url.searchParams.set("state", await signState({ ...from, provider: provider.id, nonce }));
+  url.searchParams.set(
+    "state",
+    await signState({ ...from, provider: provider.id, nonce, also: also.map((p) => p.id) }),
+  );
   return { url: url.href, nonce };
 }
 
@@ -184,18 +196,31 @@ export async function finishConnect(request: Request, store: ConnectionStore): P
     if (!account.sites.length) return leave("connect_error", "no_site");
     const stored = await sealed(tokens);
     const grant_id = crypto.randomUUID();
-    for (const site of account.sites)
-      await store.put({
+    const put = (providerId: string, site: Site, label: string | null) =>
+      store.put({
         ...stored,
         user_id: state.userId,
-        provider: provider.id,
+        provider: providerId,
         site_id: site.id,
         site_name: site.name,
         site_url: site.url,
-        account_label: account.label,
+        account_label: label,
         scopes: tokens.scopes || provider.oauth.scopes.join(" "),
         grant_id,
       });
+    for (const site of account.sites) await put(provider.id, site, account.label);
+    for (const id of state.also ?? []) {
+      // This approval replaced the one behind these, so they move to its tokens.
+      // Only sites still connected: ones the person disconnected stay that way.
+      try {
+        const kept = new Set(await store.siteIds(state.userId, id));
+        const other = kept.size ? await ACCOUNTS[id]?.(tokens.access) : undefined;
+        for (const site of other?.sites ?? [])
+          if (kept.has(site.id)) await put(id, site, other!.label);
+      } catch (error) {
+        console.error("connect callback, moving", id, error);
+      }
+    }
     return leave("connected", provider.id);
   } catch (error) {
     if (!(error instanceof ConnectError)) console.error("connect callback", error);

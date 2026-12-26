@@ -138,8 +138,8 @@ function TrustPage() {
                 Access tokens are encrypted before they are stored and are used only by our server.
               </li>
               <li>
-                Nothing is sent to a connected tool until you press Send. Nothing is read from it in
-                the background.
+                Nothing is sent to a connected tool until you press Send or Publish. Nothing is read
+                from it in the background.
               </li>
               <li>
                 You can disconnect at any time on the{" "}

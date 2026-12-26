@@ -7,6 +7,7 @@ import { exportStem } from "@/lib/xlsx-write";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ChangeBar } from "@/components/ChangeControl";
 import { ErrorNote, NextBanner, PageHead } from "@/components/delivery";
+import { PublishToConfluenceButton } from "@/components/PublishToConfluence";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { baselineOf } from "@/lib/import/change";
 import { useLens } from "@/lib/import/lens";
@@ -108,8 +109,7 @@ export function ScopeStatement() {
     (l) => l?.id && l.text && l.module && !out.has(l.module) && lens.inLens(l.map),
   );
   const modules = (scope?.modules ?? []).filter(
-    (m) =>
-      m?.id && m.name && !out.has(m.id) && (lens.all || lines.some((l) => l.module === m.id)),
+    (m) => m?.id && m.name && !out.has(m.id) && (lens.all || lines.some((l) => l.module === m.id)),
   );
   const modulesOut = (scope?.modules ?? []).filter((m) => m?.id && m.name && out.has(m.id));
   const outside = (scope?.outside ?? []).filter((o) => o?.name);
@@ -206,24 +206,27 @@ export function ScopeStatement() {
         actions={
           scope &&
           !working && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                const [{ scopeDoc }, { downloadDocx }] = await Promise.all([
-                  import("@/lib/import/scope-doc"),
-                  import("@/lib/docx-write"),
-                ]);
-                const doc = scopeDoc(getSession());
-                if (doc)
-                  downloadDocx(
-                    `${exportStem(s.intake.organisation || "", "scope-statement")}.docx`,
-                    doc,
-                  );
-              }}
-            >
-              <FileText /> Scope statement (Word)
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  const [{ scopeDoc }, { downloadDocx }] = await Promise.all([
+                    import("@/lib/import/scope-doc"),
+                    import("@/lib/docx-write"),
+                  ]);
+                  const doc = scopeDoc(getSession());
+                  if (doc)
+                    downloadDocx(
+                      `${exportStem(s.intake.organisation || "", "scope-statement")}.docx`,
+                      doc,
+                    );
+                }}
+              >
+                <FileText /> Scope statement (Word)
+              </Button>
+              <PublishToConfluenceButton />
+            </>
           )
         }
         sub={`Scope produces ${deliverables.length} deliverables from your ${done.length} map${done.length === 1 ? "" : "s"}. ${readyCount} of ${deliverables.length} ready.`}

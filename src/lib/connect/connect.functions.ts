@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+import { controlSchema, pageDocSchema, storageOf, tooBig } from "./confluence-map";
 import { ConnectError } from "./errors";
 import { MAX_TASKS, sendTaskSchema } from "./jira-map";
 import {
@@ -10,6 +11,7 @@ import {
   liveProvider,
   PROVIDERS,
   providerState,
+  sharingApp,
   type ConnectionView,
   type ProviderState,
 } from "./providers";
@@ -72,14 +74,15 @@ export const startConnect = createServerFn({ method: "POST" })
       const { authorizeUrl, CALLBACK_PATH, NONCE_COOKIE } = await import("./oauth.server");
       const { listFor } = await import("./store.server");
       // Finds a missing table now, not after the person has approved access.
-      await listFor(userId);
+      const mine = await listFor(userId);
+      const also = sharingApp(provider).filter((p) => mine.some((c) => c.provider === p.id));
       const { getRequestUrl, setCookie } = await import("@tanstack/react-start/server");
       const { origin, protocol } = getRequestUrl({ xForwardedHost: true, xForwardedProto: true });
-      const { url, nonce } = await authorizeUrl(provider, {
-        userId,
-        origin,
-        returnTo: safeReturnPath(data.returnTo) ?? "/project",
-      });
+      const { url, nonce } = await authorizeUrl(
+        provider,
+        { userId, origin, returnTo: safeReturnPath(data.returnTo) ?? "/project" },
+        also,
+      );
       setCookie(NONCE_COOKIE, nonce, {
         path: CALLBACK_PATH,
         httpOnly: true,
@@ -102,13 +105,13 @@ export const disconnect = createServerFn({ method: "POST" })
     }),
   );
 
-/** One of this person's own Jira connections, ready to use. */
-async function jiraSite(userId: string, connectionId: string) {
+/** One of this person's own connections, ready to use. */
+async function siteFor(provider: "jira" | "confluence", userId: string, connectionId: string) {
   const { connectionStore } = await import("./store.server");
   const { freshToken } = await import("./oauth.server");
   const row = await connectionStore.get(userId, connectionId);
-  if (!row || row.provider !== "jira")
-    throw new ConnectError("refused", "That Jira site isn't connected any more.");
+  if (!row || row.provider !== provider)
+    throw new ConnectError("refused", "That site isn't connected any more.");
   return {
     siteId: row.site_id,
     siteUrl: row.site_url,
@@ -122,7 +125,7 @@ export const jiraTargets = createServerFn({ method: "POST" })
   .handler(({ data, context }) =>
     plainly(async () => {
       const { jiraProjects } = await import("./jira.server");
-      const site = await jiraSite(context.userId as string, data.connectionId);
+      const site = await siteFor("jira", context.userId as string, data.connectionId);
       return { projects: await jiraProjects(site) };
     }),
   );
@@ -146,7 +149,7 @@ export const sendTasksToJira = createServerFn({ method: "POST" })
       const userId = context.userId as string;
       const { pushStore } = await import("./store.server");
       const { pushTasks } = await import("./jira.server");
-      const site = await jiraSite(userId, data.connectionId);
+      const site = await siteFor("jira", userId, data.connectionId);
       const store = pushStore({
         userId,
         connectionId: data.connectionId,
@@ -154,5 +157,64 @@ export const sendTasksToJira = createServerFn({ method: "POST" })
         target: data.projectKey,
       });
       return pushTasks(site, data.projectKey, data.tasks, store);
+    }),
+  );
+
+export const confluenceTargets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId: z.string().uuid() }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { confluenceSpaces } = await import("./confluence.server");
+      return confluenceSpaces(
+        await siteFor("confluence", context.userId as string, data.connectionId),
+      );
+    }),
+  );
+
+/** The page is sent as blocks and turned into markup here, so the browser never supplies markup. */
+export const publishScopeToConfluence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    if (tooBig(d)) throw new Error("This scope statement is too long to publish as one page.");
+    return z
+      .object({
+        connectionId: z.string().uuid(),
+        /** Our saved project. */
+        projectKey: z.string().uuid(),
+        spaceKey: z.string().regex(/^[A-Za-z0-9~._-]{1,255}$/),
+        parentId: z
+          .string()
+          .regex(/^\d{1,20}$/)
+          .optional(),
+        title: z.string().trim().min(1).max(2000),
+        doc: pageDocSchema,
+        control: controlSchema,
+      })
+      .parse(d);
+  })
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const userId = context.userId as string;
+      const { pushStore } = await import("./store.server");
+      const { publishPage } = await import("./confluence.server");
+      const site = await siteFor("confluence", userId, data.connectionId);
+      const store = pushStore({
+        userId,
+        connectionId: data.connectionId,
+        project: data.projectKey,
+        target: data.spaceKey,
+      });
+      return publishPage(
+        site,
+        {
+          spaceKey: data.spaceKey,
+          parentId: data.parentId,
+          title: data.title,
+          storage: storageOf(data.doc, data.control),
+          externalId: "scope-statement",
+        },
+        store,
+      );
     }),
   );
