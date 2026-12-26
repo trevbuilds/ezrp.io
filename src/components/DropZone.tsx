@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { FileSpreadsheet, Lock, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,14 +10,44 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
 import { resetOutline, startOutline } from "@/lib/import/run";
 import { getPrefs } from "@/lib/account";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { emptyIntake, getSession, setSession } from "@/lib/import/session";
-import { ACCEPTED, ACCEPTED_LABELS, readWorkbook, type Workbook } from "@/lib/import/workbook";
+import {
+  ACCEPTED,
+  ACCEPTED_LABELS,
+  readWorkbook,
+  type ReadProgress,
+  type ReadStage,
+  type Workbook,
+} from "@/lib/import/workbook";
+import { ReadCancelled } from "@/lib/import/ai-read";
 
 export const SAMPLE_URL = "/samples/sample-stakeholder-notes.csv";
+
+/** After this long on OCR, offer Continue / Skip images / Cancel. */
+const SLOW_MS = 6_000;
+
+const STAGE_LABEL: Record<ReadStage, string> = {
+  extract: "Extract",
+  ocr: "OCR / image",
+  map: "Map",
+};
+
+type LoadUi = {
+  fileIndex: number;
+  fileCount: number;
+  fileName: string;
+  stage: ReadStage;
+  message: string;
+  percent: number;
+  slow: boolean;
+};
+
+type SoftAction = "continue" | "skip-images" | null;
 
 /**
  * Drop anything about how the work is done today: notes, transcripts,
@@ -30,51 +60,65 @@ export function DropZone({
   compact = false,
   append = false,
   hero = false,
+  plain = false,
 }: {
   compact?: boolean;
   append?: boolean;
   /** The large version on the navy homepage hero. */
   hero?: boolean;
+  /** White, quieter target for the signed-in home. */
+  plain?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
+  const [loadUi, setLoadUi] = useState<LoadUi | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   // Files dropped while a project is open wait here until the person says
   // whether they belong to it or start a new one.
   const [pending, setPending] = useState<File[] | null>(null);
 
-  async function load(files: File[], into?: "same" | "new") {
-    if (!files.length) return;
-    if (!append && !into && hasWork(getSession())) {
-      setPending(files);
+  const abortRef = useRef<AbortController | null>(null);
+  const softRef = useRef<SoftAction>(null);
+  const skipImagesRef = useRef(false);
+  const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort(new ReadCancelled());
+      if (slowTimer.current) clearTimeout(slowTimer.current);
+    },
+    [],
+  );
+
+  function clearSlowTimer() {
+    if (slowTimer.current) {
+      clearTimeout(slowTimer.current);
+      slowTimer.current = null;
+    }
+  }
+
+  function armSlowWatch(stage: ReadStage) {
+    clearSlowTimer();
+    if (stage !== "ocr") {
+      setLoadUi((prev) => (prev && prev.slow ? { ...prev, slow: false } : prev));
       return;
     }
-    if (into === "new") startNewProject();
-    const adding = append || into === "same";
-    setBusy(true);
-    const read: Workbook[] = [];
-    const problems: string[] = [];
-    for (const f of files) {
-      try {
-        setStatus(`Opening ${f.name}…`);
-        const wb = await readWorkbook(f, setStatus);
-        if (!wb.sheets.some((s) => s.rows.length)) problems.push(`${f.name} looks empty.`);
-        else read.push(wb);
-      } catch (err) {
-        problems.push(err instanceof Error ? err.message : `Couldn't read ${f.name}.`);
-      }
-    }
-    setErrors(problems);
-    setBusy(false);
-    setStatus("");
-    if (!read.length) return;
+    slowTimer.current = setTimeout(() => {
+      setLoadUi((prev) => (prev ? { ...prev, slow: true } : prev));
+    }, SLOW_MS);
+  }
+
+  function overallPercent(fileIndex: number, fileCount: number, fileFraction: number) {
+    if (fileCount <= 0) return 0;
+    return Math.round(((fileIndex + Math.min(1, Math.max(0, fileFraction))) / fileCount) * 100);
+  }
+
+  async function finishSession(read: Workbook[], adding: boolean) {
     const keep = adding
       ? getSession().workbooks.filter((w) => !read.some((r) => r.fileName === w.fileName))
       : [];
-    // A new project starts from the person's own defaults, when signed in.
     const prefs =
       !adding && getAuthState().status === "signed-in" ? await getPrefs().catch(() => null) : null;
     const intake = prefs
@@ -97,12 +141,166 @@ export function DropZone({
           }),
       outline: null,
       outlineStatus: "idle",
-      // Adding files keeps the maps already drawn; only new processes get drawn.
       ...(adding ? {} : { runs: [] }),
     });
     resetOutline();
     void startOutline();
     if (!append) void navigate({ to: "/map" });
+  }
+
+  async function load(files: File[], into?: "same" | "new") {
+    if (!files.length) return;
+    if (!append && !into && hasWork(getSession())) {
+      setPending(files);
+      return;
+    }
+    if (into === "new") startNewProject();
+    const adding = append || into === "same";
+
+    abortRef.current?.abort(new ReadCancelled());
+    let ctl = new AbortController();
+    abortRef.current = ctl;
+    softRef.current = null;
+    skipImagesRef.current = false;
+    let soft: SoftAction = null;
+
+    setBusy(true);
+    setErrors([]);
+    setLoadUi({
+      fileIndex: 0,
+      fileCount: files.length,
+      fileName: files[0]?.name ?? "",
+      stage: "extract",
+      message: "Starting…",
+      percent: 0,
+      slow: false,
+    });
+
+    const read: Workbook[] = [];
+    const problems: string[] = [];
+    let cancelled = false;
+
+    try {
+      for (const [i, f] of files.entries()) {
+        soft = softRef.current;
+        if (cancelled) break;
+        // Continue = stop the batch after the current file resolves (text kept).
+        if (soft === "continue" && read.length) break;
+
+        const fileCtl = new AbortController();
+        const onParent = () => {
+          const reason = ctl.signal.reason;
+          if (reason === "skip-images" || reason === "continue") fileCtl.abort(reason);
+          else fileCtl.abort(reason instanceof Error ? reason : new ReadCancelled());
+        };
+        if (ctl.signal.aborted) onParent();
+        else ctl.signal.addEventListener("abort", onParent, { once: true });
+
+        const onProgress = (p: ReadProgress) => {
+          setLoadUi({
+            fileIndex: i,
+            fileCount: files.length,
+            fileName: f.name,
+            stage: p.stage,
+            message: p.message,
+            percent: overallPercent(
+              i,
+              files.length,
+              p.fileFraction ?? (p.stage === "extract" ? 0.35 : 0.75),
+            ),
+            slow: false,
+          });
+          armSlowWatch(p.stage);
+        };
+
+        setLoadUi({
+          fileIndex: i,
+          fileCount: files.length,
+          fileName: f.name,
+          stage: "extract",
+          message: `File ${i + 1} of ${files.length}: opening ${f.name}…`,
+          percent: overallPercent(i, files.length, 0),
+          slow: false,
+        });
+        clearSlowTimer();
+
+        try {
+          const wb = await readWorkbook(f, {
+            onProgress,
+            signal: fileCtl.signal,
+            skipImages: skipImagesRef.current,
+          });
+          if (!wb.sheets.some((s) => s.rows.length)) problems.push(`${f.name} looks empty.`);
+          else read.push(wb);
+        } catch (err) {
+          soft = softRef.current;
+          if (err instanceof ReadCancelled) {
+            if (soft === "skip-images" || soft === "continue") {
+              // Soft abort that escaped before text was returned — leave a note and move on.
+              problems.push(`${f.name}: reading stopped early; try again if text is missing.`);
+            } else {
+              cancelled = true;
+            }
+          } else {
+            problems.push(err instanceof Error ? err.message : `Couldn't read ${f.name}.`);
+          }
+        } finally {
+          ctl.signal.removeEventListener("abort", onParent);
+        }
+
+        // Soft actions abort the controller; mint a fresh one so later extract still runs.
+        soft = softRef.current;
+        if (soft === "skip-images" || soft === "continue") {
+          skipImagesRef.current = true;
+          ctl = new AbortController();
+          abortRef.current = ctl;
+          if (soft === "continue") break;
+        } else if (ctl.signal.aborted) {
+          cancelled = true;
+        }
+      }
+
+      setErrors(problems);
+      if (cancelled && !read.length) return;
+      if (!read.length) return;
+
+      setLoadUi({
+        fileIndex: Math.max(0, files.length - 1),
+        fileCount: files.length,
+        fileName: read[read.length - 1]?.fileName ?? "",
+        stage: "map",
+        message: "Opening the mapping screen…",
+        percent: 100,
+        slow: false,
+      });
+      clearSlowTimer();
+      await finishSession(read, adding);
+    } finally {
+      clearSlowTimer();
+      setBusy(false);
+      setLoadUi(null);
+      abortRef.current = null;
+      softRef.current = null;
+      skipImagesRef.current = false;
+    }
+  }
+
+  function cancelReading() {
+    softRef.current = null;
+    skipImagesRef.current = false;
+    abortRef.current?.abort(new ReadCancelled());
+  }
+
+  function skipImages() {
+    softRef.current = "skip-images";
+    skipImagesRef.current = true;
+    abortRef.current?.abort("skip-images");
+  }
+
+  function continueNow() {
+    softRef.current = "continue";
+    skipImagesRef.current = true;
+    abortRef.current?.abort("continue");
   }
 
   async function sample() {
@@ -112,9 +310,92 @@ export function DropZone({
   }
 
   const current = projectTitle(getSession());
+  const progressPanel = busy && loadUi && (
+    <div
+      className={
+        hero
+          ? "mt-4 w-full space-y-3 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-left"
+          : plain
+            ? "mt-4 w-full max-w-md space-y-3 rounded-xl border border-[#e8e8ed] bg-white px-4 py-3 text-left text-[#1d1d1f]"
+            : "mt-4 w-full max-w-md space-y-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
+      }
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className={hero ? "font-medium text-white" : "font-medium"}>
+          File {loadUi.fileIndex + 1} of {loadUi.fileCount}
+        </span>
+        <span className={hero ? "text-[#c9cee0]" : "text-muted-foreground"}>
+          {STAGE_LABEL[loadUi.stage]}
+          {loadUi.percent > 0 ? ` · ${loadUi.percent}%` : ""}
+        </span>
+      </div>
+      <Progress
+        value={loadUi.percent}
+        className={hero ? "bg-white/20 [&>div]:bg-[#ffb48f]" : undefined}
+      />
+      <p className={`text-sm ${hero ? "text-[#e7e2d9]" : "text-muted-foreground"}`}>
+        {loadUi.message}
+      </p>
+      <div className="flex flex-wrap gap-2 pt-1">
+        {loadUi.stage === "ocr" && (
+          <>
+            <Button
+              size="sm"
+              variant={hero ? "secondary" : "default"}
+              disabled={!loadUi.slow}
+              onClick={(e) => {
+                e.stopPropagation();
+                continueNow();
+              }}
+            >
+              Continue
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!loadUi.slow}
+              className={
+                hero ? "border-white/40 bg-transparent text-white hover:bg-white/10" : undefined
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                skipImages();
+              }}
+            >
+              Skip images
+            </Button>
+          </>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className={hero ? "text-[#c9cee0] hover:bg-white/10 hover:text-white" : undefined}
+          onClick={(e) => {
+            e.stopPropagation();
+            cancelReading();
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+      {loadUi.slow && loadUi.stage === "ocr" && (
+        <p className={`text-xs ${hero ? "text-[#c9cee0]" : "text-muted-foreground"}`}>
+          Still reading pictures. Continue keeps the text and opens the map; Skip images leaves
+          pictures out for the rest of this drop.
+        </p>
+      )}
+    </div>
+  );
+
   const chooser = (
     <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className={plain ? "border-[#e8e8ed] bg-white text-[#1d1d1f] sm:max-w-lg" : "sm:max-w-lg"}
+      >
         <DialogHeader>
           <DialogTitle>Which project are these files for?</DialogTitle>
           <DialogDescription>
@@ -160,17 +441,17 @@ export function DropZone({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => input.current?.click()}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
+          onClick={() => !busy && input.current?.click()}
+          onKeyDown={(e) => !busy && (e.key === "Enter" || e.key === " ") && input.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
-            setOver(true);
+            if (!busy) setOver(true);
           }}
           onDragLeave={() => setOver(false)}
           onDrop={(e) => {
             e.preventDefault();
             setOver(false);
-            void load([...e.dataTransfer.files]);
+            if (!busy) void load([...e.dataTransfer.files]);
           }}
           className={`flex w-full cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-6 pb-7 pt-8 text-center transition ${
             over
@@ -185,41 +466,47 @@ export function DropZone({
             {busy ? "Reading your files…" : "Drop your files here"}
           </h2>
           <p className="text-[15px] text-[#c9cee0]">
-            {busy && status
-              ? status
+            {busy && loadUi
+              ? `File ${loadUi.fileIndex + 1} of ${loadUi.fileCount} · ${STAGE_LABEL[loadUi.stage]}`
               : "Notes, meeting transcripts, procedures, slide decks, existing process maps"}
           </p>
-          <div className="mb-5 mt-3.5 flex flex-wrap justify-center gap-1.5">
-            {ACCEPTED_LABELS.map((t) => (
-              <span
-                key={t}
-                className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#e7e2d9]"
-              >
-                {t}
+          {!busy && (
+            <div className="mb-5 mt-3.5 flex flex-wrap justify-center gap-1.5">
+              {ACCEPTED_LABELS.map((t) => (
+                <span
+                  key={t}
+                  className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#e7e2d9]"
+                >
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+          {progressPanel}
+          {!busy && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
+              <span className="inline-flex items-center rounded-lg bg-primary px-[18px] py-[11px] text-[14.5px] font-semibold text-white">
+                Choose files
               </span>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <span className="inline-flex items-center rounded-lg bg-primary px-[18px] py-[11px] text-[14.5px] font-semibold text-white">
-              Choose files
-            </span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void sample();
-              }}
-              className="text-[15px] text-[#f6f1ea] underline"
-            >
-              or try it with sample notes
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void sample();
+                }}
+                className="text-[15px] text-[#f6f1ea] underline"
+              >
+                or try it with sample notes
+              </button>
+            </div>
+          )}
           <input
             ref={input}
             type="file"
             multiple
             accept={ACCEPTED}
             className="hidden"
+            disabled={busy}
             onChange={(e) => {
               void load([...(e.target.files ?? [])]);
               e.target.value = "";
@@ -251,40 +538,59 @@ export function DropZone({
       <div
         role="button"
         tabIndex={0}
-        onClick={() => input.current?.click()}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
+        onClick={() => !busy && input.current?.click()}
+        onKeyDown={(e) => !busy && (e.key === "Enter" || e.key === " ") && input.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
-          setOver(true);
+          if (!busy) setOver(true);
         }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          void load([...e.dataTransfer.files]);
+          if (!busy) void load([...e.dataTransfer.files]);
         }}
         className={`grid cursor-pointer place-items-center rounded-xl border-2 border-dashed text-center transition ${
-          compact ? "px-4 py-5" : "px-6 py-12 md:py-14"
-        } ${over ? "border-primary bg-primary/5" : "border-border bg-surface hover:border-primary/60"}`}
+          compact ? "px-4 py-5" : plain ? "px-6 py-8" : "px-6 py-12 md:py-14"
+        } ${
+          over
+            ? plain
+              ? "border-[#1d1d1f] bg-[#f5f5f7]"
+              : "border-primary bg-primary/5"
+            : plain
+              ? "border-[#d2d2d7] bg-white hover:border-[#86868b]"
+              : "border-border bg-surface hover:border-primary/60"
+        }`}
       >
         {compact ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Upload className="size-4" /> {busy ? status || "Reading…" : "Add more files"}
-          </p>
+          <div className="flex w-full max-w-sm flex-col items-center">
+            <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Upload className="size-4" />{" "}
+              {busy
+                ? `File ${(loadUi?.fileIndex ?? 0) + 1} of ${loadUi?.fileCount ?? "…"}`
+                : "Add more files"}
+            </p>
+            {progressPanel}
+          </div>
         ) : (
-          <div>
-            <FileSpreadsheet className="mx-auto size-10 text-primary" />
+          <div className="flex w-full flex-col items-center">
+            <FileSpreadsheet
+              className={`mx-auto ${plain ? "size-8 text-[#1d1d1f]" : "size-10 text-primary"}`}
+            />
             <p className="mt-3 text-lg font-semibold">
               {busy ? "Reading your files…" : "Drop your files here"}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {busy && status
-                ? status
+            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+              {busy && loadUi
+                ? `File ${loadUi.fileIndex + 1} of ${loadUi.fileCount} · ${STAGE_LABEL[loadUi.stage]}`
                 : "Workshop notes, interview transcripts, procedures, slide decks, existing Visio or draw.io maps, even a photo of a whiteboard. As many files as you like."}
             </p>
-            <span className="mt-4 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-              Choose files
-            </span>
+            {progressPanel}
+            {!busy && (
+              <span className="mt-4 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                Choose files
+              </span>
+            )}
           </div>
         )}
         <input
@@ -293,13 +599,14 @@ export function DropZone({
           multiple
           accept={ACCEPTED}
           className="hidden"
+          disabled={busy}
           onChange={(e) => {
             void load([...(e.target.files ?? [])]);
             e.target.value = "";
           }}
         />
       </div>
-      {!compact && (
+      {!compact && !busy && (
         <p className="mt-3 text-sm text-muted-foreground">
           No notes handy?{" "}
           <button

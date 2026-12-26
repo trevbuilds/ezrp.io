@@ -1,4 +1,10 @@
-import { costUsd, mergeUsage, modelFor, type Usage } from "@/lib/ai-model";
+import {
+  costUsd,
+  mergeUsage,
+  resolveModel,
+  usageToSpendMeta,
+  type Usage,
+} from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -13,13 +19,15 @@ import {
 } from "@/lib/import/phase2";
 import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { lessonsJsonSchema } from "@/lib/library/lessons";
-import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
+import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
 
 /**
  * Reads the text of a client's notes and returns either
  *
  * - mode "outline": which processes the notes cover (fast, low effort), or
  * - mode "map": one current-state map for one process, or
+ * - mode "layers": the people, impacts, workshops and requirements behind a map
+ *   already drawn. Its own call because one format for both is refused.
  * - mode "org": a first guess at industry, size, type and location from an
  *   organisation's name, so the intake fills itself in (plain JSON, not streamed).
  *
@@ -33,10 +41,14 @@ import { mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
  *
  * The response is newline-delimited JSON:
  *   {type:"delta", text}      raw JSON text as it streams (the client parses it partially)
- *   {type:"thinking"}         heartbeat while the model is reasoning
+ *   {type:"thinking", text?}  while the model reasons: a heartbeat, and the
+ *                             summary of what it is thinking through, as it grows
  *   {type:"done", stopReason} the end
  *   {type:"error", message}
  */
+
+/** The most one request can carry. The browser trims to these first (see fitRequest in run.ts). */
+const LIMITS = { files: 60, note: 8000, text: 400_000, drawn: 60_000 };
 
 const Context = z
   .object({
@@ -46,7 +58,7 @@ const Context = z
     size: z.string().max(200).optional(),
     vendor: z.string().max(200).optional(),
     golive: z.string().max(200).optional(),
-    more: z.record(z.string(), z.string().max(2000)).optional(),
+    more: z.record(z.string(), z.string().max(LIMITS.note)).optional(),
   })
   .partial();
 
@@ -54,6 +66,7 @@ const Body = z.object({
   mode: z.enum([
     "outline",
     "map",
+    "layers",
     "org",
     "scope",
     "gotchas",
@@ -63,13 +76,19 @@ const Body = z.object({
     "benefits",
     "lessons",
   ]),
-  files: z.array(z.string().max(300)).max(20),
-  text: z.string().max(160_000),
+  files: z.array(z.string().max(300)).max(LIMITS.files),
+  text: z.string().max(LIMITS.text),
   context: Context.optional(),
   process: z
     .object({ id: z.string().max(80), name: z.string().max(300), covers: z.string().max(2000) })
     .optional(),
+  /** mode "layers": the map's steps as drawn, numbered, so the lists can cite them. */
+  drawn: z.string().max(LIMITS.drawn).optional(),
   stream: z.string().max(200).optional(),
+  /** Saved project this call belongs to, when the tab has one. */
+  projectId: z.string().uuid().optional(),
+  /** Stable key for this draw so retries do not take app credits twice. */
+  idempotencyKey: z.string().trim().min(1).max(200).optional(),
 });
 
 const SYSTEM = `You turn an organisation's own material about how its work is done into current-state process maps for an ERP programme.
@@ -110,7 +129,7 @@ const OUTLINE_TASK = `List the distinct end-to-end processes these sources descr
 - title: a short name for the whole set of notes.
 - company: what the sources themselves say about the organisation, so the person doesn't have to type it. organisation: its name as the sources write it (from a heading, a letterhead, an email signature, a file title, a speaker's introduction), or "". role: the role of the person who wrote or ran these notes, when the sources make it plain, else "". industry, size (people employed), vendor (the ERP they are heading to, "Another system" when named but not listed), golive (how far away the planned go-live is): the closest option when the sources say so, else "". systems: every system, tool, portal or service the sources name as in use today, by the name they use, with what it is in a few words in brackets ("Apollo (finance system)", "Kofax (invoice capture)", "Westpac portal (banking)", "Maximo (works management)"); include spreadsheets and Power BI only when they carry a process. replacing: those of them the sources say the new ERP replaces, by the same names, or [] when they don't say. constraints: limits the sources state on the programme, as short lines in their words, each starting with one of "Date:", "Blackout:", "Team:", "Budget:", "Legacy:" or "Other:" ("Blackout: no changes during end of financial year", "Legacy: Apollo support ends June 2027"), or []. evidence: a few words on where you found these ("Cover sheet B2, AP workshop 0:45"), or "". Never guess: leave a field empty rather than infer it from the industry or the processes.
 
-Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out.
+Be exhaustive. A practitioner reading these notes must not find a process, variant or activity that is missing from your list. Walk each value stream end to end (for procure to pay: set up supplier, source and contract, raise PO, receive, capture invoice, match and approve, pay, accrue and close) and include every stage and variant the notes touch, such as expense claims, credit cards, overseas payments, refunds, project set-up and funding, capitalisation, journals, bank reconciliation and budgeting. Keep the variants that run differently as their own processes. Mark the ones only mentioned in passing with enough: false rather than leaving them out. The programme that replaces their system (its dates, budget and vendor choice) is not a process: put it in company, not in the list.
 
 In covers, name every system, tool and team the notes tie to that process (for example a project portfolio tool, a works management system, a bank portal), so none is dropped when it is drawn.
 
@@ -149,11 +168,30 @@ Around the diagram:
 - howItDiffers: one or two sentences on what makes this organisation's version unusual, from the sources, or "" if nothing stands out.
 - howItWorksToday: a short walk-through, one entry per main step (stepId and one or two sentences).
 - whereItGoesWrong: the three to five biggest problems, each a short title and one or two sentences.
-- changeImpact: one or two sentences on what a new ERP would change for the people in this process.
+- changeImpact: one or two sentences summarising what a new ERP would change for the people in this process.
 - whoIsInvolved: one entry per lane: role, where they sit, what they do here.
 - systems and records: the systems used and the records that move (invoice, PO, journal).
 - notCovered: what is out of scope or not in the sources.
 - openQuestions: what someone would need to ask to finish the map, one question each.`;
+
+const LAYERS_TASK = (p: {
+  id: string;
+  name: string;
+  covers: string;
+}, drawn: string) => `The current-state map for one process, "${p.name}" (id "${p.id}"), is already drawn from these sources. What the sources say about it: ${p.covers}
+
+The map as drawn:
+<map>
+${drawn}
+</map>
+
+Now write the people and change side of the same process. Keep to this process, and cite steps and gaps by the numbers above ("Step 4", "G1").
+
+- stakeholders: the RACI and change view of who is involved — not only the process actors. Cover lanes plus anyone the notes say is affected outside the swimlanes (sponsors, adjacent teams, externals). id short. name: role or group. area: division or where they sit. raci: R, A, C or I from the notes when clear, else "". impact: high/medium/low for how hard a new ERP hits them, or "". does: what they do here. note: anything else useful, or "". sources: citations. Usually 4 to 10.
+- personas: 2 to 5 named personas the notes support (not invented names of people — role archetypes). name: short label ("AP clerk chasing approvals"). role: job family. represents: which stakeholder or area. today: how they work now. needs: what they need from the change. change: what the ERP changes for them. attitude: champion, neutral, resistant or "" from the notes only. sources: citations.
+- impacts: structured change-impact lines, one per affected role or persona. who, area, severity (high/medium/low/""), today (how they work), tomorrow (what changes), training (what they will need, or ""), readiness (what must be true before go-live for them, or ""), sources. Prefer these over inventing; leave [] when the notes say nothing about change.
+- workshops: the elicitation and validation sessions a BA would still need for this process — initiation, planning, elicitation or validation. name, purpose (the decision or evidence the session must produce), phase, attendees (roles, not named people), outputs (what leaves with a decision attached), sources. Usually 2 to 5; [] when the notes already close the process.
+- requirements: draft requirements the notes already imply, each testable in plain words. kind: functional, nonfunctional, constraint or "". status: draft, assumed or confirmed from how firmly the notes state it. from: step number, gap id or pain title. sources. Usually 3 to 8; do not invent needs the notes never raise.`;
 
 const orgJsonSchema = {
   type: "object",
@@ -217,7 +255,7 @@ const PLAN_TASK = (
 }
 
 - name: the programme name.
-- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include revalidating the current-state maps in gate 1 or 2, design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5.
+- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Business analysis is not process-only: fold BA initiation, planning and elicitation into the programme stages. In gate 1 (Mobilise), Process and design must include at least: agree a business analysis plan, confirm the stakeholder RACI from the maps, draft personas for the heavily affected roles, run (or schedule) the elicitation workshops the maps name, capture draft requirements and assumptions for each project, and revalidate the current-state maps with the people in each lane. Gate 2 continues BA work: requirements baselined and traced, workshop decisions logged, design sign-off per area. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5. Use map stakeholder, persona, impact, workshop and requirement ids in from when they exist ("Payables · stakeholder st-ap", "Workshop ws-3").
 - Constraints: when the input lists constraints, the plan must respect them. Put nothing that needs the business (testing, training, cutover, go-live) inside a blackout period; size the work to the people available and say where it doesn't fit; when a fixed date or a legacy end date is tight, plan for it (earlier decisions, parallel streams, a contingency) and raise it as a risk. shaped: one entry per constraint given, saying in one line how it shaped the plan ("Go-live moved before July so it misses end of financial year"). Return [] when no constraints are given.
 - risks: 4 to 8, from the pain points, gaps, gotchas and constraints. level, owner (a role), from, mitigation (one line).
 - thread: follow the most important pain point forward to go-live, so a reader sees how one sentence in an interview turns into a cutover check. source: the map and step it starts from. steps: exactly five, labelled "Pain point", "Requirement", "Design", "Test", "Cutover", each with a short ref (the step, a scope line id, a task id) and one line of text.`;
@@ -310,7 +348,7 @@ const BENEFITS_TASK = `Write the benefits register: what this programme is for, 
 
 type Line =
   | { type: "delta"; text: string }
-  | { type: "thinking" }
+  | { type: "thinking"; text?: string }
   | { type: "done"; stopReason: string | null; usage: unknown }
   | { type: "error"; message: string; code?: "too_long" };
 
@@ -349,19 +387,53 @@ export const Route = createFileRoute("/api/import-map")({
   },
 });
 
+/** What was wrong with a request, in words the person can act on. */
+function badRequest(error: z.ZodError): string {
+  const issue = error.issues[0];
+  const where = String(issue?.path[0] ?? "");
+  if (issue?.code === "too_big") {
+    if (where === "text")
+      return "There is too much here to read in one go. Leave out some files or take a few maps out, then try again.";
+    if (where === "files")
+      return `That's more than ${LIMITS.files} files. Leave some out, then try again.`;
+    if (where === "context")
+      return "One of the notes on your project is too long to send. Shorten it under Map, then try again.";
+  }
+  return "That request didn't include any notes.";
+}
+
 async function handle(request: Request): Promise<Response> {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+    return Response.json({ message: badRequest(parsed.error) }, { status: 400 });
   }
-  const { mode, files, text, context, process: proc, stream } = parsed.data;
+  const { mode, files, text, context, process: proc, drawn, stream, projectId, idempotencyKey } =
+    parsed.data;
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
+  const artefact = {
+    ...(projectId ? { projectId } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(proc?.id ? { processId: proc.id } : {}),
+    ...(proc?.name ? { processName: proc.name } : {}),
+  };
+  const spendDetail = (model: string, usage: Usage | null) => ({
+    model,
+    usage,
+    meta: {
+      ...usageToSpendMeta(model, usage),
+      ...(artefact.idempotencyKey ? { idempotency_key: artefact.idempotencyKey } : {}),
+      ...(artefact.projectId ? { project_id: artefact.projectId } : {}),
+      ...(artefact.processId ? { process_id: artefact.processId } : {}),
+      ...(artefact.processName ? { process_name: artefact.processName } : {}),
+    },
+  });
   if (mode === "org") {
-    const allowedOrg = await spendAllowance(request, "org");
+    const allowedOrg = await spendAllowance(request, "org", artefact);
     if (!allowedOrg.ok) return allowedOrg.response;
     if (!allowedOrg.key) return Response.json({ known: false });
-    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd) =>
-      recordSpend(allowedOrg.meter, "org", usd),
+    const orgModel = await resolveModel("org", { userId: allowedOrg.userId });
+    return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
+      recordSpend(allowedOrg.meter, "org", usd, spendDetail(orgModel, usage)),
     );
   }
   if (!text.trim()) {
@@ -370,7 +442,7 @@ async function handle(request: Request): Promise<Response> {
   if (mode === "map" && !proc) {
     return Response.json({ message: "Pick a process to map." }, { status: 400 });
   }
-  const allowed = await spendAllowance(request, mode);
+  const allowed = await spendAllowance(request, mode, artefact);
   if (!allowed.ok) return allowed.response;
   const key = allowed.key;
   if (!key) {
@@ -381,9 +453,18 @@ async function handle(request: Request): Promise<Response> {
       { status: 503 },
     );
   }
-  const model = modelFor(mode);
+  // Reading several source files at once → Vista under Auto (not a fixed Sharp).
+  // Only the outline and the maps read the files. Scope onwards works from the
+  // finished maps, however many files those came from, so it stays on its own task.
+  const reads = mode === "layers" ? "map" : mode;
+  const modelMode =
+    files.length >= 2 && (reads === "map" || reads === "outline") ? "multi-doc" : reads;
+  const model = await resolveModel(modelMode, { userId: allowed.userId });
 
   const about = describeContext(context, files);
+  // What the site's own guides say about this work: a checklist, never evidence.
+  const { libraryReference } = await import("@/lib/library/reference");
+  const reference = await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -395,7 +476,17 @@ async function handle(request: Request): Promise<Response> {
     // Only outline and map calls use this block. Building MAP_TASK for any
     // other mode read proc.name with no process and crashed every scope,
     // blueprint and integrations call.
-    { type: "text", text: mode === "outline" ? OUTLINE_TASK : proc ? MAP_TASK(proc) : "" },
+    {
+      type: "text",
+      text:
+        mode === "outline"
+          ? OUTLINE_TASK
+          : !proc
+            ? ""
+            : mode === "layers"
+              ? LAYERS_TASK(proc, drawn ?? "")
+              : reference + MAP_TASK(proc),
+    },
   ];
   const phase =
     mode === "scope" ||
@@ -413,7 +504,8 @@ async function handle(request: Request): Promise<Response> {
     {
       type: "text",
       text:
-        mode === "scope"
+        reference +
+        (mode === "scope"
           ? SCOPE_TASK
           : mode === "gotchas"
             ? GOTCHAS_TASK(context?.vendor ?? "")
@@ -425,7 +517,7 @@ async function handle(request: Request): Promise<Response> {
                   ? BENEFITS_TASK
                   : mode === "lessons"
                     ? LESSONS_TASK
-                    : PLAN_TASK(context?.golive ?? ""),
+                    : PLAN_TASK(context?.golive ?? "")),
     },
   ];
   const schema =
@@ -445,7 +537,9 @@ async function handle(request: Request): Promise<Response> {
                   ? benefitsJsonSchema
                   : mode === "lessons"
                     ? lessonsJsonSchema
-                    : mapJsonSchema;
+                    : mode === "layers"
+                      ? layersJsonSchema
+                      : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -460,6 +554,8 @@ async function handle(request: Request): Promise<Response> {
       // plan (60+ tasks with risks) ran out at 24k. Spend is capped elsewhere.
       max_tokens: mode === "outline" ? 16000 : 64000,
       stream: true,
+      // Summarised thinking streams, so the page can show what it is working through.
+      thinking: { type: "adaptive", display: "summarized" },
       system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
       output_config: {
@@ -488,11 +584,18 @@ async function handle(request: Request): Promise<Response> {
     async start(controller) {
       const send = (line: Line) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
       let pending = "";
+      let thought = "";
+      let lastThought = 0;
       let lastFlush = 0;
       let lastBeat = 0;
       let stopReason: string | null = null;
       let usage: Usage | null = null;
       const flush = (force = false) => {
+        if (thought && (force || Date.now() - lastThought > 250)) {
+          send({ type: "thinking", text: thought });
+          thought = "";
+          lastThought = lastBeat = Date.now();
+        }
         if (pending && (force || Date.now() - lastFlush > 120)) {
           send({ type: "delta", text: pending });
           pending = "";
@@ -518,7 +621,7 @@ async function handle(request: Request): Promise<Response> {
             if (!data) continue;
             const e = JSON.parse(data) as {
               type: string;
-              delta?: { type?: string; text?: string; stop_reason?: string };
+              delta?: { type?: string; text?: string; thinking?: string; stop_reason?: string };
               usage?: Usage;
               message?: { usage?: Usage };
               error?: { message?: string };
@@ -526,6 +629,8 @@ async function handle(request: Request): Promise<Response> {
             if (e.type === "message_start") usage = mergeUsage(usage, e.message?.usage);
             if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
               pending += e.delta.text ?? "";
+            } else if (e.type === "content_block_delta" && e.delta?.type === "thinking_delta") {
+              thought += e.delta.thinking ?? "";
             } else if (e.type === "message_delta") {
               stopReason = e.delta?.stop_reason ?? stopReason;
               usage = mergeUsage(usage, e.usage);
@@ -542,20 +647,44 @@ async function handle(request: Request): Promise<Response> {
         if (stopReason === "refusal") throw new Error("We couldn't map this file.");
         if (stopReason === "max_tokens") {
           // Keep what was written: the client saves the part that came through.
+          // Record spend before signalling the client — after close the isolate may freeze.
+          await recordSpend(
+            allowed.meter,
+            mode,
+            costUsd(model, usage),
+            spendDetail(model, usage),
+          );
           send({ type: "error", code: "too_long", message: TOO_LONG[mode] ?? TOO_LONG["other"]! });
           return;
         }
+        // Persist Claude $ + tokens while the response is still open. Doing this
+        // after controller.close() dropped nearly every map/outline/OCR row.
+        await recordSpend(
+          allowed.meter,
+          mode,
+          costUsd(model, usage),
+          spendDetail(model, usage),
+        );
         send({ type: "done", stopReason, usage });
       } catch (err) {
         console.error("import-map failed", err);
         flush(true);
+        await recordSpend(
+          allowed.meter,
+          mode,
+          costUsd(model, usage),
+          spendDetail(model, usage),
+        ).catch(() => {});
         send({
           type: "error",
           message: err instanceof Error ? err.message : "Something went wrong.",
         });
       } finally {
-        controller.close();
-        await recordSpend(allowed.meter, mode, costUsd(model, usage));
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
       }
     },
   });
@@ -579,9 +708,10 @@ async function lookupOrg(
   key: string,
   org: string,
   files: string[],
-  spent: (usd: number) => Promise<void>,
+  spent: (usd: number, usage: Usage | null) => Promise<void>,
 ): Promise<Response> {
   if (org.trim().length < 3) return Response.json({ known: false });
+  const model = await resolveModel("org");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -590,8 +720,9 @@ async function lookupOrg(
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: modelFor("org"),
-      max_tokens: 1000,
+      model,
+      // Thinking shares this ceiling, so leave room for the answer after it.
+      max_tokens: 4000,
       messages: [{ role: "user", content: ORG_TASK(org.trim().slice(0, 200), files) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: orgJsonSchema } },
     }),
@@ -604,7 +735,7 @@ async function lookupOrg(
     content?: { type: string; text?: string }[];
     usage?: Usage;
   };
-  await spent(costUsd(modelFor("org"), data.usage ?? null));
+  await spent(costUsd(model, data.usage ?? null), data.usage ?? null);
   const out = data.content?.find((c) => c.type === "text")?.text ?? "";
   try {
     return Response.json(JSON.parse(out), { headers: { "cache-control": "no-store" } });

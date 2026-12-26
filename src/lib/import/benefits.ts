@@ -5,8 +5,10 @@
  * recorded month by month from go-live.
  */
 
-import { digestMaps, fitLabel, gateDates, type Phase } from "./phase2";
+import { digestMaps, fitLabel, gateDates, mapsForAi, type Phase } from "./phase2";
+import type { Readme, SheetOut } from "@/lib/xlsx-write";
 import { getSession, setSession, type Session } from "./session";
+import { steadyIds } from "./stable-ids";
 import { fingerprint, generate } from "./versions";
 
 export type Benefit = {
@@ -30,6 +32,8 @@ export type Benefit = {
   capabilityRef: string;
   objective: string;
   howMeasured: string;
+  /** Written by the person rather than traced from a map: kept when the register is made again. */
+  own?: boolean;
 };
 export type Benefits = { objectives: string[]; benefits: Benefit[] };
 
@@ -99,10 +103,12 @@ export const benefitsJsonSchema = obj({
 
 /** Works out the benefits register from the maps, the scope and the integrations. */
 /** What the benefits register is made from, as sent to the AI. */
-export function benefitsText(s: Session): string {
+export function benefitsText(s: Session, maps = digestMaps): string {
   const scope = s.scope.data;
+  const out = new Set(s.modulesOut ?? []);
   const lines = scope
     ? scope.lines
+        .filter((l) => !out.has(l.module))
         .map(
           (l) =>
             `- [${l.id}] ${l.text} (${fitLabel[l.fit] ?? l.fit}; map "${l.map}" ${l.steps.join(", ")})`,
@@ -113,7 +119,7 @@ export function benefitsText(s: Session): string {
     .filter((i) => i?.id)
     .map((i) => `- [${i.id}] ${i.what}`)
     .join("\n");
-  return `${digestMaps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
+  return `${maps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
 }
 
 export const benefitsInputsNow = () => {
@@ -121,13 +127,33 @@ export const benefitsInputsNow = () => {
   return fingerprint("benefits", benefitsText(s), s.intake);
 };
 
+/** A new register whose benefits keep the ids their owners and readings are recorded under. */
+export function steadyBenefits(s: Session): (raw: RawBenefits) => Benefits {
+  const prev = s.benefits.data?.benefits ?? [];
+  const ids = steadyIds(
+    prev,
+    [
+      ...(s.benefits.history ?? []).flatMap((v) => (v.data?.benefits ?? []).map((b) => b.id)),
+      ...Object.keys(s.benefitTrack),
+    ],
+    (b) => b.title ?? "",
+  );
+  return (raw) => {
+    const next = normalise(raw);
+    const { items } = ids(next.benefits);
+    const own = prev.filter((b) => b.own && !items.some((x) => x.id === b.id));
+    return { ...next, benefits: [...items, ...own] };
+  };
+}
+
 export function startBenefits() {
   return generate<Benefits, RawBenefits>({
     mode: "benefits",
     text: benefitsText(getSession()),
+    send: benefitsText(getSession(), mapsForAi),
     get: () => getSession().benefits,
     set: (p) => setSession({ benefits: p }),
-    parse: normalise,
+    parse: steadyBenefits(getSession()),
   });
 }
 
@@ -160,7 +186,13 @@ export function addReading(id: string, r: Reading) {
 /** Adds a benefit the person writes themselves. */
 export function addBenefit(): string {
   const cur = getSession().benefits.data;
-  const n = (cur?.benefits.length ?? 0) + 1;
+  // The next number nothing is recorded under, so it never inherits old readings.
+  const used = new Set([
+    ...(cur?.benefits ?? []).map((x) => x.id),
+    ...Object.keys(getSession().benefitTrack),
+  ]);
+  let n = (cur?.benefits.length ?? 0) + 1;
+  while (used.has(`B-${String(n).padStart(2, "0")}`)) n++;
   const id = `B-${String(n).padStart(2, "0")}`;
   const b: Benefit = {
     id,
@@ -182,6 +214,7 @@ export function addBenefit(): string {
     capabilityRef: "",
     objective: "",
     howMeasured: "",
+    own: true,
   };
   setSession((s) => ({
     benefits: {
@@ -214,8 +247,13 @@ export function editBenefit(id: string, patch: Partial<Benefit>) {
 
 // ---------------------------------------------------------------- progress
 
-/** Go-live: the "Ready to cut over" gate date. */
-export const goLive = (golive: string, fixed?: string) => gateDates(golive, new Date(), fixed)[3]!;
+/**
+ * Go-live: the "Ready to cut over" gate date, counted from when the project
+ * started, as Plan and Deliver do. Counted from today it moved a day every
+ * day, so a project without a fixed date never reached it.
+ */
+export const goLive = (s: Pick<Session, "intake" | "startedAt" | "constraints">) =>
+  gateDates(s.intake.golive, new Date(s.startedAt ?? Date.now()), s.constraints?.date)[3]!;
 
 /** Whole months since go-live (negative before it). */
 export function monthsSince(d: Date, now = new Date()): number {
@@ -226,6 +264,13 @@ export const baselineOf = (b: Benefit, t?: BenefitTrack) =>
   t?.baselineValue !== undefined ? t.baselineValue : b.baselineValue;
 export const targetOf = (b: Benefit, t?: BenefitTrack) =>
   t?.targetValue !== undefined ? t.targetValue : b.targetValue;
+
+/** The target in words, following the number once someone has changed it. */
+export function targetText(b: Benefit, t?: BenefitTrack): string {
+  const v = targetOf(b, t);
+  if (v == null || v === b.targetValue) return b.target;
+  return b.unit === "%" ? `${v}%` : `${v}${b.unit ? ` ${b.unit}` : ""}`;
+}
 
 /** Where the target line says this benefit should be in a given month. */
 export function expected(b: Benefit, t: BenefitTrack | undefined, month: number): number | null {
@@ -269,7 +314,7 @@ export function derivedStatus(b: Benefit, t?: BenefitTrack): BenefitStatus {
 }
 
 /** The register as a workbook. */
-export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack>) {
+export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack>): SheetOut[] {
   const bs = data.benefits;
   const maxMonth = Math.max(
     0,
@@ -279,6 +324,23 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
   return [
     {
       name: "Benefits register",
+      about: "Every benefit with its measure, baseline, target, owner and status",
+      columns: [
+        ["Benefit", "The improvement the business expects, in plain words."],
+        ["Measure", "What you count to show the benefit is real."],
+        ["Baseline", "Today's value. Measure it before go-live or the benefit can't be proven."],
+        ["Target", "The value you aim to reach, by the month after go-live shown in By month."],
+        [
+          "Owner (role)",
+          "The business role accountable for realising it. Who is the named person.",
+        ],
+        [
+          "Status",
+          "Baseline needed, Not started, On track, Behind or Realised, worked out from your readings.",
+        ],
+        ["Comes from", "The map and step numbers whose pain point or gap the benefit fixes."],
+        ["Capability", "The new capability that makes the benefit possible."],
+      ],
       widths: [7, 36, 36, 14, 14, 10, 24, 20, 16, 22, 30, 36, 24, 40],
       rows: [
         [
@@ -320,6 +382,7 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
     },
     {
       name: "Readings",
+      about: "Measured values month by month from go-live",
       widths: [7, 36, ...months.map(() => 10)],
       rows: [
         ["ID", "Benefit", ...months.map((m) => (m === 0 ? "Go-live" : `Month ${m}`))],
@@ -330,4 +393,39 @@ export function benefitSheets(data: Benefits, track: Record<string, BenefitTrack
       ] as (string | number)[][],
     },
   ];
+}
+
+/** README cover for the benefits register workbook. */
+export function benefitReadme(
+  data: Benefits,
+  track: Record<string, BenefitTrack>,
+  project: string,
+): Readme {
+  const bs = data.benefits;
+  const st = bs.map((b) => statusOfBenefit(b, track[b.id]));
+  const count = (x: string) => st.filter((v) => v === x).length;
+  return {
+    title: "Benefits register",
+    project,
+    summary:
+      "The benefits your ERP programme has to deliver, each traced to a pain point or gap on your current-state maps, with a measure, a baseline, a target and an owner. Readings track each measure month by month from go-live until the benefit is business as usual.",
+    stats: [
+      ["Benefits", bs.length],
+      ["With an owner named", bs.filter((b) => track[b.id]?.who?.trim()).length],
+      ["Baseline needed", count("Baseline needed")],
+      ["On track or realised", count("On track") + count("Realised")],
+      ["Behind", count("Behind")],
+    ],
+    howTo: [
+      "Name a person for every benefit owner role. A benefit with no owner is rarely realised.",
+      'Measure every baseline before go-live, using the method in "How to get the baseline".',
+      "Agree each target and its month with the owner and the sponsor.",
+      "After go-live, record a reading each month in ezrp and export again for the benefits review.",
+      "Close a benefit once it has held at target for three months and is part of normal reporting.",
+    ],
+    notes: [
+      "Targets are suggestions from typical results, not promises. Set your own with the owner.",
+      "Step references point to your current-state maps, which hold the evidence for each benefit.",
+    ],
+  };
 }

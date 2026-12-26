@@ -4,7 +4,7 @@
  * deliver, benefit). Credits never expire and are spent once the free week
  * runs out.
  */
-export type PackId = "starter" | "team" | "programme";
+export type PackId = "starter" | "project" | "programme";
 
 export type Pack = {
   id: PackId;
@@ -21,23 +21,23 @@ export const PACKS: readonly Pack[] = [
   {
     id: "starter",
     name: "Starter",
-    credits: 50,
-    amount: 1900,
-    blurb: "About four processes end to end.",
+    credits: 60,
+    amount: 2900,
+    blurb: "A small project: about four processes end to end.",
   },
   {
-    id: "team",
-    name: "Team",
-    credits: 150,
-    amount: 4900,
-    blurb: "About eleven processes: a full value stream.",
+    id: "project",
+    name: "Project",
+    credits: 250,
+    amount: 9900,
+    blurb: "A value stream: about 20 processes end to end.",
   },
   {
     id: "programme",
     name: "Programme",
-    credits: 500,
-    amount: 14900,
-    blurb: "About 38 processes: a whole ERP programme.",
+    credits: 900,
+    amount: 29900,
+    blurb: "A whole ERP programme: about 70 processes.",
   },
 ];
 

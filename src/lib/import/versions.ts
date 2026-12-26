@@ -1,5 +1,6 @@
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
+import { onProjectReset, sameProject } from "./project-epoch";
 import { getSession, type Intake, type Session } from "./session";
 
 /**
@@ -16,6 +17,8 @@ export type Version<T> = {
   inputs?: string;
   /** Plain facts about what it was made from, so versions can say what changed. */
   basis?: string[];
+  /** Short label for in-place edits ("Closed gap", "Updated pain"), when set. */
+  note?: string;
 };
 
 /**
@@ -107,6 +110,8 @@ export type Kept<T> = {
   /** While working: when it started (ISO) and what it is doing. */
   startedAt?: string;
   stage?: Stage;
+  /** While working: the latest of what the AI says it is thinking through. */
+  thoughts?: string;
   /** Stopped by the person before anything was made: don't start again by itself. */
   stopped?: boolean;
   /** The answer ran out of room and was cut off; what came through is kept. */
@@ -134,6 +139,8 @@ export function stopAll() {
   epoch++;
   for (const c of running.values()) c.abort();
 }
+
+onProjectReset(stopAll);
 
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
   return {
@@ -183,13 +190,21 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
  */
 export async function generate<T, R = T>(opts: {
   mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+  /** What it is made from. Its fingerprint tells later whether that has changed. */
   text: string;
+  /** What is sent, when that is tidier than `text`. Changing it never marks work out of date. */
+  send?: string;
   stream?: string;
   get: () => Kept<T> | undefined;
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
 }): Promise<void> {
   const s = getSession();
+  // Nothing is written once this tab has moved to another project.
+  const here = sameProject();
+  const set = (p: Kept<T>) => {
+    if (here()) opts.set(p);
+  };
   const prev = opts.get();
   const history = withCurrent(prev);
   const inputs = fingerprint(opts.mode, opts.text, s.intake, opts.stream ?? "");
@@ -201,16 +216,51 @@ export async function generate<T, R = T>(opts: {
   const startedAt = new Date().toISOString();
   let stage: Stage = "sending";
   let data: T | null = null;
-  const show = () => opts.set({ data, status: "working", history, startedAt, stage });
+  let thoughts = "";
+  const show = () =>
+    set({
+      data,
+      status: "working",
+      history,
+      startedAt,
+      stage,
+      ...(thoughts ? { thoughts } : {}),
+    });
   show();
   const finished = (p: Kept<T>) =>
-    opts.set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+    set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+  const draftLabel =
+    opts.mode === "scope"
+      ? "scope"
+      : opts.mode === "gotchas"
+        ? "gotchas"
+        : opts.mode === "plan"
+          ? "plan"
+          : opts.mode === "connects"
+            ? "integrations"
+            : opts.mode === "blueprint"
+              ? "blueprint"
+              : opts.mode === "benefits"
+                ? "benefits"
+                : opts.mode === "lessons"
+                  ? "lessons"
+                  : "draft";
+  const draftHref =
+    opts.mode === "scope" || opts.mode === "gotchas"
+      ? "/scope"
+      : opts.mode === "plan" || opts.mode === "connects"
+        ? "/plan"
+        : opts.mode === "benefits"
+          ? "/benefit"
+          : opts.mode === "blueprint"
+            ? "/design"
+            : "/map";
   try {
     const final = await streamJson(
       {
         mode: opts.mode,
         files: s.workbooks.map((w) => w.fileName),
-        text: opts.text,
+        text: opts.send ?? opts.text,
         context: s.intake,
         ...(opts.stream ? { stream: opts.stream } : {}),
       },
@@ -220,19 +270,27 @@ export async function generate<T, R = T>(opts: {
         if (partial) data = parse(partial);
         show();
       },
-      () => {
-        if (stage !== "sending") return;
-        stage = "thinking";
+      (text) => {
+        // Keep the tail: enough to read what it is on now, without growing for ever.
+        if (text) thoughts = (thoughts + text).slice(-1500);
+        if (stage === "writing" && !text) return;
+        if (stage === "sending") stage = "thinking";
         show();
       },
       ctl.signal,
     );
+    if (!here()) return;
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+      const notice = withProjectContext(s, `${label} draft ready`);
+      reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+    });
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
       if (running.get(key) !== ctl) return;
-      opts.set(
+      set(
         prev?.data && prev.status === "done"
           ? (() => {
               const { error: _e, ...rest } = prev;
@@ -243,15 +301,24 @@ export async function generate<T, R = T>(opts: {
       return;
     }
     // Ran out of room: keep what came through rather than throw it away.
-    if (err instanceof TooLongError) {
+    if (err instanceof TooLongError && here()) {
       const partial = parsePartialJson<R>(err.text);
       if (partial) {
         finished({ data: parse(partial), status: "done", cut: err.message });
+        void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+          const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
+          const notice = withProjectContext(
+            s,
+            `${label} draft ready`,
+            "Part of the draft came through before the length limit",
+          );
+          reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
+        });
         return;
       }
     }
     const error = err instanceof Error ? err.message : "Something went wrong.";
-    opts.set(
+    set(
       prev?.data && prev.status === "done"
         ? { ...prev, error }
         : { data: null, status: "error", error, history },

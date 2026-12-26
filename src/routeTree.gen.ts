@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BenefitRouteImport } from './routes/benefit'
+import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DeliverRouteImport } from './routes/deliver'
+import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
@@ -29,9 +32,17 @@ import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminActivityRouteImport } from './routes/admin.activity'
+import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
+import { Route as AdminLiveRouteImport } from './routes/admin.live'
+import { Route as AdminModelsRouteImport } from './routes/admin.models'
 import { Route as AdminUsageRouteImport } from './routes/admin.usage'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImportMapRouteImport } from './routes/api/import-map'
+import { Route as ApiLibraryFindRouteImport } from './routes/api/library-find'
+import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-search'
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
 import { Route as ApiSteerRouteImport } from './routes/api/steer'
@@ -47,16 +58,30 @@ import { Route as LocalesCodeRouteImport } from './routes/locales/$code'
 import { Route as PillarsSlugRouteImport } from './routes/pillars/$slug'
 import { Route as ProgrammesIndexRouteImport } from './routes/programmes/index'
 import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
+import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
+import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
+import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin.users.$userId.index'
+import { Route as AdminUsersUserIdProjectsProjectIdRouteImport } from './routes/admin.users.$userId.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BenefitRoute = BenefitRouteImport.update({
   id: '/benefit',
   path: '/benefit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangesRoute = ChangesRouteImport.update({
+  id: '/changes',
+  path: '/changes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreditsRoute = CreditsRouteImport.update({
@@ -67,6 +92,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const DeliverRoute = DeliverRouteImport.update({
   id: '/deliver',
   path: '/deliver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignRoute = DesignRouteImport.update({
@@ -150,10 +180,40 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminActivityRoute = AdminActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHarvestRoute = AdminHarvestRouteImport.update({
+  id: '/harvest',
+  path: '/harvest',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLiveRoute = AdminLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminModelsRoute = AdminModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsageRoute = AdminUsageRouteImport.update({
-  id: '/admin/usage',
-  path: '/admin/usage',
-  getParentRoute: () => rootRouteImport,
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
@@ -163,6 +223,16 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiImportMapRoute = ApiImportMapRouteImport.update({
   id: '/api/import-map',
   path: '/api/import-map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLibraryFindRoute = ApiLibraryFindRouteImport.update({
+  id: '/api/library-find',
+  path: '/api/library-find',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLibrarySearchRoute = ApiLibrarySearchRouteImport.update({
+  id: '/api/library-search',
+  path: '/api/library-search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPurgeRoute = ApiPurgeRouteImport.update({
@@ -240,17 +310,41 @@ const ProgrammesSlugRoute = ProgrammesSlugRouteImport.update({
   path: '/programmes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsersRoute,
+} as any)
+const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
+  id: '/$userId',
+  path: '/$userId',
+  getParentRoute: () => AdminUsersRoute,
+} as any)
 const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   id: '/build/template/$slug',
   path: '/build/template/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsersUserIdRoute,
+} as any)
+const AdminUsersUserIdProjectsProjectIdRoute =
+  AdminUsersUserIdProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AdminUsersUserIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -267,9 +361,16 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
+  '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -281,17 +382,24 @@ export interface FileRoutesByFullPath {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -308,9 +416,15 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -322,18 +436,25 @@ export interface FileRoutesByTo {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin': typeof AdminIndexRoute
   '/build': typeof BuildIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
+  '/admin/users': typeof AdminUsersIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
+  '/changes': typeof ChangesRoute
   '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
+  '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
   '/explore': typeof ExploreRoute
@@ -350,9 +471,16 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/activity': typeof AdminActivityRoute
+  '/admin/harvest': typeof AdminHarvestRoute
+  '/admin/live': typeof AdminLiveRoute
+  '/admin/models': typeof AdminModelsRoute
   '/admin/usage': typeof AdminUsageRoute
+  '/admin/users': typeof AdminUsersRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/api/import-map': typeof ApiImportMapRoute
+  '/api/library-find': typeof ApiLibraryFindRoute
+  '/api/library-search': typeof ApiLibrarySearchRoute
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
@@ -364,19 +492,27 @@ export interface FileRoutesById {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/build/template/$slug': typeof BuildTemplateSlugRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/benefit'
+    | '/changes'
     | '/credits'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -393,9 +529,16 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
+    | '/admin/harvest'
+    | '/admin/live'
+    | '/admin/models'
     | '/admin/usage'
+    | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -407,17 +550,24 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
+    | '/admin/users/$userId'
     | '/build/template/$slug'
+    | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/benefit'
+    | '/changes'
     | '/credits'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -434,9 +584,15 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
+    | '/admin/harvest'
+    | '/admin/live'
+    | '/admin/models'
     | '/admin/usage'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -448,17 +604,24 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin'
     | '/build'
     | '/guides'
     | '/locales'
     | '/programmes'
     | '/build/template/$slug'
+    | '/admin/users'
+    | '/admin/users/$userId'
+    | '/admin/users/$userId/projects/$projectId'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/benefit'
+    | '/changes'
     | '/credits'
     | '/deliver'
+    | '/demo'
     | '/design'
     | '/disclaimer'
     | '/explore'
@@ -475,9 +638,16 @@ export interface FileRouteTypes {
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/activity'
+    | '/admin/harvest'
+    | '/admin/live'
+    | '/admin/models'
     | '/admin/usage'
+    | '/admin/users'
     | '/api/chat'
     | '/api/import-map'
+    | '/api/library-find'
+    | '/api/library-search'
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
@@ -489,18 +659,26 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/admin/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
+    | '/admin/users/$userId'
     | '/build/template/$slug'
+    | '/admin/users/'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/projects/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   BenefitRoute: typeof BenefitRoute
+  ChangesRoute: typeof ChangesRoute
   CreditsRoute: typeof CreditsRoute
   DeliverRoute: typeof DeliverRoute
+  DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
   DisclaimerRoute: typeof DisclaimerRoute
   ExploreRoute: typeof ExploreRoute
@@ -517,9 +695,10 @@ export interface RootRouteChildren {
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
-  AdminUsageRoute: typeof AdminUsageRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiImportMapRoute: typeof ApiImportMapRoute
+  ApiLibraryFindRoute: typeof ApiLibraryFindRoute
+  ApiLibrarySearchRoute: typeof ApiLibrarySearchRoute
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
   ApiSteerRoute: typeof ApiSteerRoute
@@ -547,11 +726,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/benefit': {
       id: '/benefit'
       path: '/benefit'
       fullPath: '/benefit'
       preLoaderRoute: typeof BenefitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changes': {
+      id: '/changes'
+      path: '/changes'
+      fullPath: '/changes'
+      preLoaderRoute: typeof ChangesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/credits': {
@@ -566,6 +759,13 @@ declare module '@tanstack/react-router' {
       path: '/deliver'
       fullPath: '/deliver'
       preLoaderRoute: typeof DeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design': {
@@ -680,12 +880,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/activity': {
+      id: '/admin/activity'
+      path: '/activity'
+      fullPath: '/admin/activity'
+      preLoaderRoute: typeof AdminActivityRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/harvest': {
+      id: '/admin/harvest'
+      path: '/harvest'
+      fullPath: '/admin/harvest'
+      preLoaderRoute: typeof AdminHarvestRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/live': {
+      id: '/admin/live'
+      path: '/live'
+      fullPath: '/admin/live'
+      preLoaderRoute: typeof AdminLiveRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/models': {
+      id: '/admin/models'
+      path: '/models'
+      fullPath: '/admin/models'
+      preLoaderRoute: typeof AdminModelsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/usage': {
       id: '/admin/usage'
-      path: '/admin/usage'
+      path: '/usage'
       fullPath: '/admin/usage'
       preLoaderRoute: typeof AdminUsageRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/api/chat': {
       id: '/api/chat'
@@ -699,6 +941,20 @@ declare module '@tanstack/react-router' {
       path: '/api/import-map'
       fullPath: '/api/import-map'
       preLoaderRoute: typeof ApiImportMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/library-find': {
+      id: '/api/library-find'
+      path: '/api/library-find'
+      fullPath: '/api/library-find'
+      preLoaderRoute: typeof ApiLibraryFindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/library-search': {
+      id: '/api/library-search'
+      path: '/api/library-search'
+      fullPath: '/api/library-search'
+      preLoaderRoute: typeof ApiLibrarySearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/purge': {
@@ -806,6 +1062,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgrammesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/': {
+      id: '/admin/users/'
+      path: '/'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminUsersRoute
+    }
+    '/admin/users/$userId': {
+      id: '/admin/users/$userId'
+      path: '/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+      parentRoute: typeof AdminUsersRoute
+    }
     '/build/template/$slug': {
       id: '/build/template/$slug'
       path: '/build/template/$slug'
@@ -813,14 +1083,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuildTemplateSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/$userId/': {
+      id: '/admin/users/$userId/'
+      path: '/'
+      fullPath: '/admin/users/$userId/'
+      preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
+    '/admin/users/$userId/projects/$projectId': {
+      id: '/admin/users/$userId/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/admin/users/$userId/projects/$projectId'
+      preLoaderRoute: typeof AdminUsersUserIdProjectsProjectIdRouteImport
+      parentRoute: typeof AdminUsersUserIdRoute
+    }
   }
 }
 
+interface AdminUsersUserIdRouteChildren {
+  AdminUsersUserIdIndexRoute: typeof AdminUsersUserIdIndexRoute
+  AdminUsersUserIdProjectsProjectIdRoute: typeof AdminUsersUserIdProjectsProjectIdRoute
+}
+
+const AdminUsersUserIdRouteChildren: AdminUsersUserIdRouteChildren = {
+  AdminUsersUserIdIndexRoute: AdminUsersUserIdIndexRoute,
+  AdminUsersUserIdProjectsProjectIdRoute:
+    AdminUsersUserIdProjectsProjectIdRoute,
+}
+
+const AdminUsersUserIdRouteWithChildren =
+  AdminUsersUserIdRoute._addFileChildren(AdminUsersUserIdRouteChildren)
+
+interface AdminUsersRouteChildren {
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRouteWithChildren
+  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+}
+
+const AdminUsersRouteChildren: AdminUsersRouteChildren = {
+  AdminUsersUserIdRoute: AdminUsersUserIdRouteWithChildren,
+  AdminUsersIndexRoute: AdminUsersIndexRoute,
+}
+
+const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
+  AdminUsersRouteChildren,
+)
+
+interface AdminRouteChildren {
+  AdminActivityRoute: typeof AdminActivityRoute
+  AdminHarvestRoute: typeof AdminHarvestRoute
+  AdminLiveRoute: typeof AdminLiveRoute
+  AdminModelsRoute: typeof AdminModelsRoute
+  AdminUsageRoute: typeof AdminUsageRoute
+  AdminUsersRoute: typeof AdminUsersRouteWithChildren
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminActivityRoute: AdminActivityRoute,
+  AdminHarvestRoute: AdminHarvestRoute,
+  AdminLiveRoute: AdminLiveRoute,
+  AdminModelsRoute: AdminModelsRoute,
+  AdminUsageRoute: AdminUsageRoute,
+  AdminUsersRoute: AdminUsersRouteWithChildren,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   BenefitRoute: BenefitRoute,
+  ChangesRoute: ChangesRoute,
   CreditsRoute: CreditsRoute,
   DeliverRoute: DeliverRoute,
+  DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
   DisclaimerRoute: DisclaimerRoute,
   ExploreRoute: ExploreRoute,
@@ -838,9 +1175,10 @@ const rootRouteChildren: RootRouteChildren = {
   WorkRoute: WorkRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
-  AdminUsageRoute: AdminUsageRoute,
   ApiChatRoute: ApiChatRoute,
   ApiImportMapRoute: ApiImportMapRoute,
+  ApiLibraryFindRoute: ApiLibraryFindRoute,
+  ApiLibrarySearchRoute: ApiLibrarySearchRoute,
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
   ApiSteerRoute: ApiSteerRoute,

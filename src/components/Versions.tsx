@@ -139,7 +139,12 @@ export function Versions({
                 {older.map((v, i) => (
                   <li key={`${v.at}-${i}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">{when(v.at)}</span>
+                      <span className="font-semibold">
+                        {when(v.at)}
+                        {v.note ? (
+                          <span className="ml-1 font-normal text-muted-foreground">· {v.note}</span>
+                        ) : null}
+                      </span>
                       <button
                         type="button"
                         className="rounded border border-border px-2 py-0.5 hover:border-primary"
@@ -154,11 +159,13 @@ export function Versions({
                     <Notes
                       items={changes(older[i + 1], v)}
                       empty={
-                        i === older.length - 1
-                          ? "The oldest version kept."
-                          : v.basis
-                            ? "Same inputs as the version before."
-                            : "Made before change notes were kept."
+                        v.note
+                          ? v.note
+                          : i === older.length - 1
+                            ? "The oldest version kept."
+                            : v.basis
+                              ? "Same inputs as the version before."
+                              : "Made before change notes were kept."
                       }
                     />
                   </li>

@@ -1,17 +1,99 @@
 import { Check, ChevronDown, Play, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Activity } from "@/components/Activity";
 import { Button } from "@/components/ui/button";
-import type { Kept } from "@/lib/import/versions";
+import { stopMaps } from "@/lib/import/run";
+import { useSession, type Session } from "@/lib/import/session";
+import { stopAll, type Kept } from "@/lib/import/versions";
 
 /**
  * What a page shows while an AI step runs, like a chat app: the working line
  * with a timer, a Stop button, and "What's happening" that opens into the
  * steps (sent, thinking, writing, with counts and the latest item as they
- * stream in). When the line scrolls off screen a compact copy stays pinned to
- * the bottom of the window, so Stop is always in reach.
+ * stream in). GeneratingBar, in the site shell, keeps a big Stop pinned to
+ * the bottom of every page whenever anything is generating.
  */
+
+/** The one Stop button: big, orange and obvious. It lives only in the pinned bar. */
+export function StopButton({
+  onClick,
+  className = "",
+}: {
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <Button
+      onClick={onClick}
+      className={`h-10 shrink-0 gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 ${className}`}
+      aria-label="Stop generating"
+    >
+      <Square className="size-3.5 fill-current" aria-hidden /> Stop
+    </Button>
+  );
+}
+
+/** The last full sentence of the AI's thinking, for a one-line glimpse. */
+function lastThought(t: string | undefined): string | undefined {
+  const parts = (t ?? "").split(/(?<=[.!?])\s+/).filter((x) => x.trim().length > 8);
+  return parts.length ? parts[parts.length - 1]!.trim() : undefined;
+}
+
+/** What is generating right now, in plain words, and its progress so far. */
+function generating(s: Session): { what: string; phase?: Kept<unknown> } | null {
+  const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
+  if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
+  const steps: [Kept<unknown> | undefined, string][] = [
+    [s.scope, "Working out the scope"],
+    [s.gotchas, "Checking for gotchas"],
+    [s.connects, "Finding systems and integrations"],
+    [s.plan, "Building your plan"],
+    [s.benefits, "Tracing benefits"],
+    [s.lessons, "Looking for lessons"],
+    ...Object.entries(s.blueprints).map(
+      ([k, v]) => [v, `Drafting the ${k} blueprint`] as [Kept<unknown>, string],
+    ),
+  ];
+  for (const [p, what] of steps) if (p?.status === "working") return { what, phase: p };
+  return null;
+}
+
+/**
+ * Pinned to the bottom of every page while anything is generating: what it
+ * is, how long, how far, and a big Stop that ends all of it.
+ */
+export function GeneratingBar() {
+  const s = useSession();
+  const g = generating(s);
+  if (!g) return null;
+  const so = tally(g.phase?.data);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-50 flex justify-center px-3 lg:bottom-5 print:hidden">
+      <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-full border border-border bg-white/95 py-2 pl-4 pr-2 shadow-xl backdrop-blur">
+        <Activity
+          compact
+          text={g.what}
+          since={g.phase?.startedAt ?? null}
+          className="min-w-0 flex-1 whitespace-nowrap"
+        />
+        <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">
+          {so
+            ? `${g.what} · ${so}`
+            : g.phase?.stage === "thinking"
+              ? (lastThought(g.phase.thoughts) ?? `${g.what} · thinking`)
+              : g.what}
+        </span>
+        <StopButton
+          onClick={() => {
+            stopAll();
+            stopMaps();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** "41 tasks, 6 risks" from whatever lists the data holds so far. */
 function tally(data: unknown): string {
@@ -36,12 +118,29 @@ function latest(data: unknown): string {
   return out;
 }
 
-type Step = { label: string; state: "done" | "now" | "next"; detail?: string | undefined };
+type Step = {
+  label: string;
+  state: "done" | "now" | "next";
+  detail?: string | undefined;
+  /** What the AI says it is thinking through, shown as it streams. */
+  thoughts?: string | undefined;
+};
+
+/** The tail of the AI's thinking, from a sentence start where possible. */
+function thoughtTail(t: string | undefined): string {
+  if (!t) return "";
+  const tail = t.slice(-700);
+  if (tail.length < t.length) {
+    const cut = tail.search(/[.!?\n]\s+\S/);
+    if (cut >= 0 && cut < 200) return `…${tail.slice(cut + 1).trimStart()}`;
+    return `…${tail}`;
+  }
+  return tail;
+}
 
 export function AiWorking({
   text,
   phase,
-  onStop,
   reads,
   before = [],
 }: {
@@ -49,24 +148,15 @@ export function AiWorking({
   text: string;
   /** The step under way, for its timer, stage and what it has written. */
   phase?: Kept<unknown> | undefined;
-  onStop: () => void;
+  /** Kept for callers; Stop itself now lives only in the pinned GeneratingBar. */
+  onStop?: () => void;
   /** What was sent to the AI ("4 maps, 23 scope lines, 7 gotchas"). */
   reads?: string | undefined;
   /** Steps that ran before this one in the same chain, already finished. */
   before?: string[];
 }) {
-  const [open, setOpen] = useState(false);
-  const [offscreen, setOffscreen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setOffscreen(!e!.isIntersecting), {
-      threshold: 0,
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  // Open by default: people want to see what it is working through.
+  const [open, setOpen] = useState(true);
 
   const stage = phase?.stage ?? "sending";
   const so = tally(phase?.data);
@@ -82,9 +172,10 @@ export function AiWorking({
       label: "Thinking it through",
       state: stage === "thinking" ? "now" : stage === "writing" ? "done" : "next",
       detail:
-        stage === "thinking"
+        stage === "thinking" && !phase?.thoughts
           ? "Reading everything before it writes. On big projects this can take a minute or two."
           : undefined,
+      thoughts: thoughtTail(phase?.thoughts),
     },
     {
       label: "Writing",
@@ -97,23 +188,14 @@ export function AiWorking({
     { label: "Saved as a new version (earlier ones stay under Versions)", state: "next" },
   ];
 
-  const stop = (
-    <Button size="sm" variant="outline" onClick={onStop} className="shrink-0 gap-1.5">
-      <Square className="size-3 fill-current" aria-hidden /> Stop
-    </Button>
-  );
-
   return (
     <>
-      <div
-        ref={box}
-        className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden"
-      >
+      <div className="rounded-xl border border-border bg-white/70 p-3 sm:p-4 print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <Activity
             text={so && stage === "writing" ? `${text} ${so} so far.` : text}
             since={phase?.startedAt ?? null}
-            className="min-w-0 flex-1"
+            className="min-w-[14rem] flex-1"
           />
           <div className="flex items-center gap-2">
             <button
@@ -128,7 +210,6 @@ export function AiWorking({
                 aria-hidden
               />
             </button>
-            {stop}
           </div>
         </div>
         {open && (
@@ -153,28 +234,22 @@ export function AiWorking({
                   {st.detail && (
                     <span className="block break-words text-muted-foreground">{st.detail}</span>
                   )}
+                  {st.thoughts && (
+                    <span
+                      className={`mt-1 flex max-h-40 flex-col-reverse overflow-y-auto whitespace-pre-line break-words rounded-md border-l-2 border-[var(--logo-accent)] bg-muted/40 px-3 py-2 text-[12.5px] leading-relaxed text-muted-foreground ${
+                        st.state === "now" ? "" : "opacity-70"
+                      }`}
+                      aria-live="polite"
+                    >
+                      <span>{st.thoughts}</span>
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
           </ol>
         )}
       </div>
-      {offscreen && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-40 flex justify-center px-3 lg:bottom-4 print:hidden">
-          <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-full border border-border bg-white/95 py-2 pl-4 pr-2 shadow-lg backdrop-blur">
-            <Activity
-              compact
-              text={text}
-              since={phase?.startedAt ?? null}
-              className="min-w-0 flex-1"
-            />
-            <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-              {so ? `${so} so far` : stage === "thinking" ? "Thinking it through" : ""}
-            </span>
-            {stop}
-          </div>
-        </div>
-      )}
     </>
   );
 }

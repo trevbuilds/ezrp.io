@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, FileText, Plug, X } from "lucide-react";
+import { Archive, ArchiveRestore, Check, CircleDashed, FileText, Plug, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
+import { DownloadEverything } from "@/components/ProjectPackButton";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { CONSTRAINT_FIELDS, valueStreams } from "@/lib/import/phase2";
@@ -10,6 +11,7 @@ import { GOLIVE } from "@/lib/import/intake-options";
 import { setSession, useSession, type ProjectMeta } from "@/lib/import/session";
 import { useAuth } from "@/lib/auth";
 import { putMapBack, removeSource } from "@/lib/import/run";
+import { packContents } from "@/lib/import/books";
 import { projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
 
 export const Route = createFileRoute("/project")({
@@ -37,13 +39,38 @@ const PHASES = [
   "Live",
 ];
 
-const CONNECTORS = [
-  { name: "Miro", what: "Pull boards in as maps, and push maps back out" },
-  { name: "Jira", what: "Send plan tasks and decisions to a Jira project" },
-  { name: "SharePoint and OneDrive", what: "Read workshop notes and procedures from a folder" },
-  { name: "Google Drive", what: "Read notes, sheets and slides from a folder" },
-  { name: "Teams and Zoom", what: "Bring in meeting transcripts as they're recorded" },
-  { name: "Notion and Confluence", what: "Read existing process pages and decisions" },
+/** How work moves between ezrp and the tools a team already has, by file, today. */
+const TOOLS: { name: string; bring?: string; take?: string }[] = [
+  {
+    name: "Teams and Zoom",
+    bring:
+      "Download the meeting transcript (.vtt or Word) and drop it on Map. Steps cite the time something was said.",
+  },
+  {
+    name: "SharePoint, OneDrive and Google Drive",
+    bring:
+      "Download notes, procedures and decks as Word, Excel, PowerPoint or PDF and drop them on Map.",
+    take: "Every download here is a normal Office file, so it can go straight back into the folder.",
+  },
+  {
+    name: "Miro and other whiteboards",
+    bring: "Export the board as a PDF or picture and drop it on Map. It is read frame by frame.",
+    take: "Each map downloads as SVG or PNG to place on a board.",
+  },
+  {
+    name: "Visio, draw.io and BPMN tools",
+    bring: "Drop in .vsdx, .drawio or .bpmn files. They are read box by box and arrow by arrow.",
+    take: "Each map downloads as an editable draw.io file and as BPMN 2.0.",
+  },
+  {
+    name: "Jira and other work trackers",
+    take: "Plan and Deliver download the tasks as a CSV. Import it and map the columns when asked.",
+  },
+  {
+    name: "Notion and Confluence",
+    bring: "Export the page as PDF, Word or Markdown and drop it on Map.",
+    take: "The scope statement is a Word file and the registers are Excel, ready to attach to a page.",
+  },
 ];
 
 /** Take a source out, after a second click to confirm. */
@@ -144,6 +171,15 @@ function ProjectPage() {
       to: "/design",
     },
     { label: "Plan tasks", value: `${s.plan.data?.tasks?.length ?? 0}`, to: "/plan" },
+    {
+      label: "Scenarios",
+      value: `${Math.max(s.scenarios?.length ?? 0, 1)}${
+        (s.scenarios?.length ?? 0) > 1
+          ? ` · ${(s.scenarios ?? []).find((x) => x.id === s.activeScenarioId)?.name ?? "active"}`
+          : ""
+      }`,
+      to: "/plan",
+    },
     { label: "Benefits", value: `${s.benefits.data?.benefits?.length ?? 0}`, to: "/benefit" },
   ];
 
@@ -249,6 +285,24 @@ function ProjectPage() {
                     className={input}
                   />
                 </Field>
+                <div className="sm:col-span-2">
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-[oklch(0.57_0.17_40)]"
+                      checked={s.shareLessons === true}
+                      onChange={(e) => setSession({ shareLessons: e.target.checked })}
+                    />
+                    <span>
+                      <b className="font-medium">Help us learn from my data</b>
+                      <span className="mt-0.5 block text-muted-foreground">
+                        Opt in so anonymised lessons from this project can be reviewed for the
+                        Library. Your files and maps stay here; nothing is scraped without this
+                        tick. You can change it again on the benefit step before anything is sent.
+                      </span>
+                    </span>
+                  </label>
+                </div>
                 <Field label="Industry">
                   <input
                     value={s.intake.industry}
@@ -318,7 +372,7 @@ function ProjectPage() {
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{w.fileName}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {w.kind.toUpperCase()} · {w.sheets.length} part
+                          {(w.kind ?? "file").toUpperCase()} · {w.sheets.length} part
                           {w.sheets.length === 1 ? "" : "s"} read
                         </span>
                       </span>
@@ -400,24 +454,66 @@ function ProjectPage() {
           </div>
         </div>
 
-        <Panel title="Connectors" aside="coming soon">
-          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
-            {CONNECTORS.map((c) => (
+        <Panel title="Take it with you" aside="everything this project has made">
+          <ul className="grid gap-2 text-sm [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+            {packContents(s).map((c) => (
               <li
-                key={c.name}
-                className="flex items-start gap-3 rounded-lg border border-dashed border-border p-3 text-sm"
+                key={c.what}
+                className={`flex items-start gap-2 rounded-lg border px-3 py-2 ${c.ready ? "border-border bg-white" : "border-dashed border-border text-muted-foreground"}`}
               >
-                <Plug className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                {c.ready ? (
+                  <Check className="mt-0.5 size-4 shrink-0 text-[#1c7c3f]" />
+                ) : (
+                  <CircleDashed className="mt-0.5 size-4 shrink-0" />
+                )}
                 <span className="min-w-0">
-                  <span className="font-semibold">{c.name}</span>
-                  <span className="block text-xs text-muted-foreground">{c.what}</span>
-                  <span className="mt-1 inline-block rounded bg-muted px-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                    Coming soon
+                  <span className="font-medium">
+                    {c.what}
+                    {c.count > 0 ? ` (${c.count})` : ""}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {c.ready ? `From ${c.step}` : `Not made yet: see ${c.step}`}
                   </span>
                 </span>
               </li>
             ))}
           </ul>
+          <div className="mt-4">
+            <DownloadEverything variant="default" size="default" />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            One zip with a folder per step and a README that says what each file is and who it is
+            for. It is made in your browser from the project as it stands now.
+          </p>
+        </Panel>
+
+        <Panel title="Works with your tools" aside="by file, today">
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+            {TOOLS.map((c) => (
+              <li key={c.name} className="rounded-lg border border-border bg-white p-3 text-sm">
+                <span className="flex items-center gap-2 font-semibold">
+                  <Plug className="size-4 shrink-0 text-muted-foreground" />
+                  {c.name}
+                </span>
+                {c.bring && (
+                  <p className="mt-2 text-xs">
+                    <b className="font-semibold">Bring in:</b>{" "}
+                    <span className="text-muted-foreground">{c.bring}</span>
+                  </p>
+                )}
+                {c.take && (
+                  <p className="mt-1.5 text-xs">
+                    <b className="font-semibold">Take out:</b>{" "}
+                    <span className="text-muted-foreground">{c.take}</span>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Everything moves by file for now. Live connections that sync without a download aren't
+            built yet.
+          </p>
         </Panel>
       </div>
     </SiteShell>

@@ -2,11 +2,13 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { childrenOf, guideBySlug } from "@/content/guides";
 import { loadArticle } from "@/content/article-loader";
+import { relatedBySlug } from "@/content/related";
 
 export default defineTool({
   name: "get_guide",
   title: "Get guide",
-  description: "Get one EZRP guide by slug, including its definition, workflow, child guides and full article if one exists.",
+  description:
+    "Get one EZRP guide by slug, including its definition, workflow, child guides and full article if one exists.",
   inputSchema: { slug: z.string().min(1).max(120).describe("Guide slug, e.g. 'ap-automation'.") },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ slug }) => {
@@ -24,8 +26,13 @@ export default defineTool({
       streams: [...g.streams],
       children: childrenOf(slug).map((c) => ({ slug: c.slug, topic: c.topic })),
       url: `https://ezrp.io/guides/${g.slug}`,
+      related: [...(relatedBySlug[slug] ?? [])],
       article: article
-        ? { intro: article.intro, body: JSON.stringify(article.blocks) }
+        ? {
+            intro: article.intro,
+            checked: article.checked,
+            body: JSON.stringify(article.blocks),
+          }
         : null,
     };
     return {

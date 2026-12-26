@@ -14,15 +14,19 @@
  * anyone see accepted lessons only, and only the service role writes).
  */
 
-import { costUsd, modelFor, type Usage } from "@/lib/ai-model";
+import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
 
-/** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or Trev's public address. */
+/** Default owner emails when LIBRARY_REVIEWERS (and EZRP_ADMINS) are unset. Case-insensitive. */
+export const DEFAULT_OWNER_EMAILS =
+  "trevin@nimaladasa.org,yasin.nimaladasa@gmail.com";
+
+/** Who may review: a comma-separated list in the LIBRARY_REVIEWERS secret, or the default owners. */
 export function isReviewerEmail(email: unknown): boolean {
   if (typeof email !== "string" || !email) return false;
-  const list = (process.env["LIBRARY_REVIEWERS"] || "trevin@nimaladasa.org")
+  const list = (process.env["LIBRARY_REVIEWERS"] || DEFAULT_OWNER_EMAILS)
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
@@ -108,6 +112,7 @@ List in sources only URLs that came back from your searches.`;
   ];
   const seen = new Map<string, string>();
   let final = "";
+  const lessonsModel = await resolveModel("lessons");
   for (let turn = 0; turn < 4; turn++) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -117,7 +122,7 @@ List in sources only URLs that came back from your searches.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: modelFor("lessons"),
+        model: lessonsModel,
         max_tokens: 8000,
         messages,
         tools: [
@@ -150,7 +155,10 @@ List in sources only URLs that came back from your searches.`;
         content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
       }[];
     };
-    await recordSpend(SITE_METER, "lessons", costUsd(modelFor("lessons"), data.usage ?? null));
+    await recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, data.usage ?? null), {
+      model: lessonsModel,
+      usage: data.usage ?? null,
+    });
     for (const b of data.content ?? []) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const r of b.content) if (r.url) seen.set(r.url, r.title ?? r.url);

@@ -36,25 +36,48 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 14px;
-  margin: 44px 0 14px;
+  margin: 24px 0 10px;
   scroll-margin-top: 90px;
 }
 .ezd .sech h2 {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 28px;
+  font-size: 24px;
 }
 .ezd .sech > span {
   color: var(--muted-foreground);
   font-size: 13.5px;
+}
+.ezd .view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  padding: 2px;
+  font-size: 12.5px;
+}
+.ezd .view-toggle button {
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.ezd .view-toggle button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .ezd .bpwrap {
   overflow-x: auto;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px;
+  border-radius: 12px;
+  padding: 12px;
 }
 .ezd .bp {
   display: grid;
@@ -193,16 +216,23 @@
 .ezd .ctx {
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 28px;
+  border-radius: 12px;
+  padding: 16px;
   display: grid;
-  gap: 14px 0;
+  gap: 12px 0;
 }
 @media (min-width: 1100px) {
   .ezd .ctx {
     grid-template-columns:
-      minmax(200px, 250px) minmax(120px, 170px) minmax(380px, 1fr) minmax(120px, 170px)
-      minmax(200px, 250px);
+      minmax(160px, 1fr) minmax(80px, 1fr) minmax(280px, 1.6fr) minmax(80px, 1fr)
+      minmax(160px, 1fr);
+  }
+  .ezd .ctx.visual {
+    grid-template-columns:
+      minmax(140px, 180px) minmax(88px, 120px) minmax(280px, 1fr) minmax(88px, 120px)
+      minmax(140px, 180px);
+    gap: 10px 0;
+    padding: 20px;
   }
 }
 .ezd .ctx > .wirecell {
@@ -235,6 +265,23 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.ezd .sysb.compact {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.ezd .sysb.compact b {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.ezd .sysb.compact small {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  letter-spacing: 0.06em;
+}
 .ezd .wire {
   align-self: center;
   padding: 0 6px;
@@ -246,6 +293,16 @@
   width: 100%;
   height: 12px;
   overflow: visible;
+}
+.ezd .ctx.visual .wire {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.ezd .ctx.visual .wire-short {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .ezd .core {
   border: 2px solid var(--ok);
@@ -275,6 +332,34 @@
 .ezd .core .mods b {
   display: block;
   font-size: 13.5px;
+}
+.ezd .ctx.visual .core {
+  padding: 12px;
+}
+.ezd .ctx.visual .core .mods {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.ezd .ctx.visual .core .mods div {
+  padding: 7px 9px;
+}
+.ezd .ctx.visual .core .mods b {
+  font-size: 12.5px;
+}
+.ezd .ctx.visual .core h5 {
+  margin-top: 10px;
+}
+.ezd .core .std-chip {
+  display: inline-block;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: #eef0ea;
+  padding: 3px 10px;
+  font: 600 10.5px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 .ezd .core h5 {
   font: 600 10.5px var(--font-mono);
@@ -307,6 +392,10 @@
   padding: 10px 14px;
   font-size: 12.5px;
 }
+.ezd .ctx.visual > .layer {
+  padding: 8px 12px;
+  gap: 6px 12px;
+}
 .ezd .layer .lname b {
   display: block;
   font-size: 13.5px;
@@ -329,6 +418,10 @@
   padding: 2px 10px;
   font-weight: 600;
 }
+.ezd .ctx.visual .layer .lparts span {
+  padding: 1px 8px;
+  font-size: 11.5px;
+}
 .ezd .layer .lparts span.decide {
   border-style: dashed;
   border-color: #d4a017;
@@ -349,6 +442,9 @@
     grid-column: 1 / -1;
     grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
     align-items: center;
+  }
+  .ezd .ctx.visual > .cell.layer {
+    grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
   }
 }
 .ezd .legend {
@@ -421,6 +517,12 @@
   .ezd .bpwrap,
   .ezd .igwrap {
     overflow: visible;
+  }
+  .ezd .bp .lab {
+    position: static;
+  }
+  .ezd .sech select {
+    display: none;
   }
 }
 
@@ -512,17 +614,22 @@
 .ezd .decs {
   display: grid;
   gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
 }
 .ezd .dec {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 14px;
+  gap: 12px;
+  width: 100%;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
+  font: inherit;
   font-size: 13.5px;
   line-height: 1.45;
+  color: inherit;
+  cursor: pointer;
 }
 .ezd .dec .dq small {
   display: block;
@@ -564,16 +671,15 @@
   }
 }
 
-/* Use the screen's width before scrolling sideways: the blueprint can grow
-   past the page column, centred, up to the viewport. */
-.ezd .bpwrap {
-  position: relative;
-  left: 50%;
-  translate: -50% 0;
-  width: min(calc(100vw - 48px), max(100%, var(--need, 100%)));
-}
+/* Full-bleed shell: stage columns share leftover width instead of capping. */
 @media (min-width: 641px) {
   .ezd .bp {
-    --cw: 170px;
+    --lw: 140px;
+    --cw: 120px;
+  }
+}
+@media (min-width: 1400px) {
+  .ezd .bp {
+    --cw: 110px;
   }
 }

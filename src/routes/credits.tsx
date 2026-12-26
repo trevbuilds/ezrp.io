@@ -34,7 +34,7 @@ function CreditsPage() {
           more usage.
         </p>
         {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
-          <div className="mt-8 rounded-xl border border-border bg-white p-6">
+          <div className="mt-8 rounded-xl border border-border bg-card p-6">
             <p className="text-sm">Sign in to see your credits or buy more.</p>
             <div className="mt-3">
               <SignInButton />
@@ -88,7 +88,7 @@ function Signed({ paid }: { paid?: string | undefined }) {
             : "Thanks! Your credits are on your account. A receipt is on its way from Stripe."}
         </p>
       )}
-      <div className="rounded-xl border border-border bg-white p-6">
+      <div className="rounded-xl border border-border bg-card p-6">
         <p className="label-xs">Bought and granted credits</p>
         <p className="mt-1 font-display text-4xl">{balance ?? "…"}</p>
         <p className="mt-1 text-sm text-muted-foreground">

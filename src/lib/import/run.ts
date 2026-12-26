@@ -2,6 +2,7 @@ import { getAuthState } from "@/lib/auth";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { Constraints } from "./phase2";
+import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
   getSession,
   pickedSheets,
@@ -10,9 +11,13 @@ import {
   type Intake,
   type MapRun,
 } from "./session";
+import { statedDate } from "./stated-date";
+import { stepLines } from "./swimlane-layout";
+import { onProjectReset, sameProject } from "./project-epoch";
 import { fingerprint, type Version } from "./versions";
 import { sheetsToText } from "./workbook";
-import { aiFetch } from "@/lib/allowance";
+import { aiFetch, getOwnKey } from "@/lib/allowance";
+import { currentProjectId } from "@/lib/saved-projects";
 
 /**
  * Drives the mapping calls from the browser: one quick outline, then one map
@@ -24,6 +29,7 @@ type Req = {
   mode:
     | "outline"
     | "map"
+    | "layers"
     | "scope"
     | "gotchas"
     | "plan"
@@ -35,7 +41,10 @@ type Req = {
   text: string;
   context: Intake;
   process?: { id: string; name: string; covers: string };
+  drawn?: string;
   stream?: string;
+  projectId?: string;
+  idempotencyKey?: string;
 };
 
 /** The answer hit its length limit: what came through is in `text`. */
@@ -55,6 +64,56 @@ export class StoppedError extends Error {
   }
 }
 
+/** The most the mapping endpoint takes (LIMITS in routes/api/import-map.ts). */
+const MOST = { files: 60, short: 200, note: 8000, name: 300, covers: 2000, drawn: 60_000 };
+
+/** Long notes keep their newest lines: they are added to at the end. */
+function newest(note: string): string {
+  if (note.length <= MOST.note) return note;
+  const tail = note.slice(-(MOST.note - 40));
+  const line = tail.indexOf("\n");
+  return `[… earlier notes left out]\n${line >= 0 && line < 2000 ? tail.slice(line + 1) : tail}`;
+}
+
+/**
+ * Trims a request to what the endpoint takes. Notes grow with every answer
+ * given on a map, and one that was too long used to fail every step in the
+ * project with no way back.
+ */
+export function fitRequest<T extends Req>(req: T): T {
+  const c = req.context;
+  const short = (v: string | undefined) => (v ?? "").slice(0, MOST.short);
+  return {
+    ...req,
+    files:
+      req.files.length > MOST.files
+        ? [
+            ...req.files.slice(0, MOST.files - 1),
+            `and ${req.files.length - MOST.files + 1} more files`,
+          ]
+        : req.files,
+    context: {
+      ...c,
+      role: short(c.role),
+      organisation: short(c.organisation),
+      industry: short(c.industry),
+      size: short(c.size),
+      vendor: short(c.vendor),
+      golive: short(c.golive),
+      more: Object.fromEntries(Object.entries(c.more ?? {}).map(([k, v]) => [k, newest(v ?? "")])),
+    },
+    ...(req.process
+      ? {
+          process: {
+            ...req.process,
+            name: req.process.name.slice(0, MOST.name),
+            covers: (req.process.covers ?? "").slice(0, MOST.covers),
+          },
+        }
+      : {}),
+  };
+}
+
 /** Nothing at all (not even a heartbeat) for this long means the stream has died. */
 const STALL_MS = 120_000;
 
@@ -67,7 +126,7 @@ const STALL_MS = 120_000;
 export async function streamJson(
   req: Req,
   onText: (text: string) => void,
-  onThinking?: () => void,
+  onThinking?: (text?: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
   const own = new AbortController();
@@ -89,10 +148,14 @@ export async function streamJson(
   };
   alive();
   try {
+    const projectId = req.projectId ?? currentProjectId() ?? undefined;
     const res = await aiFetch("/api/import-map", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        ...fitRequest(req),
+        ...(projectId ? { projectId } : {}),
+      }),
       signal: own.signal,
     });
     if (!res.ok || !res.body) {
@@ -127,7 +190,7 @@ export async function streamJson(
         if (msg.type === "delta") {
           text += msg.text ?? "";
           onText(text);
-        } else if (msg.type === "thinking") onThinking?.();
+        } else if (msg.type === "thinking") onThinking?.(msg.text);
         else if (msg.type === "error") {
           if (msg.code === "too_long")
             throw new TooLongError(msg.message ?? "This ran long and was cut off.", text);
@@ -161,6 +224,7 @@ const norm = (x: string) =>
     .trim();
 
 let outlinePromise: Promise<void> | null = null;
+let outlineStop = new AbortController();
 
 /** Reads which processes the notes cover. Safe to call more than once. */
 export function startOutline(): Promise<void> {
@@ -169,7 +233,10 @@ export function startOutline(): Promise<void> {
   if (!text.trim()) return Promise.resolve();
   setSession({ outlineStatus: "reading", outline: null, outlineError: undefined });
   let filled = false;
-  outlinePromise = streamJson({ mode: "outline", files, text, context: s.intake }, (t) => {
+  const { signal } = outlineStop;
+  const current = () => !signal.aborted;
+  const onText = (t: string) => {
+    if (!current()) return;
     const partial = parsePartialJson<Outline>(t);
     if (partial?.processes) setSession({ outline: partial });
     // The company block comes first: once its last field has started, the rest
@@ -182,8 +249,15 @@ export function startOutline(): Promise<void> {
         constraints: constraintsFromFiles(cur.constraints, c),
       }));
     }
-  })
+  };
+  outlinePromise = streamJson(
+    { mode: "outline", files, text, context: s.intake },
+    onText,
+    undefined,
+    signal,
+  )
     .then((t) => {
+      if (!current()) return;
       const outline = JSON.parse(t) as Outline;
       // Everything the notes cover is drawn by default: thin ones come back
       // with their gaps marked rather than being left off.
@@ -192,12 +266,16 @@ export function startOutline(): Promise<void> {
         outline,
         outlineStatus: "done",
         // New processes are picked by default; ones already mapped stay as they are.
+        // One you unticked stays unticked, even when it comes back under another id.
         chosen: [
-          ...cur.chosen,
+          ...cur.chosen.filter(
+            (id) => all.some((p) => p.id === id) || cur.runs.some((r) => r.id === id),
+          ),
           ...all
             .filter(
               (p) =>
                 !cur.chosen.includes(p.id) &&
+                !(cur.unticked ?? []).some((name) => norm(name) === norm(p.name)) &&
                 !cur.runs.some((r) => r.id === p.id || norm(r.name) === norm(p.name)),
             )
             .map((p) => p.id),
@@ -205,8 +283,17 @@ export function startOutline(): Promise<void> {
         intake: fillFromFiles(cur.intake, outline.company),
         constraints: constraintsFromFiles(cur.constraints, outline.company),
       }));
+      const n = all.length;
+      void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+        const headline =
+          n === 1 ? "Import ready · 1 process found" : `Import ready · ${n} processes found`;
+        const notice = withProjectContext(getSession(), headline);
+        reportReady("import_ready", notice.title, { ...notice, href: "/map" });
+      });
     })
     .catch((err: unknown) => {
+      // Read again with other files, or another project opened: not a failure.
+      if (!current()) return;
       outlinePromise = null;
       setSession({
         outlineStatus: "error",
@@ -231,8 +318,15 @@ function constraintsFromFiles(now: Constraints | undefined, c: Company | undefin
     const m = /^(date|blackout|team|budget|legacy|other)\s*:\s*(.+)$/i.exec(line.trim());
     if (!m) continue;
     const k = keys[m[1]!.toLowerCase() as keyof typeof keys];
+    const said = m[2]!.trim();
+    const isDate = m[1]!.toLowerCase() === "date";
+    // A stated go-live date sets the gates, not just the words beside them.
+    if (isDate && !now?.date && !out.date) {
+      const day = statedDate(said);
+      if (day) out.date = day;
+    }
     if (now?.[k]?.trim()) continue;
-    const v = (m[1]!.toLowerCase() === "date" ? "Go-live: " : "") + m[2]!.trim();
+    const v = isDate ? `Go-live: ${said.replace(/^go[- ]?live\s*:?\s*/i, "")}` : said;
     out[k] = out[k] ? `${out[k]}; ${v}` : v;
   }
   return out;
@@ -253,7 +347,8 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
     more: {
       ...intake.more,
       ...(!intake.more["Integrations in play"] && c.systems?.length
-        ? { "Integrations in play": c.systems.join(", ") }
+        ? // Stored comma-separated, so a comma inside a name would split it.
+          { "Integrations in play": c.systems.map((x) => x.replace(/,/g, ";")).join(", ") }
         : {}),
       ...(!intake.more["Systems being replaced"] && c.replacing?.length
         ? { "Systems being replaced": c.replacing.join(", ") }
@@ -262,9 +357,17 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
   };
 }
 
+/** Forget the last read, and stop it if it is still going. */
 export function resetOutline() {
+  outlineStop.abort();
+  outlineStop = new AbortController();
   outlinePromise = null;
 }
+
+onProjectReset(() => {
+  resetOutline();
+  stopMaps();
+});
 
 /** Things that happen while a map draws, for the "what we're finding" feed. */
 export type Finding = {
@@ -291,24 +394,15 @@ class EmptyMap extends Error {
 }
 
 /** The fingerprint a map would have if it were drawn now, or null when the files aren't loaded. */
-export function mapInputsNow(run: Pick<MapRun, "name">): string | null {
+export function mapInputsNow(run: Pick<MapRun, "name" | "drawnAs">): string | null {
   const { s, text } = notes();
   if (!text.trim()) return null;
-  return fingerprint("map", text, s.intake, run.name);
+  return fingerprint("map", text, s.intake, run.drawnAs ?? run.name);
 }
 
 /** Earlier drawings plus the current one, newest first. */
-function mapHistory(run: MapRun): Version<PartialMap>[] {
-  const old = run.history ?? [];
-  if (run.status !== "done" || !run.map.steps?.length) return old;
-  return [
-    {
-      at: run.madeAt ?? new Date().toISOString(),
-      data: run.map,
-      ...(run.inputs ? { inputs: run.inputs } : {}),
-    },
-    ...old,
-  ].slice(0, 3);
+function mapHistory(run: MapRun, note?: string): Version<PartialMap>[] {
+  return pushMapSnapshot(run, note);
 }
 
 /**
@@ -418,34 +512,61 @@ export function putMapBack(id: string) {
 
 /** Puts an earlier drawing back, and keeps the current one in the history. */
 export function restoreMap(id: string, index: number) {
-  const run = getSession().runs.find((r) => r.id === id);
-  const pick = run?.history?.[index];
-  if (!run || !pick) return;
-  const rest = (run.history ?? []).filter((_, i) => i !== index);
-  const cur = mapHistory({ ...run, history: rest });
-  setSession((s) => ({
-    runs: s.runs.map((r) => {
-      if (r.id !== id) return r;
-      const { error: _e, inputs: _i, ...keep } = r;
-      return {
-        ...keep,
-        status: "done",
-        map: pick.data,
-        madeAt: pick.at,
-        ...(pick.inputs ? { inputs: pick.inputs } : {}),
-        history: cur,
-      };
-    }),
-  }));
+  restoreMapVersion(id, index);
+}
+
+/**
+ * The people, impacts, workshops and requirements behind a map that has just
+ * been drawn. It is a second request because one that asks for everything is
+ * refused. The map stands without them, so a failure here never loses it.
+ */
+async function layersFor(
+  run: MapRun,
+  map: PartialMap,
+  text: string,
+  files: string[],
+  inputs: string,
+  signal: AbortSignal,
+): Promise<PartialMap> {
+  try {
+    const final = await streamJson(
+      {
+        mode: "layers",
+        files,
+        text,
+        context: getSession().intake,
+        process: { id: run.id, name: run.name, covers: run.covers },
+        drawn: stepLines(map).slice(0, MOST.drawn),
+        idempotencyKey: `layers:${run.id}:${inputs}`,
+        ...(currentProjectId() ? { projectId: currentProjectId()! } : {}),
+      },
+      () => {},
+      undefined,
+      signal,
+    );
+    const { stakeholders, personas, impacts, workshops, requirements } = JSON.parse(
+      final,
+    ) as PartialMap;
+    return { stakeholders, personas, impacts, workshops, requirements } as PartialMap;
+  } catch (err) {
+    if (!(err instanceof StoppedError))
+      emit({
+        run: run.name,
+        kind: "error",
+        text: `Couldn't list the people and requirements for “${run.name}”. The map is fine. Redraw it to try again.`,
+      });
+    return {};
+  }
 }
 
 async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
   const signal = mapStop.signal;
+  const here = sameProject();
   const s = getSession();
   // The run as it is now, not as it was queued, so its last drawing is kept.
   const before = s.runs.find((r) => r.id === run.id) ?? run;
   const history = attempt ? (before.history ?? []) : mapHistory(before);
-  const inputs = fingerprint("map", text, s.intake, run.name);
+  const inputs = fingerprint("map", text, s.intake, run.drawnAs ?? run.name);
   updateRun(run.id, { status: "drawing", map: {}, history });
   const seenLanes = new Set<string>();
   const seenSteps = new Set<string>();
@@ -457,9 +578,12 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
         text,
         context: s.intake,
         process: { id: run.id, name: run.name, covers: run.covers },
+        // Same key on EmptyMap retry so app credits aren't taken twice.
+        idempotencyKey: `map:${run.id}:${inputs}`,
+        ...(currentProjectId() ? { projectId: currentProjectId()! } : {}),
       },
       (t) => {
-        const map = parsePartialJson<PartialMap>(t);
+        const map = here() ? parsePartialJson<PartialMap>(t) : null;
         if (!map) return;
         for (const lane of map.lanes ?? []) {
           if (lane?.name && lane.kind && !seenLanes.has(lane.id)) {
@@ -494,8 +618,16 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       undefined,
       signal,
     );
-    const map = JSON.parse(final) as PartialMap;
-    if (!map.steps?.length) throw new EmptyMap();
+    if (!here()) return;
+    const drawn = JSON.parse(final) as PartialMap;
+    if (!drawn.steps?.length) throw new EmptyMap();
+    updateRun(run.id, { map: drawn });
+    Object.assign(drawn, await layersFor(run, drawn, text, files, inputs, signal));
+    if (!here()) return;
+    // Keep gap edits the person made on the previous drawing when we can match
+    // them (by id, sources or title). Unmatched edits remain in Versions.
+    const previous = history[0]?.data;
+    const map = mergeMapEdits(previous, drawn);
     const madeAt = new Date().toISOString();
     setSession((cur) => ({
       runs: cur.runs.map((r) => {
@@ -506,6 +638,7 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
     }));
     emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
   } catch (err) {
+    if (!here()) return;
     // An empty map is never a result: draw it once more before giving up.
     if (err instanceof EmptyMap && attempt === 0 && !signal.aborted) {
       updateRun(run.id, { map: {} as PartialMap });
@@ -563,7 +696,9 @@ export async function startMaps() {
   }
   // Signed out, only queue what the daily allowance covers. The rest stay
   // chosen but unmapped, and draw once the person signs in.
-  if (getAuthState().status !== "signed-in") fresh = fresh.slice(0, mapsLeftSignedOut(existing));
+  // Someone on their own AI key pays for their own maps, so nothing is held back.
+  if (getAuthState().status !== "signed-in" && !getOwnKey())
+    fresh = fresh.slice(0, mapsLeftSignedOut(existing));
   if (!fresh.length) return;
   setSession({
     runs: [
@@ -572,12 +707,29 @@ export async function startMaps() {
     ],
     startedAt: s.startedAt ?? new Date().toISOString(),
   });
+  const here = sameProject();
   const queue = [...fresh];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
+  const planned = fresh.length;
   await Promise.all([worker(), worker(), worker()]);
+  if (!here()) return;
+  const done = getSession().runs.filter(
+    (r) => fresh.some((f) => f.id === r.id) && r.status === "done",
+  ).length;
+  if (done > 0) {
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const headline = done === 1 ? "Map ready" : `${done} maps ready`;
+      const notice = withProjectContext(
+        getSession(),
+        headline,
+        done < planned ? `${done} of ${planned} finished` : undefined,
+      );
+      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+    });
+  }
 }
 
 /** Redraws the given maps (those out of date, or ones the person picked), three at a time. */
@@ -587,11 +739,24 @@ export async function redrawMaps(ids: string[]) {
   const queue = s.runs.filter((r) => ids.includes(r.id));
   // Set each current drawing aside first, so it's kept as a version.
   for (const r of queue) updateRun(r.id, { status: "queued", history: mapHistory(r) });
+  const here = sameProject();
+  const plannedIds = queue.map((r) => r.id);
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
   };
   await Promise.all([worker(), worker(), worker()]);
+  if (!here()) return;
+  const done = getSession().runs.filter(
+    (r) => plannedIds.includes(r.id) && r.status === "done",
+  ).length;
+  if (done > 0) {
+    void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
+      const headline = done === 1 ? "Redrawn map ready" : `${done} redrawn maps ready`;
+      const notice = withProjectContext(getSession(), headline);
+      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+    });
+  }
 }
 
 let mapStop = new AbortController();
@@ -623,7 +788,8 @@ function stopQueued(runs: MapRun[]) {
 export function retryMap(id: string) {
   const { s, text, files } = notes();
   const run = s.runs.find((r) => r.id === id);
-  if (run) void drawOne(run, text, files);
+  // Files aren't kept once the tab closes: without them there is nothing to draw from.
+  if (run && text.trim()) void drawOne(run, text, files);
 }
 
 /** What we could tell about an organisation from its name. */

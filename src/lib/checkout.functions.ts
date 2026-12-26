@@ -40,6 +40,15 @@ export const startCheckout = createServerFn({ method: "POST" })
       "metadata[credits]": String(pack.credits),
       "payment_intent_data[metadata][user_id]": userId,
       "payment_intent_data[metadata][pack]": pack.id,
+      // No payment_method_types: Checkout shows every method switched on in
+      // the Stripe Dashboard that suits the buyer (cards, Apple Pay, Google
+      // Pay, Link, Afterpay, PayTo...), so adding one needs no code change.
+      // A business buyer gets a proper tax invoice and can add their ABN.
+      "invoice_creation[enabled]": "true",
+      "invoice_creation[invoice_data][description]": `${pack.credits} credits for Easy Resource Planning`,
+      "tax_id_collection[enabled]": "true",
+      billing_address_collection: "auto",
+      allow_promotion_codes: "true",
     });
     if (typeof email === "string" && email) form.set("customer_email", email);
 

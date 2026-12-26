@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { guideBySlug } from "@/content/guides";
 import { useFieldLessons, type FieldLesson } from "@/lib/library/accepted";
+import { InfoTip } from "@/components/InfoTip";
 
 /** **bold** only; everything else is plain text. */
 function inline(text: string): ReactNode[] {
@@ -79,7 +80,7 @@ export function FieldTested({ slug }: { slug: string }) {
   const lessons = useFieldLessons(slug);
   if (!lessons.length) return null;
   return (
-    <section className="mt-10 rounded-xl border border-[oklch(0.95_0.035_55)] bg-gradient-to-t from-white to-[oklch(0.95_0.035_55)] p-5">
+    <section className="mt-10 rounded-xl border border-border bg-gradient-to-t from-card to-[var(--tint-orange)] p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">Field-tested practice</h2>
         <span className="text-xs text-muted-foreground">
@@ -147,11 +148,13 @@ export function NewInLibrary() {
   if (!lessons.length) return null;
   return (
     <section className="mt-6 rounded-xl border border-border bg-white p-5">
-      <h2 className="text-base font-semibold">New in the Library</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Field-tested practice learned from programmes, each backed by a published source and
-        reviewed before it appears.
-      </p>
+      <h2 className="text-base font-semibold">
+        New in the Library
+        <InfoTip label="About these lessons" className="ml-1.5">
+          Field-tested practice learned from programmes, each backed by a published source and
+          reviewed before it appears.
+        </InfoTip>
+      </h2>
       <ul className="mt-4 grid gap-3 md:grid-cols-2">
         {lessons.map((l) => {
           const guide = l.target_slug ? guideBySlug.get(l.target_slug) : undefined;

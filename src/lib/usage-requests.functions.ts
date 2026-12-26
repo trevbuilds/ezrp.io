@@ -24,8 +24,8 @@ export type UsageRequestRow = {
 const table = "usage_requests" as never;
 
 async function owner(claims: Record<string, unknown>) {
-  const { isReviewerEmail } = await import("./library/lessons.server");
-  if (!isReviewerEmail(claims["email"])) throw new Error("Only the site owner can do this.");
+  const { requireAdmin } = await import("./admin.server");
+  requireAdmin(claims);
 }
 
 export const requestMoreUsage = createServerFn({ method: "POST" })
@@ -49,6 +49,13 @@ export const requestMoreUsage = createServerFn({ method: "POST" })
       reason: data.reason,
     } as never);
     if (error) throw new Error("We couldn't send that just now. Try again in a minute.");
+    const { notifyAdmins } = await import("./notifications.server");
+    const who = typeof email === "string" && email ? email : "Someone";
+    void notifyAdmins("usage_request_pending", `${who} asked for more usage`, {
+      body: data.reason.slice(0, 280),
+      href: "/admin/usage",
+      meta: { userId },
+    });
     return { ok: true, already: false };
   });
 
@@ -130,6 +137,27 @@ export const decideUsageRequest = createServerFn({ method: "POST" })
         { p_user: decided.user_id, p_credits: decided.credits } as never,
       );
       if (grantError) throw new Error("Approved, but the credits didn't go through. Try again.");
+    }
+    const { notifyUser } = await import("./notifications.server");
+    if (data.approve) {
+      const n = decided.credits ?? 0;
+      void notifyUser(
+        decided.user_id,
+        "usage_request_approved",
+        n ? `Your usage request was approved · ${n} credits` : "Your usage request was approved",
+        {
+          body: n
+            ? `You've been granted ${n} credits. They'll be used once this week's free allowance runs out.`
+            : "You can keep generating.",
+          href: "/map",
+          meta: { credits: decided.credits },
+        },
+      );
+    } else {
+      void notifyUser(decided.user_id, "usage_request_declined", "Your usage request was declined", {
+        body: "If you still need more, send another request with a bit more context.",
+        href: "/map",
+      });
     }
     return { ok: true };
   });

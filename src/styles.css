@@ -5,11 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * EZRP design system — Clariti editorial.
- * Warm paper, deep ink navy and one orange accent, set in Playfair Display
- * and DM Sans (carried over from clariti.global). Light is the default;
- * `.dark` flips paper and ink. All colours are oklch tokens; components must
- * never hardcode colours.
+ * EZRP design system — Apple-clean Clariti.
+ * Warm paper, deep ink navy and one orange accent. Display and body both
+ * use IBM Plex Sans for SF-like clarity (no editorial serif / Playfair /
+ * slab drama). Mono stays IBM Plex Mono. Light is the default; `.dark`
+ * flips paper and ink. All colours are oklch tokens; components must never
+ * hardcode colours.
  */
 
 @theme inline {
@@ -48,11 +49,13 @@
 }
 
 :root {
-  --radius: 0.1875rem;
+  --radius: 0.5rem;
   /* Logo finish square: the Clariti orange, same in both themes. */
   --logo-accent: #ed6531;
-  --font-display-family: "Playfair Display", ui-serif, Georgia, serif;
-  --font-body-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display-family:
+    "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body-family:
+    "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
 
   --background: oklch(0.982 0.009 75);
@@ -73,9 +76,10 @@
   --accent-foreground: oklch(0.982 0.009 75);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(0.98 0.005 75);
-  --border: oklch(0.9 0.012 78);
-  --grid: oklch(0.9 0.012 78);
-  --input: oklch(0.9 0.012 78);
+  /* Lighter hairlines — Apple-clean, less stamped frame. */
+  --border: oklch(0.925 0.008 78);
+  --grid: oklch(0.925 0.008 78);
+  --input: oklch(0.91 0.01 78);
   --ring: oklch(0.67 0.18 40);
   --tier-1: oklch(0.57 0.17 40);
   --tier-2: oklch(0.48 0.07 255);
@@ -127,8 +131,8 @@
   h3,
   h4 {
     font-family: var(--font-display-family);
-    font-weight: 500;
-    letter-spacing: 0;
+    font-weight: 600;
+    letter-spacing: -0.022em;
   }
 
   ::selection {
@@ -138,9 +142,8 @@
 }
 
 @utility panel {
-  background-color: color-mix(in oklab, var(--surface) 88%, transparent);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(6px);
+  background-color: color-mix(in oklab, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
 }
 
 @utility cover-grid {
@@ -157,8 +160,8 @@
 @utility label-xs {
   font-family: var(--font-body-family);
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
@@ -338,11 +341,11 @@
 .guide-brain .tier-root .node-label {
   fill: var(--foreground);
   font-family: var(--font-display-family);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  opacity: 0.95;
-  text-transform: uppercase;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  opacity: 0.92;
+  text-transform: none;
 }
 
 .guide-brain__nodes .locale .visible {
@@ -580,13 +583,75 @@
   }
 }
 
-/* Navy hero with a faint grid, as in the v2 mock-ups. */
+/* Navy hero with a faint grid, as in the v2 mock-ups. Guest home only. */
 .ezrp-hero {
   background-color: oklch(0.19 0.055 265);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   background-size: 56px 56px;
+}
+
+/*
+ * Signed-in home: full white, including the header, footer, overscroll and
+ * anything portaled to body. Beats `.dark` on `html` so the theme toggle
+ * cannot paint navy or warm paper around the portfolio.
+ */
+html:has(.ezrp-portfolio) {
+  color-scheme: light;
+  background-color: #fff;
+  --background: #fff;
+  --foreground: #1d1d1f;
+  --surface: #fff;
+  --surface-foreground: #1d1d1f;
+  --card: #fff;
+  --card-foreground: #1d1d1f;
+  --popover: #fff;
+  --popover-foreground: #1d1d1f;
+  --primary: oklch(0.57 0.17 40);
+  --primary-foreground: #fff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #f5f5f7;
+  --accent-foreground: #1d1d1f;
+  --destructive: oklch(0.55 0.22 27);
+  --destructive-foreground: #fff;
+  --border: #e8e8ed;
+  --grid: #e8e8ed;
+  --input: #d2d2d7;
+  --ring: oklch(0.67 0.18 40);
+  --color-background: #fff;
+  --color-foreground: #1d1d1f;
+  --color-surface: #fff;
+  --color-surface-foreground: #1d1d1f;
+  --color-card: #fff;
+  --color-card-foreground: #1d1d1f;
+  --color-popover: #fff;
+  --color-popover-foreground: #1d1d1f;
+  --color-primary: oklch(0.57 0.17 40);
+  --color-primary-foreground: #fff;
+  --color-secondary: #f5f5f7;
+  --color-secondary-foreground: #1d1d1f;
+  --color-muted: #f5f5f7;
+  --color-muted-foreground: #6e6e73;
+  --color-accent: #f5f5f7;
+  --color-accent-foreground: #1d1d1f;
+  --color-border: #e8e8ed;
+  --color-input: #d2d2d7;
+  --color-ring: oklch(0.67 0.18 40);
+}
+
+html:has(.ezrp-portfolio) body {
+  background-color: #fff;
+  color: #1d1d1f;
+}
+
+.ezrp-portfolio {
+  color-scheme: light;
+  background-color: #fff;
+  color: #1d1d1f;
 }
 
 /* Live map drawing: boxes settle in, arrows draw along their path. */
@@ -636,6 +701,57 @@
   .ezrp-fade,
   .ezrp-fade-late,
   .ezrp-pop {
+    animation: none;
+  }
+}
+
+/*
+ * Generated pages draw in piece by piece: each row, card or list item fades
+ * up as it mounts, so a plan or scope streaming in builds visibly rather than
+ * appearing as a finished sheet. Items already on screen don't animate again.
+ */
+@keyframes ezrp-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ezrp-stream :is(tbody > tr, ul > li, ol > li, [data-stream]) {
+  animation: ezrp-in 0.32s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-stream :is(tbody > tr, ul > li, ol > li, [data-stream]) {
+    animation: none;
+  }
+}
+
+/* Sample project: the view glides after the pen, and finished maps rise into place. */
+.ezrp-camera {
+  transition: transform 0.75s cubic-bezier(0.22, 0.8, 0.3, 1);
+  will-change: transform;
+}
+@keyframes ezrp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ezrp-rise {
+  animation: ezrp-rise 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-camera {
+    transition: none;
+  }
+  .ezrp-rise {
     animation: none;
   }
 }
@@ -705,6 +821,30 @@
     ezrp-word-in 0.35s ease-out both,
     ezrp-shimmer 2.4s linear infinite;
 }
+/* Programme search: quiet ring when a hit is opened. */
+@keyframes ezrp-search-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  35% {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 28%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.ezrp-search-flash {
+  border-radius: 0.375rem;
+  animation: ezrp-search-flash 1.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ezrp-search-flash {
+    animation: none;
+    outline: 2px solid color-mix(in oklch, var(--primary) 40%, transparent);
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ezrp-step,
   .ezrp-word,
@@ -715,3 +855,248 @@
     opacity: 1;
   }
 }
+
+/*
+ * Lean PDF / print: strip interactive chrome (handled with print:hidden on
+ * nav, sidebars, buttons and status bars) and keep a tight document layout.
+ * Branding, company, project and sources come from PrintMasthead — except the
+ * Deliver status pack, which brands each landscape slide itself.
+ */
+@page {
+  margin: 12mm;
+}
+
+/* Named landscape pages for the PPM status slide pack (Chromium / Safari). */
+@page status-slide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #1a1a1a !important;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+
+  /* Closed <details> still print their body so "About this map" and sections land. */
+  details > *:not(summary) {
+    display: block !important;
+  }
+
+  details > summary {
+    list-style: none;
+  }
+
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .csm,
+  .ezd .bpwrap,
+  .ezd .igwrap,
+  .ezrp-stream {
+    overflow: visible !important;
+  }
+
+  .csm {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Avoid clipped swimlanes / wide tables. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto {
+    overflow: visible !important;
+  }
+
+  /* Status slide pack: one landscape slide per page, Ezrp chrome on the slide. */
+  body:has(.status-report-deck) .print-doc-masthead {
+    display: none !important;
+  }
+
+  .status-report-deck {
+    display: block !important;
+  }
+
+  .status-deck-slide {
+    page: status-slide;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 170mm;
+    height: 170mm;
+    padding: 8mm 10mm;
+    border: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    break-inside: avoid;
+    page-break-after: always;
+  }
+
+  .status-deck-slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
+
+/*
+ * Dark theme, completed. Components were written with fixed light hexes
+ * (white cards, cream bars, pastel chips, grey text). In dark mode those are
+ * remapped to the tokens above, so every page follows one palette. Elements
+ * that set an explicit `dark:` utility are left alone, and the signed-in
+ * home stays light as before. The swimlane SVG keeps its light hexes so
+ * exports are unchanged; on screen it is tone-mapped by a filter.
+ */
+:root {
+  --text-2: oklch(0.36 0.03 265);
+  --border-strong: oklch(0.8 0.01 265);
+  --tint-blue: oklch(0.95 0.03 255);
+  --tint-violet: oklch(0.93 0.04 290);
+  --tint-amber: oklch(0.95 0.07 95);
+  --tint-orange: oklch(0.96 0.03 55);
+  --tint-green: oklch(0.95 0.05 155);
+  --tint-red: oklch(0.93 0.05 25);
+  --ink-green: oklch(0.45 0.12 155);
+  --ink-amber: oklch(0.45 0.09 85);
+  --ink-red: oklch(0.5 0.2 27);
+  --ink-orange: oklch(0.52 0.15 45);
+  --ink-violet: oklch(0.38 0.14 290);
+}
+.dark {
+  --text-2: oklch(0.84 0.015 265);
+  --border-strong: oklch(0.42 0.04 266);
+  --tint-blue: oklch(0.27 0.06 262);
+  --tint-violet: oklch(0.28 0.07 292);
+  --tint-amber: oklch(0.31 0.06 85);
+  --tint-orange: oklch(0.29 0.06 50);
+  --tint-green: oklch(0.28 0.06 155);
+  --tint-red: oklch(0.29 0.08 25);
+  --ink-green: oklch(0.8 0.15 155);
+  --ink-amber: oklch(0.85 0.13 90);
+  --ink-red: oklch(0.8 0.14 25);
+  --ink-orange: oklch(0.8 0.14 50);
+  --ink-violet: oklch(0.82 0.1 290);
+}
+html.dark:not(:has(.ezrp-portfolio)) .ezrp-map-svg {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+html.dark:not(:has(.ezrp-portfolio)) .bg-white:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-white\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 70%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-black\/50 { color:color-mix(in oklab,var(--foreground) 50%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-black\/45 { color:color-mix(in oklab,var(--foreground) 45%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#adf0c7\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-green) 40%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#adf0c7\]:not([class*="dark:bg-"]) { background-color:var(--tint-green); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#d2d2d7\]:not([class*="dark:bg-"]) { background-color:var(--secondary); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#dedaff\]\/35:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-blue) 35%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#dedaff\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e3e8f0\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e6eefc\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e7f6ec\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#e9f0fb\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef0ea\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef0f4\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef1f8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef2f8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#eef3ef\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f0f5fd\]\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--muted) 70%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f0f5fd\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f1f1f1\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f3f3f3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f3faf3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f4f5f7\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f5f5f7\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f5f8fd\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f6f1ea\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f7f8fa\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f7faf8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#f8f9fb\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fafbfc\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fdecea\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fdf1ea\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fdf8f3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]\/30:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 30%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 40%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]\/50:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 50%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]\/60:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 60%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffc6c6\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffe1e1\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffe7d9\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#ffeaea\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff1c2\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff5ed\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff6b6\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-amber) 40%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff6b6\]\/60:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-amber) 60%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff6b6\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[\#fff7e6\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#b7e0c4\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#c6dcff\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#c6e6c8\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#d0d7e2\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#d2d2d7\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#d9e4f5\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e3e8f0\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e6e1d8\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e8e8ed\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#e8eaef\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#eef0f4\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#f0b4b4\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#f6f1ea\]\/55:not([class*="dark:border-"]) { border-color:color-mix(in oklab,var(--border) 55%,transparent); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#f6f1ea\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[\#ffd2b8\]:not([class*="dark:border-"]) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .divide-\[\#e8eaef\] > :not(:last-child) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .divide-\[\#eef0f4\] > :not(:last-child) { border-color:var(--border); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#0c4a22\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1a1a1a\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1c7c3f\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1d1d1f\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1f7a45\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#1f7a46\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2b3a67\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2dc75c\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#2e2573\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#333\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#33415c\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3a3a3a\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3d5345\]:not([class*="dark:text-"]) { color:var(--ink-green); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#3f5d8c\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#4a4a4a\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#5b6478\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#6b6b6b\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#6e6e73\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#7a3a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#7a5a00\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#8a1f1f\]:not([class*="dark:text-"]) { color:var(--ink-red); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#8a8a8a\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#8a8f98\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#9aa3c2\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#b25a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#b42323\]:not([class*="dark:text-"]) { color:var(--ink-red); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[\#c2410c\]:not([class*="dark:text-"]) { color:var(--ink-red); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#ebecef\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#f4f1ec\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#f4f5f7\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#faf8f4\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#fafafa\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:bg-\[\#fafbfd\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:border-\[\#b9c6db\]:hover:not([class*="dark:border-"]) { border-color:var(--border-strong); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:text-\[\#1d1d1f\]:hover:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .hover\:text-\[\#3f5d8c\]:hover:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[oklch\(0\.94_0\.07_85\)\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[oklch\(0\.97_0\.01_265\)\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .bg-\[oklch\(0\.98_0\.005_250\)\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[oklch\(0\.42_0\.1_70\)\]:not([class*="dark:text-"]) { color:var(--ink-amber); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:text-"]) { color:var(--foreground); }
+html.dark:not(:has(.ezrp-portfolio)) .text-\[oklch\(0\.48_0\.07_255\)\]:not([class*="dark:text-"]) { color:var(--accent); }
+html.dark:not(:has(.ezrp-portfolio)) .border-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }

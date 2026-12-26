@@ -44,13 +44,72 @@ export const projectsKey = (userId: string) => ["saved-projects", userId] as con
 const table = () => (supabase as unknown as SupabaseClient).from("saved_projects");
 
 const COLUMNS = "id,name,data,created_at,updated_at";
-const LIST_COLUMNS = "id,name,created_at,updated_at,meta:data->project";
+// Stage signals are small jsonb paths. The list must not pull maps.
+const LIST_COLUMNS = [
+  "id",
+  "name",
+  "created_at",
+  "updated_at",
+  "meta:data->project",
+  "scope_status:data->scope->>status",
+  "plan_status:data->plan->>status",
+  "benefits_status:data->benefits->>status",
+  "benefit_track:data->benefitTrack",
+  "tracker_tasks:data->tracker->tasks",
+  "tracker_risks:data->tracker->risks",
+].join(",");
+
+function nonEmptyRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  return Object.keys(record).length > 0 ? record : null;
+}
+
+/** List rows store phase status as text. Accept a JSON string too. */
+function phaseStatus(value: unknown): "done" | "working" | null {
+  const text = typeof value === "string" ? value.trim().replace(/^"|"$/g, "") : "";
+  return text === "done" || text === "working" ? text : null;
+}
+
+/**
+ * A list row has no session blob. Mirror the stage columns into the same
+ * shape `portfolioStage` reads, so the homepage can name Map through Benefit
+ * without downloading every map.
+ */
+function sessionFromListSignals(value: Record<string, unknown>): Partial<Session> {
+  const data: Partial<Session> = {};
+  const scopeStatus = phaseStatus(value["scope_status"]);
+  const planStatus = phaseStatus(value["plan_status"]);
+  const benefitsStatus = phaseStatus(value["benefits_status"]);
+  if (scopeStatus) {
+    data.scope = { status: scopeStatus, data: {} } as Session["scope"];
+  }
+  if (planStatus) {
+    data.plan = { status: planStatus, data: {} } as Session["plan"];
+  }
+  if (benefitsStatus) {
+    data.benefits = { status: benefitsStatus, data: {} } as Session["benefits"];
+  }
+  const track = nonEmptyRecord(value["benefit_track"]);
+  if (track) data.benefitTrack = track as Session["benefitTrack"];
+  const tasks = nonEmptyRecord(value["tracker_tasks"]);
+  const risks = nonEmptyRecord(value["tracker_risks"]);
+  if (tasks || risks) {
+    data.tracker = {
+      tasks: (tasks ?? {}) as Session["tracker"]["tasks"],
+      risks: (risks ?? {}) as Session["tracker"]["risks"],
+    };
+  }
+  return data;
+}
 
 function toProject(row: unknown): SavedProject {
   const value = row as Record<string, unknown> | null;
   if (!value || typeof value["id"] !== "string") throw new Error("Unexpected saved project row");
   const data =
-    value["data"] && typeof value["data"] === "object" ? (value["data"] as Partial<Session>) : {};
+    value["data"] && typeof value["data"] === "object"
+      ? (value["data"] as Partial<Session>)
+      : sessionFromListSignals(value);
   const meta =
     value["meta"] && typeof value["meta"] === "object"
       ? (value["meta"] as ProjectMeta)
@@ -97,7 +156,7 @@ async function latestProject(): Promise<SavedProject | null> {
  */
 export async function deleteProject(id: string): Promise<void> {
   await setDeleted(id, new Date().toISOString());
-  if (link?.id === id) startNewProject();
+  if (link?.id === id) startNewProject({ discard: true });
 }
 
 /** Bring a deleted project back before it is purged. */
@@ -303,8 +362,36 @@ export async function openProject(id: string): Promise<void> {
   load(project);
 }
 
+/**
+ * Saves what is on screen to the project it belongs to, without waiting, just
+ * before this tab moves on. Work still being generated goes back to its last
+ * finished version. Without this, the last second or two of edits were lost.
+ */
+function keepBeforeLeaving() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const auth = getAuthState();
+  if (!userId || (auth.status === "signed-in" && auth.deletionRequestedAt)) return;
+  const now = getSession();
+  if (!hasWork(now)) return;
+  const data = snapshot(settle(now));
+  if (link?.user === userId && JSON.stringify(data) === lastSaved) return;
+  const owner = userId;
+  const id = link?.user === owner ? link.id : crypto.randomUUID();
+  const before = saving ?? Promise.resolve();
+  void before.then(async () => {
+    const { error } = await table().upsert(
+      { id, name: projectTitle(data), data },
+      { onConflict: "id" },
+    );
+    if (error) console.error(error);
+    else void queryClient?.invalidateQueries({ queryKey: projectsKey(owner) });
+  });
+}
+
 function load(project: SavedProject) {
   if (!userId) return;
+  if (link?.id !== project.id) keepBeforeLeaving();
   const data = { ...project.data, workbooks: [], excluded: [] } as Partial<Session>;
   setLink({ user: userId, id: project.id });
   resetSession();
@@ -355,8 +442,12 @@ export async function splitProject(ids: string[], name: string): Promise<string 
   return id;
 }
 
-/** Leave the current project: the tab empties and the next work is a new project. */
-export function startNewProject() {
+/**
+ * Leave the current project: the tab empties and the next work is a new
+ * project. What is on screen is saved first, unless it is being deleted.
+ */
+export function startNewProject({ discard = false }: { discard?: boolean } = {}) {
+  if (!discard) keepBeforeLeaving();
   if (timer) clearTimeout(timer);
   timer = null;
   setLink(null);

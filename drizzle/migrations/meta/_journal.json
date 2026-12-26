@@ -33,8 +33,36 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1796733688932,
-      "tag": "0004_stripe_payments",
+      "when": 1796800000000,
+      "tag": "0004_library_harvest",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796800500000,
+      "tag": "0005_usage_event_meta",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796801000000,
+      "tag": "0006_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796801000001,
+      "tag": "0007_site_settings_and_widen_harvest_packs",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796802000000,
+      "tag": "0008_library_harvest_versions",
       "breakpoints": true
     }
   ]

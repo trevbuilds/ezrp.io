@@ -31,6 +31,7 @@ export type Flow = {
 
 import { financeFlows } from "./flows-finance";
 import { hcmFlows } from "./flows-hcm";
+import { ppmFlows } from "./flows-ppm";
 
 const apAutomationFlow: Flow = {
   slug: "ap-automation",
@@ -134,6 +135,6 @@ const apAutomationFlow: Flow = {
   ],
 };
 
-export const flows: Flow[] = [apAutomationFlow, ...financeFlows, ...hcmFlows];
+export const flows: Flow[] = [apAutomationFlow, ...financeFlows, ...hcmFlows, ...ppmFlows];
 
 export const flowBySlug = new Map(flows.map((f) => [f.slug, f]));

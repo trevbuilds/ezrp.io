@@ -87,13 +87,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "A connected map of ERP delivery: modules, processes, workflow steps and the guides behind them.",
+          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
       },
       { property: "og:title", content: "Easy Resource Planning (ezrp)" },
       {
         property: "og:description",
         content:
-          "A connected map of ERP delivery: modules, processes, workflow steps and the guides behind them.",
+          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -111,7 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap",
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
@@ -146,10 +146,14 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
-  useEffect(() => initialiseAuth((signedOut) => {
-    void router.invalidate();
-    if (!signedOut) void queryClient.invalidateQueries();
-  }), [router, queryClient]);
+  useEffect(
+    () =>
+      initialiseAuth((signedOut) => {
+        void router.invalidate();
+        if (!signedOut) void queryClient.invalidateQueries();
+      }),
+    [router, queryClient],
+  );
 
   useEffect(() => {
     initAnalytics();

@@ -1,20 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
-import { SignInButton } from "@/components/SignInButton";
-import { SiteShell } from "@/components/SiteShell";
-import { useAuth } from "@/lib/auth";
-import { useIsReviewer } from "@/lib/library/accepted";
 import type { UsageRequestRow } from "@/lib/usage-requests.functions";
 
 /**
  * Requests for more usage: only the owner can open it. Approving grants
  * credits, spent once that person's free week runs out. 13 credits is one
- * process end to end.
+ * process end to end. Shell and gate live in the /admin layout.
  */
 export const Route = createFileRoute("/admin/usage")({
   head: () => ({
-    meta: [{ title: "Usage requests" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Usage requests — Admin — EZRP" }, { name: "robots", content: "noindex" }],
   }),
   component: UsagePage,
 });
@@ -27,33 +23,15 @@ const TABS: { id: Status; label: string }[] = [
 ];
 
 function UsagePage() {
-  const auth = useAuth();
-  const owner = useIsReviewer();
   return (
-    <SiteShell>
-      <div className="mx-auto max-w-[960px] px-5 py-8 md:px-12">
-        <p className="label-xs">Admin</p>
-        <h1 className="mt-2 font-display text-3xl font-medium md:text-4xl">Usage requests</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          People who ran out and asked for more. Approving adds credits to their account: 13 is one
-          process end to end. Credits only apply once their free week runs out.
-        </p>
-        {auth.status === "loading" ? null : auth.status !== "signed-in" ? (
-          <div className="mt-8 rounded-xl border border-border bg-white p-6">
-            <p className="text-sm">Sign in as the site owner to open this page.</p>
-            <div className="mt-3">
-              <SignInButton />
-            </div>
-          </div>
-        ) : !owner ? (
-          <p className="mt-8 rounded-xl border border-border bg-white p-6 text-sm">
-            Only the site owner can open this page.
-          </p>
-        ) : (
-          <Requests />
-        )}
-      </div>
-    </SiteShell>
+    <div>
+      <h2 className="font-display text-xl font-medium">Usage requests</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        People who ran out and asked for more. Approving adds credits to their account: 13 is one
+        process end to end. Credits only apply once their free week runs out.
+      </p>
+      <Requests />
+    </div>
   );
 }
 
@@ -104,7 +82,7 @@ function Requests() {
           {status === "pending" ? "Nothing waiting." : "None yet."}
         </p>
       )}
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-3 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((r) => (
           <RequestCard key={r.id} row={r} onDone={() => load(status)} />
         ))}
@@ -127,16 +105,25 @@ function RequestCard({ row, onDone }: { row: UsageRequestRow; onDone: () => void
     }
   };
   return (
-    <li className="rounded-xl border border-border bg-white p-4">
-      <p className="text-sm font-semibold">{row.email ?? "Unknown email"}</p>
+    <li className="rounded-xl border border-border bg-white p-3.5">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm font-semibold">{row.email ?? "Unknown email"}</p>
+        <Link
+          to="/admin/users/$userId"
+          params={{ userId: row.user_id }}
+          className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline"
+        >
+          Open user
+        </Link>
+      </div>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {new Date(row.created_at).toLocaleString("en-AU")}
         {row.status !== "pending" &&
           ` · ${row.status}${row.credits ? `, ${row.credits} credits` : ""}`}
       </p>
-      <p className="mt-2 whitespace-pre-wrap text-sm">{row.reason}</p>
+      <p className="mt-1.5 whitespace-pre-wrap text-sm">{row.reason}</p>
       {row.status === "pending" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <label className="text-sm" htmlFor={`credits-${row.id}`}>
             Credits
           </label>

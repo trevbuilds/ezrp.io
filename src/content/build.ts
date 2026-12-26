@@ -66,7 +66,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Period close calendar and checklist",
       owner: "Finance",
       kind: "control",
-      topic: "general-ledger",
+      topic: "financial-close",
     },
     {
       name: "Journal approval and posting authority matrix",
@@ -92,7 +92,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Supplier bank detail verification control",
       owner: "Finance",
       kind: "control",
-      topic: "accounts-payable",
+      topic: "supplier-onboarding",
     },
     {
       name: "Payment run schedule and file specification",
@@ -106,7 +106,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Billing trigger and revenue recognition design",
       owner: "Finance",
       kind: "design",
-      topic: "accounts-receivable",
+      topic: "revenue-recognition",
     },
     {
       name: "Credit policy and collections escalation path",
@@ -171,6 +171,32 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       owner: "Treasury",
       kind: "design",
       topic: "cash-management",
+    },
+  ],
+  "budgeting-and-forecasting": [
+    {
+      name: "Budget model: drivers, dimensions and level of detail",
+      owner: "Finance",
+      kind: "design",
+      topic: "budgeting-and-forecasting",
+    },
+    {
+      name: "Budget calendar, review rounds and approval path",
+      owner: "Finance",
+      kind: "decision",
+      topic: "budgeting-and-forecasting",
+    },
+    {
+      name: "Budget control rule: warn or stop, and on what",
+      owner: "Finance",
+      kind: "control",
+      topic: "purchase-orders-and-receipting",
+    },
+    {
+      name: "Position and pay data feed for the workforce budget",
+      owner: "HR and finance",
+      kind: "interface",
+      topic: "org-and-position-management",
     },
   ],
 
@@ -276,6 +302,20 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       topic: "compliance",
     },
   ],
+  "performance-management": [
+    {
+      name: "Review cycle, rating rule and calibration forum",
+      owner: "HR",
+      kind: "decision",
+      topic: "performance-management",
+    },
+    {
+      name: "Visibility of ratings and notes by role",
+      owner: "HR",
+      kind: "control",
+      topic: "sod-and-rbac",
+    },
+  ],
   benefits: [
     {
       name: "Benefit catalogue and eligibility rules",
@@ -303,7 +343,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Customer master model and deduplication rules",
       owner: "Sales and finance",
       kind: "data",
-      topic: "customer-data-management",
+      topic: "master-data-management",
     },
     {
       name: "Quote approval and discount authority matrix",
@@ -317,19 +357,19 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Case priority and service level definitions",
       owner: "Service",
       kind: "decision",
-      topic: "customer-service-management",
+      topic: "customer-support",
     },
     {
       name: "Channel design and routing rules",
       owner: "Service",
       kind: "design",
-      topic: "customer-service-management",
+      topic: "customer-support",
     },
     {
       name: "Knowledge base ownership and review cycle",
       owner: "Service",
       kind: "capability",
-      topic: "customer-service-management",
+      topic: "customer-support",
     },
   ],
   "marketing-automation": [
@@ -351,13 +391,13 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Work type catalogue and scheduling rules",
       owner: "Service",
       kind: "design",
-      topic: "field-service-management",
+      topic: "field-service",
     },
     {
       name: "Mobile offline behaviour and sync design",
       owner: "Technology",
       kind: "design",
-      topic: "field-service-management",
+      topic: "field-service",
     },
     {
       name: "Parts consumption and return-to-store path",
@@ -373,13 +413,13 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Delegation of authority mapped to approval limits",
       owner: "Finance",
       kind: "control",
-      topic: "procurement",
+      topic: "purchase-orders-and-receipting",
     },
     {
       name: "Supplier master creation and verification control",
       owner: "Procurement",
       kind: "control",
-      topic: "procurement",
+      topic: "supplier-onboarding",
     },
     {
       name: "Catalogue and contract pricing as data",
@@ -391,7 +431,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Receipting accountability by category",
       owner: "Operations",
       kind: "decision",
-      topic: "procurement",
+      topic: "purchase-orders-and-receipting",
     },
   ],
   "inventory-management": [
@@ -583,6 +623,26 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
   ],
 
   // -------------------------------------------------- Projects & Portfolio
+  "portfolio-and-investment": [
+    {
+      name: "Scoring model and funding envelopes",
+      owner: "Portfolio office",
+      kind: "decision",
+      topic: "portfolio-and-investment",
+    },
+    {
+      name: "Stage gates and what releases funds at each",
+      owner: "Portfolio office",
+      kind: "control",
+      topic: "portfolio-and-investment",
+    },
+    {
+      name: "Benefit owner and baseline recorded before approval",
+      owner: "Business owner",
+      kind: "control",
+      topic: "benefits-realisation",
+    },
+  ],
   "project-planning": [
     {
       name: "Project and WBS structure, aligned to the ledger",
@@ -602,7 +662,7 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       name: "Role, rate and capacity model",
       owner: "Resource management",
       kind: "design",
-      topic: "resource-management",
+      topic: "resource-planning",
     },
     {
       name: "Timesheet policy and approval path",
@@ -673,6 +733,26 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
       owner: "Data",
       kind: "decision",
       topic: "data-warehousing",
+    },
+  ],
+  "master-data-management": [
+    {
+      name: "Owner and system of record for each master record",
+      owner: "Business owner",
+      kind: "decision",
+      topic: "master-data-management",
+    },
+    {
+      name: "Create and change workflow with duplicate check",
+      owner: "Data steward",
+      kind: "control",
+      topic: "master-data-management",
+    },
+    {
+      name: "Reference data and code list standards",
+      owner: "Data steward",
+      kind: "data",
+      topic: "data-models",
     },
   ],
   "data-migration": [
@@ -864,6 +944,85 @@ export const artefactsBySubModule: Record<string, Artefact[]> = {
 };
 
 /**
+ * Topics that sit inside a sub-module but have deliverables of their own. They
+ * join the plan only when the topic itself is picked.
+ */
+export const artefactsByTopic: Record<string, Artefact[]> = {
+  "contract-management": [
+    { name: "Contract register data model", owner: "Procurement lead", kind: "data" },
+    { name: "Variation approval matrix", owner: "Chief financial officer", kind: "decision" },
+    { name: "Expiry and value ceiling controls", owner: "Procurement lead", kind: "control" },
+    { name: "Retention and securities register", owner: "Financial controller", kind: "data" },
+  ],
+  "contingent-workforce": [
+    { name: "Worker type and classification rules", owner: "Head of HR", kind: "decision" },
+    { name: "Non-employee record design", owner: "HR systems lead", kind: "design" },
+    { name: "End date and access removal control", owner: "IT security lead", kind: "control" },
+    {
+      name: "Approved time to invoice interface",
+      owner: "Accounts payable lead",
+      kind: "interface",
+    },
+  ],
+  "warehouse-management": [
+    { name: "Bin and zone layout", owner: "Warehouse manager", kind: "design" },
+    { name: "System of record split", owner: "Solution architect", kind: "decision" },
+    { name: "Warehouse interface specification", owner: "Integration lead", kind: "interface" },
+    { name: "Cycle count programme", owner: "Inventory controller", kind: "control" },
+  ],
+  "returns-and-credits": [
+    { name: "Returns and remedies policy", owner: "Customer service manager", kind: "decision" },
+    { name: "Reason and disposition code list", owner: "Returns process owner", kind: "data" },
+    { name: "Credit approval matrix", owner: "Financial controller", kind: "control" },
+    { name: "Recall trace procedure", owner: "Quality manager", kind: "capability" },
+  ],
+  "pricing-and-rebates": [
+    { name: "Price order and stacking rules", owner: "Pricing manager", kind: "design" },
+    { name: "Discount approval matrix", owner: "Head of sales", kind: "control" },
+    { name: "Price change rule for open orders", owner: "Commercial manager", kind: "decision" },
+    { name: "Rebate agreement register", owner: "Commercial finance manager", kind: "data" },
+  ],
+  "health-and-safety": [
+    {
+      name: "Notifiable incident decision guide by jurisdiction",
+      owner: "Health and safety manager",
+      kind: "control",
+    },
+    { name: "Role and task clearance matrix", owner: "Operations manager", kind: "data" },
+    { name: "Permit and work order link design", owner: "Maintenance manager", kind: "interface" },
+    {
+      name: "Safety system of record decision",
+      owner: "Health and safety manager",
+      kind: "decision",
+    },
+  ],
+  "hypercare-and-support": [
+    { name: "Hypercare exit criteria", owner: "Programme sponsor", kind: "decision" },
+    { name: "Severity and ticket type rules", owner: "Support lead", kind: "control" },
+    { name: "Support model and handover pack", owner: "Support lead", kind: "capability" },
+    { name: "Vendor release calendar", owner: "ERP product owner", kind: "control" },
+  ],
+  "legacy-decommissioning": [
+    { name: "Retention schedule by record type", owner: "Records manager", kind: "decision" },
+    {
+      name: "Legacy interface, report and login inventory",
+      owner: "Technical lead",
+      kind: "interface",
+    },
+    {
+      name: "Searchable archive with tested lookups",
+      owner: "Business system owner",
+      kind: "data",
+    },
+    {
+      name: "Disposal and switch-off certificate",
+      owner: "Business system owner",
+      kind: "control",
+    },
+  ],
+};
+
+/**
  * The gates. Not a methodology — five questions a programme has to be able to
  * answer, in order, with evidence rather than confidence.
  */
@@ -953,8 +1112,13 @@ export type BuildPlan = {
   totals: { artefacts: number; interfaces: number; decisions: number };
 };
 
-const withSubModule = (slug: string) =>
-  (artefactsBySubModule[slug] ?? []).map((artefact) => ({ ...artefact, subModule: slug }));
+const withSubModule = (slug: string, picks: string[]) =>
+  [
+    ...(artefactsBySubModule[slug] ?? []),
+    ...picks
+      .filter((pick) => guideBySlug.get(pick)?.subModule === slug)
+      .flatMap((pick) => (artefactsByTopic[pick] ?? []).map((a) => ({ ...a, topic: pick }))),
+  ].map((artefact) => ({ ...artefact, subModule: slug }));
 
 /** The sub-module a flow belongs to, via the topic that owns it. */
 const subModuleOfFlow = (flow: DataFlow) => guideBySlug.get(flow.topic)?.subModule ?? null;
@@ -980,7 +1144,7 @@ export function buildPlan(picks: string[]): BuildPlan {
     return {
       index: index + 1,
       subModules: phase,
-      artefacts: phase.flatMap((sub) => withSubModule(sub.slug)),
+      artefacts: phase.flatMap((sub) => withSubModule(sub.slug, picks)),
       interfaces,
     };
   });
