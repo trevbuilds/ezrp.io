@@ -23,6 +23,15 @@ export type Provider = {
 
 export type LiveProvider = Extract<Provider, { status: "live" }>;
 
+/** Jira and Confluence are two sets of permissions on one Atlassian app. */
+const ATLASSIAN = {
+  authorizeUrl: "https://auth.atlassian.com/authorize",
+  tokenUrl: "https://auth.atlassian.com/oauth/token",
+  params: { audience: "api.atlassian.com", prompt: "consent", response_type: "code" },
+  clientIdEnv: "ATLASSIAN_CLIENT_ID",
+  clientSecretEnv: "ATLASSIAN_CLIENT_SECRET",
+};
+
 export const PROVIDERS: Provider[] = [
   {
     id: "jira",
@@ -30,19 +39,27 @@ export const PROVIDERS: Provider[] = [
     does: "Sends the plan's tasks to a Jira Cloud project as issues, and updates them when you send again.",
     status: "live",
     oauth: {
-      authorizeUrl: "https://auth.atlassian.com/authorize",
-      tokenUrl: "https://auth.atlassian.com/oauth/token",
+      ...ATLASSIAN,
       scopes: ["read:jira-work", "write:jira-work", "read:jira-user", "offline_access"],
-      params: { audience: "api.atlassian.com", prompt: "consent", response_type: "code" },
-      clientIdEnv: "ATLASSIAN_CLIENT_ID",
-      clientSecretEnv: "ATLASSIAN_CLIENT_SECRET",
     },
   },
   {
     id: "confluence",
     name: "Confluence",
-    does: "Will publish the scope statement and registers as pages in a space you pick.",
-    status: "planned",
+    does: "Publishes the scope statement as a page in a space you pick, and updates that page when you publish again.",
+    status: "live",
+    oauth: {
+      ...ATLASSIAN,
+      // Page and space calls only take these newer scopes. The older ones, such
+      // as write:confluence-content, are refused.
+      scopes: [
+        "read:space:confluence",
+        "read:page:confluence",
+        "write:page:confluence",
+        "read:confluence-user",
+        "offline_access",
+      ],
+    },
   },
   {
     id: "microsoft",
@@ -68,6 +85,15 @@ type Env = Record<string, string | undefined>;
 
 export const liveProvider = (id: string): LiveProvider | null =>
   PROVIDERS.find((p): p is LiveProvider => p.id === id && p.status === "live") ?? null;
+
+/** The other live providers that sign in through the same app as this one. */
+export const sharingApp = (provider: LiveProvider): LiveProvider[] =>
+  PROVIDERS.filter(
+    (p): p is LiveProvider =>
+      p.status === "live" &&
+      p.id !== provider.id &&
+      p.oauth.clientIdEnv === provider.oauth.clientIdEnv,
+  );
 
 /** Server only: true when the provider's keys and the token secret are all set. */
 export function configured(provider: Provider, env: Env = process.env): boolean {
@@ -101,7 +127,7 @@ export const CONNECT_ERRORS: Record<string, string> = {
   expired:
     "That connection attempt timed out, or was started in another browser. Press Connect again.",
   exchange: "The sign-in didn't complete. Try again in a minute.",
-  no_site: "That account has no Jira site to connect, or access to it wasn't approved.",
+  no_site: "That account has no site for that tool, or access to it wasn't approved.",
   setup: "Connections aren't switched on for this site yet.",
   save: "We couldn't save the connection. Try again in a minute.",
 };

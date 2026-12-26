@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { docControl } from "@/lib/import/doc-control";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -139,7 +140,10 @@ function BenefitPage() {
     downloadXlsx(
       `${exportStem(s.intake.organisation || "", "benefits")}.xlsx`,
       benefitSheets({ ...data, benefits }, track),
-      benefitReadme({ ...data, benefits }, track, s.intake.organisation || ""),
+      {
+        ...benefitReadme({ ...data, benefits }, track, s.intake.organisation || ""),
+        control: docControl(s),
+      },
     );
 
   return (

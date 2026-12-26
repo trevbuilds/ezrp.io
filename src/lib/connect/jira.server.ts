@@ -1,5 +1,6 @@
 /** Talking to Jira Cloud. Mapping lives in jira-map.ts, tokens in oauth.server.ts. */
-import { ConnectError, RECONNECT } from "./errors";
+import { call, sitesWith, type Ask, type AtlassianSite } from "./atlassian.server";
+import { ConnectError } from "./errors";
 import {
   createFields,
   epicFields,
@@ -14,52 +15,14 @@ import {
   type SendTask,
   type UpdateBody,
 } from "./jira-map";
-import type { Account, Site } from "./oauth.server";
+import type { Account } from "./oauth.server";
 import type { PushStore } from "./store.server";
 
-/** A connected site with a token that works now. */
-export type JiraSite = { siteId: string; siteUrl: string; accessToken: string };
+export type JiraSite = AtlassianSite;
 
-type Reply<T> = { status: number; ok: boolean; data: T };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function call<T>(
-  token: string,
-  url: string,
-  init: { method?: string; body?: unknown } = {},
-): Promise<Reply<T>> {
-  for (let attempt = 0; ; attempt++) {
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: init.method ?? "GET",
-        headers: {
-          authorization: `Bearer ${token}`,
-          accept: "application/json",
-          ...(init.body ? { "content-type": "application/json" } : {}),
-        },
-        ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-        signal: AbortSignal.timeout(20_000),
-      });
-    } catch {
-      throw new ConnectError("busy", "Jira didn't answer. Try again in a minute.");
-    }
-    // A refused request did nothing, so it is safe to ask again after the wait Jira names.
-    const wait = Number(res.headers.get("retry-after") ?? 2);
-    if (res.status === 429 && attempt < 2 && wait <= 10) {
-      await sleep(wait * 1000);
-      continue;
-    }
-    if (res.status === 401) throw new ConnectError("reconnect", RECONNECT);
-    if (res.status === 429)
-      throw new ConnectError("busy", "Jira is busy. Send again in a few minutes.");
-    return { status: res.status, ok: res.ok, data: (await res.json().catch(() => ({}))) as T };
-  }
-}
-
-const api = <T>(site: JiraSite, path: string, init?: { method?: string; body?: unknown }) =>
+const api = <T>(site: JiraSite, path: string, init?: Ask) =>
   call<T>(
+    "Jira",
     site.accessToken,
     `https://api.atlassian.com/ex/jira/${encodeURIComponent(site.siteId)}/rest/api/3${path}`,
     init,
@@ -69,18 +32,7 @@ const api = <T>(site: JiraSite, path: string, init?: { method?: string; body?: u
 
 /** The Jira sites this sign-in can reach, and the name on the account. */
 export async function jiraAccount(accessToken: string): Promise<Account> {
-  const { ok, data } = await call<(Site & { scopes?: string[] })[]>(
-    accessToken,
-    "https://api.atlassian.com/oauth/token/accessible-resources",
-  );
-  if (!ok || !Array.isArray(data))
-    throw new ConnectError("exchange", "Jira didn't list any sites. Try again in a minute.");
-  // The list can hold the same site once per product, so keep the Jira entries.
-  const sites = new Map<string, Site>();
-  for (const s of data)
-    if (s.id && s.url?.startsWith("https://") && (s.scopes ?? []).includes("write:jira-work"))
-      sites.set(s.id, { id: s.id, name: s.name || s.url, url: s.url.replace(/\/+$/, "") });
-  const list = [...sites.values()];
+  const list = await sitesWith("Jira", accessToken, "write:jira-work");
   let label: string | null = null;
   if (list[0]) {
     // Only for showing who connected, so a failure here doesn't matter.

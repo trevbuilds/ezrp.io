@@ -15,7 +15,7 @@ import {
   type ProviderState,
 } from "@/lib/connect/providers";
 
-/** This person's connections. Shared by the panel and the send dialog. */
+/** This person's connections. Shared by the panel and the send dialogs. */
 export function useConnections(enabled = true) {
   const auth = useAuth();
   const userId = auth.status === "signed-in" ? auth.userId : "";
@@ -237,7 +237,7 @@ function Connected({
         </Button>
       ) : (
         <span className="flex flex-wrap items-center gap-2 text-xs">
-          <span>Issues already sent stay where they are.</span>
+          <span>What you already sent stays where it is.</span>
           <Button
             size="sm"
             variant="destructive"

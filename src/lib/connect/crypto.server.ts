@@ -92,6 +92,8 @@ export type ConnectState = {
   /** The site address the sign-in started on; the redirect URI must match it. */
   origin: string;
   returnTo: string;
+  /** Other connections on the same app that this sign-in also has to keep working. */
+  also?: string[];
   /** Milliseconds since 1970. */
   expires: number;
 };
