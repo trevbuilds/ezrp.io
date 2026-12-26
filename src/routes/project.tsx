@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Check, CircleDashed, FileText, Plug, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { Connections } from "@/components/Connections";
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { DownloadEverything } from "@/components/ProjectPackButton";
 import { SiteShell } from "@/components/SiteShell";
@@ -487,7 +488,9 @@ function ProjectPage() {
           </p>
         </Panel>
 
-        <Panel title="Works with your tools" aside="by file, today">
+        <Connections />
+
+        <Panel title="Or move it by file">
           <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
             {TOOLS.map((c) => (
               <li key={c.name} className="rounded-lg border border-border bg-white p-3 text-sm">
@@ -510,10 +513,6 @@ function ProjectPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Everything moves by file for now. Live connections that sync without a download aren't
-            built yet.
-          </p>
         </Panel>
       </div>
     </SiteShell>

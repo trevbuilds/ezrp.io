@@ -128,7 +128,7 @@ export function SiteShell({
               Sample project
             </Link>
             <Link to="/disclaimer" className="hover:text-foreground">
-              Privacy
+              Security and privacy
             </Link>
             <a
               href={FEEDBACK_URL}

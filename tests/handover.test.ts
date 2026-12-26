@@ -177,3 +177,18 @@ test("the pack's README lists maps once each and says what is still to make", ()
   expect(readme).toContain("| `2 Scope/scope.xlsx` | About \\| this | Someone |");
   expect(readme).toContain("- Benefits register: not made yet (Benefit).");
 });
+
+test("exports say whether they are a draft or the agreed baseline", async () => {
+  const { docControl } = await import("../src/lib/import/doc-control");
+  const { readmeMarkdown } = await import("../src/lib/xlsx-write");
+  const s = getSession();
+  const draft = docControl(s, "scope");
+  expect(draft[0]![1]).toStartWith("Draft.");
+  expect(draft.map((r) => r[0])).toEqual(["Status", "Version", "Issued", "Sponsor", "Made from"]);
+  const md = readmeMarkdown(
+    { title: "T", project: "P", summary: "S", howTo: [], control: draft },
+    [],
+  );
+  expect(md).toContain("## Document control");
+  expect(md.indexOf("## Document control")).toBeLessThan(md.indexOf("## What this is"));
+});

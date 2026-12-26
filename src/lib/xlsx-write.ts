@@ -38,6 +38,8 @@ export type Readme = {
   project: string;
   /** A short paragraph: what is in it and what it is for. */
   summary: string;
+  /** Document control: status, version, who agreed it, sponsor. Shown first. */
+  control?: [string, string][];
   /** Key numbers shown near the top. */
   stats?: [string, Cell][];
   /** Numbered steps for using the file. */
@@ -272,6 +274,11 @@ function readmeXml(readme: Readme, sheets: SheetOut[]): string {
   const bar = add(cell("B#", "", X.accent) + cell("C#", "", X.accent), 4);
   merges.push(`B${bar}:C${bar}`);
 
+  if (readme.control?.length) {
+    section("Document control");
+    for (const [label, value] of readme.control) pair(label, value, X.coverLabel);
+  }
+
   section("What this is");
   wide(readme.summary);
 
@@ -453,6 +460,9 @@ export function readmeMarkdown(readme: Readme, files: [string, string][]): strin
     "",
     `${readme.project ? `**${readme.project}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate()}`,
     "",
+    ...(readme.control?.length
+      ? ["## Document control", "", ...readme.control.map(([k, v]) => `- **${k}:** ${v}`), ""]
+      : []),
     "## What this is",
     "",
     readme.summary,
