@@ -77,7 +77,7 @@ function Form({ sites, onBusy }: { sites: WorkingSite[]; onBusy: (busy: boolean)
         import("@/lib/import/doc-control"),
       ]);
       const s = getSession();
-      const doc = scopeDoc(s);
+      const doc = scopeDoc(s, new Date(), { control: false });
       if (!doc) throw new Error("There is no scope statement to publish yet.");
       const published = await publishScopeToConfluence({
         data: {
