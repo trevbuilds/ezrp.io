@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BenefitRouteImport } from './routes/benefit'
 import { Route as ChangesRouteImport } from './routes/changes'
+import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
@@ -47,6 +48,7 @@ import { Route as ApiLibrarySearchRouteImport } from './routes/api/library-searc
 import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
 import { Route as ApiSteerRouteImport } from './routes/api/steer'
+import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
@@ -83,6 +85,11 @@ const BenefitRoute = BenefitRouteImport.update({
 const ChangesRoute = ChangesRouteImport.update({
   id: '/changes',
   path: '/changes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeliverRoute = DeliverRouteImport.update({
@@ -256,6 +263,11 @@ const ApiSteerRoute = ApiSteerRouteImport.update({
   path: '/api/steer',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
+  id: '/api/stripe-webhook',
+  path: '/api/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUsageRoute = ApiUsageRouteImport.update({
   id: '/api/usage',
   path: '/api/usage',
@@ -348,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -381,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -404,6 +418,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -436,6 +451,7 @@ export interface FileRoutesByTo {
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -460,6 +476,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/credits': typeof CreditsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -493,6 +510,7 @@ export interface FileRoutesById {
   '/api/purge': typeof ApiPurgeRoute
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/api/usage': typeof ApiUsageRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -519,6 +537,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/benefit'
     | '/changes'
+    | '/credits'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -552,6 +571,7 @@ export interface FileRouteTypes {
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
+    | '/api/stripe-webhook'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -575,6 +595,7 @@ export interface FileRouteTypes {
     | '/'
     | '/benefit'
     | '/changes'
+    | '/credits'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -607,6 +628,7 @@ export interface FileRouteTypes {
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
+    | '/api/stripe-webhook'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -630,6 +652,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/benefit'
     | '/changes'
+    | '/credits'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -663,6 +686,7 @@ export interface FileRouteTypes {
     | '/api/purge'
     | '/api/read-file'
     | '/api/steer'
+    | '/api/stripe-webhook'
     | '/api/usage'
     | '/build/$slug'
     | '/guides/$slug'
@@ -688,6 +712,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   BenefitRoute: typeof BenefitRoute
   ChangesRoute: typeof ChangesRoute
+  CreditsRoute: typeof CreditsRoute
   DeliverRoute: typeof DeliverRoute
   DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
@@ -714,6 +739,7 @@ export interface RootRouteChildren {
   ApiPurgeRoute: typeof ApiPurgeRoute
   ApiReadFileRoute: typeof ApiReadFileRoute
   ApiSteerRoute: typeof ApiSteerRoute
+  ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiUsageRoute: typeof ApiUsageRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
@@ -757,6 +783,13 @@ declare module '@tanstack/react-router' {
       path: '/changes'
       fullPath: '/changes'
       preLoaderRoute: typeof ChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deliver': {
@@ -997,6 +1030,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSteerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stripe-webhook': {
+      id: '/api/stripe-webhook'
+      path: '/api/stripe-webhook'
+      fullPath: '/api/stripe-webhook'
+      preLoaderRoute: typeof ApiStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/usage': {
       id: '/api/usage'
       path: '/api/usage'
@@ -1176,6 +1216,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   BenefitRoute: BenefitRoute,
   ChangesRoute: ChangesRoute,
+  CreditsRoute: CreditsRoute,
   DeliverRoute: DeliverRoute,
   DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
@@ -1203,6 +1244,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPurgeRoute: ApiPurgeRoute,
   ApiReadFileRoute: ApiReadFileRoute,
   ApiSteerRoute: ApiSteerRoute,
+  ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiUsageRoute: ApiUsageRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,

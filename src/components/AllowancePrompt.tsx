@@ -1,3 +1,4 @@
+import { BuyCredits } from "@/components/BuyCredits";
 import { OwnKeyForm } from "@/components/OwnKeyForm";
 import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
@@ -39,7 +40,7 @@ export function AllowancePrompt() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && dismissAllowancePrompt()}>
-      <DialogContent className="max-w-[26rem]">
+      <DialogContent className="max-h-[90dvh] max-w-[26rem] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-xl">
             {found ? TITLES[found.code] : ""}
@@ -57,7 +58,17 @@ export function AllowancePrompt() {
             </SignInButton>
           </div>
         )}
-        {signedIn && found && found.code !== "sign_in_required" && <RequestMoreUsage />}
+        {signedIn && found && found.code !== "sign_in_required" && found.code !== "busy" && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Buy credits</p>
+            <BuyCredits compact />
+          </div>
+        )}
+        {signedIn && found && found.code !== "sign_in_required" && (
+          <div className="border-t border-border pt-3">
+            <RequestMoreUsage />
+          </div>
+        )}
         {found && found.code !== "sign_in_required" && (
           <div className="border-t border-border pt-3">
             <OwnKeyForm onSaved={dismissAllowancePrompt} />
