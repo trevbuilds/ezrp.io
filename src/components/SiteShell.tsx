@@ -138,7 +138,6 @@ export function SiteShell({
             >
               Feedback
             </a>
-            <ThemeToggle />
           </div>
         </div>
       </footer>
@@ -165,7 +164,7 @@ function Header({
   wide?: boolean;
   /** Signed-in home is the project list, so the peach project bar stays off it. */
   showProjectBar?: boolean;
-  /** Signed-in home stays solid white, including when the site theme is dark. */
+  /** Signed-in home is white in light mode and follows the theme in dark. */
   product?: boolean;
 }) {
   return (
@@ -206,6 +205,7 @@ function Header({
           <LibraryMenu dark={dark} />
           <AdminNavLink dark={dark} />
           <NotificationsBell dark={dark} />
+          <ThemeToggle onHero={dark} />
           <AccountMenu dark={dark} />
         </div>
       </div>
@@ -283,7 +283,7 @@ function Journey({ dark }: { dark: boolean }) {
             } ${
               step.on
                 ? dark
-                  ? "bg-[#f6f1ea] text-[oklch(0.19_0.055_265)]"
+                  ? "bg-[#f6f1ea] text-[oklch(0.19_0.055_265)] dark:text-[oklch(0.19_0.055_265)]"
                   : "bg-foreground text-background"
                 : dark
                   ? "text-[#f6f1ea]/70 hover:text-[#f6f1ea]"
@@ -324,7 +324,7 @@ function Journey({ dark }: { dark: boolean }) {
  * Light/dark switch. The class is set before paint by the script in
  * __root.tsx; this only flips it and remembers the choice.
  */
-function ThemeToggle() {
+function ThemeToggle({ onHero = false }: { onHero?: boolean }) {
   const [dark, setDark] = useState(false);
 
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
@@ -345,7 +345,12 @@ function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className="ml-1 inline-flex size-8 items-center justify-center rounded border border-border text-muted-foreground transition hover:border-primary hover:text-foreground"
+      className={`inline-flex size-8 items-center justify-center rounded border transition hover:border-primary ${
+        onHero
+          ? "border-white/25 text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
+          : "border-border text-muted-foreground hover:text-foreground"
+      }`}
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
     </button>

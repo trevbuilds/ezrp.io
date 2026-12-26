@@ -75,9 +75,9 @@ export function GeneratingBar() {
           compact
           text={g.what}
           since={g.phase?.startedAt ?? null}
-          className="min-w-0 flex-1 whitespace-nowrap"
+          className="min-w-0 flex-1 overflow-hidden whitespace-nowrap sm:flex-none"
         />
-        <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">
+        <span className="hidden min-w-0 flex-1 truncate text-right text-xs text-muted-foreground sm:inline">
           {so
             ? `${g.what} · ${so}`
             : g.phase?.stage === "thinking"

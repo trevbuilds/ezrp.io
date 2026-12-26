@@ -13,9 +13,6 @@ function light(hex: string): number {
   return 0.299 * r! + 0.587 * g! + 0.114 * b!;
 }
 
-/** Not swapped on purpose: the cream tab on the navy header, and the signed-in home, which stays light. */
-const ON_PURPOSE = new Set(["bg-[#f6f1ea]", "bg-[#d2d2d7]"]);
-
 test("every fixed light panel and dark text colour has a dark mode swap", async () => {
   const missing = new Set<string>();
   for await (const file of new Glob("src/{components,routes}/**/*.tsx").scan(".")) {
@@ -26,8 +23,24 @@ test("every fixed light panel and dark text colour has a dark mode swap", async 
     )) {
       const needs = kind === "bg" ? light(hex!) > 0.8 : light(hex!) < 0.45;
       const rule = `.${cls.replace(/[[\]#/]/g, (c) => `\\${c}`)}:not(`;
-      if (needs && !ON_PURPOSE.has(cls) && !css.includes(rule)) missing.add(cls);
+      if (needs && !css.includes(rule)) missing.add(cls);
     }
+    for (const [cls, tint] of src.matchAll(/(?<![\w:-])bg-white\/(\d+)(?!\w)/g))
+      if (Number(tint) >= 50 && !css.includes(`.${cls.replace("/", "\\/")}:not(`)) missing.add(cls);
   }
   expect([...missing]).toEqual([]);
+});
+
+test("the blueprint page's own stylesheet keeps its light colours in variables", async () => {
+  const sheet = await Bun.file("src/components/service-design.css").text();
+  const [tokens, rest] = [
+    sheet.slice(0, sheet.indexOf(".ezd .why {")),
+    sheet.slice(sheet.indexOf(".ezd .why {")),
+  ];
+  expect(rest.match(/background:[^;]*(#fff|#f\w{5}|oklch\(0\.9)/g)).toBeNull();
+  const names = (block: string) => new Set([...block.matchAll(/(--[\w-]+):/g)].map((m) => m[1]!));
+  const at = tokens.indexOf("html.dark .ezd");
+  expect(at).toBeGreaterThan(0);
+  const dark = names(tokens.slice(at));
+  expect([...names(tokens.slice(0, at))].filter((n) => !dark.has(n))).toEqual([]);
 });
