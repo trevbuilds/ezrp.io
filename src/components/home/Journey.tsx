@@ -277,7 +277,7 @@ export function Journey() {
             </div>
             <div
               style={block(stage.hue)}
-              className="order-first h-[min(580px,calc(100vh-430px))] overflow-hidden rounded-[20px] p-10 transition-colors duration-500 lg:order-none"
+              className={`order-first h-[min(580px,calc(100vh-430px))] overflow-hidden rounded-[20px] transition-colors duration-500 lg:order-none ${stage.id === "change" ? "p-5" : "p-10"}`}
             >
               <div key={stage.id} className="scene-in">
                 {stage.picture}
@@ -322,7 +322,10 @@ function Stack() {
                   {n + 1} of {STAGES.length}
                 </span>
               </header>
-              <div style={block(s.hue)} className="max-h-[250px] overflow-hidden p-4 sm:p-6">
+              <div
+                style={block(s.hue)}
+                className={`overflow-hidden p-3 sm:p-6 ${s.id === "change" ? "max-h-[470px]" : "max-h-[250px]"}`}
+              >
                 {s.picture}
               </div>
               <div className="p-5 sm:p-6">

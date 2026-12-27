@@ -1567,6 +1567,12 @@ html:not(.dark) .site {
   position: sticky;
   top: calc(80px + var(--n, 0) * 9px);
 }
+/* In a phone stage card the impact tiles keep to their headline figures. */
+@media (max-width: 639px) {
+  .stack-card .impact-note {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .stack-card {
     position: static;

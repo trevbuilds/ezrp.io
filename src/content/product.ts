@@ -33,8 +33,8 @@ export const product: ProductGroup[] = [
   {
     id: "reads",
     label: "What it reads",
-    title: "It starts from what your sessions already produced",
-    lead: "Nothing to fill in first. Drop in the records of the work you have already done and ezrp reads them as they are.",
+    title: "Starts with what you already have.",
+    lead: "Nothing to fill in. Drop in the records of work already done. ezrp reads them as they are.",
     job: "map",
     items: [
       {
@@ -67,8 +67,8 @@ export const product: ProductGroup[] = [
   {
     id: "maps",
     label: "Process maps",
-    title: "Current-state maps that show their working",
-    lead: "Each process becomes a swimlane map. Every step points at the sentence it came from, so a reviewer can check it instead of trusting it.",
+    title: "Maps that show their working.",
+    lead: "Every process, a swimlane. Every step, the sentence it came from. Reviewers can check it. They don’t have to trust it.",
     job: "map",
     more: { to: "/use-cases/process-mapping", label: "Process mapping" },
     items: [
@@ -107,8 +107,8 @@ export const product: ProductGroup[] = [
   {
     id: "scope",
     label: "Scope",
-    title: "A scope with fit, gaps and integrations",
-    lead: "The maps become a scope you can defend: what a standard system covers, where it does not, and what has to connect.",
+    title: "Scope. Fit, gaps and integrations.",
+    lead: "The maps become a scope you can defend. What a standard system covers. Where it doesn’t. What has to connect.",
     job: "scope",
     more: { to: "/use-cases/erp-scope", label: "ERP scope" },
     items: [
@@ -142,8 +142,8 @@ export const product: ProductGroup[] = [
   {
     id: "select",
     label: "Selection",
-    title: "A selection pack that keeps the decision yours",
-    lead: "ezrp writes the documents a selection runs on. It never names, ranks or scores a supplier: that stays with the people in the room.",
+    title: "A selection pack. The decision stays yours.",
+    lead: "ezrp writes the documents a selection runs on. It never names, ranks or scores a supplier. That stays with the people in the room.",
     job: "choose",
     more: { to: "/use-cases/erp-selection", label: "ERP selection" },
     items: [
@@ -182,8 +182,8 @@ export const product: ProductGroup[] = [
   {
     id: "plan",
     label: "Plan",
-    title: "A programme plan through five gates",
-    lead: "The scope becomes a plan with the documents each gate asks for, the tasks behind them and the names against them.",
+    title: "One plan. Five gates.",
+    lead: "The scope becomes a plan. The documents each gate asks for, the tasks behind them, the names against them.",
     job: "plan",
     more: { to: "/use-cases/programme-plan", label: "Programme plan" },
     items: [
@@ -212,8 +212,8 @@ export const product: ProductGroup[] = [
   {
     id: "change",
     label: "Change",
-    title: "Change that is seen before it lands",
-    lead: "Programmes move. ezrp keeps the record of what was agreed and shows what a new piece of information does to it.",
+    title: "Change, seen before it lands.",
+    lead: "Programmes move. ezrp keeps what was agreed, and shows what new information does to it.",
     job: "change",
     more: { to: "/use-cases/change-control", label: "Change control" },
     items: [
@@ -243,8 +243,8 @@ export const product: ProductGroup[] = [
   {
     id: "benefits",
     label: "Benefits",
-    title: "Benefits someone owns",
-    lead: "The reasons for the programme, written down with a measure, a baseline and a name.",
+    title: "Benefits someone owns.",
+    lead: "Why the programme exists. Written down, with a measure, a baseline and a name.",
     job: "benefits",
     more: { to: "/use-cases/benefits", label: "Benefits" },
     items: [
@@ -263,8 +263,8 @@ export const product: ProductGroup[] = [
   {
     id: "share",
     label: "Exports and connections",
-    title: "Out of ezrp and into the tools you already use",
-    lead: "Nothing is locked in. Every document leaves as a file your team can open, edit and send.",
+    title: "Out of ezrp. Into the tools you use.",
+    lead: "Nothing locked in. Every document leaves as a file your team can open, edit and send.",
     job: "plan",
     items: [
       {
@@ -298,8 +298,8 @@ export const product: ProductGroup[] = [
   {
     id: "library",
     label: "Library",
-    title: "A library that knows the Australian rules",
-    lead: "Guides to how each process runs, and the obligations that differ by state. Open to everyone, no sign-in.",
+    title: "A library that knows the Australian rules.",
+    lead: "How each process runs, and the obligations that differ by state. Open to everyone. No sign-in.",
     job: "benefits",
     more: { to: "/guides", label: "All guides" },
     items: [
@@ -328,8 +328,8 @@ export const product: ProductGroup[] = [
   {
     id: "care",
     label: "Security and privacy",
-    title: "Careful with what you give it",
-    lead: "Workshop notes carry names and opinions. ezrp is built to hold as little of them as it can.",
+    title: "Careful with what you give it.",
+    lead: "Workshop notes carry names and opinions. ezrp holds as little of them as it can.",
     job: "scope",
     more: { to: "/disclaimer", label: "Security and privacy" },
     items: [

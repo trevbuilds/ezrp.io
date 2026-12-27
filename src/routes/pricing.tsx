@@ -1,4 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MonitorSmartphone, Save, Scale } from "lucide-react";
+
+import { Glyph } from "@/components/site/glyph";
 import { Check } from "lucide-react";
 
 import { SiteShell } from "@/components/SiteShell";
@@ -120,7 +123,7 @@ function Compare() {
   return (
     <section aria-labelledby="compare">
       <SectionHead id="compare" title="Every plan. The whole product.">
-        A pack buys more processes, not more features. Nothing is held back for a higher tier.
+        A pack buys more processes. Not more features. Nothing held back for a higher tier.
       </SectionHead>
       <div className="mt-10 overflow-x-auto md:mt-14">
         <div className={`${CARD} min-w-[680px] px-5 py-3 md:px-8`}>
@@ -255,8 +258,14 @@ function Pricing() {
                 "No supplier pays to be here",
                 "ezrp never names, ranks or scores a supplier. It writes the documents and leaves the decision to you.",
               ],
-            ].map(([name, note]) => (
+            ].map(([name, note], i) => (
               <li key={name} className={`${CARD} p-7`}>
+                <Glyph
+                  icon={[MonitorSmartphone, Save, Scale][i]}
+                  job={(["map", "plan", "benefits"] as const)[i]!}
+                  size="lg"
+                  className="mb-5"
+                />
                 <h3 className="text-[18px] font-semibold tracking-[-0.012em]">{name}</h3>
                 <p className="mt-2 text-[15.5px] leading-[1.55] text-muted-foreground">{note}</p>
               </li>

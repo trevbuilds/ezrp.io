@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Glyph as Tile } from "@/components/site/glyph";
 import {
   CalendarCheck,
   Check,
@@ -14,6 +15,10 @@ import {
   Upload,
   Workflow,
   type LucideIcon,
+  DatabaseZap,
+  Download,
+  MonitorSmartphone,
+  ScanText,
 } from "lucide-react";
 import {
   createContext,
@@ -701,6 +706,7 @@ function Hero() {
   );
 }
 
+const FACT_ICONS = [MonitorSmartphone, ScanText, DatabaseZap, Download];
 const FACTS: [string, string][] = [
   ["Your files", "Read in your browser. The originals are never uploaded to storage or saved."],
   [
@@ -773,8 +779,7 @@ function Connections() {
   return (
     <section aria-labelledby="connections">
       <SectionHead id="connections" title="Works with what you already use.">
-        Workshops, interviews and procedures come in from the tools they were captured in. Finished
-        work goes back out to the tools your team runs on.
+        In from the tools your sessions were captured in. Out to the tools your team runs on.
       </SectionHead>
       <div className="mt-10 grid gap-3 md:mt-14 lg:grid-cols-3">
         <Drift speed={0.07} wide>
@@ -852,10 +857,11 @@ function Security() {
       <dl className="mt-10 grid gap-3 sm:grid-cols-2 md:mt-14 lg:grid-cols-4">
         {FACTS.map(([k, v], i) => (
           <div key={k} className={`${CARD} p-6`}>
-            <span
-              aria-hidden
-              className="mb-5 block size-9 rounded-[9px]"
-              style={tint(jobs[(i + 1) % jobs.length]!.id)}
+            <Tile
+              icon={FACT_ICONS[i]}
+              job={jobs[(i + 1) % jobs.length]!.id}
+              size="lg"
+              className="mb-5"
             />
             <dt className="text-[19px] tracking-[-0.012em]">{k}</dt>
             <dd className="mt-2 text-[15px] leading-[1.55] text-muted-foreground">{v}</dd>
@@ -880,16 +886,15 @@ export function Homepage() {
         <Journey />
         <section aria-labelledby="evidence">
           <SectionHead id="evidence" title="Every step. Backed by a sentence.">
-            Click a step on the sample map. The words behind it are on the right, with what they
-            became in scope, plan and benefits.
+            Click a step on the sample map. See the words behind it, and what they became in scope,
+            plan and benefits.
           </SectionHead>
           <div className="mt-10 md:mt-14">
             <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
         <Lit id="once" backdrop={<Aurora />}>
-          Your sessions go in once. The maps, the scope, the plan and the benefits all come out of
-          the same project.
+          Your sessions go in once. Maps, scope, plan and benefits all come out of the same project.
         </Lit>
         <Connections />
         <TraceTable />
