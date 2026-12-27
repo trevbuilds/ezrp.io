@@ -112,7 +112,7 @@ export const Route = createFileRoute("/design")({
 
 const BORDER: Record<Disposition, string> = {
   adopt: "oklch(0.55 0.12 155)",
-  configure: "oklch(0.48 0.07 255)",
+  configure: "oklch(0.48 0.07 300)",
   integrate: "oklch(0.5 0.09 200)",
   retain: "oklch(0.5 0.1 280)",
   decide: "oklch(0.72 0.14 80)",
@@ -122,7 +122,7 @@ const BORDER: Record<Disposition, string> = {
 /** Soft fills behind compact status chips on the Visual diagram. */
 const FILL: Record<Disposition, string> = {
   adopt: "oklch(0.95 0.04 155)",
-  configure: "oklch(0.95 0.02 255)",
+  configure: "oklch(0.95 0.011 165)",
   integrate: "oklch(0.95 0.03 200)",
   retain: "oklch(0.95 0.02 280)",
   decide: "oklch(0.96 0.05 90)",
@@ -337,7 +337,7 @@ function DesignPage() {
                 )}
                 <p className="mt-3 text-[13px] text-muted-foreground">
                   Every row except "Today" is generic good practice for {stream}, not drawn from how
-                  you work now. The orange row is today, from your maps, so you can see the gap.
+                  you work now. The pink row is today, from your maps, so you can see the gap.
                   Your organisation sets its own future state using the steps below.
                 </p>
                 {bp?.data && (bp.data.decide?.length ?? 0) > 0 && (
@@ -761,8 +761,8 @@ function DecisionTable({
               key={i}
               role="button"
               tabIndex={0}
-              className={`dec text-left transition hover:border-[oklch(0.19_0.055_265)]/50 ${
-                choice ? "ring-1 ring-[oklch(0.19_0.055_265)]/25" : ""
+              className={`dec text-left transition hover:border-[oklch(0.19_0.03_165)]/50 ${
+                choice ? "ring-1 ring-[oklch(0.19_0.03_165)]/25" : ""
               }`}
               onClick={() => {
                 setOpenKey(key);
@@ -789,7 +789,7 @@ function DecisionTable({
                 )}
                 <b>{d.question}</b>
                 {choice && (
-                  <span className="mt-1.5 inline-block rounded-full bg-[oklch(0.19_0.055_265)]/8 px-2 py-0.5 text-[11px] font-medium text-[oklch(0.19_0.055_265)]">
+                  <span className="mt-1.5 inline-block rounded-full bg-[oklch(0.19_0.03_165)]/8 px-2 py-0.5 text-[11px] font-medium text-[oklch(0.19_0.03_165)]">
                     {choice.status === "accepted"
                       ? "Accepted our suggestion"
                       : `Your choice${choice.note ? `: ${choice.note}` : ""}`}
@@ -815,7 +815,7 @@ function DecisionTable({
                       to="/map"
                       search={{ map: d.map }}
                       onClick={(e) => e.stopPropagation()}
-                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#645185] underline-offset-2 hover:underline"
                       title="Open the source map"
                     >
                       Source{sourceName ? `: ${sourceName}` : ""}
@@ -863,7 +863,7 @@ function DecisionTable({
                     <Link
                       to="/map"
                       search={{ map: open.map }}
-                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#645185] underline-offset-2 hover:underline"
                     >
                       Source{mapName.get(open.map) ? `: ${mapName.get(open.map)}` : ""}
                     </Link>
@@ -872,7 +872,7 @@ function DecisionTable({
                 {open.stage && (
                   <button
                     type="button"
-                    className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                    className="text-xs text-[#645185] underline-offset-2 hover:underline"
                     onClick={() => {
                       scrollToStage(open.stage);
                       setOpenKey(null);
@@ -1218,7 +1218,7 @@ function IntegrationTable({
                 <Commentable kind="integration" id={i.id} label={i.what} className="pr-8">
                   {i.what}
                   {i.decision && (
-                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_70)]">
+                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_5)]">
                       Ask: {i.decision}
                     </span>
                   )}
@@ -1312,15 +1312,15 @@ function BigPicture({ streams, onOpen }: { streams: string[]; onOpen: (v: string
                     key={i}
                     type="button"
                     onClick={() => onOpen(v)}
-                    className="min-w-0 rounded-lg border border-[#e6e1d8] text-left text-[12.5px] transition hover:border-primary"
+                    className="min-w-0 rounded-lg border border-[#dde4df] text-left text-[12.5px] transition hover:border-primary"
                   >
-                    <div className="rounded-t-lg bg-[#0b1026] px-3 py-2 text-white">
+                    <div className="rounded-t-lg bg-[#0a2a20] px-3 py-2 text-white">
                       <span className="block font-mono text-[10px] uppercase tracking-[0.12em] opacity-70">
                         Stage {i + 1}
                       </span>
                       <span className="font-semibold">{st.name}</span>
                     </div>
-                    {st.system && <div className="px-3 pt-2 text-[#2b3a67]">{st.system}</div>}
+                    {st.system && <div className="px-3 pt-2 text-[#164732]">{st.system}</div>}
                     {st.good && (
                       <div className="px-3 py-2 font-medium text-[#1f7a46]">✓ {st.good}</div>
                     )}

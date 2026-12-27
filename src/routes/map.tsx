@@ -489,17 +489,17 @@ function OrgStatus({
 const BADGE: Record<string, string> = {
   XLSX: "bg-[#1f7a45]",
   XLSM: "bg-[#1f7a45]",
-  CSV: "bg-[#3d6db5]",
-  TSV: "bg-[#3d6db5]",
-  TXT: "bg-[#5b6478]",
-  MD: "bg-[#5b6478]",
-  DOCX: "bg-[#24427f]",
+  CSV: "bg-[#795aab]",
+  TSV: "bg-[#795aab]",
+  TXT: "bg-[#5a6860]",
+  MD: "bg-[#5a6860]",
+  DOCX: "bg-[#4f3476]",
   PDF: "bg-[#b3261e]",
-  PPTX: "bg-[#c2491d]",
+  PPTX: "bg-[#c04169]",
   VTT: "bg-[#6b4fa0]",
   SRT: "bg-[#6b4fa0]",
-  VSDX: "bg-[#3955a3]",
-  DRAWIO: "bg-[#d9771f]",
+  VSDX: "bg-[#674698]",
+  DRAWIO: "bg-[#df6788]",
   BPMN: "bg-[#2f6f6f]",
   XML: "bg-[#2f6f6f]",
   PNG: "bg-[#2a7f7f]",
@@ -556,7 +556,7 @@ function ReadingPanel({ s }: { s: Session }) {
             <li key={wb.fileName} className="flex gap-3 py-3 first:pt-0">
               <span
                 className={`flex size-10 shrink-0 items-center justify-center rounded-md text-[0.625rem] font-bold text-white ${
-                  BADGE[ext] ?? "bg-[#5b6478]"
+                  BADGE[ext] ?? "bg-[#5a6860]"
                 }`}
               >
                 {ext || "FILE"}
@@ -1367,9 +1367,9 @@ function Results({ s }: { s: Session }) {
                         f.kind === "pain"
                           ? "bg-[#ff6464]"
                           : f.kind === "gap"
-                            ? "bg-[#fe9f4d]"
+                            ? "bg-[#5f7168]"
                             : f.kind === "lane"
-                              ? "bg-[#659df2]"
+                              ? "bg-[#53b287]"
                               : f.kind === "error"
                                 ? "bg-destructive"
                                 : f.kind === "done"
@@ -1712,7 +1712,7 @@ function RunCard({
         {run.status === "done" &&
           (stale ? (
             <span
-              className="shrink-0 rounded-full bg-[oklch(0.94_0.07_85)] px-1.5 text-[10px] font-medium text-[oklch(0.42_0.1_70)]"
+              className="shrink-0 rounded-full bg-[oklch(0.94_0.07_85)] px-1.5 text-[10px] font-medium text-[oklch(0.42_0.1_5)]"
               title="Your files or answers changed since this was drawn"
             >
               Out of date

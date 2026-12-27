@@ -69,7 +69,7 @@ export function BaselineDialog({
           </DialogDescription>
         </DialogHeader>
         {scopeFirst && (
-          <p className="rounded-md bg-[oklch(0.94_0.07_85)] px-3 py-2 text-sm text-[oklch(0.42_0.1_70)]">
+          <p className="rounded-md bg-[oklch(0.94_0.07_85)] px-3 py-2 text-sm text-[oklch(0.42_0.1_5)]">
             The scope isn&rsquo;t baselined yet. Programmes usually agree scope first, so the plan
             has something fixed to be measured against.
           </p>
@@ -188,7 +188,7 @@ export function ChangeBar({ area, compact = false }: { area: ChangeArea; compact
         </span>
       </span>
       {changed ? (
-        <span className="font-medium text-[oklch(0.42_0.1_70)]">
+        <span className="font-medium text-[oklch(0.42_0.1_5)]">
           {mine.length} change{mine.length === 1 ? "" : "s"} since
           {unraised.length
             ? `, ${unraised.length} not yet in a change request`

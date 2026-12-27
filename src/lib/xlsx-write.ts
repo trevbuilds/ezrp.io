@@ -114,7 +114,7 @@ const STYLES = (() => {
     font({ sz: 10, c: BRAND.muted }), // 3 muted
     font({ b: true, sz: 13, c: BRAND.ink }), // 4 cover section
     font({ b: true, sz: 11, c: BRAND.ink }), // 5 label
-    font({ u: true, sz: 11, c: "#2f6fd6" }), // 6 link
+    font({ u: true, sz: 11, c: "#8555c7" }), // 6 link
     font({ b: true, sz: 15, c: BRAND.ink }), // 7 sheet title / big number
     font({ i: true, sz: 10, c: BRAND.muted }), // 8 sheet about
   ];
@@ -125,8 +125,8 @@ const STYLES = (() => {
     `<fill><patternFill patternType="gray125"/></fill>`,
     solid(BRAND.ink), // 2
     solid(BRAND.accent), // 3
-    solid("#f3eee6"), // 4 label column
-    solid("#eef1f6"), // 5 section row
+    solid("#eef2ef"), // 4 label column
+    solid("#eef2f0"), // 5 section row
   ];
   const thin = `<left style="thin"><color rgb="${hex(BRAND.line)}"/></left><right style="thin"><color rgb="${hex(BRAND.line)}"/></right><top style="thin"><color rgb="${hex(BRAND.line)}"/></top><bottom style="thin"><color rgb="${hex(BRAND.line)}"/></bottom><diagonal/>`;
   const borders = [

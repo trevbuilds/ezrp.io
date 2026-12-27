@@ -19,7 +19,7 @@ export function PrintBrand({ end = false }: { end?: boolean }) {
   });
   if (end)
     return (
-      <div className="mx-5 mt-10 hidden border-t border-[#d0d7e2] pt-3 text-[11px] text-[#5b6478] print:block">
+      <div className="mx-5 mt-10 hidden border-t border-[#d1d9d4] pt-3 text-[11px] text-[#5a6860] print:block">
         {partner
           ? partner.firm && `Prepared by ${partner.firm}. `
           : `Made with ${BRAND.site} · ${BRAND.name}. `}
@@ -28,9 +28,9 @@ export function PrintBrand({ end = false }: { end?: boolean }) {
       </div>
     );
   return (
-    <div className="mb-6 hidden items-end justify-between gap-6 border-b-[3px] border-[#ed6531] px-5 pb-3 print:flex">
+    <div className="mb-6 hidden items-end justify-between gap-6 border-b-[3px] border-[#17845a] px-5 pb-3 print:flex">
       {partner ? (
-        <p className="text-base font-semibold text-[#08122c]">{partner.firm}</p>
+        <p className="text-base font-semibold text-[#0f3d2e]">{partner.firm}</p>
       ) : (
         <svg
           viewBox="0 0 432 64"
@@ -40,7 +40,7 @@ export function PrintBrand({ end = false }: { end?: boolean }) {
           dangerouslySetInnerHTML={{ __html: LOCKUP_SVG_INNER }}
         />
       )}
-      <p className="text-right text-xs text-[#5b6478]" suppressHydrationWarning>
+      <p className="text-right text-xs text-[#5a6860]" suppressHydrationWarning>
         {org ? `${org} · ` : ""}
         {date}
       </p>

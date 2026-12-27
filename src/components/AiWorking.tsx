@@ -17,7 +17,7 @@ import { stopAll, type Kept } from "@/lib/import/versions";
  * the bottom of every page whenever anything is generating.
  */
 
-/** The one Stop button: big, orange and obvious. It lives only in the pinned bar. */
+/** The one Stop button: big and obvious. It lives only in the pinned bar. */
 export function StopButton({
   onClick,
   className = "",

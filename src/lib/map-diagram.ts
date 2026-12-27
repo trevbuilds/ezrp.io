@@ -39,12 +39,12 @@ const titleOf = (s: Step, num: string) =>
 // ---------------------------------------------------------------- draw.io
 
 const BOX: Record<Step["kind"], string> = {
-  start: "rounded=1;arcSize=50;fillColor=#e6edf7;strokeColor=#7f97bd;",
-  end: "rounded=1;arcSize=50;fillColor=#e6edf7;strokeColor=#7f97bd;",
-  task: "rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#8aa0c2;",
+  start: "rounded=1;arcSize=50;fillColor=#e7eeea;strokeColor=#7aa08c;",
+  end: "rounded=1;arcSize=50;fillColor=#e7eeea;strokeColor=#7aa08c;",
+  task: "rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#86a896;",
   decision: "shape=rhombus;perimeter=rhombusPerimeter;fillColor=#fff6c9;strokeColor=#e0b400;",
-  wait: "rounded=1;arcSize=12;dashed=1;fillColor=#f4f6fa;strokeColor=#8aa0c2;",
-  gap: "rounded=1;arcSize=12;dashed=1;fillColor=#fff5ed;strokeColor=#fe9f4d;fontColor=#b25a12;",
+  wait: "rounded=1;arcSize=12;dashed=1;fillColor=#f4f7f5;strokeColor=#86a896;",
+  gap: "rounded=1;arcSize=12;dashed=1;fillColor=#ffffff;strokeColor=#5f7168;fontColor=#33433a;",
 };
 /** A step with a pain point keeps its shape and turns red. Later keys win in a draw.io style. */
 const PAIN = "fillColor=#ffe3e3;strokeColor=#e05252;";
@@ -66,14 +66,14 @@ export function mapDrawio(map: PartialMap): string {
   const cells: string[] = [
     `<mxCell id="0"/>`,
     `<mxCell id="1" parent="0"/>`,
-    `<mxCell id="pool" value="${xml(html(name))}" style="swimlane;shape=swimlane;html=1;startSize=${poolHead};horizontal=1;fontStyle=1;fontSize=14;fillColor=#08122c;fontColor=#ffffff;strokeColor=#08122c;swimlaneFillColor=#ffffff;collapsible=0;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="${layout.width}" height="@POOLH@" as="geometry"/></mxCell>`,
+    `<mxCell id="pool" value="${xml(html(name))}" style="swimlane;shape=swimlane;html=1;startSize=${poolHead};horizontal=1;fontStyle=1;fontSize=14;fillColor=#0f3d2e;fontColor=#ffffff;strokeColor=#0f3d2e;swimlaneFillColor=#ffffff;collapsible=0;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="${layout.width}" height="@POOLH@" as="geometry"/></mxCell>`,
   ];
   for (const l of layout.lanes) {
     const label = l.sub
       ? `${html(l.name)}<br><font style="font-size:10px">${html(l.sub)}</font>`
       : html(l.name);
     cells.push(
-      `<mxCell id="${laneId.get(l.id)}" value="${xml(label)}" style="swimlane;shape=swimlane;html=1;startSize=${L.headH};horizontal=1;fontStyle=1;fillColor=#dbe7fb;strokeColor=#8aa0c2;swimlaneFillColor=#f7f9fd;collapsible=0;" vertex="1" parent="pool"><mxGeometry x="${l.x}" y="${poolHead}" width="${layout.laneW}" height="@LANEH@" as="geometry"/></mxCell>`,
+      `<mxCell id="${laneId.get(l.id)}" value="${xml(label)}" style="swimlane;shape=swimlane;html=1;startSize=${L.headH};horizontal=1;fontStyle=1;fillColor=#e9e2f8;strokeColor=#86a896;swimlaneFillColor=#f7faf8;collapsible=0;" vertex="1" parent="pool"><mxGeometry x="${l.x}" y="${poolHead}" width="${layout.laneW}" height="@LANEH@" as="geometry"/></mxCell>`,
     );
   }
   const laneX = new Map(layout.lanes.map((l) => [l.id, l.x]));
@@ -102,7 +102,7 @@ export function mapDrawio(map: PartialMap): string {
   }
   flows.forEach((f, i) => {
     cells.push(
-      `<mxCell id="flow_${i + 1}" value="${xml(html(f.label ?? ""))}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;strokeColor=#33415c;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;" edge="1" parent="1" source="${stepId.get(f.from)}" target="${stepId.get(f.to)}"><mxGeometry relative="1" as="geometry"/></mxCell>`,
+      `<mxCell id="flow_${i + 1}" value="${xml(html(f.label ?? ""))}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;strokeColor=#2d483b;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;" edge="1" parent="1" source="${stepId.get(f.from)}" target="${stepId.get(f.to)}"><mxGeometry relative="1" as="geometry"/></mxCell>`,
     );
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="${xml(exportMark().short || "app.diagrams.net")}" type="device"><diagram id="map" name="${xml(name.slice(0, 60))}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root>${cells

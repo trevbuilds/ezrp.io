@@ -371,7 +371,7 @@ function AdminUserDetailPage() {
                   {s.pickTitles.map((title, i) => (
                     <li
                       key={`${s.id}-${s.picks[i]}`}
-                      className="rounded-md border border-border bg-[oklch(0.98_0.005_250)] px-1.5 py-0.5 text-[11px] leading-tight"
+                      className="rounded-md border border-border bg-[oklch(0.98_0.003_165)] px-1.5 py-0.5 text-[11px] leading-tight"
                       title={s.picks[i]}
                     >
                       {title}

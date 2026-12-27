@@ -140,7 +140,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
   return (
     <div
       ref={frame}
-      className="relative overflow-hidden rounded-[6px] border border-foreground/20 bg-card shadow-[0_40px_80px_-48px_rgba(8,16,43,.45)]"
+      className="relative overflow-hidden rounded-[6px] border border-foreground/20 bg-card shadow-[0_40px_80px_-48px_rgba(15,45,34,.45)]"
     >
       <div className="flex items-stretch justify-between border-b border-border">
         <div
@@ -201,7 +201,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
                 {kind && (
                   <span
                     className={
-                      step.pain || step.kind === "gap" ? "text-[#b4471a] dark:text-[#ff9a6b]" : ""
+                      step.pain || step.kind === "gap" ? "text-[#a32649] dark:text-[#ff9db3]" : ""
                     }
                   >
                     , {kind.toLowerCase()}
@@ -247,13 +247,13 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
                       key={r.no}
                       ref={r.cited ? cited : undefined}
                       className={`border-b border-border align-top ${
-                        r.cited ? "bg-[#fff1e9] dark:bg-[#ed6531]/15" : "text-muted-foreground/75"
+                        r.cited ? "bg-[var(--marker)] text-[#0f2a20]" : "text-muted-foreground/75"
                       }`}
                     >
                       <th
                         scope="row"
                         className={`w-11 border-r border-border px-2 py-3 text-center text-[13px] font-normal tabular-nums ${
-                          r.cited ? "bg-[#c24a17] text-white" : "bg-muted"
+                          r.cited ? "bg-[#0b5c3f] text-white" : "bg-muted"
                         }`}
                       >
                         {r.no}
@@ -264,7 +264,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
                             <span className="block text-[16px] font-medium leading-[1.45]">
                               “{r.said}”
                             </span>
-                            <span className="mt-1 block text-[13.5px] text-muted-foreground">
+                            <span className="mt-1 block text-[13.5px] text-[#0f2a20]/75">
                               {r.who}
                             </span>
                           </>
@@ -315,8 +315,8 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
 
       {line && (
         <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
-          <path d={line.d} fill="none" stroke="#ed6531" strokeWidth="2" />
-          <circle cx={line.x} cy={line.y} r="4.5" fill="#ed6531" />
+          <path d={line.d} fill="none" stroke="#17845a" strokeWidth="2" />
+          <circle cx={line.x} cy={line.y} r="4.5" fill="#17845a" />
         </svg>
       )}
     </div>

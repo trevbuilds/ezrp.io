@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 
 import { DropZone } from "@/components/DropZone";
+import { JobTiles } from "@/components/jobs/JobTiles";
 import { OpenSample } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
+import { Questions } from "@/components/site/Questions";
 import {
   H2,
   LEAD,
@@ -122,12 +124,54 @@ function Security() {
   );
 }
 
+const QUESTIONS: [string, ReactNode][] = [
+  [
+    "What does it cost to try?",
+    "Your first map is free and needs no account. A free account carries it through scope, plan and benefits within a weekly allowance.",
+  ],
+  [
+    "What can I drop in?",
+    "Excel and CSV files, Word and PowerPoint, PDFs, meeting transcripts, Visio, draw.io and BPMN maps, and pictures, including a photo of a whiteboard.",
+  ],
+  [
+    "Does it replace my consultant?",
+    "No. It does the typing up and keeps the trail. Someone still has to run the workshop, test the draft with the people who do the work and make the calls.",
+  ],
+  [
+    "Will it recommend an ERP?",
+    <>
+      No. ezrp never names, ranks or scores a supplier. It gives you{" "}
+      <Link
+        to="/use-cases/$job"
+        params={{ job: "erp-selection" }}
+        className={`${TEXT_LINK} text-foreground`}
+      >
+        a selection pack
+      </Link>{" "}
+      so your panel can compare them fairly.
+    </>,
+  ],
+  [
+    "How do I know it hasn’t made something up?",
+    "Every map step shows the sentence it came from, and anything the notes don’t cover is drawn as a gap. The rest is a draft for you to check and edit.",
+  ],
+];
+
 /** The public homepage. Members see it too, with their projects one click away. */
 export function Homepage() {
   return (
     <SiteShell>
       <Hero />
       <div className={`${WRAP} space-y-24 py-24 md:space-y-36 md:py-36`}>
+        <section aria-labelledby="jobs">
+          <SectionHead id="jobs" title="What do you need to get done?">
+            Start at any of these. They share one project, so what you agree in one is already there
+            in the next.
+          </SectionHead>
+          <div className="mt-10 md:mt-14">
+            <JobTiles />
+          </div>
+        </section>
         <TraceTable />
         <Deliverables />
         <ChangeDemo />
@@ -149,11 +193,14 @@ export function Homepage() {
           </p>
         </section>
         <Security />
+        <Questions title="Before you start." items={QUESTIONS}>
+          The things people ask first.
+        </Questions>
       </div>
       <section
         id="start"
         aria-labelledby="start-title"
-        className="scroll-mt-24 bg-[#08102b] text-white"
+        className="dark scroll-mt-24 bg-[#0f3d2e] text-white"
       >
         <div
           className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
@@ -162,7 +209,7 @@ export function Homepage() {
             <h2 id="start-title" className={H2}>
               Start from your own notes.
             </h2>
-            <p className="mt-5 max-w-[440px] text-[17px] leading-[1.6] text-[#b9c2da]">
+            <p className="mt-5 max-w-[440px] text-[17px] leading-[1.6] text-[#b7c7be]">
               A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
               map needs no account.
             </p>

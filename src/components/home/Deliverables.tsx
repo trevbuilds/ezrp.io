@@ -24,9 +24,9 @@ const REGISTER_SHOWN = [
   ),
 ];
 
-const HEAD = "py-2 pr-4 text-left text-[12.5px] font-medium text-[#5b6684]";
-const CELL = "border-t border-[#dfe3ec] py-2.5 pr-4 align-top";
-const REF = `${CELL} whitespace-nowrap tabular-nums text-[#5b6684]`;
+const HEAD = "py-2 pr-4 text-left text-[12.5px] font-medium text-[#586c62]";
+const CELL = "border-t border-[#dfe5e1] py-2.5 pr-4 align-top";
+const REF = `${CELL} whitespace-nowrap tabular-nums text-[#586c62]`;
 
 function ScopePage() {
   return (
@@ -44,10 +44,10 @@ function ScopePage() {
           <tr key={l.id}>
             <td className={REF}>{l.id}</td>
             <td className={CELL}>{l.text}</td>
-            <td className={`${CELL} ${l.fit === "gap" ? "font-medium text-[#a63e12]" : ""}`}>
+            <td className={`${CELL} ${l.fit === "gap" ? "font-medium text-[#a32649]" : ""}`}>
               {fitLabel[l.fit]}
             </td>
-            <td className={`${CELL} hidden text-[#5b6684] md:table-cell`}>
+            <td className={`${CELL} hidden text-[#586c62] md:table-cell`}>
               {l.todo || "Nothing open"}
             </td>
           </tr>
@@ -78,7 +78,7 @@ function RegisterPage() {
                   href={r.source.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="underline decoration-[#5b6684]/50 underline-offset-4 hover:decoration-current"
+                  className="underline decoration-[#586c62]/50 underline-offset-4 hover:decoration-current"
                 >
                   {r.source.label}
                 </a>
@@ -101,19 +101,19 @@ function PlanPage() {
         return (
           <div
             key={g.name}
-            className="grid gap-x-6 gap-y-1 border-t border-[#dfe3ec] py-3 first:border-0 first:pt-0 md:grid-cols-[180px_minmax(0,1fr)]"
+            className="grid gap-x-6 gap-y-1 border-t border-[#dfe5e1] py-3 first:border-0 first:pt-0 md:grid-cols-[180px_minmax(0,1fr)]"
           >
             <p>
               <span className="block font-medium">
                 {i + 1}. {g.name}
               </span>
-              <span className="text-[13px] text-[#5b6684]">{tasks.length} tasks</span>
+              <span className="text-[13px] text-[#586c62]">{tasks.length} tasks</span>
             </p>
             <ul>
               {tasks.slice(0, 2).map((t) => (
                 <li key={t.id} className="flex justify-between gap-6 py-0.5">
                   <span>{t.title}</span>
-                  <span className="hidden shrink-0 text-[#5b6684] sm:inline">{t.owner}</span>
+                  <span className="hidden shrink-0 text-[#586c62] sm:inline">{t.owner}</span>
                 </li>
               ))}
             </ul>
@@ -142,11 +142,11 @@ function BenefitPage() {
             <td className={REF}>{b.id}</td>
             <td className={CELL}>
               {b.title}
-              <span className="block text-[13px] text-[#5b6684]">{b.measure}</span>
+              <span className="block text-[13px] text-[#586c62]">{b.measure}</span>
             </td>
             <td className={`${CELL} tabular-nums`}>{b.baseline}</td>
             <td className={`${CELL} font-medium tabular-nums`}>{b.target}</td>
-            <td className={`${CELL} hidden text-[#5b6684] md:table-cell`}>{b.owner}</td>
+            <td className={`${CELL} hidden text-[#586c62] md:table-cell`}>{b.owner}</td>
           </tr>
         ))}
       </tbody>
@@ -196,9 +196,39 @@ const DOCS: {
   },
 ];
 
+/** One document from the sample project, drawn as its first page. */
+export function DocSheet({ id, wide = false }: { id: string; wide?: boolean }) {
+  const doc = DOCS.find((d) => d.id === id)!;
+  return (
+    <article
+      className={`mx-auto flex min-h-[560px] flex-col bg-[#fff] p-5 text-[#0f3d2e] ${
+        wide
+          ? "text-[15px] leading-[1.5] lg:px-14 lg:py-12"
+          : "max-w-[780px] text-[14px] leading-[1.45]"
+      } shadow-[0_1px_2px_rgba(15,45,34,.12),0_24px_48px_-32px_rgba(15,45,34,.4)] sm:p-9`}
+    >
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-2 border-[#0f3d2e] pb-4">
+        <div>
+          <h3 className="text-[22px] font-medium leading-tight tracking-[-0.02em]">{doc.name}</h3>
+          <p className="mt-1 text-[#586c62]">Northbank finance and payroll renewal, sample</p>
+        </div>
+        <p className="text-[13px] text-[#586c62]">
+          Draft, not yet agreed
+          <br />
+          Sponsor: Chief financial officer
+        </p>
+      </header>
+      {doc.page}
+      <footer className="mt-auto flex items-center gap-3 pt-6 text-[12.5px] text-[#586c62]">
+        <LogoMark className="size-4 shrink-0 text-[#0f3d2e]" />
+        {doc.foot}
+      </footer>
+    </article>
+  );
+}
+
 export function Deliverables() {
   const [open, setOpen] = useState(DOCS[0]!.id);
-  const doc = DOCS.find((d) => d.id === open)!;
   return (
     <section aria-labelledby="documents">
       <SectionHead id="documents" title="The documents a steering committee asks for.">
@@ -236,26 +266,7 @@ export function Deliverables() {
         </div>
 
         <div className="min-w-0 bg-muted p-4 sm:p-8 lg:p-10">
-          <article className="mx-auto flex min-h-[560px] max-w-[780px] flex-col bg-[#fff] p-5 text-[14px] leading-[1.45] text-[#08102b] shadow-[0_1px_2px_rgba(8,16,43,.12),0_24px_48px_-32px_rgba(8,16,43,.4)] sm:p-9">
-            <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-2 border-[#08102b] pb-4">
-              <div>
-                <h3 className="text-[22px] font-medium leading-tight tracking-[-0.02em]">
-                  {doc.name}
-                </h3>
-                <p className="mt-1 text-[#5b6684]">Northbank finance and payroll renewal, sample</p>
-              </div>
-              <p className="text-[13px] text-[#5b6684]">
-                Draft, not yet agreed
-                <br />
-                Sponsor: Chief financial officer
-              </p>
-            </header>
-            {doc.page}
-            <footer className="mt-auto flex items-center gap-3 pt-6 text-[12.5px] text-[#5b6684]">
-              <LogoMark className="size-4 shrink-0 text-[#08102b]" />
-              {doc.foot}
-            </footer>
-          </article>
+          <DocSheet id={open} />
         </div>
       </div>
     </section>

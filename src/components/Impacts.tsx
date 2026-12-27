@@ -102,14 +102,14 @@ export function ImpactOffer() {
 }
 
 const RELEVANCE = {
-  yes: ["Relevant", "bg-[#e6eefc] text-[#3f5d8c]"],
+  yes: ["Relevant", "bg-[#f0e9ff] text-[#645185]"],
   partly: ["Partly relevant", "bg-[#fff1c2] text-[#7a5a00]"],
-  no: ["Not relevant", "bg-[#eef0f4] text-[#4a4a4a]"],
+  no: ["Not relevant", "bg-[#eef1ef] text-[#4a4a4a]"],
 } as const;
 const EFFECT: Record<Effect, [string, string]> = {
-  contradicts: ["Contradicts", "bg-[#ffe7d9] text-[#c2410c]"],
+  contradicts: ["Contradicts", "bg-[#ffe5ea] text-[#c03865]"],
   changes: ["Changes", "bg-[#fff1c2] text-[#7a5a00]"],
-  adds: ["Adds", "bg-[#e6eefc] text-[#3f5d8c]"],
+  adds: ["Adds", "bg-[#f0e9ff] text-[#645185]"],
   confirms: ["Confirms", "bg-[#e7f6ec] text-[#1f7a45]"],
 };
 const pill = "inline-block rounded-full px-2 py-0.5 text-xs font-medium";
@@ -196,7 +196,7 @@ export function AssessmentCard({ a }: { a: Assessment }) {
                 <h4 className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
                   {areaName[area]}
                 </h4>
-                <ul className="divide-y divide-[#eef0f4]">
+                <ul className="divide-y divide-[#eef1ef]">
                   {mine.map((i) => (
                     <ImpactRow key={i.id} a={a} i={i} />
                   ))}

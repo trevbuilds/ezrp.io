@@ -168,7 +168,7 @@ function AdminActivityPage() {
               onClick={() => setFilters({ kind: k.id || null })}
               className={`shrink-0 border-b-2 px-3 py-2 text-sm transition-colors ${
                 active
-                  ? "border-[oklch(0.19_0.055_265)] font-semibold text-foreground"
+                  ? "border-[oklch(0.19_0.03_165)] font-semibold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -212,7 +212,7 @@ function AdminActivityPage() {
               {rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-border/70 last:border-b-0 hover:bg-[oklch(0.985_0.004_250)]"
+                  className="border-b border-border/70 last:border-b-0 hover:bg-[oklch(0.985_0.002_165)]"
                 >
                   <td className="whitespace-nowrap px-3.5 py-2 align-top text-xs text-muted-foreground">
                     <time dateTime={row.at}>{formatAdminWhen(row.at)}</time>

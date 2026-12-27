@@ -91,7 +91,7 @@ export function NotificationsBell({ dark = false }: { dark?: boolean }) {
         }
         className={`relative inline-flex size-8 items-center justify-center rounded-full transition ${
           dark
-            ? "text-[#f6f1ea]/85 hover:bg-white/10 hover:text-[#f6f1ea]"
+            ? "text-[#f2f6f3]/85 hover:bg-white/10 hover:text-[#f2f6f3]"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
@@ -105,7 +105,7 @@ export function NotificationsBell({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border bg-white text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border bg-white text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
             <p className="text-[13px] font-semibold">Notifications</p>
@@ -191,7 +191,7 @@ function NotificationItem({
   return (
     <div
       className={`border-b border-border/70 px-3 py-2.5 last:border-b-0 ${
-        unread ? "bg-[#fdf8f3]" : ""
+        unread ? "bg-[#ffffff]" : ""
       }`}
     >
       {row.href ? (

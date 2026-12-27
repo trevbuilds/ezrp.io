@@ -377,13 +377,13 @@ function TaskTable({
             return (
               <tr
                 key={t.id}
-                className="border-t border-[#eef0f4] align-top hover:bg-[#fafafa]"
+                className="border-t border-[#eef1ef] align-top hover:bg-[#fafafa]"
               >
                 <td className="px-3 py-2.5">
                   <button
                     type="button"
                     onClick={() => onOpen(t)}
-                    className="font-mono text-xs text-[#5b6478] underline-offset-2 hover:underline"
+                    className="font-mono text-xs text-[#5a6860] underline-offset-2 hover:underline"
                   >
                     {taskKey(plan, t.id)}
                   </button>
@@ -522,7 +522,7 @@ function Board({
                       className="w-full rounded-lg border border-border/70 bg-white px-3 py-2.5 text-left transition hover:border-foreground/25"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] text-[#5b6478]">
+                        <span className="font-mono text-[11px] text-[#5a6860]">
                           {taskKey(plan, t.id)}
                         </span>
                         <span className={`text-[11px] font-medium ${priorityCls[pri] ?? ""}`}>

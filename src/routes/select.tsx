@@ -137,7 +137,7 @@ function Pack() {
             Agree these before any supplier sees the requirements, and don&rsquo;t change them after
             a demonstration.
           </p>
-          <ul className="mt-2 divide-y divide-[#eef0f4]">
+          <ul className="mt-2 divide-y divide-[#eef1ef]">
             {criteria(s).map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-4 py-2.5">
                 <label htmlFor={`w-${c.id}`} className="min-w-0 text-sm">
@@ -275,7 +275,7 @@ function Register({ list }: { list: Requirement[] }) {
                   ))}
                 </select>
               </label>
-              <ul className="divide-y divide-[#eef0f4] border-t border-border px-3">
+              <ul className="divide-y divide-[#eef1ef] border-t border-border px-3">
                 {mine.map((r) => (
                   <li
                     key={r.id}

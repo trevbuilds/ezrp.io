@@ -63,7 +63,7 @@ export function Sources({ sources }: { sources: FieldLesson["sources"] }) {
             href={s.url}
             target="_blank"
             rel="noreferrer"
-            className="break-words text-[oklch(0.48_0.07_255)] underline underline-offset-2"
+            className="break-words text-[oklch(0.48_0.07_300)] underline underline-offset-2"
           >
             {s.title || new URL(s.url).hostname}
           </a>
@@ -114,9 +114,9 @@ export function Tag({
   children: ReactNode;
 }) {
   const cls = {
-    orange: "bg-[oklch(0.95_0.035_55)] text-[oklch(0.45_0.15_40)]",
-    info: "bg-[oklch(0.95_0.02_255)] text-[oklch(0.48_0.07_255)]",
-    warn: "bg-[oklch(0.96_0.05_90)] text-[oklch(0.42_0.1_70)]",
+    orange: "bg-[oklch(0.95_0.035_5)] text-[oklch(0.45_0.15_5)]",
+    info: "bg-[oklch(0.95_0.011_165)] text-[oklch(0.48_0.07_300)]",
+    warn: "bg-[oklch(0.96_0.05_90)] text-[oklch(0.42_0.1_5)]",
     ok: "bg-[oklch(0.95_0.04_155)] text-[oklch(0.38_0.1_155)]",
     bad: "bg-[oklch(0.95_0.03_27)] text-[oklch(0.45_0.17_27)]",
     plain: "bg-muted text-muted-foreground",

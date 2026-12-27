@@ -399,7 +399,7 @@ function HarvestAdminPage() {
                                           onClick={() => setViewVersionId(v.id)}
                                           className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
                                             viewVersionId === v.id
-                                              ? "bg-[oklch(0.97_0.01_265)] ring-1 ring-border"
+                                              ? "bg-[oklch(0.97_0.006_165)] ring-1 ring-border"
                                               : "hover:bg-white"
                                           }`}
                                         >
@@ -578,7 +578,7 @@ function HarvestAdminPage() {
               onClick={() => setStatus(t.id)}
               className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
                 status === t.id
-                  ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
+                  ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
                   : "border-border bg-white"
               }`}
             >
@@ -598,7 +598,7 @@ function HarvestAdminPage() {
                     type="button"
                     onClick={() => setSel(r.id)}
                     className={`w-full px-4 py-3 text-left ${
-                      sel === r.id ? "bg-[oklch(0.97_0.01_265)]" : "hover:bg-muted/40"
+                      sel === r.id ? "bg-[oklch(0.97_0.006_165)]" : "hover:bg-muted/40"
                     }`}
                   >
                     <p className="text-sm font-semibold">{r.proposed_topic || "Untitled"}</p>
