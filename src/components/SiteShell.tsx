@@ -437,7 +437,7 @@ function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
+          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
         >
           <div className="px-2.5 py-1.5">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -763,7 +763,7 @@ function LibraryMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {library.map((item) => (
             <Link
@@ -836,7 +836,7 @@ function AdminNavLink() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {adminPages.map((item) => {
             const active =

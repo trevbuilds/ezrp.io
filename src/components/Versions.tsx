@@ -118,7 +118,7 @@ export function Versions({
             {older.length ? ` · ${older.length} earlier` : ""}
             <ChevronDown className="size-3.5" aria-hidden />
           </summary>
-          <div className="absolute right-0 z-40 mt-1 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-border bg-white p-3 text-left text-xs text-foreground shadow-lg">
+          <div className="absolute left-0 z-40 mt-1 w-[min(22rem,calc(100vw-2rem))] max-sm:fixed max-sm:inset-x-4 max-sm:w-auto lg:left-auto lg:right-0 rounded-lg border border-border bg-white p-3 text-left text-xs text-foreground shadow-lg">
             <p className="font-semibold">Now showing{madeAt ? `: made ${when(madeAt)}` : ""}</p>
             <Notes
               items={

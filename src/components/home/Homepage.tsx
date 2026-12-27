@@ -335,9 +335,27 @@ function Tool({ id, note }: { id: LogoId; note?: string }) {
   );
 }
 
-/** Publishers and vendors with no mark we may use: named in words. */
-function Named({ children }: { children: ReactNode }) {
-  return <span className={`${PILL} pl-4`}>{children}</span>;
+/**
+ * A vendor or publisher by its own mark, kept as a small picture in
+ * public/logos. Government bodies have no `logo`: their mark carries the
+ * Commonwealth Coat of Arms, which is not ours to show, so they are named in
+ * words.
+ */
+function Named({ name, logo }: { name: string; logo?: string }) {
+  if (!logo) return <span className={`${PILL} pl-4`}>{name}</span>;
+  return (
+    <span className={PILL}>
+      <img
+        src={`/logos/${logo}.png`}
+        alt=""
+        width={20}
+        height={20}
+        loading="lazy"
+        className="size-5 shrink-0 rounded-[5px]"
+      />
+      {name}
+    </span>
+  );
 }
 
 /** What the drop box reads, named for the session or record it came from, not its file type. */
@@ -750,8 +768,20 @@ const SENDS: [LogoId, string, string][] = [
   ["word", "Word, Excel and PowerPoint", "Every document as an ordinary file"],
 ];
 const VENDOR_DOCS: LogoId[] = ["microsoft", "oracle", "sap"];
-const VENDORS_NAMED = ["Workday", "NetSuite", "Infor", "TechnologyOne"];
-const PUBLISHERS = ["ATO", "Fair Work", "AASB", "APQC", "ISO", "IFRS", "COSO", "PMI"];
+const NAMED: [string, string?][] = [
+  ["Workday", "workday"],
+  ["NetSuite", "netsuite"],
+  ["Infor", "infor"],
+  ["TechnologyOne", "technologyone"],
+  ["APQC", "apqc"],
+  ["ISO", "iso"],
+  ["IFRS", "ifrs"],
+  ["COSO", "coso"],
+  ["PMI", "pmi"],
+  ["ATO"],
+  ["Fair Work"],
+  ["AASB"],
+];
 
 /** Where ezrp sits among the tools a programme already uses. */
 function Connections() {
@@ -807,11 +837,8 @@ function Connections() {
             {VENDOR_DOCS.map((id) => (
               <Tool key={id} id={id} />
             ))}
-            {VENDORS_NAMED.map((v) => (
-              <Named key={v}>{v}</Named>
-            ))}
-            {PUBLISHERS.map((v) => (
-              <Named key={v}>{v}</Named>
+            {NAMED.map(([name, logo]) => (
+              <Named key={name} name={name} {...(logo ? { logo } : {})} />
             ))}
           </div>
           <p className="mt-5 text-[13.5px] leading-[1.5] opacity-80">
