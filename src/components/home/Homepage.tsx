@@ -6,6 +6,7 @@ import { DropZone } from "@/components/DropZone";
 import { OpenSample } from "@/components/sample/OpenSample";
 import { THREADS } from "@/components/sample/threads";
 import { SiteShell } from "@/components/SiteShell";
+import { LOGOS, type LogoId } from "@/components/site/logos";
 import { Questions } from "@/components/site/Questions";
 import {
   Arrow,
@@ -20,7 +21,7 @@ import {
   WRAP,
 } from "@/components/site/parts";
 import { Swimlane } from "@/components/Swimlane";
-import { jobs, tint } from "@/content/jobs";
+import { block, jobs, tint } from "@/content/jobs";
 import { sampleMaps } from "@/content/sample-project/maps";
 
 import { ChangePanel } from "./ChangeDemo";
@@ -62,7 +63,7 @@ const [scans, overtime] = THREADS as [(typeof THREADS)[number], (typeof THREADS)
 /** A scrap of the product, standing on the hero's board. */
 const SCRAP =
   "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
-const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium text-[#14201a]";
+const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium";
 
 function NoteScrap({ thread, row }: { thread: typeof scans; row: number }) {
   return (
@@ -91,7 +92,7 @@ function Tag({ job, children }: { job: Parameters<typeof tint>[0]; children: Rea
   return (
     <span
       style={tint(job)}
-      className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium text-[#14201a]"
+      className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
     >
       {children}
     </span>
@@ -108,7 +109,7 @@ function MapScrap() {
       <div className="p-3.5">
         <p
           style={tint("map")}
-          className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium text-[#14201a]"
+          className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium"
         >
           Accounts payable
         </p>
@@ -118,7 +119,7 @@ function MapScrap() {
           </p>
           <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
           <p
-            className={`${box} w-[78%] border-[#e84f6f] bg-[var(--job-change)] text-center text-[#3b0d15]`}
+            className={`${box} w-[78%] border-transparent bg-[var(--job-change)] text-center text-[var(--job-change-ink)]`}
           >
             <span className="font-medium">3. Check and fix the scan</span>
             <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
@@ -158,6 +159,45 @@ function LineScrap() {
     </div>
   );
 }
+
+/** A tool's own mark, in its own colour. */
+function Mark({ id, className = "size-5" }: { id: LogoId; className?: string }) {
+  const logo = LOGOS[id];
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill={logo.hex}>
+      <path d={logo.d} />
+    </svg>
+  );
+}
+
+const PILL =
+  "inline-flex items-center gap-2.5 rounded-full bg-white py-2 pl-2.5 pr-4 text-[14px] font-medium text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)]";
+
+/** A tool by its mark and name. `note` says what it is to ezrp. */
+function Tool({ id, note }: { id: LogoId; note?: string }) {
+  return (
+    <span className={PILL}>
+      <Mark id={id} />
+      {note ?? LOGOS[id].name}
+    </span>
+  );
+}
+
+/** Publishers and vendors with no mark we may use: named in words. */
+function Named({ children }: { children: ReactNode }) {
+  return <span className={`${PILL} pl-4`}>{children}</span>;
+}
+
+/** What the drop box reads, as the tools people already keep their notes in. */
+const READS: [LogoId, string][] = [
+  ["excel", "Workshop spreadsheet"],
+  ["word", "Procedure"],
+  ["teams", "Meeting transcript"],
+  ["powerpoint", "Slide deck"],
+  ["visio", "Existing map"],
+  ["pdf", "PDF"],
+];
+const READ_Y = [128, 204, 280, 356, 432, 508];
 
 /** A thin line from a scrap to the drop box. Heights are in the panel's own pixels. */
 function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: number }) {
@@ -225,7 +265,7 @@ function Hero() {
               className="mx-auto grid size-11 place-items-center rounded-full"
               style={tint("map")}
             >
-              <Upload className="size-5 text-[#14201a]" strokeWidth={1.75} />
+              <Upload className="size-5" strokeWidth={1.75} />
             </span>
             <p className="mt-3 text-[17px] font-medium">Drop your notes here</p>
             <p className="mt-1 text-[14px] text-muted-foreground">
@@ -241,18 +281,22 @@ function Hero() {
           </p>
         </div>
 
-        {/* Wide screens: the scraps stand around the headline, tied to the drop box. */}
-        <Thread side="left" from={196} to={488} />
-        <Thread side="left" from={516} to={528} />
+        {/* Wide screens: the tools feed the drop box on the left, and what it makes stands on the right. */}
+        {READ_Y.map((y, n) => (
+          <Thread key={y} side="left" from={y + 20} to={452 + n * 22} />
+        ))}
         <Thread side="right" from={212} to={488} />
         <Thread side="right" from={536} to={528} />
         <div className="hidden min-[1200px]:block">
-          <div className="absolute left-[2.5%] top-[130px] w-[264px]">
-            <NoteScrap thread={scans} row={3} />
-          </div>
-          <div className="absolute left-[2.5%] top-[454px] w-[264px]">
-            <NoteScrap thread={overtime} row={22} />
-          </div>
+          {READS.map(([id, note], n) => (
+            <div
+              key={id}
+              className="absolute left-[2.5%] flex w-[264px] justify-end"
+              style={{ top: READ_Y[n] }}
+            >
+              <Tool id={id} note={note} />
+            </div>
+          ))}
           <div className="absolute right-[2.5%] top-[92px] w-[264px]">
             <MapScrap />
           </div>
@@ -261,6 +305,11 @@ function Hero() {
           </div>
         </div>
         {/* Narrower screens: the same scraps in a row underneath. */}
+        <div className="flex flex-wrap justify-center gap-2 px-4 pb-6 min-[1200px]:hidden">
+          {READS.map(([id, note]) => (
+            <Tool key={id} id={id} note={note} />
+          ))}
+        </div>
         <div className="grid gap-3 px-4 pb-6 sm:grid-cols-3 min-[1200px]:hidden">
           <NoteScrap thread={scans} row={3} />
           <MapScrap />
@@ -341,7 +390,7 @@ function JobTabs() {
             onClick={() => setAt(j.id)}
             style={j.id === at ? tint(j.id) : undefined}
             className={`whitespace-nowrap rounded-[9px] px-4 py-2 text-[14px] font-medium transition-colors ${
-              j.id === at ? "text-[#14201a]" : "text-muted-foreground hover:text-foreground"
+              j.id === at ? "" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {j.name}
@@ -374,7 +423,7 @@ function JobTabs() {
           </div>
         </div>
         <div
-          style={tint(job.id)}
+          style={block(job.id)}
           className="max-h-[580px] overflow-hidden rounded-[20px] p-4 sm:p-10"
         >
           {job.id === "map" ? (
@@ -394,6 +443,92 @@ function JobTabs() {
           )}
         </div>
       </div>
+    </section>
+  );
+}
+
+const SENDS: [LogoId, string, string][] = [
+  ["jira", "Jira", "The plan’s tasks, as issues"],
+  ["confluence", "Confluence", "The scope statement, as a page"],
+  ["sharepoint", "SharePoint and OneDrive", "Files in, and the project pack back out"],
+  ["drawio", "draw.io, Visio and BPMN", "Maps your process team can keep editing"],
+  ["word", "Word, Excel and PowerPoint", "Every document as an ordinary file"],
+];
+const VENDOR_DOCS: LogoId[] = ["microsoft", "oracle", "sap"];
+const VENDORS_NAMED = ["Workday", "NetSuite", "Infor", "TechnologyOne"];
+const PUBLISHERS = ["ATO", "Fair Work", "AASB", "APQC", "ISO", "IFRS", "COSO", "PMI"];
+
+/** Where ezrp sits among the tools a programme already uses. */
+function Connections() {
+  const head = "text-[14px] font-medium";
+  return (
+    <section aria-labelledby="connections">
+      <SectionHead id="connections" title="It works with what you already use.">
+        Notes come in from the tools they were written in. Finished work goes back out to the tools
+        your team runs on.
+      </SectionHead>
+      <div className="mt-10 grid gap-3 md:mt-14 lg:grid-cols-3">
+        <div className="rounded-[20px] p-7 md:p-8" style={tint("scope")}>
+          <h3 className={head}>Reads from</h3>
+          <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
+            Your notes, wherever they were written
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {(
+              ["excel", "word", "powerpoint", "teams", "zoom", "visio", "drawio", "pdf"] as const
+            ).map((id) => (
+              <Tool key={id} id={id} />
+            ))}
+            <Tool id="sharepoint" note="SharePoint" />
+            <Tool id="onedrive" />
+          </div>
+        </div>
+        <div className="rounded-[20px] p-7 md:p-8" style={tint("choose")}>
+          <h3 className={head}>Sends to</h3>
+          <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
+            The tools your team already runs on
+          </p>
+          <ul className="mt-6 space-y-2">
+            {SENDS.map(([id, name, what]) => (
+              <li
+                key={id}
+                className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-3 rounded-[12px] bg-white px-3.5 py-3 text-[#16181a]"
+              >
+                <Mark id={id} className="mt-0.5 size-[22px]" />
+                <span className="text-[14.5px] leading-[1.35]">
+                  <span className="block font-medium">{name}</span>
+                  <span className="text-[#5b616b]">{what}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-[20px] p-7 md:p-8" style={tint("map")}>
+          <h3 className={head}>Checks against</h3>
+          <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
+            Published sources, not guesswork
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {VENDOR_DOCS.map((id) => (
+              <Tool key={id} id={id} />
+            ))}
+            {VENDORS_NAMED.map((v) => (
+              <Named key={v}>{v}</Named>
+            ))}
+            {PUBLISHERS.map((v) => (
+              <Named key={v}>{v}</Named>
+            ))}
+          </div>
+          <p className="mt-5 text-[13.5px] leading-[1.5] opacity-80">
+            Known problems are searched only on recognised publishers and the vendors’ own
+            documentation.
+          </p>
+        </div>
+      </div>
+      <p className="mx-auto mt-6 max-w-[720px] text-center text-[13.5px] leading-[1.55] text-muted-foreground">
+        Files work today. The Jira, Confluence and Microsoft 365 connections are being switched on.
+        Names and marks belong to their owners. ezrp is not affiliated with or endorsed by them.
+      </p>
     </section>
   );
 }
@@ -441,6 +576,7 @@ export function Homepage() {
             <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
+        <Connections />
         <JobTabs />
         <TraceTable />
         <LibraryWall />

@@ -310,4 +310,10 @@ export const jobs: Job[] = [
 
 export const jobBySlug = new Map(jobs.map((j) => [j.slug, j]));
 
-export const tint = (id: JobId) => ({ backgroundColor: `var(--job-${id})` });
+/** A job's colour with the ink that reads on it: for tags, tabs and dots. */
+export const tint = (id: JobId) => ({
+  backgroundColor: `var(--job-${id})`,
+  color: `var(--job-${id}-ink)`,
+});
+/** A job's colour alone: for the block a product picture stands on. */
+export const block = (id: JobId) => ({ backgroundColor: `var(--job-${id})` });

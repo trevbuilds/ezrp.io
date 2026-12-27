@@ -99,8 +99,10 @@ function UseCase() {
       <div className="px-2 md:px-3">
         <div className="rounded-[28px] py-6 md:py-14" style={tint(job.id)}>
           <div className={WRAP}>
-            <Working key={job.id} job={job} />
-            <p className="mt-5 text-center text-[14px] text-[#14201a]">
+            <div className="text-foreground">
+              <Working key={job.id} job={job} />
+            </div>
+            <p className="mt-5 text-center text-[14px]">
               From the sample project. Northbank Water is made up.
             </p>
           </div>

@@ -11,7 +11,7 @@ const BANDS = allBusinessDomains
 
 const HUES = ["map", "scope", "choose", "plan", "change", "benefits"] as const;
 const COUNT =
-  "grid h-9 min-w-9 place-items-center rounded-full px-2 text-[15px] font-medium tabular-nums text-[#14201a]";
+  "grid h-9 min-w-9 place-items-center rounded-full px-2 text-[15px] font-medium tabular-nums";
 const CELL = `${CARD} block h-full p-6 transition-shadow hover:shadow-[0_2px_20px_rgba(0,0,0,.1)]`;
 
 /** The library by area, each with its count and the first few guides by name. */

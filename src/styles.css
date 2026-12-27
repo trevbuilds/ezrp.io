@@ -55,12 +55,19 @@
   /* The marker pen: only ever behind words quoted from the notes. */
   --marker: #fff2a0;
   /* One tint per job, used wherever that job is named on the website. */
-  --job-map: #3fd486;
-  --job-scope: #ffd81f;
-  --job-choose: #a98dff;
-  --job-plan: #2fcfc6;
-  --job-change: #ff7f9b;
-  --job-benefits: #b6e02b;
+  --job-map: #00b85c;
+  --job-scope: #ffc800;
+  --job-choose: #2458ff;
+  --job-plan: #00b4d8;
+  --job-change: #ff3b30;
+  --job-benefits: #7a3cf0;
+  /* The ink that reads on each of them. */
+  --job-map-ink: #04200f;
+  --job-scope-ink: #231c00;
+  --job-choose-ink: #ffffff;
+  --job-plan-ink: #00222b;
+  --job-change-ink: #ffffff;
+  --job-benefits-ink: #ffffff;
   /* The website's page: off-white, so white panels and product pictures stand on it. */
   --paper: #f6f6f3;
   --panel: #ffffff;
@@ -124,12 +131,12 @@
   --tier-1: oklch(0.89 0.165 98);
   --tier-2: oklch(0.74 0.08 300);
   --tier-3: oklch(0.68 0.017 165);
-  --job-map: #1f9a5c;
-  --job-scope: #b89a00;
-  --job-choose: #6f55d6;
-  --job-plan: #16938c;
-  --job-change: #c94a68;
-  --job-benefits: #7f9f12;
+  --job-map: #00b85c;
+  --job-scope: #ffc800;
+  --job-choose: #2458ff;
+  --job-plan: #00b4d8;
+  --job-change: #ff3b30;
+  --job-benefits: #7a3cf0;
   --logo-accent: #ffe04a;
   --paper: oklch(0.18 0.018 165);
   --panel: oklch(0.225 0.02 165);
