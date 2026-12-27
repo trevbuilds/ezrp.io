@@ -30,6 +30,7 @@ export const AI_SPEND_KINDS = new Set([
   "chat",
   "scope",
   "gotchas",
+  "gotcha-sources",
   "plan",
   "connects",
   "blueprint",
@@ -68,6 +69,8 @@ const KIND_ESTIMATE: Record<string, { model: string; input: number; output: numb
   scope: { model: SONNET, input: 70_000, output: 4_000 },
   connects: { model: SONNET, input: 40_000, output: 3_000 },
   gotchas: { model: SONNET, input: 55_000, output: 3_500 },
+  // Search results are read as input. The per-search fee is on top and not estimated here.
+  "gotcha-sources": { model: SONNET, input: 60_000, output: 3_000 },
   plan: { model: SONNET, input: 80_000, output: 5_000 },
   blueprint: { model: SONNET, input: 50_000, output: 3_000 },
   benefits: { model: SONNET, input: 45_000, output: 2_500 },

@@ -33,6 +33,7 @@ export function activityLabel(kind: string): string {
     chat: "Asked the assistant",
     scope: "Built a scope",
     gotchas: "Checked gotchas",
+    "gotcha-sources": "Checked gotcha sources",
     plan: "Drafted a plan",
     connects: "Mapped integrations",
     blueprint: "Built a blueprint",

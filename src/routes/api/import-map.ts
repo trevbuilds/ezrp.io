@@ -33,6 +33,9 @@ import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import
  * - mode "org": a first guess at industry, size, type and location from an
  *   organisation's name, so the intake fills itself in (plain JSON, not streamed).
  *
+ * - mode "gotcha-sources": a web search, limited to recognised publishers, for
+ *   a page that backs each gotcha. Sent as one JSON answer after heartbeats.
+ *
  * Nothing is stored: the request carries the cell text and the answers to the
  * intake questions; the response carries the JSON as it is written.
  *
@@ -72,6 +75,7 @@ const Body = z.object({
     "org",
     "scope",
     "gotchas",
+    "gotcha-sources",
     "plan",
     "connects",
     "blueprint",
@@ -88,6 +92,21 @@ const Body = z.object({
   /** mode "layers": the map's steps as drawn, numbered, so the lists can cite them. */
   drawn: z.string().max(LIMITS.drawn).optional(),
   stream: z.string().max(200).optional(),
+  /** mode "gotcha-sources": the gotchas to look for a published source on. */
+  gotchas: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(200),
+        title: z.string().max(300),
+        body: z.string().max(2000),
+        ask: z.string().max(1000),
+        source: z.string().max(300),
+        search: z.string().max(300),
+      }),
+    )
+    .min(1)
+    .max(12)
+    .optional(),
   /** Saved project this call belongs to, when the tab has one. */
   projectId: z.string().uuid().optional(),
   /** Stable key for this draw so retries do not take app credits twice. */
@@ -249,7 +268,7 @@ const GOTCHAS_TASK = (vendor: string) => `${
 This is general advice, not a statement of fact about the product: phrase it as what is typical or common, never as a guarantee. Only include what you are confident is broadly true.
 
 - vendor: the system named, or "Vendor-neutral".
-- gotchas: 5 to 10, most important first. kind: "decide" (a design decision to make before design starts), "pilot" (prove it with their own data early), "validate" (the maps leave it open), "know" (good to know, plan for it). title: at most 12 words. body: two or three sentences that start from what their map shows today, then what typically happens in the system. ask: the one question to put to their implementer. map and steps: where it lands on their maps (step numbers or gap ids). planAs: how it should enter the plan. source: the kind of public source to check it against, named ("${vendor || "Vendor"} documentation: approval management", "Australian Payments Network: BECS direct entry"). search: a web search query that would find that source.`;
+- gotchas: 5 to 10, most important first. kind: "decide" (a design decision to make before design starts), "pilot" (prove it with their own data early), "validate" (the maps leave it open), "know" (good to know, plan for it). title: at most 12 words. body: two or three sentences that start from what their map shows today, then what typically happens in the system. ask: the one question to put to their implementer. map and steps: where it lands on their maps (step numbers or gap ids). planAs: how it should enter the plan. source: a suggestion of where to look, not a citation. Name a real publisher you know from general knowledge (the vendor's own documentation, a regulator, a standards body), then the topic in plain words ("${vendor || "Vendor"} documentation: approval management", "Australian Payments Network: BECS direct entry"). Nothing has been looked up, so never give a document title, section number, date or URL. search: a web search query someone could use to look for it. Never say or imply in title, body or ask that something is documented, published or confirmed.`;
 
 const PLAN_TASK = (
   golive: string,
@@ -258,7 +277,7 @@ const PLAN_TASK = (
 }
 
 - name: the programme name.
-- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Business analysis is not process-only: fold BA initiation, planning and elicitation into the programme stages. In gate 1 (Mobilise), Process and design must include at least: agree a business analysis plan, confirm the stakeholder RACI from the maps, draft personas for the heavily affected roles, run (or schedule) the elicitation workshops the maps name, capture draft requirements and assumptions for each project, and revalidate the current-state maps with the people in each lane. Gate 2 continues BA work: requirements baselined and traced, workshop decisions logged, design sign-off per area. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5. Use map stakeholder, persona, impact, workshop and requirement ids in from when they exist ("Payables · stakeholder st-ap", "Workshop ws-3").
+- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Each gotcha ends by saying in square brackets whether a published source was found: never call a gotcha sourced, documented or confirmed by a vendor unless it says one was found. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Business analysis is not process-only: fold BA initiation, planning and elicitation into the programme stages. In gate 1 (Mobilise), Process and design must include at least: agree a business analysis plan, confirm the stakeholder RACI from the maps, draft personas for the heavily affected roles, run (or schedule) the elicitation workshops the maps name, capture draft requirements and assumptions for each project, and revalidate the current-state maps with the people in each lane. Gate 2 continues BA work: requirements baselined and traced, workshop decisions logged, design sign-off per area. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5. Use map stakeholder, persona, impact, workshop and requirement ids in from when they exist ("Payables · stakeholder st-ap", "Workshop ws-3").
 - Constraints: when the input lists constraints, the plan must respect them. Put nothing that needs the business (testing, training, cutover, go-live) inside a blackout period; size the work to the people available and say where it doesn't fit; when a fixed date or a legacy end date is tight, plan for it (earlier decisions, parallel streams, a contingency) and raise it as a risk. shaped: one entry per constraint given, saying in one line how it shaped the plan ("Go-live moved before July so it misses end of financial year"). Return [] when no constraints are given.
 - risks: 4 to 8, from the pain points, gaps, gotchas and constraints. level, owner (a role), from, mitigation (one line).
 - thread: follow the most important pain point forward to go-live, so a reader sees how one sentence in an interview turns into a cutover check. source: the map and step it starts from. steps: exactly five, labelled "Pain point", "Requirement", "Design", "Test", "Cutover", each with a short ref (the step, a scope line id, a task id) and one line of text.`;
@@ -477,6 +496,30 @@ async function handle(request: Request): Promise<Response> {
     return lookupOrg(allowedOrg.key, context?.organisation ?? "", files, (usd, usage) =>
       recordSpend(allowedOrg.meter, "org", usd, spendDetail(orgModel, usage)),
     );
+  }
+  if (mode === "gotcha-sources") {
+    if (!parsed.data.gotchas)
+      return Response.json({ message: "There are no gotchas to check." }, { status: 400 });
+    const ok = await spendAllowance(request, mode, artefact);
+    if (!ok.ok) return ok.response;
+    if (!ok.key)
+      return Response.json(
+        {
+          message:
+            "Checking sources isn't switched on yet: the AI key is missing from the site's settings.",
+        },
+        { status: 503 },
+      );
+    const sourcesModel = await resolveModel(mode, { userId: ok.userId });
+    return sourcesResponse({
+      key: ok.key,
+      ownKey: ok.ownKey,
+      model: sourcesModel,
+      vendor: context?.vendor ?? "",
+      gotchas: parsed.data.gotchas,
+      onUsage: (usage) =>
+        recordSpend(ok.meter, mode, costUsd(sourcesModel, usage), spendDetail(sourcesModel, usage)),
+    });
   }
   if (!text.trim()) {
     return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
@@ -748,6 +791,76 @@ const TOO_LONG: Record<string, string> = {
   outline: "Your notes cover more than we could list in one go. Try fewer files.",
   other: "This ran long, so the last part was cut off. What came through is kept.",
 };
+
+/**
+ * The source check in the same line format as every other step, so the browser
+ * reads, times out and stops it the same way. The search says nothing until it
+ * is finished, so a heartbeat goes out while it runs.
+ */
+function sourcesResponse(opts: {
+  key: string;
+  ownKey: boolean;
+  model: string;
+  vendor: string;
+  gotchas: NonNullable<z.infer<typeof Body>["gotchas"]>;
+  onUsage: (usage: Usage | null) => Promise<void>;
+}): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: Line) => {
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+        } catch {
+          /* the person stopped it: let the call finish so its cost is recorded */
+        }
+      };
+      send({ type: "thinking" });
+      const beat = setInterval(() => send({ type: "thinking" }), 5000);
+      try {
+        const { checkSources } = await import("@/lib/import/gotcha-sources.server");
+        const results = await checkSources({
+          ...opts,
+          vendor: /neutral|not chosen|another/i.test(opts.vendor) ? "" : opts.vendor,
+        });
+        send({ type: "delta", text: JSON.stringify({ results }) });
+        send({ type: "done", stopReason: "end_turn", usage: null });
+      } catch (err) {
+        const { SearchFailed } = await import("@/lib/library/published.server");
+        const failed = err instanceof SearchFailed ? err : null;
+        console.error("gotcha sources failed", failed ? [failed.status, failed.detail] : err);
+        send({
+          type: "error",
+          message:
+            failed?.status === 401
+              ? opts.ownKey
+                ? "Your own AI key was rejected. Check it, or remove it to use the free allowance."
+                : "The AI key was rejected. Check the site's settings."
+              : failed?.status === 429 || failed?.status === 529
+                ? "Our AI is busy right now. Try again in a minute."
+                : failed
+                  ? `We couldn't check the sources (error ${failed.status}). Your gotchas are unchanged.`
+                  : err instanceof Error
+                    ? err.message
+                    : "Something went wrong.",
+        });
+      } finally {
+        clearInterval(beat);
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      }
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
 
 /** A quick, non-streamed guess at the rest of the intake from the organisation's name. */
 async function lookupOrg(

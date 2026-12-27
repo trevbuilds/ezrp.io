@@ -32,6 +32,7 @@ const TASK_LABELS: Record<AiTaskType, string> = {
   org: "Organisation guess",
   scope: "Scope",
   gotchas: "Gotchas",
+  "gotcha-sources": "Gotcha source check",
   "gap-close": "Gap close",
   plan: "Plan",
   connects: "Integrations",

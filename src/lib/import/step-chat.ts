@@ -35,6 +35,7 @@ import {
   type Scope,
   type ScopeLine,
 } from "./phase2";
+import { sourceCheckOf, sourceLine } from "./gotcha-sources";
 import { getSession, setSession, type Session } from "./session";
 import { doSteer, mapNames, type Steer } from "./steer";
 import { CONSTRAINT_KEYS, KINDS, stepLabel, type Edit, type Step } from "./step-chat-spec";
@@ -91,7 +92,7 @@ export function stepContext(step: Step, s: Session): { text: string; ids: string
     case "gotchas": {
       const d = s.gotchas.data;
       body = d
-        ? `# Vendor gotchas for ${d.vendor} (id | kind | carried into plan | plan as | title | ask)\n${lines(d.gotchas, (g) => (g?.id ? `- ${id("gotcha", g.id)} | ${g.kind} | ${s.leftOut.includes(g.id) ? "no" : "yes"} | ${s.gotchaAs?.[g.id] ?? g.planAs} | ${cut(g.title)} | ${cut(g.ask, 100)}` : null))}`
+        ? `# Vendor gotchas for ${d.vendor} (id | kind | carried into plan | plan as | title | ask | published source)\n${lines(d.gotchas, (g) => (g?.id ? `- ${id("gotcha", g.id)} | ${g.kind} | ${s.leftOut.includes(g.id) ? "no" : "yes"} | ${s.gotchaAs?.[g.id] ?? g.planAs} | ${cut(g.title)} | ${cut(g.ask, 100)} | ${sourceLine(sourceCheckOf(s, g))}` : null))}`
         : "# Vendor gotchas\n(not worked out yet)";
       break;
     }

@@ -143,6 +143,23 @@ export function stopAll() {
 
 onProjectReset(stopAll);
 
+/**
+ * Work that isn't a kept output but that Stop must still end. Starting it
+ * again ends the one before. Call end() when it is over.
+ */
+export function startJob(key: string): { signal: AbortSignal; end: () => void } {
+  const k = `${key}:`;
+  running.get(k)?.abort();
+  const ctl = new AbortController();
+  running.set(k, ctl);
+  return {
+    signal: ctl.signal,
+    end: () => {
+      if (running.get(k) === ctl) running.delete(k);
+    },
+  };
+}
+
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
   return {
     at: p.madeAt ?? new Date().toISOString(),
@@ -218,7 +235,7 @@ export function logOutput(
  * Runs one AI step and keeps what came before. If it fails, the previous
  * version stays on screen with the error beside it. Stopping puts the
  * previous version back, or leaves it not started (and not restarted) if
- * there wasn't one.
+ * there wasn't one. Resolves to true only when a new version was written.
  */
 export async function generate<T, R = T>(opts: {
   mode: Mode;
@@ -230,7 +247,7 @@ export async function generate<T, R = T>(opts: {
   get: () => Kept<T> | undefined;
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
-}): Promise<void> {
+}): Promise<boolean> {
   const s = getSession();
   // Nothing is written once this tab has moved to another project.
   const here = sameProject();
@@ -319,17 +336,18 @@ export async function generate<T, R = T>(opts: {
       },
       ctl.signal,
     );
-    if (!here()) return;
+    if (!here()) return false;
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
     void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
       const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
       const notice = withProjectContext(s, `${label} draft ready`);
       reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
     });
+    return true;
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
-      if (running.get(key) !== ctl) return;
+      if (running.get(key) !== ctl) return false;
       set(
         prev?.data && prev.status === "done"
           ? (() => {
@@ -339,7 +357,7 @@ export async function generate<T, R = T>(opts: {
           : { data: null, status: "idle", stopped: true, history },
       );
       if (here()) logOutput("stopped", opts.mode, opts.stream);
-      return;
+      return false;
     }
     // Ran out of room: keep what came through rather than throw it away.
     if (err instanceof TooLongError && here()) {
@@ -355,7 +373,7 @@ export async function generate<T, R = T>(opts: {
           );
           reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
         });
-        return;
+        return true;
       }
     }
     const error = err instanceof Error ? err.message : "Something went wrong.";
@@ -364,6 +382,7 @@ export async function generate<T, R = T>(opts: {
         ? { ...prev, error }
         : { data: null, status: "error", error, history },
     );
+    return false;
   } finally {
     if (running.get(key) === ctl) running.delete(key);
   }
