@@ -65,29 +65,6 @@ const SCRAP =
   "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
 const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium";
 
-function NoteScrap({ thread, row }: { thread: typeof scans; row: number }) {
-  return (
-    <div className={SCRAP}>
-      <p className={TAB} style={tint("scope")}>
-        northbank-workshop-notes.xlsx
-      </p>
-      <div className="grid grid-cols-[26px_minmax(0,1fr)] text-[13.5px] leading-[1.45]">
-        <span className="border-r border-border py-2.5 text-center text-[11px] text-muted-foreground">
-          {row}
-        </span>
-        <p className="px-3 py-2.5">
-          <mark className="bg-[var(--marker)] box-decoration-clone px-1 py-0.5 text-[#1c1c14]">
-            {thread.says.notes.text}
-          </mark>
-          <span className="mt-1.5 block text-[12px] text-muted-foreground">
-            {thread.says.notes.ref}
-          </span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function Tag({ job, children }: { job: Parameters<typeof tint>[0]; children: ReactNode }) {
   return (
     <span
@@ -188,24 +165,32 @@ function Named({ children }: { children: ReactNode }) {
   return <span className={`${PILL} pl-4`}>{children}</span>;
 }
 
-/** What the drop box reads, grouped by the kind of thing it is. */
+/** What the drop box reads, named for the session or record it came from, not its file type. */
 const READS: [string, LogoId[]][] = [
-  ["Spreadsheets, documents and slides", ["excel", "word", "powerpoint", "pdf"]],
-  ["Meeting transcripts", ["teams", "zoom"]],
+  ["Workshops and interviews", ["teams", "zoom", "excel"]],
+  ["Procedures, policies and reports", ["word", "pdf", "powerpoint"]],
   ["Process maps you already have", ["visio", "drawio"]],
 ];
 const READ_Y = [150, 290, 430];
 
 /** Several tools that carry the same kind of note, as one box. */
-function Group({ label, ids }: { label: string; ids: LogoId[] }) {
+function Group({ label, ids, small }: { label: string; ids: LogoId[]; small?: boolean }) {
   return (
-    <div className="rounded-[14px] bg-white px-4 py-3.5 text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)]">
-      <div className="flex gap-2.5">
+    <div
+      className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] ${
+        small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"
+      }`}
+    >
+      <div className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2.5"}`}>
         {ids.map((id) => (
-          <Mark key={id} id={id} className="size-6" />
+          <Mark key={id} id={id} className={small ? "size-[18px] sm:size-5" : "size-6"} />
         ))}
       </div>
-      <p className="mt-2.5 text-[14px] font-medium leading-[1.3]">{label}</p>
+      <p
+        className={`font-medium ${small ? "mt-2 text-[11.5px] leading-[1.25] sm:text-[13px]" : "mt-2.5 text-[14px] leading-[1.3]"}`}
+      >
+        {label}
+      </p>
     </div>
   );
 }
@@ -236,6 +221,29 @@ function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: 
   );
 }
 
+/** Narrower screens: the same lines, drawn downwards, so the picture stays wired. */
+function Fan({ from, to, className = "" }: { from: number[]; to: number[]; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 300 44"
+      preserveAspectRatio="none"
+      className={`h-11 w-full text-[#5b54e6] ${className}`}
+    >
+      {from.map((a, n) => (
+        <path
+          key={a}
+          d={`M${a} 0 C${a} 26 ${to[n]} 18 ${to[n]} 44`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </svg>
+  );
+}
+
 function Hero() {
   const [over, setOver] = useState(false);
   return (
@@ -260,15 +268,23 @@ function Hero() {
             From workshop notes to a scope everyone can stand behind.
           </h1>
           <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
-            Drop in your workshop notes. ezrp draws how the work runs today and cites the sentence
-            behind every step.
+            Drop in what your workshops, interviews and procedures already say. ezrp draws how the
+            work runs today and cites the sentence behind every step.
           </p>
+          <div className="mx-auto mt-8 max-w-[452px] min-[1200px]:hidden">
+            <div className="grid grid-cols-3 gap-2">
+              {READS.map(([label, ids]) => (
+                <Group key={label} label={label} ids={ids} small />
+              ))}
+            </div>
+            <Fan from={[50, 150, 250]} to={[128, 150, 172]} />
+          </div>
           <div
             role="button"
             tabIndex={0}
             onClick={chooseFiles}
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseFiles()}
-            className={`mx-auto mt-9 max-w-[452px] cursor-pointer rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_45%,transparent)] transition-colors ${
+            className={`mx-auto max-w-[452px] cursor-pointer min-[1200px]:mt-9 rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_45%,transparent)] transition-colors ${
               over ? "border-foreground" : "border-foreground/30 hover:border-foreground/60"
             }`}
           >
@@ -280,16 +296,21 @@ function Hero() {
             </span>
             <p className="mt-3 text-[17px] font-medium">Drop your notes here</p>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              Spreadsheets, transcripts, Word, PDF, Visio, or a photo of the whiteboard
+              Workshop notes, interview transcripts, procedures, existing maps, or a photo of the
+              whiteboard
             </p>
             <span className={`${PRIMARY} mt-5`}>Choose files</span>
           </div>
-          <p className="mt-5 text-[15px] text-muted-foreground">
+          <p className="mt-5 hidden text-[15px] text-muted-foreground min-[1200px]:block">
             Your first map needs no account.{" "}
             <OpenSample className={`${TEXT_LINK} text-foreground`}>
               Open the sample project
             </OpenSample>
           </p>
+          <div className="mx-auto max-w-[452px] min-[1200px]:hidden">
+            <Fan from={[150]} to={[150]} className="sm:hidden" />
+            <Fan from={[140, 160]} to={[75, 225]} className="hidden sm:block" />
+          </div>
         </div>
 
         {/* Wide screens: the tools feed the drop box on the left, and what it makes stands on the right. */}
@@ -311,17 +332,17 @@ function Hero() {
             <LineScrap />
           </div>
         </div>
-        {/* Narrower screens: the same scraps in a row underneath. */}
-        <div className="grid gap-3 px-4 pb-3 sm:grid-cols-3 min-[1200px]:hidden">
-          {READS.map(([label, ids]) => (
-            <Group key={label} label={label} ids={ids} />
-          ))}
-        </div>
-        <div className="grid gap-3 px-4 pb-6 sm:grid-cols-3 min-[1200px]:hidden">
-          <NoteScrap thread={scans} row={3} />
+        {/* Narrower screens: what it makes stands underneath, still joined to the box. */}
+        <div className="mx-auto -mt-10 grid max-w-[640px] gap-3 px-4 sm:grid-cols-2 min-[1200px]:hidden">
           <MapScrap />
           <LineScrap />
         </div>
+        <p className="px-5 pb-8 pt-6 text-center text-[15px] text-muted-foreground min-[1200px]:hidden">
+          Your first map needs no account.{" "}
+          <OpenSample className={`${TEXT_LINK} text-foreground`}>
+            Open the sample project
+          </OpenSample>
+        </p>
       </div>
     </section>
   );
@@ -386,7 +407,7 @@ function JobTabs() {
       <div
         role="tablist"
         aria-label="Jobs"
-        className={`${CARD} mx-auto mt-10 flex w-fit max-w-full gap-1 overflow-x-auto p-1.5 md:mt-12`}
+        className={`${CARD} mx-auto mt-10 grid max-w-full grid-cols-2 gap-1 p-1.5 sm:grid-cols-3 md:mt-12 lg:flex lg:w-fit`}
       >
         {jobs.map((j) => (
           <button
@@ -396,7 +417,7 @@ function JobTabs() {
             aria-selected={j.id === at}
             onClick={() => setAt(j.id)}
             style={j.id === at ? tint(j.id) : undefined}
-            className={`whitespace-nowrap rounded-[9px] px-4 py-2 text-[14px] font-medium transition-colors ${
+            className={`rounded-[9px] px-3 py-2 text-[14px] leading-[1.25] lg:whitespace-nowrap lg:px-4 font-medium transition-colors ${
               j.id === at ? "" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -431,7 +452,7 @@ function JobTabs() {
         </div>
         <div
           style={block(job.id)}
-          className="max-h-[580px] overflow-hidden rounded-[20px] p-4 sm:p-10"
+          className="order-first max-h-[420px] overflow-hidden rounded-[20px] p-4 sm:p-10 lg:order-none lg:max-h-[580px]"
         >
           {job.id === "map" ? (
             <div className="w-max rounded-[10px] bg-white p-3 shadow-[0_1px_12px_rgba(0,0,0,.06)] [zoom:.7]">
@@ -471,14 +492,14 @@ function Connections() {
   return (
     <section aria-labelledby="connections">
       <SectionHead id="connections" title="It works with what you already use.">
-        Notes come in from the tools they were written in. Finished work goes back out to the tools
-        your team runs on.
+        Workshops, interviews and procedures come in from the tools they were captured in. Finished
+        work goes back out to the tools your team runs on.
       </SectionHead>
       <div className="mt-10 grid gap-3 md:mt-14 lg:grid-cols-3">
         <div className="rounded-[20px] p-7 md:p-8" style={tint("scope")}>
           <h3 className={head}>Reads from</h3>
           <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
-            Your notes, wherever they were written
+            Your workshops, interviews and records
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             {(
