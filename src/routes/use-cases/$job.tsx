@@ -70,8 +70,8 @@ function UseCase() {
   const reading = job.guides.flatMap((s) => guideBySlug.get(s) ?? []);
   return (
     <SiteShell>
-      {/* The tint runs behind the top of the working piece, so it reads as part of the opening. */}
-      <header style={tint(job.id)}>
+      {/* The colour runs behind the top of the working piece, so it reads as part of the opening. */}
+      <header className="on-colour" style={tint(job.id)}>
         <div
           className={`${WRAP} grid gap-x-14 gap-y-6 pb-44 pt-12 md:pb-56 md:pt-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end`}
         >
@@ -79,7 +79,7 @@ function UseCase() {
             {job.title}
           </h1>
           <div className="max-w-[540px]">
-            <p className="text-pretty text-[17px] leading-[1.6] text-foreground/80">{job.lead}</p>
+            <p className="text-pretty text-[17px] leading-[1.6] text-foreground/90">{job.lead}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <OpenSample to={job.open} className={PRIMARY}>
                 {job.openLabel}

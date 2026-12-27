@@ -90,7 +90,7 @@ const STATUS_CLS: Record<BenefitStatus, string> = {
   "Baseline needed": "bg-[#fff1c2] text-[#7a5a00]",
   "Not started": "bg-[#f1f1f1] text-[#5a6860]",
 };
-const LINE = "oklch(0.42 0.095 160)";
+const LINE = "oklch(0.5 0.13 156)";
 
 function BenefitPage() {
   const s = useSession();

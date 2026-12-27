@@ -121,6 +121,7 @@ function Examples() {
   return (
     <SiteShell>
       <PageHead
+        colour="scope"
         title="Open a finished one and take it apart."
         aside={<OpenSample className={PRIMARY}>Open the whole project</OpenSample>}
       >

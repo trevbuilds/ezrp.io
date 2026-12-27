@@ -652,7 +652,7 @@ function ScopeWeb({
               key={`${p.map}>${p.mod}`}
               d={p.d}
               fill="none"
-              stroke={hot(p) ? "oklch(0.42 0.095 160)" : "#bbc9c1"}
+              stroke={hot(p) ? "oklch(0.5 0.13 156)" : "#bbc9c1"}
               strokeWidth={hot(p) ? 2 : 1.3}
             />
           ))}

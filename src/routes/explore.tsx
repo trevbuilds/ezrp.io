@@ -76,6 +76,7 @@ function Explore() {
   return (
     <SiteShell>
       <PageHead
+        colour="plan"
         title="Map how much change you are asking for."
         aside={
           <Link to="/framework" className={TEXT_LINK}>
@@ -87,7 +88,7 @@ function Explore() {
         Australian obligations that move when it does.
       </PageHead>
 
-      <section aria-label="How the guides connect" className="dark bg-[#0f3d2e] text-white">
+      <section aria-label="How the guides connect" className="dark bg-[#00402d] text-white">
         <div className={`${WRAP} py-6 md:py-10`}>
           <SemanticBrain />
         </div>
