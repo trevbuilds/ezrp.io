@@ -88,13 +88,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
+          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:title", content: "Easy Resource Planning (ezrp)" },
       {
         property: "og:description",
         content:
-          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
+          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

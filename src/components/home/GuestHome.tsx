@@ -42,12 +42,13 @@ function Hero() {
           <h1
             className={`${DISPLAY} max-w-[1060px] text-balance text-[40px] leading-none tracking-[-0.015em] sm:text-[52px] lg:text-[66px]`}
           >
-            Run your whole transformation from one command centre.
+            Know your own scope before anyone sells you one.
           </h1>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
             <p className="max-w-[600px] flex-[1_1_380px] text-[17px] leading-relaxed text-[#c9cee0]">
-              ezrp is the engine that builds the engine. Drop in your workshop notes and take them
-              all the way to a proven result.
+              Drop in your workshop notes. ezrp draws your current-state maps, each step citing the
+              place in your files it came from, then takes you through scope, plan and delivery.
+              Australian payroll and finance detail is in the library.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -136,7 +137,7 @@ export function GuestHome() {
           <h2
             className={`${DISPLAY} mx-auto max-w-[900px] text-balance text-[40px] leading-none sm:text-[52px] lg:text-[66px]`}
           >
-            The engine that builds the engine.
+            Start from your own notes.
           </h2>
           <div className="mx-auto mt-9 max-w-[720px]">
             <DropZone hero />
