@@ -772,7 +772,7 @@ function Connections() {
   const head = "text-[14px] font-medium";
   return (
     <section aria-labelledby="connections">
-      <SectionHead id="connections" title="It works with what you already use.">
+      <SectionHead id="connections" title="Works with what you already use.">
         Workshops, interviews and procedures come in from the tools they were captured in. Finished
         work goes back out to the tools your team runs on.
       </SectionHead>
@@ -846,7 +846,7 @@ function Connections() {
 function Security() {
   return (
     <section aria-labelledby="security">
-      <SectionHead id="security" title="Straight answers for your security reviewer.">
+      <SectionHead id="security" title="Careful by design.">
         The full page names the suppliers that handle your data, and lists what isn’t in place yet.
       </SectionHead>
       <dl className="mt-10 grid gap-3 sm:grid-cols-2 md:mt-14 lg:grid-cols-4">
@@ -879,7 +879,7 @@ export function Homepage() {
       <div className={`${WRAP} ${SECTIONS}`}>
         <Journey />
         <section aria-labelledby="evidence">
-          <SectionHead id="evidence" title="Every step shows the sentence it came from.">
+          <SectionHead id="evidence" title="Every step. Backed by a sentence.">
             Click a step on the sample map. The words behind it are on the right, with what they
             became in scope, plan and benefits.
           </SectionHead>
@@ -887,7 +887,7 @@ export function Homepage() {
             <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
-        <Lit id="once">
+        <Lit id="once" backdrop={<Aurora />}>
           Your sessions go in once. The maps, the scope, the plan and the benefits all come out of
           the same project.
         </Lit>

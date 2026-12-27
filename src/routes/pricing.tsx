@@ -119,7 +119,7 @@ function Compare() {
   ];
   return (
     <section aria-labelledby="compare">
-      <SectionHead id="compare" title="Every plan has the whole product">
+      <SectionHead id="compare" title="Every plan. The whole product.">
         A pack buys more processes, not more features. Nothing is held back for a higher tier.
       </SectionHead>
       <div className="mt-10 overflow-x-auto md:mt-14">
@@ -238,7 +238,7 @@ function Pricing() {
         <Compare />
 
         <section aria-labelledby="care">
-          <SectionHead id="care" title="The same care on every plan">
+          <SectionHead id="care" title="The same care. On every plan.">
             Workshop notes carry names and opinions, so ezrp holds as little of them as it can.
           </SectionHead>
           <ul className="mt-10 grid gap-3 md:mt-14 md:grid-cols-3">

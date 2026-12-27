@@ -126,29 +126,41 @@ export function Drift({
 }
 
 /**
- * A statement that holds the screen and lights up word by word as the page
+ * A statement on a panel of its own that holds the screen and lights up word by word as the page
  * scrolls through it. Read aloud it is one plain sentence.
  */
-export function Lit({ id, children }: { id: string; children: string }) {
+export function Lit({
+  id,
+  backdrop,
+  children,
+}: {
+  id: string;
+  /** Something to move behind the words, so the panel is never a bare block. */
+  backdrop?: ReactNode;
+  children: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useTrack(ref);
   const words = children.split(" ");
   return (
-    <section aria-labelledby={id}>
+    <section aria-labelledby={id} className="-mx-3 md:-mx-7">
       <div ref={ref} className="lit-track">
         <div className="lit-hold">
-          <h2
-            id={id}
-            aria-label={children}
-            className="lit mx-auto max-w-[980px] text-balance text-center text-[34px] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[48px] lg:text-[64px]"
-            style={{ "--n": words.length } as React.CSSProperties}
-          >
-            {words.map((word, i) => (
-              <span key={i} aria-hidden style={{ "--i": i } as React.CSSProperties}>
-                {word}{" "}
-              </span>
-            ))}
-          </h2>
+          <div className="lit-panel relative isolate grid w-full place-items-center overflow-hidden rounded-[24px] bg-[var(--hue-navy)] px-6 text-white md:rounded-[32px] md:px-14">
+            {backdrop}
+            <h2
+              id={id}
+              aria-label={children}
+              className="lit mx-auto max-w-[980px] text-balance text-center text-[34px] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[48px] lg:text-[64px]"
+              style={{ "--n": words.length } as React.CSSProperties}
+            >
+              {words.map((word, i) => (
+                <span key={i} aria-hidden style={{ "--i": i } as React.CSSProperties}>
+                  {word}{" "}
+                </span>
+              ))}
+            </h2>
+          </div>
         </div>
       </div>
     </section>
