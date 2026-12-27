@@ -101,7 +101,7 @@ const SITE_PAGES = [
   "/consultants",
   "/disclaimer",
 ];
-/** Reference pages: part of the website, until there is a project open to use them on. */
+/** Reference pages: part of the website too, whether or not a project is open. */
 const LIBRARY_PAGES = ["/guides", "/pillars", "/locales", "/explore", "/start"];
 
 const under = (pathname: string, pages: string[]) =>
@@ -122,9 +122,9 @@ export function SiteShell({
   portfolio?: boolean;
 }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const working = hasWork(useSession());
-  const site =
-    pathname === "/" || under(pathname, SITE_PAGES) || (!working && under(pathname, LIBRARY_PAGES));
+  // The website never wears the app's header: no steps, no project bar. A
+  // person with a project open gets one way back to it from SiteHeader.
+  const site = pathname === "/" || under(pathname, SITE_PAGES) || under(pathname, LIBRARY_PAGES);
   return (
     <div className={`min-h-screen ${portfolio ? "ezrp-portfolio" : ""} ${site ? "site" : ""}`}>
       <PrintMasthead />

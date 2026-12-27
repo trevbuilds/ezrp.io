@@ -6,6 +6,9 @@ import { LogoMark } from "@/components/Logo";
 import { SignInButton } from "@/components/SignInButton";
 import { jobs, tint } from "@/content/jobs";
 import { useAuth } from "@/lib/auth";
+import { useSession } from "@/lib/import/session";
+import { openPath } from "@/lib/portfolio-stage";
+import { hasWork } from "@/lib/saved-projects";
 
 import { rememberSignIn, takeSignIn } from "./after-sign-in";
 
@@ -73,6 +76,8 @@ export function SiteHeader() {
   const [open, setOpen] = useState<"jobs" | "library" | null>(null);
   const root = useRef<HTMLElement>(null);
   const member = auth.status === "signed-in";
+  const session = useSession();
+  const working = hasWork(session);
   const inLibrary = LIBRARY.some((l) => pathname.startsWith(l.to));
 
   useEffect(() => {
@@ -107,7 +112,14 @@ export function SiteHeader() {
   }, [menu, open]);
 
   const tone = (on: boolean) => (on ? "text-foreground" : "text-muted-foreground");
-  const app = member ? (
+  const app = working ? (
+    <Link
+      to={openPath(session)}
+      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[8px] bg-foreground px-3.5 text-[14px] font-semibold text-background transition-opacity hover:opacity-85"
+    >
+      Back to your project
+    </Link>
+  ) : member ? (
     <Link
       to="/home"
       className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[8px] bg-foreground px-3.5 text-[14px] font-semibold text-background transition-opacity hover:opacity-85"
