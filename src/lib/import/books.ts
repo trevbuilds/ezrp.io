@@ -551,6 +551,7 @@ export function packContents(s: Session) {
       ready: !!designBook(s),
       count: 0,
     },
+    { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {

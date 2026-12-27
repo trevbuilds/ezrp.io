@@ -30,6 +30,8 @@ export type SheetOut = {
   sections?: number[];
   /** The first column holds row labels rather than data (blueprints). */
   labelCol?: boolean;
+  /** Formulas by cell, e.g. "C11". The sheet's column header is on row 4. */
+  formulas?: Record<string, string>;
 };
 
 export type Readme = {
@@ -214,7 +216,9 @@ function sheetXml(sheet: SheetOut, title: string): string {
             : sheet.labelCol && c === 0
               ? X.labelCol
               : X.body;
-      return cell(`${col(c)}${r}`, row[c], s);
+      const ref = `${col(c)}${r}`;
+      const f = sheet.formulas?.[ref];
+      return f ? `<c r="${ref}" s="${s}"><f>${esc(f)}</f></c>` : cell(ref, row[c], s);
     }).join("");
     rows.push(
       `<row r="${r}"${isHead && i === 0 ? ` ht="30" customHeight="1"` : ""}>${cells}</row>`,

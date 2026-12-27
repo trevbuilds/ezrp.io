@@ -9,7 +9,7 @@ import { useSession } from "@/lib/import/session";
  * The Scope step's tabs: fit and gap, gotchas, then the three service-design
  * views, which share one page and are reached by anchor.
  */
-export type ScopeTab = "statement" | "fit" | "gotchas" | "bp" | "ctx" | "ig";
+export type ScopeTab = "statement" | "fit" | "gotchas" | "bp" | "ctx" | "ig" | "select";
 
 /** One line on what the open tab is for, so the page above the bar can stay short. */
 const ABOUT: Record<ScopeTab, string> = {
@@ -20,6 +20,8 @@ const ABOUT: Record<ScopeTab, string> = {
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
   bp: "Future state per value stream: what people do and feel, what happens behind the scenes, and the system behind each stage.",
   ctx: "The new ERP in the middle and every system it touches, with what happens to each one.",
+  select:
+    "What to send suppliers and how to judge them, built from your maps and scope. You set every weight and give every score.",
   ig: "One row per hand-off between systems: what moves, how it works today, the pattern and the decision it needs.",
 };
 
@@ -76,6 +78,12 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
           {inner}
         </Link>
       );
+    if (id === "select")
+      return (
+        <Link key={id} to="/select" className={cls}>
+          {inner}
+        </Link>
+      );
     return (
       <Link key={id} to="/design" search={{ tab: id }} className={cls}>
         {inner}
@@ -105,8 +113,9 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         {tab("bp", "Service blueprints", streams, true)}
         {tab("ctx", "How it connects", 0, true)}
         {tab("ig", "Integrations", ints, true)}
+        {tab("select", "Selection pack", 0, true)}
       </nav>
-      {lens.streams.length > 1 && (
+      {on !== "select" && lens.streams.length > 1 && (
         <div className="flex items-center gap-2 border-b border-border py-2">
           <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
             Areas
@@ -155,7 +164,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <p className="py-2 text-[13px] text-muted-foreground">
           {ABOUT[on]}
-          {!lens.all && (
+          {on !== "select" && !lens.all && (
             <>
               {" "}
               Showing {lens.picked.join(", ")} only.{" "}
