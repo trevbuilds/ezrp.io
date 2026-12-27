@@ -79,6 +79,7 @@ export function ScenarioPicker({ className = "" }: { className?: string }) {
           <input
             autoFocus
             value={draft}
+            placeholder="For example Phased by site"
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitRename}
             onKeyDown={(e) => {

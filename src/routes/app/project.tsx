@@ -12,6 +12,7 @@ import { usePartner } from "@/lib/partner";
 import { Button } from "@/components/ui/button";
 import { useEditLog } from "@/hooks/use-edit-log";
 import { DETAIL_LABELS, logActivity } from "@/lib/import/activity";
+import { Known } from "@/components/Known";
 import { CONSTRAINT_FIELDS, valueStreams } from "@/lib/import/phase2";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { setSession, useSession, type ProjectMeta } from "@/lib/import/session";
@@ -242,13 +243,30 @@ function ProjectPage() {
                   rows={2}
                   className={input}
                 />
+                <Known
+                  field="description"
+                  value={meta.description}
+                  onUse={(a) => {
+                    setMeta({ description: a });
+                    edits.commit();
+                  }}
+                />
               </Field>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <Field label="Organisation">
                   <input
                     value={s.intake.organisation}
                     onChange={(e) => setIntake("organisation", e.target.value)}
+                    placeholder="For example Tallowbrook Council"
                     className={input}
+                  />
+                  <Known
+                    field="organisation"
+                    value={s.intake.organisation}
+                    onUse={(a) => {
+                      setIntake("organisation", a);
+                      edits.commit();
+                    }}
                   />
                 </Field>
                 <Field label="Sponsor">
@@ -294,7 +312,16 @@ function ProjectPage() {
                   <input
                     value={s.intake.role}
                     onChange={(e) => setIntake("role", e.target.value)}
+                    placeholder="For example Finance systems lead"
                     className={input}
+                  />
+                  <Known
+                    field="role"
+                    value={s.intake.role}
+                    onUse={(a) => {
+                      setIntake("role", a);
+                      edits.commit();
+                    }}
                   />
                 </Field>
                 {!partner && (
@@ -329,14 +356,32 @@ function ProjectPage() {
                   <input
                     value={s.intake.industry}
                     onChange={(e) => setIntake("industry", e.target.value)}
+                    placeholder="For example Local government"
                     className={input}
+                  />
+                  <Known
+                    field="industry"
+                    value={s.intake.industry}
+                    onUse={(a) => {
+                      setIntake("industry", a);
+                      edits.commit();
+                    }}
                   />
                 </Field>
                 <Field label="Size">
                   <input
                     value={s.intake.size}
                     onChange={(e) => setIntake("size", e.target.value)}
+                    placeholder="For example 450 staff, $180m revenue"
                     className={input}
+                  />
+                  <Known
+                    field="size"
+                    value={s.intake.size}
+                    onUse={(a) => {
+                      setIntake("size", a);
+                      edits.commit();
+                    }}
                   />
                 </Field>
               </div>
