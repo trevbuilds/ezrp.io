@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Activity } from "@/components/Activity";
 import { Button } from "@/components/ui/button";
 import { stopMaps } from "@/lib/import/run";
+import { useSourceRun, type SourceRun } from "@/lib/import/gotcha-sources";
 import { useSession, type Session } from "@/lib/import/session";
 import { stopAll, type Kept } from "@/lib/import/versions";
 
@@ -41,7 +42,10 @@ function lastThought(t: string | undefined): string | undefined {
 }
 
 /** What is generating right now, in plain words, and its progress so far. */
-function generating(s: Session): { what: string; phase?: Kept<unknown> } | null {
+function generating(
+  s: Session,
+  sources: SourceRun,
+): { what: string; phase?: Kept<unknown> } | null {
   const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
   if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
   const steps: [Kept<unknown> | undefined, string][] = [
@@ -56,6 +60,15 @@ function generating(s: Session): { what: string; phase?: Kept<unknown> } | null 
     ),
   ];
   for (const [p, what] of steps) if (p?.status === "working") return { what, phase: p };
+  if (sources.working)
+    return {
+      what: "Checking sources",
+      phase: {
+        data: null,
+        status: "working",
+        ...(sources.startedAt ? { startedAt: sources.startedAt } : {}),
+      },
+    };
   return null;
 }
 
@@ -65,7 +78,7 @@ function generating(s: Session): { what: string; phase?: Kept<unknown> } | null 
  */
 export function GeneratingBar() {
   const s = useSession();
-  const g = generating(s);
+  const g = generating(s, useSourceRun());
   if (!g) return null;
   const so = tally(g.phase?.data);
   return (

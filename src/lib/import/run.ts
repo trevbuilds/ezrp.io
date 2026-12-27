@@ -2,6 +2,7 @@ import { getAuthState } from "@/lib/auth";
 import { allNames, listed, logActivity, trackOwn } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
+import type { ToCheck } from "./gotcha-sources";
 import type { Constraints } from "./phase2";
 import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
@@ -33,6 +34,7 @@ type Req = {
     | "layers"
     | "scope"
     | "gotchas"
+    | "gotcha-sources"
     | "plan"
     | "connects"
     | "blueprint"
@@ -45,6 +47,8 @@ type Req = {
   process?: { id: string; name: string; covers: string };
   drawn?: string;
   stream?: string;
+  /** Mode "gotcha-sources": what to look for a published source on. */
+  gotchas?: ToCheck[];
   projectId?: string;
   idempotencyKey?: string;
 };

@@ -47,6 +47,7 @@ export type ActivityKind =
   | "regenerated"
   | "version-restored"
   | "stopped"
+  | "sources-checked"
   | "chat-edit"
   | "baselined"
   | "baseline-restored"

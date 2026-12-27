@@ -128,6 +128,7 @@ export const AI_TASK_TYPES = [
   "org",
   "scope",
   "gotchas",
+  "gotcha-sources",
   "gap-close",
   "plan",
   "connects",

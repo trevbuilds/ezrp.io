@@ -4,6 +4,7 @@
  */
 import type { ActivityEntry } from "./activity";
 import { docControl } from "./doc-control";
+import { sourceCheckOf, type SourceCheck } from "./gotcha-sources";
 import { cleanBrief } from "@/lib/import/brief";
 import {
   cleanPlan,
@@ -44,6 +45,14 @@ export const vendorOf = (s: Session) =>
 
 const PLAN_AS = { decision: "Design decision", test: "Test", task: "Task", risk: "Risk" } as const;
 
+/** How far each gotcha's source has been checked, as the file says it. */
+export const SOURCE_STATUS: Record<SourceCheck["status"], string> = {
+  found: "Found",
+  partly: "Related",
+  none: "None found",
+};
+const NOT_CHECKED = "Not checked";
+
 /** Every gotcha with the question to ask and how it is carried into the plan. */
 export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
   const done = s.runs.filter((r) => r.status === "done");
@@ -62,11 +71,21 @@ export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
         "How the gotcha is carried into the plan, or Left out if you set it aside.",
       ],
       [
-        "Where to check",
-        "A place to look, suggested by AI and not checked. Search for it and confirm it exists. General advice, not a vendor's answer.",
+        "Source status",
+        "Found: a recognised publisher's page supports the point. Related: a page covers the topic, not this exact point. None found: the search returned nothing that supports it. Not checked: no search has been run on this wording.",
+      ],
+      [
+        "Source",
+        "The page our web search returned, one address to a line, two at most. Empty when nothing was found or checked. Read it to confirm.",
+      ],
+      ["What it says", "One line on the first page, written by AI. The page itself is the source."],
+      ["Checked on", "The day the search was run. Pages change after that."],
+      [
+        "Suggested search",
+        "Words to search for, suggested by AI. A way to look further, not a source.",
       ],
     ],
-    widths: [8, 20, 40, 60, 50, 30, 14, 18, 40],
+    widths: [8, 20, 40, 60, 50, 30, 14, 18, 14, 50, 50, 13, 40],
     rows: [
       [
         "ID",
@@ -77,19 +96,30 @@ export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
         "Comes from (map)",
         "Steps",
         "In the plan as",
-        "Where to check",
+        "Source status",
+        "Source",
+        "What it says",
+        "Checked on",
+        "Suggested search",
       ],
-      ...gotchas.map((g) => [
-        g.id,
-        gotchaLabel[g.kind] ?? g.kind,
-        g.title,
-        g.body,
-        g.ask,
-        mapName.get(g.map) ?? g.map,
-        (g.steps ?? []).join(", "),
-        s.leftOut.includes(g.id) ? "Left out" : PLAN_AS[s.gotchaAs?.[g.id] ?? g.planAs],
-        g.source,
-      ]),
+      ...gotchas.map((g) => {
+        const check = sourceCheckOf(s, g);
+        return [
+          g.id,
+          gotchaLabel[g.kind] ?? g.kind,
+          g.title,
+          g.body,
+          g.ask,
+          mapName.get(g.map) ?? g.map,
+          (g.steps ?? []).join(", "),
+          s.leftOut.includes(g.id) ? "Left out" : PLAN_AS[s.gotchaAs?.[g.id] ?? g.planAs],
+          check ? SOURCE_STATUS[check.status] : NOT_CHECKED,
+          (check?.sources ?? []).map((x) => x.url).join("\n"),
+          check?.note ?? "",
+          check ? localDay(new Date(check.checkedAt)) : "",
+          g.search || g.source || "",
+        ];
+      }),
     ],
   };
 }
@@ -111,14 +141,16 @@ export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null 
         ["Gotchas", sheet.rows.length - 1],
         ["Carried into the plan", sheet.rows.length - 1 - left],
         ["Left out", left],
+        ["With a published source", sheet.rows.slice(1).filter((r) => r[8] === "Found").length],
       ],
       howTo: [
         "Sort by Kind. Settle the Decide before design rows first: they change the design if you leave them.",
         "Send the questions to the vendor or partner ahead of a demo and ask for the answer on your own data.",
-        "The Where to check column is a suggested place to look, not a verified citation. Find and read the source yourself before relying on a row.",
+        "Filter Source status. Found rows give the address of a recognised publisher's page: read it to confirm it covers your case. Treat Related, None found and Not checked rows as unverified and ask your implementer.",
       ],
       notes: [
-        "This is general advice from published material, not a statement from the vendor. Products and licences change, so check the current position.",
+        "The gotchas are general advice written by AI, not a statement from the vendor. Products and licences change, so check the current position.",
+        "Sources come from a web search limited to recognised publishers: standards bodies, regulators, professional bodies and ERP vendors' own documentation. Only pages that search returned are listed. None found means the search did not find one, not that none exists.",
         "Gotchas you leave out stay in this file marked Left out, so the decision to set them aside is on record.",
       ],
     },

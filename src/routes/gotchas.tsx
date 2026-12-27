@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Download, ExternalLink } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -10,6 +10,7 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
+import { GotchaSource, SourceSummary } from "@/components/GotchaSources";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { Commentable } from "@/components/StepChat";
 import { useLens } from "@/lib/import/lens";
@@ -204,9 +205,13 @@ function GotchasPage() {
 
             <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
-              configuration will do. The source named on each card is a suggestion of where to look and has not been
-              checked, so find it and read it yourself, and check with your implementer. Leave out any that don&rsquo;t apply.
+              configuration will do. We look for a source with a web search limited to recognised
+              publishers, and a card names a source only when that search returned the page. Read it
+              yourself, and check with your implementer. A card without one is unverified. Leave out
+              any that don&rsquo;t apply.
             </div>
+
+            {!working && <SourceSummary gotchas={gotchas} />}
 
             {s.gotchas.status === "error" && (
               <ErrorNote
@@ -264,7 +269,7 @@ function GotchasPage() {
                           </div>
                         )}
                       </div>
-                      <div className="flex flex-col gap-2 border-border text-sm md:border-l md:pl-5">
+                      <div className="flex min-w-0 flex-col gap-2 border-border text-sm md:border-l md:pl-5">
                         <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
                           Lands on your map
                         </p>
@@ -284,23 +289,7 @@ function GotchasPage() {
                         ) : (
                           <p className="text-xs text-muted-foreground">{mapName.get(g.map) ?? ""}</p>
                         )}
-                        {g.source && (
-                          <a
-                            href={`https://www.google.com/search?q=${encodeURIComponent(g.search || g.source)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-start gap-1 text-xs text-[#3f5d8c] underline"
-                          >
-                            <ExternalLink className="mt-0.5 size-3 shrink-0" />
-                            <span>
-                              Search for: {g.source}
-                              <span className="block text-[11px] text-muted-foreground no-underline">
-                                Suggested by AI as a place to look. It has not been checked, so
-                                confirm it exists.
-                              </span>
-                            </span>
-                          </a>
-                        )}
+                        <GotchaSource g={g} />
                         {!working && (
                           <fieldset className="mt-auto pt-2">
                             <legend className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">

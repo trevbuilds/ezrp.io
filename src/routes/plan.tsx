@@ -71,6 +71,7 @@ import { downloadXlsx, exportStem } from "@/lib/xlsx-write";
 import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
+import { SourceCheckLine } from "@/components/GotchaSources";
 import { stopAll } from "@/lib/import/versions";
 
 type PlanSearch = {
@@ -338,6 +339,7 @@ function PlanPage() {
             before={["Scope worked out"]}
           />
         )}
+        {!working && <SourceCheckLine />}
         {s.plan.status === "working" && (
           <AiWorking
             text="Building your plan…"
