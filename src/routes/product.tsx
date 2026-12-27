@@ -1,8 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { SiteShell } from "@/components/SiteShell";
-import { Arrow, GO, PageHead, PRIMARY, SECONDARY, StartBand, WRAP } from "@/components/site/parts";
-import { tint, wash } from "@/content/jobs";
+import {
+  Arrow,
+  CARD,
+  GO,
+  PageHead,
+  PRIMARY,
+  SECONDARY,
+  StartBand,
+  WRAP,
+} from "@/components/site/parts";
+import { tint } from "@/content/jobs";
 import { product, type ProductGroup } from "@/content/product";
 
 const TITLE = "Everything ezrp does · Easy Resource Planning";
@@ -56,13 +65,13 @@ function Group({ group }: { group: ProductGroup }) {
       </div>
       <ul className="grid content-start gap-3 sm:grid-cols-2">
         {group.items.map((item) => (
-          <li key={item.id} className="rounded-[14px] p-6" style={wash(group.job)}>
+          <li key={item.id} className={`${CARD} p-6`}>
             <h3 className="text-[17px] font-semibold leading-[1.25] tracking-[-0.012em]">
               {item.name}
             </h3>
-            <p className="mt-2 text-[15px] leading-[1.55] text-foreground/70">{item.note}</p>
+            <p className="mt-2 text-[15px] leading-[1.55] text-muted-foreground">{item.note}</p>
             {item.soon && (
-              <p className="mt-3 inline-block rounded-full bg-[var(--panel)] px-2.5 py-1 text-[13px] font-medium">
+              <p className="mt-3 inline-block rounded-full bg-muted px-2.5 py-1 text-[13px] font-medium">
                 Being switched on
               </p>
             )}
