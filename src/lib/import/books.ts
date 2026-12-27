@@ -63,7 +63,7 @@ export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
       ],
       [
         "Where to check",
-        "The published source to read for yourself. General advice, not a vendor's answer.",
+        "A place to look, suggested by AI and not checked. Search for it and confirm it exists. General advice, not a vendor's answer.",
       ],
     ],
     widths: [8, 20, 40, 60, 50, 30, 14, 18, 40],
@@ -115,7 +115,7 @@ export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null 
       howTo: [
         "Sort by Kind. Settle the Decide before design rows first: they change the design if you leave them.",
         "Send the questions to the vendor or partner ahead of a demo and ask for the answer on your own data.",
-        "Read the source for each one yourself before relying on it.",
+        "The Where to check column is a suggested place to look, not a verified citation. Find and read the source yourself before relying on a row.",
       ],
       notes: [
         "This is general advice from published material, not a statement from the vendor. Products and licences change, so check the current position.",
