@@ -317,3 +317,14 @@ export const tint = (id: JobId) => ({
 });
 /** A job's colour alone: for the block a product picture stands on. */
 export const block = (id: JobId) => ({ backgroundColor: `var(--job-${id})` });
+/**
+ * A job's colour let down with the panel behind it, like the inner rings of a
+ * colour wheel: `soft` for a surface that should read as coloured, `wash` for
+ * one that should only lean that way. Words on both stay the page's own ink.
+ */
+export const soft = (id: JobId) => ({
+  backgroundColor: `color-mix(in oklab, var(--job-${id}) 34%, var(--panel))`,
+});
+export const wash = (id: JobId) => ({
+  backgroundColor: `color-mix(in oklab, var(--job-${id}) 13%, var(--panel))`,
+});

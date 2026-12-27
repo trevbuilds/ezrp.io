@@ -363,7 +363,7 @@ function Group({
   return (
     <div
       className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] outline outline-2 transition-[outline-color] duration-500 ${
-        lit ? "outline-[#6a5cff]" : "outline-transparent"
+        lit ? "outline-[#0923ae]" : "outline-transparent"
       } ${small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"}`}
     >
       <div className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2.5"}`}>
@@ -396,7 +396,7 @@ function Thread({
   return (
     <div
       aria-hidden
-      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#6a5cff] min-[1200px]:block ${
+      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#0923ae] min-[1200px]:block ${
         side === "left"
           ? "left-[calc(2.5%+264px)] right-[calc(50%+226px)]"
           : "left-[calc(50%+226px)] right-[calc(2.5%+264px)]"
@@ -434,7 +434,7 @@ function Fan({
       aria-hidden
       viewBox="0 0 300 44"
       preserveAspectRatio="none"
-      className={`h-11 w-full text-[#6a5cff] ${className}`}
+      className={`h-11 w-full text-[#0923ae] ${className}`}
     >
       {from.map((a, n) => (
         <path
@@ -892,7 +892,7 @@ export function Homepage() {
         <Questions title="Before you start." items={QUESTIONS} />
       </div>
       <section id="start" aria-labelledby="start-title" className="scroll-mt-24 px-2 md:px-3">
-        <div className="dark relative isolate rounded-[28px] bg-[var(--job-choose)] text-white">
+        <div className="dark relative isolate rounded-[28px] bg-[var(--hue-navy)] text-white">
           <Aurora />
           <div
             className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
