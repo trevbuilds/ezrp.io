@@ -126,7 +126,7 @@ export function SiteShell({
   const site =
     pathname === "/" || under(pathname, SITE_PAGES) || (!working && under(pathname, LIBRARY_PAGES));
   return (
-    <div className={`min-h-screen ${portfolio ? "ezrp-portfolio" : ""}`}>
+    <div className={`min-h-screen ${portfolio ? "ezrp-portfolio" : ""} ${site ? "site" : ""}`}>
       <PrintMasthead />
       {site ? (
         <SiteHeader />

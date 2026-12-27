@@ -55,12 +55,16 @@
   /* The marker pen: only ever behind words quoted from the notes. */
   --marker: #fff2a0;
   /* One tint per job, used wherever that job is named on the website. */
-  --job-map: #dcefe2;
-  --job-scope: #fff1b8;
-  --job-choose: #e8e2fb;
-  --job-plan: #d5eeec;
-  --job-change: #fbdfe5;
-  --job-benefits: #e6f1c3;
+  --job-map: #9fe3b6;
+  --job-scope: #ffe476;
+  --job-choose: #c9bdff;
+  --job-plan: #8fdfd8;
+  --job-change: #ffb3c4;
+  --job-benefits: #d3ea76;
+  /* The website's page: off-white, so white panels and product pictures stand on it. */
+  --paper: #f6f6f3;
+  --panel: #ffffff;
+  --night: #121513;
   --font-display-family:
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body-family:
@@ -127,6 +131,8 @@
   --job-change: #572a38;
   --job-benefits: #3c4a17;
   --logo-accent: #ffe04a;
+  --paper: oklch(0.18 0.018 165);
+  --panel: oklch(0.225 0.02 165);
 }
 
 @layer base {
@@ -1114,3 +1120,41 @@ html.dark .text-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:text-"]) { color
 html.dark .text-\[oklch\(0\.48_0\.07_255\)\]:not([class*="dark:text-"]) { color:var(--accent); }
 html.dark .border-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
 html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) { background-color:var(--foreground); color:var(--background); }
+
+/*
+ * The public website. The page is off-white and carries no colour of its own:
+ * colour belongs to the product pictures standing on it.
+ */
+.site {
+  background: var(--paper);
+}
+
+/* A board: the faint dot grid behind product pictures. */
+.dot-grid {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 13%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+}
+
+/* Headlines that state the case: a light serif, set large. */
+.statement {
+  font-family: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  font-weight: 300;
+  letter-spacing: -0.022em;
+}
+
+/* The hero's connecting lines arrive once, after the page has settled. */
+.thread-in {
+  opacity: 0;
+  animation: thread-in 0.9s 0.4s ease-out forwards;
+}
+@keyframes thread-in {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-in {
+    animation: none;
+    opacity: 1;
+  }
+}

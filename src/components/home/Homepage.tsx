@@ -1,23 +1,31 @@
 import { Link } from "@tanstack/react-router";
-import type { DragEvent, ReactNode } from "react";
+import { Upload } from "lucide-react";
+import { useState, type DragEvent, type ReactNode } from "react";
 
 import { DropZone } from "@/components/DropZone";
-import { JobTiles } from "@/components/jobs/JobTiles";
 import { OpenSample } from "@/components/sample/OpenSample";
+import { THREADS } from "@/components/sample/threads";
 import { SiteShell } from "@/components/SiteShell";
 import { Questions } from "@/components/site/Questions";
 import {
-  H2,
+  Arrow,
+  BOARD,
+  CARD,
+  GO,
   LEAD,
   PRIMARY,
-  SECONDARY,
+  Row,
+  SECTIONS,
   SectionHead,
   TEXT_LINK,
   WRAP,
 } from "@/components/site/parts";
+import { Swimlane } from "@/components/Swimlane";
+import { jobs, tint } from "@/content/jobs";
+import { sampleMaps } from "@/content/sample-project/maps";
 
-import { ChangeDemo } from "./ChangeDemo";
-import { Deliverables } from "./Deliverables";
+import { ChangePanel } from "./ChangeDemo";
+import { DocSheet } from "./Deliverables";
 import { FirmCover } from "./FirmCover";
 import { LibraryWall } from "./LibraryWall";
 import { ProcessEvidence } from "./ProcessEvidence";
@@ -50,29 +58,206 @@ function dropOnHero(e: DragEvent) {
   showDropZone();
 }
 
-function Hero() {
+const [scans, overtime] = THREADS as [(typeof THREADS)[number], (typeof THREADS)[number]];
+
+/** A scrap of the product, standing on the hero's board. */
+const SCRAP =
+  "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
+const TAB = "border-b border-border px-3.5 py-2 text-[12px] text-muted-foreground";
+
+function NoteScrap({ thread, row }: { thread: typeof scans; row: number }) {
   return (
-    <section onDragOver={(e) => e.preventDefault()} onDrop={dropOnHero}>
-      <div className={`${WRAP} pt-10 md:pt-14`}>
-        <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,7.4fr)_minmax(0,4.6fr)] lg:items-end">
-          <h1 className="text-balance text-[42px] font-medium leading-[1] tracking-[-0.045em] sm:text-[58px] xl:text-[76px]">
+    <div className={SCRAP}>
+      <p className={TAB}>northbank-workshop-notes.xlsx</p>
+      <div className="grid grid-cols-[26px_minmax(0,1fr)] text-[13.5px] leading-[1.45]">
+        <span className="border-r border-border py-2.5 text-center text-[11px] text-muted-foreground">
+          {row}
+        </span>
+        <p className="px-3 py-2.5">
+          <mark className="bg-[var(--marker)] box-decoration-clone px-1 py-0.5 text-[#1c1c14]">
+            {thread.says.notes.text}
+          </mark>
+          <span className="mt-1.5 block text-[12px] text-muted-foreground">
+            {thread.says.notes.ref}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Tag({ job, children }: { job: Parameters<typeof tint>[0]; children: ReactNode }) {
+  return (
+    <span
+      style={tint(job)}
+      className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium text-[#14201a]"
+    >
+      {children}
+    </span>
+  );
+}
+
+function MapScrap() {
+  const box = "rounded-[7px] border px-2.5 py-2 text-[12px] leading-[1.3]";
+  return (
+    <div className={SCRAP}>
+      <p className={TAB}>Pay a supplier without an order</p>
+      <div className="p-3.5">
+        <p
+          style={tint("map")}
+          className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium text-[#14201a]"
+        >
+          Accounts payable
+        </p>
+        <div className="mt-3 grid justify-items-center gap-1">
+          <p className={`${box} w-[78%] border-foreground/25 text-center`}>
+            2. Read the invoice in
+          </p>
+          <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
+          <p className={`${box} w-[78%] border-[#ff6b7f] bg-[#ffd3da] text-center text-[#3b0d15]`}>
+            <span className="font-medium">3. Check and fix the scan</span>
+            <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
+          </p>
+        </div>
+        <p className="mt-3 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+          {scans.says.map.ref}, pain point <Tag job="choose">AP officer</Tag>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function LineScrap() {
+  const line = "grid grid-cols-[38px_minmax(0,1fr)] gap-2 px-3.5 py-2.5 text-[13px] leading-[1.4]";
+  return (
+    <div className={SCRAP}>
+      <p className={TAB}>Scope, plan and benefit</p>
+      <p className={`${line} border-b border-border`}>
+        <span className="tabular-nums text-muted-foreground">{scans.says.scope.ref}</span>
+        <span>
+          {scans.says.scope.text} <Tag job="scope">Needs configuring</Tag>
+        </span>
+      </p>
+      <p className={`${line} border-b border-border`}>
+        <span className="tabular-nums text-muted-foreground">{scans.says.plan.ref}</span>
+        <span>{scans.says.plan.text}</span>
+      </p>
+      <p className={line}>
+        <span className="tabular-nums text-muted-foreground">{scans.says.benefit.ref}</span>
+        <span>
+          {scans.says.benefit.text} <Tag job="benefits">Benefit</Tag>
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** A thin line from a scrap to the drop box. Heights are in the panel's own pixels. */
+function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: number }) {
+  const [a, b] = side === "left" ? [from, to] : [to, from];
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute inset-y-0 hidden text-[#5b54e6] min-[1200px]:block ${
+        side === "left"
+          ? "left-[calc(2.5%+264px)] right-[calc(50%+226px)]"
+          : "left-[calc(50%+226px)] right-[calc(2.5%+264px)]"
+      }`}
+    >
+      <svg viewBox="0 0 100 720" preserveAspectRatio="none" className="size-full">
+        <path
+          d={`M0 ${a} C55 ${a} 45 ${b} 100 ${b}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+          className="thread-in"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function Hero() {
+  const [over, setOver] = useState(false);
+  return (
+    <section className="px-2 pt-2 md:px-3" aria-labelledby="top">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          setOver(false);
+          dropOnHero(e);
+        }}
+        className="dot-grid relative overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
+      >
+        <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
+          <h1
+            id="top"
+            className="statement text-balance text-[40px] leading-[1.08] sm:text-[52px] md:text-[60px]"
+          >
             Know your own scope before anyone sells you one.
           </h1>
-          <div>
-            <p className="text-pretty text-[17px] leading-[1.55] text-muted-foreground xl:text-[18px]">
-              Drop in your workshop notes. ezrp draws how the work runs today, cites the sentence
-              behind every step, then carries it through scope, plan and delivery.
+          <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
+            Drop in your workshop notes. ezrp draws how the work runs today and cites the sentence
+            behind every step.
+          </p>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={chooseFiles}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseFiles()}
+            className={`mx-auto mt-9 max-w-[452px] cursor-pointer rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_38%,transparent)] transition-colors ${
+              over ? "border-foreground" : "border-foreground/30 hover:border-foreground/60"
+            }`}
+          >
+            <span
+              className="mx-auto grid size-11 place-items-center rounded-full"
+              style={tint("map")}
+            >
+              <Upload className="size-5 text-[#14201a]" strokeWidth={1.75} />
+            </span>
+            <p className="mt-3 text-[17px] font-medium">Drop your notes here</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">
+              Spreadsheets, transcripts, Word, PDF, Visio, or a photo of the whiteboard
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={chooseFiles} className={PRIMARY}>
-                Drop in your notes
-              </button>
-              <OpenSample className={SECONDARY}>Open the sample project</OpenSample>
-            </div>
+            <span className={`${PRIMARY} mt-5`}>Choose files</span>
+          </div>
+          <p className="mt-5 text-[15px] text-muted-foreground">
+            Your first map needs no account.{" "}
+            <OpenSample className={`${TEXT_LINK} text-foreground`}>
+              Open the sample project
+            </OpenSample>
+          </p>
+        </div>
+
+        {/* Wide screens: the scraps stand around the headline, tied to the drop box. */}
+        <Thread side="left" from={196} to={488} />
+        <Thread side="left" from={516} to={528} />
+        <Thread side="right" from={212} to={488} />
+        <Thread side="right" from={536} to={528} />
+        <div className="hidden min-[1200px]:block">
+          <div className="absolute left-[2.5%] top-[130px] w-[264px]">
+            <NoteScrap thread={scans} row={3} />
+          </div>
+          <div className="absolute left-[2.5%] top-[454px] w-[264px]">
+            <NoteScrap thread={overtime} row={22} />
+          </div>
+          <div className="absolute right-[2.5%] top-[92px] w-[264px]">
+            <MapScrap />
+          </div>
+          <div className="absolute right-[2.5%] top-[440px] w-[264px]">
+            <LineScrap />
           </div>
         </div>
-        <div className="mt-9 md:mt-11">
-          <ProcessEvidence onOwnNotes={chooseFiles} />
+        {/* Narrower screens: the same scraps in a row underneath. */}
+        <div className="grid gap-3 px-4 pb-6 sm:grid-cols-3 min-[1200px]:hidden">
+          <NoteScrap thread={scans} row={3} />
+          <MapScrap />
+          <LineScrap />
         </div>
       </div>
     </section>
@@ -88,41 +273,6 @@ const FACTS: [string, string][] = [
   ["Saved work", "Only if you sign in. The database is hosted in Sydney."],
   ["Ways out", "Every document downloads as an ordinary file, and the whole project as one zip."],
 ];
-
-function Security() {
-  return (
-    <section
-      aria-labelledby="security"
-      className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
-    >
-      <div>
-        <h2 id="security" className={H2}>
-          Straight answers for your security reviewer.
-        </h2>
-        <p className={`${LEAD} mt-5 max-w-[460px]`}>
-          The full page names the suppliers that handle your data, and lists what isn’t in place
-          yet.
-        </p>
-        <p className="mt-5 text-[16px]">
-          <Link to="/disclaimer" className={TEXT_LINK}>
-            Read the security and privacy page
-          </Link>
-        </p>
-      </div>
-      <dl className="border-t border-foreground">
-        {FACTS.map(([k, v]) => (
-          <div
-            key={k}
-            className="grid gap-x-8 gap-y-1 border-b border-border py-5 sm:grid-cols-[170px_minmax(0,1fr)]"
-          >
-            <dt className="text-[17px] font-medium tracking-[-0.012em]">{k}</dt>
-            <dd className="text-[16px] leading-[1.6] text-muted-foreground">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
 
 const QUESTIONS: [string, ReactNode][] = [
   [
@@ -157,64 +307,163 @@ const QUESTIONS: [string, ReactNode][] = [
   ],
 ];
 
+const first = sampleMaps[0]!;
+const DOC = { scope: "scope", choose: "register", plan: "plan", benefits: "benefits" } as const;
+
+/** The six jobs in one bar: pick one and see what it makes, on the sample project. */
+function JobTabs() {
+  const [at, setAt] = useState(jobs[0]!.id);
+  const job = jobs.find((j) => j.id === at)!;
+  return (
+    <section aria-labelledby="jobs">
+      <SectionHead id="jobs" title="What do you need to get done?">
+        Start at any of these. They share one project, so what you agree in one is already there in
+        the next.
+      </SectionHead>
+      <div
+        role="tablist"
+        aria-label="Jobs"
+        className={`${CARD} mx-auto mt-10 flex w-fit max-w-full gap-1 overflow-x-auto p-1.5 md:mt-12`}
+      >
+        {jobs.map((j) => (
+          <button
+            key={j.id}
+            type="button"
+            role="tab"
+            aria-selected={j.id === at}
+            onClick={() => setAt(j.id)}
+            style={j.id === at ? tint(j.id) : undefined}
+            className={`whitespace-nowrap rounded-[9px] px-4 py-2 text-[14px] font-medium transition-colors ${
+              j.id === at ? "text-[#14201a]" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {j.name}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        className="mt-10 grid items-center gap-x-14 gap-y-8 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]"
+      >
+        <div>
+          <h3 className="text-balance text-[26px] leading-[1.16] tracking-[-0.02em] md:text-[32px]">
+            {job.title}
+          </h3>
+          <ul className="mt-5 space-y-2.5 text-[16px] leading-[1.5] text-muted-foreground">
+            {job.get.slice(0, 3).map((g) => (
+              <li key={g} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2.5">
+                <span aria-hidden className="mt-[9px] size-1.5 rounded-full" style={tint(job.id)} />
+                {g}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <OpenSample to={job.open} className={PRIMARY}>
+              {job.openLabel}
+            </OpenSample>
+            <Link to="/use-cases/$job" params={{ job: job.slug }} className={GO}>
+              How it works <Arrow />
+            </Link>
+          </div>
+        </div>
+        <div className={`${BOARD} max-h-[560px] overflow-hidden p-4 sm:p-8`}>
+          {job.id === "map" ? (
+            <div className="w-max rounded-[10px] bg-white p-3 shadow-[0_1px_12px_rgba(0,0,0,.06)] [zoom:.7]">
+              <Swimlane
+                lanes={first.lanes}
+                steps={first.steps}
+                flows={first.steps.flatMap((s) =>
+                  (s.next ?? []).map((n) => ({ from: s.id, ...n })),
+                )}
+              />
+            </div>
+          ) : job.id === "change" ? (
+            <ChangePanel />
+          ) : (
+            <DocSheet id={DOC[job.id]} />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Security() {
+  return (
+    <section aria-labelledby="security">
+      <SectionHead id="security" title="Straight answers for your security reviewer.">
+        The full page names the suppliers that handle your data, and lists what isn’t in place yet.
+      </SectionHead>
+      <dl className="mt-10 grid gap-3 sm:grid-cols-2 md:mt-14 lg:grid-cols-4">
+        {FACTS.map(([k, v]) => (
+          <div key={k} className={`${CARD} p-6`}>
+            <dt className="text-[19px] tracking-[-0.012em]">{k}</dt>
+            <dd className="mt-2 text-[15px] leading-[1.55] text-muted-foreground">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-8 text-center">
+        <Link to="/disclaimer" className={GO}>
+          Read the security and privacy page <Arrow />
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 /** The public homepage. Members see it too, with their projects one click away. */
 export function Homepage() {
   return (
     <SiteShell>
       <Hero />
-      <div className={`${WRAP} space-y-24 py-24 md:space-y-36 md:py-36`}>
-        <section aria-labelledby="jobs">
-          <SectionHead id="jobs" title="What do you need to get done?">
-            Start at any of these. They share one project, so what you agree in one is already there
-            in the next.
+      <div className={`${WRAP} ${SECTIONS}`}>
+        <section aria-labelledby="evidence">
+          <SectionHead id="evidence" title="Every step shows the sentence it came from.">
+            Click a step on the sample map. The words behind it are on the right, with what they
+            became in scope, plan and benefits.
           </SectionHead>
           <div className="mt-10 md:mt-14">
-            <JobTiles />
+            <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
+        <JobTabs />
         <TraceTable />
-        <Deliverables />
-        <ChangeDemo />
-      </div>
-      <LibraryWall />
-      <div className={`${WRAP} space-y-24 py-24 md:space-y-36 md:py-36`}>
-        <section aria-labelledby="consultants">
-          <SectionHead id="consultants" title="Run discovery for a living? Put your name on it.">
-            For independent ERP consultants and small partners. Start from your own workshop notes
-            and hand over maps, a scope and a plan your client can check line by line.
-          </SectionHead>
-          <div className="mt-10 md:mt-14">
-            <FirmCover />
-          </div>
-          <p className="mt-6 text-[16px]">
-            <Link to="/consultants" className={TEXT_LINK}>
-              How consultants use it with clients
+        <LibraryWall />
+        <Row
+          id="consultants"
+          title="Run discovery for a living? Put your name on it."
+          action={
+            <Link to="/consultants" className={GO}>
+              How consultants use it with clients <Arrow />
             </Link>
-          </p>
-        </section>
-        <Security />
-        <Questions title="Before you start." items={QUESTIONS}>
-          The things people ask first.
-        </Questions>
-      </div>
-      <section
-        id="start"
-        aria-labelledby="start-title"
-        className="dark scroll-mt-24 bg-[#0f3d2e] text-white"
-      >
-        <div
-          className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
+          }
+          picture={<FirmCover />}
         >
-          <div>
-            <h2 id="start-title" className={H2}>
-              Start from your own notes.
-            </h2>
-            <p className="mt-5 max-w-[440px] text-[17px] leading-[1.6] text-[#b7c7be]">
-              A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
-              map needs no account.
-            </p>
+          For independent ERP consultants and small partners. Hand over maps, a scope and a plan
+          your client can check line by line.
+        </Row>
+        <Security />
+        <Questions title="Before you start." items={QUESTIONS} />
+      </div>
+      <section id="start" aria-labelledby="start-title" className="scroll-mt-24 px-2 md:px-3">
+        <div className="dark rounded-[28px] bg-[var(--night)] text-white">
+          <div
+            className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
+          >
+            <div>
+              <h2
+                id="start-title"
+                className="statement text-balance text-[36px] leading-[1.08] md:text-[52px]"
+              >
+                Start from your own notes.
+              </h2>
+              <p className={`${LEAD} mt-5 max-w-[440px] text-[#a9aea9]`}>
+                A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
+                map needs no account.
+              </p>
+            </div>
+            <DropZone hero />
           </div>
-          <DropZone hero />
         </div>
       </section>
     </SiteShell>

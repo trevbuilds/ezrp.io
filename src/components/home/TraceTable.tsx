@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { SCENES } from "@/components/sample/film";
 import { THREADS } from "@/components/sample/threads";
-import { SectionHead, TEXT_LINK } from "@/components/site/parts";
+import { Arrow, CARD, GO, SectionHead } from "@/components/site/parts";
 
 /** Three sentences from the sample notes, each followed to its result. */
 export function TraceTable() {
@@ -13,7 +13,7 @@ export function TraceTable() {
         words of the person who said it.
       </SectionHead>
       {/* A table from lg up, one list per sentence below that. */}
-      <div className="mt-10 hidden border-y border-foreground md:mt-14 lg:block">
+      <div className={`${CARD} mt-10 hidden px-8 pb-3 pt-4 md:mt-14 lg:block`}>
         <table className="w-full table-fixed text-left">
           <thead>
             <tr>
@@ -34,7 +34,9 @@ export function TraceTable() {
                   <td
                     key={s.key}
                     className={`border-t border-border py-5 pr-5 align-top leading-[1.4] ${
-                      i === 0 || i === SCENES.length - 1 ? "text-[17px] font-medium" : "text-[15px]"
+                      i === 0 || i === SCENES.length - 1
+                        ? "text-[16px] font-medium"
+                        : "text-[15px] text-muted-foreground"
                     }`}
                   >
                     <span className="block">{t.says[s.key].text}</span>
@@ -50,11 +52,11 @@ export function TraceTable() {
       </div>
       <div className="mt-8 grid gap-10 md:grid-cols-3 md:gap-8 lg:hidden">
         {THREADS.map((t, n) => (
-          <dl key={t.id} className={`border-t border-foreground ${n > 0 ? "max-md:hidden" : ""}`}>
+          <dl key={t.id} className={`${CARD} px-5 py-2 ${n > 0 ? "max-md:hidden" : ""}`}>
             {SCENES.map((s) => (
               <div
                 key={s.key}
-                className="grid grid-cols-[72px_minmax(0,1fr)] gap-3 border-b border-border py-3 text-[15px] leading-[1.4]"
+                className="grid grid-cols-[72px_minmax(0,1fr)] gap-3 border-b border-border py-3 text-[15px] leading-[1.4] last:border-0"
               >
                 <dt className="text-muted-foreground">{s.label}</dt>
                 <dd>
@@ -68,9 +70,9 @@ export function TraceTable() {
           </dl>
         ))}
       </div>
-      <p className="mt-6 text-[15px]">
-        <Link to="/demo" className={TEXT_LINK}>
-          Watch the sample project play from start to finish
+      <p className="mt-8 text-center">
+        <Link to="/demo" className={GO}>
+          Watch the sample project from start to finish <Arrow />
         </Link>
       </p>
     </section>

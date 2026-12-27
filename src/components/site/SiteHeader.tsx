@@ -8,7 +8,6 @@ import { jobs, tint } from "@/content/jobs";
 import { useAuth } from "@/lib/auth";
 
 import { rememberSignIn, takeSignIn } from "./after-sign-in";
-import { WRAP } from "./parts";
 
 const PAGES = [
   { to: "/demo", label: "How it works" },
@@ -111,7 +110,7 @@ export function SiteHeader() {
   const app = member ? (
     <Link
       to="/home"
-      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[5px] bg-foreground px-4 text-[14.5px] font-medium text-background transition-opacity hover:opacity-85"
+      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[8px] bg-foreground px-3.5 text-[14px] font-semibold text-background transition-opacity hover:opacity-85"
     >
       Open the app
     </Link>
@@ -119,18 +118,15 @@ export function SiteHeader() {
     <Link
       to="/"
       hash="start"
-      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[5px] bg-foreground px-4 text-[14.5px] font-medium text-background transition-opacity hover:opacity-85"
+      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[8px] bg-foreground px-3.5 text-[14px] font-semibold text-background transition-opacity hover:opacity-85"
     >
       Start a map
     </Link>
   );
 
   return (
-    <header
-      ref={root}
-      className="sticky top-0 z-40 border-b border-border bg-background print:hidden"
-    >
-      <div className={`${WRAP} flex h-[68px] items-center gap-6`}>
+    <header ref={root} className="sticky top-0 z-40 px-2 pt-2 print:hidden md:px-3">
+      <div className="flex h-[60px] items-center gap-6 rounded-[14px] bg-[var(--panel)] px-4 shadow-[0_1px_12px_rgba(0,0,0,.06)] md:px-6">
         <Link
           to="/"
           aria-label="Easy Resource Planning, home"
@@ -156,7 +152,7 @@ export function SiteHeader() {
                   params={{ job: j.slug }}
                   className="grid grid-cols-[14px_minmax(0,1fr)] gap-3 rounded-[4px] p-3 transition-colors hover:bg-muted"
                 >
-                  <span className="mt-1 h-9 rounded-[2px]" style={tint(j.id)} />
+                  <span className="mt-1.5 size-2.5 rounded-full" style={tint(j.id)} />
                   <span>
                     <span className="block text-[15px] font-medium">{j.name}</span>
                     <span className="block text-[13.5px] leading-[1.4] text-muted-foreground">
@@ -226,7 +222,7 @@ export function SiteHeader() {
       {menu && (
         <nav
           aria-label="Website"
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-b border-border bg-background px-5 pb-6 pt-2 shadow-[0_24px_48px_-24px_rgba(15,45,34,.35)] lg:hidden"
+          className="absolute inset-x-0 top-full mx-2 mt-1 max-h-[calc(100dvh-76px)] overflow-y-auto rounded-[14px] border border-border bg-[var(--panel)] px-5 md:mx-3 pb-6 pt-2 shadow-[0_24px_48px_-24px_rgba(15,45,34,.35)] lg:hidden"
         >
           <p className="pb-1 pt-4 text-[14px] text-muted-foreground">Use cases</p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -235,9 +231,9 @@ export function SiteHeader() {
                 key={j.id}
                 to="/use-cases/$job"
                 params={{ job: j.slug }}
-                style={tint(j.id)}
-                className="rounded-[5px] px-4 py-3 text-[16px] font-medium"
+                className="flex items-center gap-3 rounded-[8px] bg-muted px-4 py-3 text-[16px] font-medium"
               >
+                <span aria-hidden className="size-2.5 rounded-full" style={tint(j.id)} />
                 {j.name}
               </Link>
             ))}

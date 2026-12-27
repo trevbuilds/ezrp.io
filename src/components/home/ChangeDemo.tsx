@@ -42,7 +42,7 @@ export function ChangeDemo() {
 export function ChangePanel() {
   const [approved, setApproved] = useState(false);
   return (
-    <div className="grid border border-foreground/20 bg-card lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+    <div className="grid overflow-hidden rounded-[14px] bg-card shadow-[0_1px_12px_rgba(0,0,0,.05)] lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
       <div className="flex flex-col border-b border-border p-6 md:p-8 lg:border-b-0 lg:border-r">
         <p className="text-[14.5px] text-muted-foreground" role="status">
           {approved ? "Approved, plan re-baselined" : "Change request, waiting for approval"}

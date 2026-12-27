@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { BOARD } from "@/components/site/parts";
 import { MAX_FIRM } from "@/lib/partner";
 
 /** A document cover that takes on the visitor's firm as they type it. Nothing is stored. */
@@ -7,7 +8,7 @@ export function FirmCover() {
   const [firm, setFirm] = useState("");
   const name = firm.trim() || "Your firm";
   return (
-    <div className="grid overflow-hidden bg-muted sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className={`${BOARD} grid overflow-hidden sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]`}>
       <div className="flex flex-col justify-center p-6 md:p-10">
         <label htmlFor="firm" className="text-[15px] font-medium">
           Type your firm’s name
@@ -19,7 +20,7 @@ export function FirmCover() {
           maxLength={MAX_FIRM}
           placeholder="Your firm"
           autoComplete="organization"
-          className="mt-2 h-12 w-full rounded-[5px] border border-foreground/30 bg-background px-3.5 text-[17px] outline-none focus:border-foreground focus:ring-2 focus:ring-ring/40"
+          className="mt-2 h-12 w-full rounded-[8px] border border-foreground/20 bg-[var(--panel)] px-3.5 text-[17px] outline-none focus:border-foreground focus:ring-2 focus:ring-ring/40"
         />
         <p className="mt-3 text-[14.5px] leading-[1.55] text-muted-foreground">
           Turn this on in your profile and Word, Excel, PowerPoint and map files carry your name

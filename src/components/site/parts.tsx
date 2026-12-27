@@ -3,25 +3,49 @@ import type { ReactNode } from "react";
 
 /**
  * The few pieces every public page is built from, so the homepage, the method,
- * the library and the security page read as one site. One measure, one heading
- * scale, square-ish corners, green for actions, and marker yellow only behind words
- * quoted from the notes. Dark bands carry the `dark` class, so buttons on them
- * turn yellow on their own.
+ * the library and the security page read as one site. The page is off-white and
+ * carries no colour: colour belongs to the product pictures. Headings are large
+ * and light, buttons small and black, and there is a great deal of space.
  */
 
-export const WRAP = "mx-auto w-full max-w-[1360px] px-5 md:px-10";
+export const WRAP = "mx-auto w-full max-w-[1200px] px-5 md:px-10";
 
 const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-[5px] px-5 text-[15px] font-medium transition-colors";
-export const PRIMARY = `${BUTTON} bg-primary text-primary-foreground hover:bg-primary/85`;
-export const SECONDARY = `${BUTTON} border border-foreground/25 text-foreground hover:border-foreground`;
-export const ON_DARK = `${BUTTON} border border-white/35 text-white hover:border-white`;
+  "inline-flex min-h-10 items-center justify-center rounded-[8px] px-4 text-[14px] font-semibold transition-colors";
+export const PRIMARY = `${BUTTON} bg-foreground text-background hover:bg-foreground/85`;
+export const SECONDARY = `${BUTTON} border border-foreground/20 bg-[var(--panel)] text-foreground hover:border-foreground/60`;
+export const ON_DARK = `${BUTTON} border border-white/30 text-white hover:border-white`;
 export const TEXT_LINK =
-  "font-medium underline decoration-foreground/30 underline-offset-[5px] transition-colors hover:decoration-foreground";
+  "font-medium underline decoration-foreground/25 underline-offset-[5px] transition-colors hover:decoration-foreground";
+/** A plain link that names where it goes, with an arrow, as the one action of a section. */
+export const GO = "group/go inline-flex items-center gap-1.5 text-[15px] font-medium";
+
+export function Arrow() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className="size-4 transition-transform group-hover/go:translate-x-0.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  );
+}
 
 export const H2 =
-  "text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.032em] md:text-[46px]";
-export const LEAD = "text-pretty text-[17px] leading-[1.6] text-muted-foreground";
+  "text-balance text-[30px] font-normal leading-[1.14] tracking-[-0.022em] md:text-[40px]";
+export const LEAD = "text-pretty text-[17px] leading-[1.6] text-muted-foreground md:text-[18px]";
+
+/** A white card: soft corners, no border, a shadow you barely see. */
+export const CARD = "rounded-[14px] bg-[var(--panel)] shadow-[0_1px_12px_rgba(0,0,0,.05)]";
+/** A board for a product picture to stand on. */
+export const BOARD =
+  "dot-grid rounded-[20px] bg-[color-mix(in_oklab,var(--foreground)_4%,var(--paper))]";
+/** The gap between sections. Most of the page is this. */
+export const SECTIONS = "space-y-28 py-28 md:space-y-44 md:py-44";
 
 /** The opening of every public page other than the homepage. */
 export function PageHead({
@@ -34,23 +58,19 @@ export function PageHead({
   aside?: ReactNode;
 }) {
   return (
-    <header className="border-b border-border">
-      <div
-        className={`${WRAP} grid gap-x-16 gap-y-7 pb-12 pt-12 md:pb-16 md:pt-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end`}
-      >
-        <h1 className="text-balance text-[38px] font-medium leading-[1.04] tracking-[-0.038em] md:text-[60px]">
+    <header>
+      <div className={`${WRAP} pb-10 pt-14 md:pb-14 md:pt-24`}>
+        <h1 className="max-w-[860px] text-balance text-[38px] font-normal leading-[1.08] tracking-[-0.03em] md:text-[56px]">
           {title}
         </h1>
-        <div className="max-w-[560px]">
-          {children && <div className={LEAD}>{children}</div>}
-          {aside && <div className="mt-6">{aside}</div>}
-        </div>
+        {children && <div className={`${LEAD} mt-6 max-w-[620px]`}>{children}</div>}
+        {aside && <div className="mt-7">{aside}</div>}
       </div>
     </header>
   );
 }
 
-/** A section heading with its one-paragraph explanation beside it. */
+/** A section heading with one or two lines under it, centred. */
 export function SectionHead({
   id,
   title,
@@ -61,27 +81,58 @@ export function SectionHead({
   children?: ReactNode;
 }) {
   return (
-    <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
-      <h2 id={id} className={`${H2} max-w-[760px]`}>
+    <div className="mx-auto max-w-[720px] text-center">
+      <h2 id={id} className={H2}>
         {title}
       </h2>
-      {children && <p className={`${LEAD} max-w-[560px]`}>{children}</p>}
+      {children && <p className={`${LEAD} mx-auto mt-4 max-w-[600px]`}>{children}</p>}
     </div>
   );
 }
 
-/** The band at the foot of a public page that leads into the product. */
+/** Words on one side, the product on the other. `flip` puts the picture first on wide screens. */
+export function Row({
+  id,
+  title,
+  children,
+  action,
+  picture,
+  flip = false,
+}: {
+  id: string;
+  title: ReactNode;
+  children: ReactNode;
+  action?: ReactNode;
+  picture: ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+    >
+      <div className={`max-w-[440px] ${flip ? "lg:order-2 lg:justify-self-end" : ""}`}>
+        <h2 id={id} className={H2}>
+          {title}
+        </h2>
+        <p className={`${LEAD} mt-4`}>{children}</p>
+        {action && <p className="mt-6">{action}</p>}
+      </div>
+      <div className="min-w-0">{picture}</div>
+    </section>
+  );
+}
+
+/** The panel at the foot of a public page that leads into the product. */
 export function StartBand({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="dark mt-24 bg-[#0f3d2e] text-white print:hidden md:mt-32">
-      <div
-        className={`${WRAP} flex flex-wrap items-end justify-between gap-x-16 gap-y-8 py-16 md:py-20`}
-      >
-        <div className="max-w-[680px]">
-          <h2 className={H2}>{title}</h2>
-          <p className="mt-4 text-[17px] leading-[1.6] text-[#b7c7be]">{children}</p>
-        </div>
-        <Link to="/" hash="start" className={PRIMARY}>
+    <section className="mt-28 px-2 print:hidden md:mt-44 md:px-3">
+      <div className="dot-grid rounded-[28px] bg-[var(--panel)] px-6 py-20 text-center shadow-[0_1px_24px_rgba(0,0,0,.03)] md:py-28">
+        <h2 className="statement mx-auto max-w-[720px] text-balance text-[34px] leading-[1.1] md:text-[48px]">
+          {title}
+        </h2>
+        <p className={`${LEAD} mx-auto mt-4 max-w-[520px]`}>{children}</p>
+        <Link to="/" hash="start" className={`${PRIMARY} mt-8`}>
           Drop in your notes
         </Link>
       </div>
