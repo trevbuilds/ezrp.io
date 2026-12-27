@@ -489,7 +489,7 @@ export const DEPENDS: Record<ChangeArea, string[]> = {
 
 export type Downstream = {
   name: string;
-  to: "/gotchas" | "/design" | "/plan" | "/benefit";
+  to: "/app/gotchas" | "/app/design" | "/app/plan" | "/app/benefit";
   hash?: string;
   /** Made from inputs that have since changed. */
   stale: boolean;
@@ -508,18 +508,24 @@ export function downstream(s: Session): Downstream[] {
     if (!p?.data || p.status !== "done") return;
     out.push({ name, to, ...(hash ? { hash } : {}), stale: isStale(p, now()) });
   };
-  add("Gotchas", "/gotchas", s.gotchas, () => inputsNow("gotchas"));
+  add("Gotchas", "/app/gotchas", s.gotchas, () => inputsNow("gotchas"));
   add(
     "How it connects and integrations",
-    "/design",
+    "/app/design",
     s.connects,
     () => inputsNow("connects"),
     "ctx",
   );
   for (const [stream, p] of Object.entries(s.blueprints))
-    add(`Service blueprint: ${stream}`, "/design", p, () => inputsNow("blueprint", stream), "bp");
-  add("Plan", "/plan", s.plan, () => inputsNow("plan"));
-  add("Benefits register", "/benefit", s.benefits, benefitsInputsNow);
+    add(
+      `Service blueprint: ${stream}`,
+      "/app/design",
+      p,
+      () => inputsNow("blueprint", stream),
+      "bp",
+    );
+  add("Plan", "/app/plan", s.plan, () => inputsNow("plan"));
+  add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow);
   return out;
 }
 

@@ -96,10 +96,7 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, lensKey, s.runs],
   );
-  const lines = useMemo(
-    () => allLines.filter((l) => !outSet.has(l.module)),
-    [allLines, outSet],
-  );
+  const lines = useMemo(() => allLines.filter((l) => !outSet.has(l.module)), [allLines, outSet]);
   const allModules = useMemo(
     () =>
       (scope?.modules ?? []).filter(
@@ -108,12 +105,9 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, allLines],
   );
-  const modules = useMemo(
-    () => allModules.filter((m) => !outSet.has(m.id)),
-    [allModules, outSet],
-  );
-  const search = useSearch({ from: "/scope" });
-  const navigate = useNavigate({ from: "/scope" });
+  const modules = useMemo(() => allModules.filter((m) => !outSet.has(m.id)), [allModules, outSet]);
+  const search = useSearch({ from: "/app/scope" });
+  const navigate = useNavigate({ from: "/app/scope" });
   const [hoverMap, setHoverMap] = useState<string | null>(null);
   const picked =
     (search.mod && modules.some((m) => m.id === search.mod) ? search.mod : null) ??
@@ -316,11 +310,12 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions when
-            it fits. Change fit, Actions and Comments on any line — they stay with this scenario.
-            Actions with text also land on the programme actions register (Plan / Deliver) when a
-            plan exists. Earlier versions keep the previous wording; the log below keeps every
-            Actions and Comments edit. Leave a module out above to drop it from this scenario only.
+            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions
+            when it fits. Change fit, Actions and Comments on any line — they stay with this
+            scenario. Actions with text also land on the programme actions register (Plan / Deliver)
+            when a plan exists. Earlier versions keep the previous wording; the log below keeps
+            every Actions and Comments edit. Leave a module out above to drop it from this scenario
+            only.
           </p>
           {notesLog.length > 0 && <ScopeNotesLog notes={notesLog} />}
         </section>
@@ -338,7 +333,7 @@ export function MapsScope() {
               ? "You named a system, so we check your steps against its common trouble spots."
               : "No system chosen yet, so the gotchas stay vendor-neutral."
           }
-          to="/gotchas"
+          to="/app/gotchas"
           label="See the gotchas"
         />
       )}
@@ -360,14 +355,11 @@ function LineRow({
   const commentHint = recommendComments(l);
   const canAccept = !(l.actions ?? "").trim() && !!actionHint.trim();
   const registerId = scopeActionTaskId(l.id);
-  const onRegister = !!(l.actions ?? "").trim() &&
-    !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
+  const onRegister =
+    !!(l.actions ?? "").trim() && !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
 
   return (
-    <tr
-      data-search-id={`scope:${l.id}`}
-      className="border-t border-[#eef1ef] align-top"
-    >
+    <tr data-search-id={`scope:${l.id}`} className="border-t border-[#eef1ef] align-top">
       <td className="px-3 py-2">
         <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
           {l.text}
@@ -377,7 +369,7 @@ function LineRow({
         <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
         {mapName && l.map ? (
           <Link
-            to="/map"
+            to="/app/map"
             search={{ map: l.map }}
             className="mt-1 block text-[11px] text-[#645185] underline-offset-2 hover:underline"
           >
@@ -414,7 +406,9 @@ function LineRow({
           {canAccept && (
             <button
               type="button"
-              onClick={() => editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")}
+              onClick={() =>
+                editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")
+              }
               className="text-[11px] text-[#645185] underline-offset-2 hover:underline"
             >
               Use recommendation
@@ -422,7 +416,7 @@ function LineRow({
           )}
           {onRegister && (
             <Link
-              to="/plan"
+              to="/app/plan"
               search={{ task: registerId }}
               className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#645185] hover:underline"
             >
@@ -633,7 +627,8 @@ function ScopeWeb({
   }
   const hot = (p: { map: string; mod: string }) =>
     p.map === hoverMap || (!hoverMap && p.mod === picked);
-  const mapName = (id: string) => done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
+  const mapName = (id: string) =>
+    done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
 
   return (
     <div
@@ -666,7 +661,7 @@ function ScopeWeb({
               {rs.map((r) => (
                 <Link
                   key={r.id}
-                  to="/map"
+                  to="/app/map"
                   search={{ map: r.id }}
                   ref={(el) => {
                     if (el) left.current.set(r.id, el);
@@ -773,7 +768,7 @@ function ScopeWeb({
                                   className="flex items-baseline justify-between gap-3 text-sm"
                                 >
                                   <Link
-                                    to="/map"
+                                    to="/app/map"
                                     search={{ map: id }}
                                     className="text-[#645185] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   >
@@ -832,9 +827,7 @@ function ScopeWeb({
 /** Outside-the-programme system cards → Decisions (open or stay-as-is, reopenable). */
 function OutsideCards({ outside }: { outside: Outside[] }) {
   const s = useSession();
-  const items = outside
-    .map((o, index) => ({ o, index }))
-    .filter((x) => x.o?.name);
+  const items = outside.map((o, index) => ({ o, index })).filter((x) => x.o?.name);
   const [openAt, setOpenAt] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const open = openAt != null ? items.find((x) => x.index === openAt) : undefined;
@@ -941,7 +934,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
                   </div>
                 )}
                 <Link
-                  to="/plan"
+                  to="/app/plan"
                   search={{ decision: decisionId, section: "decisions" }}
                   className="inline-flex text-xs font-medium text-[#645185] underline-offset-2 hover:underline"
                   onClick={() => setOpenAt(null)}

@@ -1,13 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { MessageSquare, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Activity } from "@/components/Activity";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -107,9 +101,7 @@ export function Commentable({
           else pinChatTarget({ kind, id, label: label.slice(0, 160) });
         }}
         className={`absolute right-1 top-1 z-10 inline-flex size-7 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-sm transition hover:border-primary hover:text-foreground print:hidden ${
-          on
-            ? "opacity-100"
-            : "opacity-0 focus-visible:opacity-100 group-hover/pin:opacity-100"
+          on ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/pin:opacity-100"
         }`}
       >
         <MessageSquare className="size-3.5" />
@@ -441,7 +433,10 @@ export function StepChatBody({
     const f = linesOf(step)[index]?.findings;
     if (!f || f.settled) return;
     if (go && !userId) {
-      add({ from: "us", text: "Sign in first (top right) and then press Do it again. Suggestions are tied to an account." });
+      add({
+        from: "us",
+        text: "Sign in first (top right) and then press Do it again. Suggestions are tied to an account.",
+      });
       return;
     }
     setLines(step, (cur) =>
@@ -483,7 +478,14 @@ export function StepChatBody({
       setLines(step, (cur) =>
         cur.map((l, i) =>
           i === index && l.findings
-            ? { ...l, findings: { query: l.findings.query, results: l.findings.results, picked: l.findings.picked } }
+            ? {
+                ...l,
+                findings: {
+                  query: l.findings.query,
+                  results: l.findings.results,
+                  picked: l.findings.picked,
+                },
+              }
             : l,
         ),
       );
@@ -676,7 +678,7 @@ export function StepChatBody({
                 <button
                   type="button"
                   onClick={() => {
-                    void openProject(l.openId!).then(() => navigate({ to: "/map" }));
+                    void openProject(l.openId!).then(() => navigate({ to: "/app/map" }));
                   }}
                   className="mt-1.5 block text-xs font-medium text-primary underline underline-offset-2"
                 >

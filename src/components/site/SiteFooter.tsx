@@ -10,6 +10,8 @@ import { WRAP } from "./parts";
 const USES = jobs.map((j) => ({ to: `/use-cases/${j.slug}`, label: j.name }));
 
 const ABOUT = [
+  { to: "/product", label: "Everything ezrp does" },
+  { to: "/pricing", label: "Pricing" },
   { to: "/demo", label: "How it works" },
   { to: "/examples", label: "Examples" },
   { to: "/consultants", label: "For consultants" },

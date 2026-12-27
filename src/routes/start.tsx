@@ -444,7 +444,7 @@ function StartPage() {
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
-                to="/scope"
+                to="/app/scope"
                 search={{ pick: serialisePicks(scopePicks) }}
                 className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
               >

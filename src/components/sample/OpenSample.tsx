@@ -15,7 +15,8 @@ import { track } from "@/lib/funnel";
 import { getSession, setSession } from "@/lib/import/session";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 
-export type SampleStep = "/map" | "/scope" | "/select" | "/plan" | "/changes" | "/benefit";
+export type SampleStep =
+  "/app/map" | "/app/scope" | "/app/select" | "/app/plan" | "/app/changes" | "/app/benefit";
 
 /**
  * Opens the finished sample in the real workspace, on Map unless told otherwise. Every step is
@@ -25,7 +26,7 @@ export type SampleStep = "/map" | "/scope" | "/select" | "/plan" | "/changes" | 
 export function OpenSample({
   className,
   children,
-  to = "/map",
+  to = "/app/map",
   map,
 }: {
   className?: string;
@@ -41,10 +42,10 @@ export function OpenSample({
   // rewrite its address on arrival and keep this page's scroll position.
   const show = () => {
     const scenario = getSession().activeScenarioId;
-    if (to === "/select" || to === "/changes") return void navigate({ to });
+    if (to === "/app/select" || to === "/app/changes") return void navigate({ to });
     void navigate({
       to,
-      search: { ...(scenario ? { scenario } : {}), ...(to === "/map" && map ? { map } : {}) },
+      search: { ...(scenario ? { scenario } : {}), ...(to === "/app/map" && map ? { map } : {}) },
     });
   };
   const open = () => {

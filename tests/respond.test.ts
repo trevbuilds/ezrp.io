@@ -225,7 +225,7 @@ test("a response is saved as its own kind of project, without its files", async 
   expect(hasWork(s)).toBe(true);
   expect(projectTitle(s)).toBe("Response: Marrow Shire Council");
   expect(portfolioStage(s)).toBe("Response");
-  expect(openPath(s)).toBe("/respond");
+  expect(openPath(s)).toBe("/app/respond");
   expect(JSON.stringify(snapshot(s))).not.toContain("responseFiles");
   expect(respondRun().working).toBe("");
 });

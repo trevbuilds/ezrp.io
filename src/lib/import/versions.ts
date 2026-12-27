@@ -304,14 +304,14 @@ export async function generate<T, R = T>(opts: {
                   : "draft";
   const draftHref =
     opts.mode === "scope" || opts.mode === "gotchas"
-      ? "/scope"
+      ? "/app/scope"
       : opts.mode === "plan" || opts.mode === "connects"
-        ? "/plan"
+        ? "/app/plan"
         : opts.mode === "benefits"
-          ? "/benefit"
+          ? "/app/benefit"
           : opts.mode === "blueprint"
-            ? "/design"
-            : "/map";
+            ? "/app/design"
+            : "/app/map";
   try {
     const final = await streamJson(
       {

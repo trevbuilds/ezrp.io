@@ -98,7 +98,7 @@ test("the sign-in link asks for exactly what the features need", async () => {
   const { url, nonce } = await authorizeUrl(microsoft(), {
     userId: "u1",
     origin: "https://ezrp.io",
-    returnTo: "/project",
+    returnTo: "/app/project",
   });
   const u = new URL(url);
   expect(u.origin + u.pathname).toBe(
@@ -125,7 +125,7 @@ const back = async (query: Record<string, string>, nonce = "n1") => {
     provider: "microsoft",
     nonce: "n1",
     origin: "https://ezrp.io",
-    returnTo: "/project",
+    returnTo: "/app/project",
   });
   return new Request(
     `https://ezrp.io/api/connect/callback?${new URLSearchParams({ state, ...query })}`,
@@ -139,7 +139,7 @@ test("coming back swaps the code as a form and stores one account", async () => 
   );
   const { added, store } = connections();
   const res = await finishConnect(await back({ code: "a+b" }), store);
-  expect(res.headers.get("location")).toBe("/project?connected=microsoft");
+  expect(res.headers.get("location")).toBe("/app/project?connected=microsoft");
   expect(calls[0]!.url).toBe("https://login.microsoftonline.com/organizations/oauth2/v2.0/token");
   expect(calls[0]!.headers.get("content-type")).toBe("application/x-www-form-urlencoded");
   expect(Object.fromEntries(new URLSearchParams(calls[0]!.body))).toEqual({
@@ -165,8 +165,12 @@ test("another browser or a refusal stores nothing", async () => {
   const calls = fakeFetch(() => [500, {}]);
   const { added, store } = connections();
   const where = async (r: Request) => (await finishConnect(r, store)).headers.get("location");
-  expect(await where(await back({ code: "x" }, "other"))).toBe("/project?connect_error=expired");
-  expect(await where(await back({ error: "access_denied" }))).toBe("/project?connect_error=denied");
+  expect(await where(await back({ code: "x" }, "other"))).toBe(
+    "/app/project?connect_error=expired",
+  );
+  expect(await where(await back({ error: "access_denied" }))).toBe(
+    "/app/project?connect_error=denied",
+  );
   expect(calls).toHaveLength(0);
   expect(added).toHaveLength(0);
 });

@@ -170,7 +170,7 @@ const cookie = (request: Request, name: string) =>
 /** The provider sends the person here. Always answers with a redirect to a page. */
 export async function finishConnect(request: Request, store: ConnectionStore): Promise<Response> {
   const params = new URL(request.url).searchParams;
-  let returnTo = "/project";
+  let returnTo = "/app/project";
   const leave = (key: "connected" | "connect_error", value: string) =>
     new Response(null, {
       status: 302,

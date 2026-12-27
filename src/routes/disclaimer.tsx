@@ -246,7 +246,7 @@ function TrustPage() {
               </li>
               <li>
                 You can disconnect at any time on the{" "}
-                <Link to="/project" className="text-primary hover:underline">
+                <Link to="/app/project" className="text-primary hover:underline">
                   project page
                 </Link>
                 . That wipes our copy of the tokens. To withdraw the approval itself, remove the app

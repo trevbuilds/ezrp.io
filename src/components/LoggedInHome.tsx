@@ -105,7 +105,7 @@ export function LoggedInHome({
 
   const startNew = () => {
     startNewProject();
-    void navigate({ to: "/map" });
+    void navigate({ to: "/app/map" });
   };
 
   if (deletionRequestedAt) {
@@ -121,7 +121,7 @@ export function LoggedInHome({
           </p>
           <div className="mt-8">
             <Link
-              to="/profile"
+              to="/app/profile"
               className="inline-flex rounded-full bg-[#1d1d1f] px-4 py-2 text-[14px] font-medium text-white hover:bg-black"
             >
               Restore account
@@ -159,14 +159,14 @@ export function LoggedInHome({
           <div className="flex items-center gap-4">
             {active.length > 0 && (
               <Link
-                to="/work"
+                to="/app/work"
                 className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
               >
                 My work
               </Link>
             )}
             <Link
-              to="/respond"
+              to="/app/respond"
               className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
             >
               Answer a request

@@ -87,7 +87,7 @@ export function WatchedPlaces() {
           <p className="mt-3 text-sm">
             Microsoft 365 and Confluence: <span className="font-medium">Not switched on yet</span>.
             You can still add new files on the{" "}
-            <Link to="/map" className="underline">
+            <Link to="/app/map" className="underline">
               Map
             </Link>{" "}
             page and see what they change.
@@ -155,7 +155,7 @@ export function WatchedPlaces() {
               <RefreshCw /> Check all now
             </Button>
           )}
-          <Link to="/incoming" className="underline underline-offset-2">
+          <Link to="/app/incoming" className="underline underline-offset-2">
             See new material and what it changes
           </Link>
         </div>
@@ -223,7 +223,7 @@ function Place({
           </p>
           <p className="mt-1">
             {items.length ? (
-              <Link to="/incoming" className="font-medium underline underline-offset-2">
+              <Link to="/app/incoming" className="font-medium underline underline-offset-2">
                 {fresh} new, {changed} changed
               </Link>
             ) : (

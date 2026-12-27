@@ -28,6 +28,8 @@ import { Route as IncomingRouteImport } from './routes/incoming'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PlanRouteImport } from './routes/plan'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as ProductRouteImport } from './routes/product'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectRouteImport } from './routes/project'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -54,6 +56,21 @@ import { Route as ApiPurgeRouteImport } from './routes/api/purge'
 import { Route as ApiReadFileRouteImport } from './routes/api/read-file'
 import { Route as ApiSteerRouteImport } from './routes/api/steer'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
+import { Route as AppIndexRouteImport } from './routes/app/index'
+import { Route as AppBenefitRouteImport } from './routes/app/benefit'
+import { Route as AppChangesRouteImport } from './routes/app/changes'
+import { Route as AppDeliverRouteImport } from './routes/app/deliver'
+import { Route as AppDesignRouteImport } from './routes/app/design'
+import { Route as AppGotchasRouteImport } from './routes/app/gotchas'
+import { Route as AppIncomingRouteImport } from './routes/app/incoming'
+import { Route as AppMapRouteImport } from './routes/app/map'
+import { Route as AppPlanRouteImport } from './routes/app/plan'
+import { Route as AppProfileRouteImport } from './routes/app/profile'
+import { Route as AppProjectRouteImport } from './routes/app/project'
+import { Route as AppRespondRouteImport } from './routes/app/respond'
+import { Route as AppScopeRouteImport } from './routes/app/scope'
+import { Route as AppSelectRouteImport } from './routes/app/select'
+import { Route as AppWorkRouteImport } from './routes/app/work'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
@@ -68,8 +85,11 @@ import { Route as UseCasesJobRouteImport } from './routes/use-cases/$job'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as ApiConnectCallbackRouteImport } from './routes/api/connect.callback'
+import { Route as AppBuildIndexRouteImport } from './routes/app/build/index'
+import { Route as AppBuildSlugRouteImport } from './routes/app/build/$slug'
 import { Route as BuildTemplateSlugRouteImport } from './routes/build/template/$slug'
 import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin.users.$userId.index'
+import { Route as AppBuildTemplateSlugRouteImport } from './routes/app/build/template/$slug'
 import { Route as AdminUsersUserIdProjectsProjectIdRouteImport } from './routes/admin.users.$userId.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -165,6 +185,16 @@ const McpRoute = McpRouteImport.update({
 const PlanRoute = PlanRouteImport.update({
   id: '/plan',
   path: '/plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductRoute = ProductRouteImport.update({
+  id: '/product',
+  path: '/product',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -298,6 +328,81 @@ const ApiUsageRoute = ApiUsageRouteImport.update({
   path: '/api/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBenefitRoute = AppBenefitRouteImport.update({
+  id: '/app/benefit',
+  path: '/app/benefit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppChangesRoute = AppChangesRouteImport.update({
+  id: '/app/changes',
+  path: '/app/changes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppDeliverRoute = AppDeliverRouteImport.update({
+  id: '/app/deliver',
+  path: '/app/deliver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppDesignRoute = AppDesignRouteImport.update({
+  id: '/app/design',
+  path: '/app/design',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppGotchasRoute = AppGotchasRouteImport.update({
+  id: '/app/gotchas',
+  path: '/app/gotchas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIncomingRoute = AppIncomingRouteImport.update({
+  id: '/app/incoming',
+  path: '/app/incoming',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/app/map',
+  path: '/app/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppPlanRoute = AppPlanRouteImport.update({
+  id: '/app/plan',
+  path: '/app/plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppProfileRoute = AppProfileRouteImport.update({
+  id: '/app/profile',
+  path: '/app/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppProjectRoute = AppProjectRouteImport.update({
+  id: '/app/project',
+  path: '/app/project',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRespondRoute = AppRespondRouteImport.update({
+  id: '/app/respond',
+  path: '/app/respond',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppScopeRoute = AppScopeRouteImport.update({
+  id: '/app/scope',
+  path: '/app/scope',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppSelectRoute = AppSelectRouteImport.update({
+  id: '/app/select',
+  path: '/app/select',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppWorkRoute = AppWorkRouteImport.update({
+  id: '/app/work',
+  path: '/app/work',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuildIndexRoute = BuildIndexRouteImport.update({
   id: '/build/',
   path: '/build/',
@@ -368,6 +473,16 @@ const ApiConnectCallbackRoute = ApiConnectCallbackRouteImport.update({
   path: '/api/connect/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBuildIndexRoute = AppBuildIndexRouteImport.update({
+  id: '/app/build/',
+  path: '/app/build/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBuildSlugRoute = AppBuildSlugRouteImport.update({
+  id: '/app/build/$slug',
+  path: '/app/build/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuildTemplateSlugRoute = BuildTemplateSlugRouteImport.update({
   id: '/build/template/$slug',
   path: '/build/template/$slug',
@@ -377,6 +492,11 @@ const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminUsersUserIdRoute,
+} as any)
+const AppBuildTemplateSlugRoute = AppBuildTemplateSlugRouteImport.update({
+  id: '/app/build/template/$slug',
+  path: '/app/build/template/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUsersUserIdProjectsProjectIdRoute =
   AdminUsersUserIdProjectsProjectIdRouteImport.update({
@@ -405,6 +525,8 @@ export interface FileRoutesByFullPath {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/pricing': typeof PricingRoute
+  '/product': typeof ProductRoute
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -430,6 +552,20 @@ export interface FileRoutesByFullPath {
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
+  '/app/benefit': typeof AppBenefitRoute
+  '/app/changes': typeof AppChangesRoute
+  '/app/deliver': typeof AppDeliverRoute
+  '/app/design': typeof AppDesignRoute
+  '/app/gotchas': typeof AppGotchasRoute
+  '/app/incoming': typeof AppIncomingRoute
+  '/app/map': typeof AppMapRoute
+  '/app/plan': typeof AppPlanRoute
+  '/app/profile': typeof AppProfileRoute
+  '/app/project': typeof AppProjectRoute
+  '/app/respond': typeof AppRespondRoute
+  '/app/scope': typeof AppScopeRoute
+  '/app/select': typeof AppSelectRoute
+  '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -438,14 +574,18 @@ export interface FileRoutesByFullPath {
   '/programmes/$slug': typeof ProgrammesSlugRoute
   '/use-cases/$job': typeof UseCasesJobRoute
   '/admin/': typeof AdminIndexRoute
+  '/app/': typeof AppIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/api/connect/callback': typeof ApiConnectCallbackRoute
+  '/app/build/$slug': typeof AppBuildSlugRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/app/build/': typeof AppBuildIndexRoute
+  '/app/build/template/$slug': typeof AppBuildTemplateSlugRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
@@ -468,6 +608,8 @@ export interface FileRoutesByTo {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/pricing': typeof PricingRoute
+  '/product': typeof ProductRoute
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -492,6 +634,20 @@ export interface FileRoutesByTo {
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
+  '/app/benefit': typeof AppBenefitRoute
+  '/app/changes': typeof AppChangesRoute
+  '/app/deliver': typeof AppDeliverRoute
+  '/app/design': typeof AppDesignRoute
+  '/app/gotchas': typeof AppGotchasRoute
+  '/app/incoming': typeof AppIncomingRoute
+  '/app/map': typeof AppMapRoute
+  '/app/plan': typeof AppPlanRoute
+  '/app/profile': typeof AppProfileRoute
+  '/app/project': typeof AppProjectRoute
+  '/app/respond': typeof AppRespondRoute
+  '/app/scope': typeof AppScopeRoute
+  '/app/select': typeof AppSelectRoute
+  '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -500,13 +656,17 @@ export interface FileRoutesByTo {
   '/programmes/$slug': typeof ProgrammesSlugRoute
   '/use-cases/$job': typeof UseCasesJobRoute
   '/admin': typeof AdminIndexRoute
+  '/app': typeof AppIndexRoute
   '/build': typeof BuildIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/locales': typeof LocalesIndexRoute
   '/programmes': typeof ProgrammesIndexRoute
   '/api/connect/callback': typeof ApiConnectCallbackRoute
+  '/app/build/$slug': typeof AppBuildSlugRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/app/build': typeof AppBuildIndexRoute
+  '/app/build/template/$slug': typeof AppBuildTemplateSlugRoute
   '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
@@ -531,6 +691,8 @@ export interface FileRoutesById {
   '/map': typeof MapRoute
   '/mcp': typeof McpRoute
   '/plan': typeof PlanRoute
+  '/pricing': typeof PricingRoute
+  '/product': typeof ProductRoute
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -556,6 +718,20 @@ export interface FileRoutesById {
   '/api/read-file': typeof ApiReadFileRoute
   '/api/steer': typeof ApiSteerRoute
   '/api/usage': typeof ApiUsageRoute
+  '/app/benefit': typeof AppBenefitRoute
+  '/app/changes': typeof AppChangesRoute
+  '/app/deliver': typeof AppDeliverRoute
+  '/app/design': typeof AppDesignRoute
+  '/app/gotchas': typeof AppGotchasRoute
+  '/app/incoming': typeof AppIncomingRoute
+  '/app/map': typeof AppMapRoute
+  '/app/plan': typeof AppPlanRoute
+  '/app/profile': typeof AppProfileRoute
+  '/app/project': typeof AppProjectRoute
+  '/app/respond': typeof AppRespondRoute
+  '/app/scope': typeof AppScopeRoute
+  '/app/select': typeof AppSelectRoute
+  '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/library/review': typeof LibraryReviewRoute
@@ -564,14 +740,18 @@ export interface FileRoutesById {
   '/programmes/$slug': typeof ProgrammesSlugRoute
   '/use-cases/$job': typeof UseCasesJobRoute
   '/admin/': typeof AdminIndexRoute
+  '/app/': typeof AppIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/locales/': typeof LocalesIndexRoute
   '/programmes/': typeof ProgrammesIndexRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRouteWithChildren
   '/api/connect/callback': typeof ApiConnectCallbackRoute
+  '/app/build/$slug': typeof AppBuildSlugRoute
   '/build/template/$slug': typeof BuildTemplateSlugRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/app/build/': typeof AppBuildIndexRoute
+  '/app/build/template/$slug': typeof AppBuildTemplateSlugRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/projects/$projectId': typeof AdminUsersUserIdProjectsProjectIdRoute
 }
@@ -597,6 +777,8 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/pricing'
+    | '/product'
     | '/profile'
     | '/project'
     | '/reset-password'
@@ -622,6 +804,20 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/api/steer'
     | '/api/usage'
+    | '/app/benefit'
+    | '/app/changes'
+    | '/app/deliver'
+    | '/app/design'
+    | '/app/gotchas'
+    | '/app/incoming'
+    | '/app/map'
+    | '/app/plan'
+    | '/app/profile'
+    | '/app/project'
+    | '/app/respond'
+    | '/app/scope'
+    | '/app/select'
+    | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -630,14 +826,18 @@ export interface FileRouteTypes {
     | '/programmes/$slug'
     | '/use-cases/$job'
     | '/admin/'
+    | '/app/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
     | '/admin/users/$userId'
     | '/api/connect/callback'
+    | '/app/build/$slug'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/app/build/'
+    | '/app/build/template/$slug'
     | '/admin/users/$userId/'
     | '/admin/users/$userId/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
@@ -660,6 +860,8 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/pricing'
+    | '/product'
     | '/profile'
     | '/project'
     | '/reset-password'
@@ -684,6 +886,20 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/api/steer'
     | '/api/usage'
+    | '/app/benefit'
+    | '/app/changes'
+    | '/app/deliver'
+    | '/app/design'
+    | '/app/gotchas'
+    | '/app/incoming'
+    | '/app/map'
+    | '/app/plan'
+    | '/app/profile'
+    | '/app/project'
+    | '/app/respond'
+    | '/app/scope'
+    | '/app/select'
+    | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -692,13 +908,17 @@ export interface FileRouteTypes {
     | '/programmes/$slug'
     | '/use-cases/$job'
     | '/admin'
+    | '/app'
     | '/build'
     | '/guides'
     | '/locales'
     | '/programmes'
     | '/api/connect/callback'
+    | '/app/build/$slug'
     | '/build/template/$slug'
     | '/admin/users'
+    | '/app/build'
+    | '/app/build/template/$slug'
     | '/admin/users/$userId'
     | '/admin/users/$userId/projects/$projectId'
   id:
@@ -722,6 +942,8 @@ export interface FileRouteTypes {
     | '/map'
     | '/mcp'
     | '/plan'
+    | '/pricing'
+    | '/product'
     | '/profile'
     | '/project'
     | '/reset-password'
@@ -747,6 +969,20 @@ export interface FileRouteTypes {
     | '/api/read-file'
     | '/api/steer'
     | '/api/usage'
+    | '/app/benefit'
+    | '/app/changes'
+    | '/app/deliver'
+    | '/app/design'
+    | '/app/gotchas'
+    | '/app/incoming'
+    | '/app/map'
+    | '/app/plan'
+    | '/app/profile'
+    | '/app/project'
+    | '/app/respond'
+    | '/app/scope'
+    | '/app/select'
+    | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
     | '/library/review'
@@ -755,14 +991,18 @@ export interface FileRouteTypes {
     | '/programmes/$slug'
     | '/use-cases/$job'
     | '/admin/'
+    | '/app/'
     | '/build/'
     | '/guides/'
     | '/locales/'
     | '/programmes/'
     | '/admin/users/$userId'
     | '/api/connect/callback'
+    | '/app/build/$slug'
     | '/build/template/$slug'
     | '/admin/users/'
+    | '/app/build/'
+    | '/app/build/template/$slug'
     | '/admin/users/$userId/'
     | '/admin/users/$userId/projects/$projectId'
   fileRoutesById: FileRoutesById
@@ -787,6 +1027,8 @@ export interface RootRouteChildren {
   MapRoute: typeof MapRoute
   McpRoute: typeof McpRoute
   PlanRoute: typeof PlanRoute
+  PricingRoute: typeof PricingRoute
+  ProductRoute: typeof ProductRoute
   ProfileRoute: typeof ProfileRoute
   ProjectRoute: typeof ProjectRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -805,6 +1047,20 @@ export interface RootRouteChildren {
   ApiReadFileRoute: typeof ApiReadFileRoute
   ApiSteerRoute: typeof ApiSteerRoute
   ApiUsageRoute: typeof ApiUsageRoute
+  AppBenefitRoute: typeof AppBenefitRoute
+  AppChangesRoute: typeof AppChangesRoute
+  AppDeliverRoute: typeof AppDeliverRoute
+  AppDesignRoute: typeof AppDesignRoute
+  AppGotchasRoute: typeof AppGotchasRoute
+  AppIncomingRoute: typeof AppIncomingRoute
+  AppMapRoute: typeof AppMapRoute
+  AppPlanRoute: typeof AppPlanRoute
+  AppProfileRoute: typeof AppProfileRoute
+  AppProjectRoute: typeof AppProjectRoute
+  AppRespondRoute: typeof AppRespondRoute
+  AppScopeRoute: typeof AppScopeRoute
+  AppSelectRoute: typeof AppSelectRoute
+  AppWorkRoute: typeof AppWorkRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   LibraryReviewRoute: typeof LibraryReviewRoute
@@ -812,12 +1068,16 @@ export interface RootRouteChildren {
   PillarsSlugRoute: typeof PillarsSlugRoute
   ProgrammesSlugRoute: typeof ProgrammesSlugRoute
   UseCasesJobRoute: typeof UseCasesJobRoute
+  AppIndexRoute: typeof AppIndexRoute
   BuildIndexRoute: typeof BuildIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   LocalesIndexRoute: typeof LocalesIndexRoute
   ProgrammesIndexRoute: typeof ProgrammesIndexRoute
   ApiConnectCallbackRoute: typeof ApiConnectCallbackRoute
+  AppBuildSlugRoute: typeof AppBuildSlugRoute
   BuildTemplateSlugRoute: typeof BuildTemplateSlugRoute
+  AppBuildIndexRoute: typeof AppBuildIndexRoute
+  AppBuildTemplateSlugRoute: typeof AppBuildTemplateSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -953,6 +1213,20 @@ declare module '@tanstack/react-router' {
       path: '/plan'
       fullPath: '/plan'
       preLoaderRoute: typeof PlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/product': {
+      id: '/product'
+      path: '/product'
+      fullPath: '/product'
+      preLoaderRoute: typeof ProductRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -1137,6 +1411,111 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/': {
+      id: '/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/benefit': {
+      id: '/app/benefit'
+      path: '/app/benefit'
+      fullPath: '/app/benefit'
+      preLoaderRoute: typeof AppBenefitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/changes': {
+      id: '/app/changes'
+      path: '/app/changes'
+      fullPath: '/app/changes'
+      preLoaderRoute: typeof AppChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/deliver': {
+      id: '/app/deliver'
+      path: '/app/deliver'
+      fullPath: '/app/deliver'
+      preLoaderRoute: typeof AppDeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/design': {
+      id: '/app/design'
+      path: '/app/design'
+      fullPath: '/app/design'
+      preLoaderRoute: typeof AppDesignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/gotchas': {
+      id: '/app/gotchas'
+      path: '/app/gotchas'
+      fullPath: '/app/gotchas'
+      preLoaderRoute: typeof AppGotchasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/incoming': {
+      id: '/app/incoming'
+      path: '/app/incoming'
+      fullPath: '/app/incoming'
+      preLoaderRoute: typeof AppIncomingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/map': {
+      id: '/app/map'
+      path: '/app/map'
+      fullPath: '/app/map'
+      preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/plan': {
+      id: '/app/plan'
+      path: '/app/plan'
+      fullPath: '/app/plan'
+      preLoaderRoute: typeof AppPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/profile': {
+      id: '/app/profile'
+      path: '/app/profile'
+      fullPath: '/app/profile'
+      preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/project': {
+      id: '/app/project'
+      path: '/app/project'
+      fullPath: '/app/project'
+      preLoaderRoute: typeof AppProjectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/respond': {
+      id: '/app/respond'
+      path: '/app/respond'
+      fullPath: '/app/respond'
+      preLoaderRoute: typeof AppRespondRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/scope': {
+      id: '/app/scope'
+      path: '/app/scope'
+      fullPath: '/app/scope'
+      preLoaderRoute: typeof AppScopeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/select': {
+      id: '/app/select'
+      path: '/app/select'
+      fullPath: '/app/select'
+      preLoaderRoute: typeof AppSelectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/work': {
+      id: '/app/work'
+      path: '/app/work'
+      fullPath: '/app/work'
+      preLoaderRoute: typeof AppWorkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build/': {
       id: '/build/'
       path: '/build'
@@ -1235,6 +1614,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiConnectCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/build/': {
+      id: '/app/build/'
+      path: '/app/build'
+      fullPath: '/app/build/'
+      preLoaderRoute: typeof AppBuildIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/build/$slug': {
+      id: '/app/build/$slug'
+      path: '/app/build/$slug'
+      fullPath: '/app/build/$slug'
+      preLoaderRoute: typeof AppBuildSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build/template/$slug': {
       id: '/build/template/$slug'
       path: '/build/template/$slug'
@@ -1248,6 +1641,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/$userId/'
       preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
       parentRoute: typeof AdminUsersUserIdRoute
+    }
+    '/app/build/template/$slug': {
+      id: '/app/build/template/$slug'
+      path: '/app/build/template/$slug'
+      fullPath: '/app/build/template/$slug'
+      preLoaderRoute: typeof AppBuildTemplateSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/users/$userId/projects/$projectId': {
       id: '/admin/users/$userId/projects/$projectId'
@@ -1331,6 +1731,8 @@ const rootRouteChildren: RootRouteChildren = {
   MapRoute: MapRoute,
   McpRoute: McpRoute,
   PlanRoute: PlanRoute,
+  PricingRoute: PricingRoute,
+  ProductRoute: ProductRoute,
   ProfileRoute: ProfileRoute,
   ProjectRoute: ProjectRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -1350,6 +1752,20 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReadFileRoute: ApiReadFileRoute,
   ApiSteerRoute: ApiSteerRoute,
   ApiUsageRoute: ApiUsageRoute,
+  AppBenefitRoute: AppBenefitRoute,
+  AppChangesRoute: AppChangesRoute,
+  AppDeliverRoute: AppDeliverRoute,
+  AppDesignRoute: AppDesignRoute,
+  AppGotchasRoute: AppGotchasRoute,
+  AppIncomingRoute: AppIncomingRoute,
+  AppMapRoute: AppMapRoute,
+  AppPlanRoute: AppPlanRoute,
+  AppProfileRoute: AppProfileRoute,
+  AppProjectRoute: AppProjectRoute,
+  AppRespondRoute: AppRespondRoute,
+  AppScopeRoute: AppScopeRoute,
+  AppSelectRoute: AppSelectRoute,
+  AppWorkRoute: AppWorkRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   LibraryReviewRoute: LibraryReviewRoute,
@@ -1357,12 +1773,16 @@ const rootRouteChildren: RootRouteChildren = {
   PillarsSlugRoute: PillarsSlugRoute,
   ProgrammesSlugRoute: ProgrammesSlugRoute,
   UseCasesJobRoute: UseCasesJobRoute,
+  AppIndexRoute: AppIndexRoute,
   BuildIndexRoute: BuildIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   LocalesIndexRoute: LocalesIndexRoute,
   ProgrammesIndexRoute: ProgrammesIndexRoute,
   ApiConnectCallbackRoute: ApiConnectCallbackRoute,
+  AppBuildSlugRoute: AppBuildSlugRoute,
   BuildTemplateSlugRoute: BuildTemplateSlugRoute,
+  AppBuildIndexRoute: AppBuildIndexRoute,
+  AppBuildTemplateSlugRoute: AppBuildTemplateSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

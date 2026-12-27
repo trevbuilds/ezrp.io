@@ -164,7 +164,7 @@ export function DropZone({
     if (adding) void harvest(pickedSheets(getSession()).filter((p) => names.includes(p.file)));
     // The map page then offers to say what it changes. Nothing runs until they ask.
     if (adding) offerFiles(read);
-    if (!append) void navigate({ to: "/map" });
+    if (!append) void navigate({ to: "/app/map" });
   }
 
   async function load(files: File[], into?: "same" | "new") {

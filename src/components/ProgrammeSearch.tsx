@@ -75,20 +75,20 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
     setOpen(false);
     const search = hit.href.search ?? {};
     switch (hit.href.to) {
-      case "/map":
-        void navigate({ to: "/map", search });
+      case "/app/map":
+        void navigate({ to: "/app/map", search });
         break;
-      case "/scope":
-        void navigate({ to: "/scope", search });
+      case "/app/scope":
+        void navigate({ to: "/app/scope", search });
         break;
-      case "/plan":
-        void navigate({ to: "/plan", search });
+      case "/app/plan":
+        void navigate({ to: "/app/plan", search });
         break;
-      case "/deliver":
-        void navigate({ to: "/deliver", search });
+      case "/app/deliver":
+        void navigate({ to: "/app/deliver", search });
         break;
-      case "/gotchas":
-        void navigate({ to: "/gotchas", search });
+      case "/app/gotchas":
+        void navigate({ to: "/app/gotchas", search });
         break;
     }
   };

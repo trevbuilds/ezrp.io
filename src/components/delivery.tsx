@@ -83,7 +83,14 @@ export function NextBanner({
 }: {
   title: string;
   sub: string;
-  to: "/scope" | "/gotchas" | "/design" | "/select" | "/plan" | "/deliver" | "/benefit";
+  to:
+    | "/app/scope"
+    | "/app/gotchas"
+    | "/app/design"
+    | "/app/select"
+    | "/app/plan"
+    | "/app/deliver"
+    | "/app/benefit";
   label: string;
   /** Only for /scope: open the fit and gap view rather than the scope statement. */
   search?: { view: "fit" };
@@ -116,7 +123,7 @@ export function NeedsMaps() {
         back to how the work happens today.
       </p>
       <Button asChild className="mt-4">
-        <Link to="/map">
+        <Link to="/app/map">
           Map your current state <ArrowRight />
         </Link>
       </Button>
@@ -178,7 +185,7 @@ export function StepChips({
   const pain = plain.some((s) => info?.get(s)?.pain);
 
   const openStep = (num: string) =>
-    mapId ? ({ to: "/map" as const, search: { map: mapId, step: num } } as const) : null;
+    mapId ? ({ to: "/app/map" as const, search: { map: mapId, step: num } } as const) : null;
 
   return (
     <span className="inline-flex flex-wrap gap-1">

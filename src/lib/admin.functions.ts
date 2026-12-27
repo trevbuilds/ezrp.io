@@ -1710,14 +1710,14 @@ export const grantAdminUsage = createServerFn({ method: "POST" })
           data.allowanceBypass === true
             ? "Your weekly free allowance is also bypassed for now (hourly burst still applies)."
             : "Credits are spent once this week's free allowance runs out.",
-        href: "/map",
+        href: "/app/map",
         meta: { credits: data.credits, allowanceBypass: data.allowanceBypass ?? false },
       });
     } else if (data.allowanceBypass === true) {
       const { notifyUser } = await import("./notifications.server");
       void notifyUser(userId, "attention", "Your weekly usage limit was lifted", {
         body: "An admin bypassed the free weekly allowance. The hourly burst cap still applies.",
-        href: "/map",
+        href: "/app/map",
         meta: { allowanceBypass: true },
       });
     }
