@@ -3,6 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { SCENES } from "@/components/sample/film";
 import { THREADS } from "@/components/sample/threads";
 import { Arrow, CARD, GO, SectionHead } from "@/components/site/parts";
+import { tint, type JobId } from "@/content/jobs";
+
+/** One colour per stage of the trail, in the order the jobs run. */
+const HUES: JobId[] = ["scope", "map", "choose", "plan", "change", "benefits"];
 
 /** Three sentences from the sample notes, each followed to its result. */
 export function TraceTable() {
@@ -17,12 +21,17 @@ export function TraceTable() {
         <table className="w-full table-fixed text-left">
           <thead>
             <tr>
-              {SCENES.map((s) => (
+              {SCENES.map((s, i) => (
                 <th key={s.key} className="pb-3 pr-5 pt-4 align-bottom font-normal">
-                  <span className="block text-[17px] font-medium tracking-[-0.012em]">
+                  <span
+                    className="inline-block rounded-full px-3 py-1 text-[15px] font-semibold tracking-[-0.012em]"
+                    style={tint(HUES[i % HUES.length]!)}
+                  >
                     {s.label}
                   </span>
-                  <span className="block text-[13.5px] text-muted-foreground">{s.when}</span>
+                  <span className="mt-1.5 block pl-1 text-[13.5px] text-muted-foreground">
+                    {s.when}
+                  </span>
                 </th>
               ))}
             </tr>

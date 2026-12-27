@@ -17,6 +17,7 @@ import { LOGOS, type LogoId } from "@/components/site/logos";
 import { Questions } from "@/components/site/Questions";
 import {
   Arrow,
+  Aurora,
   CARD,
   GO,
   LEAD,
@@ -362,7 +363,7 @@ function Group({
   return (
     <div
       className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] outline outline-2 transition-[outline-color] duration-500 ${
-        lit ? "outline-[#5b54e6]" : "outline-transparent"
+        lit ? "outline-[#6a5cff]" : "outline-transparent"
       } ${small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"}`}
     >
       <div className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2.5"}`}>
@@ -395,7 +396,7 @@ function Thread({
   return (
     <div
       aria-hidden
-      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#5b54e6] min-[1200px]:block ${
+      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#6a5cff] min-[1200px]:block ${
         side === "left"
           ? "left-[calc(2.5%+264px)] right-[calc(50%+226px)]"
           : "left-[calc(50%+226px)] right-[calc(2.5%+264px)]"
@@ -433,7 +434,7 @@ function Fan({
       aria-hidden
       viewBox="0 0 300 44"
       preserveAspectRatio="none"
-      className={`h-11 w-full text-[#5b54e6] ${className}`}
+      className={`h-11 w-full text-[#6a5cff] ${className}`}
     >
       {from.map((a, n) => (
         <path
@@ -498,8 +499,9 @@ function Hero() {
             setOver(false);
             dropOnHero(e);
           }}
-          className="dot-grid relative overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
+          className="dot-grid relative isolate overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
         >
+          <Aurora quiet />
           <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
             <h1
               id="top"
@@ -890,7 +892,8 @@ export function Homepage() {
         <Questions title="Before you start." items={QUESTIONS} />
       </div>
       <section id="start" aria-labelledby="start-title" className="scroll-mt-24 px-2 md:px-3">
-        <div className="dark rounded-[28px] bg-[#0b3d2a] text-white">
+        <div className="dark relative isolate rounded-[28px] bg-[var(--job-choose)] text-white">
+          <Aurora />
           <div
             className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
           >
@@ -901,7 +904,7 @@ export function Homepage() {
               >
                 Start from your own notes.
               </h2>
-              <p className={`${LEAD} mt-5 max-w-[440px] text-[#bfd3c8]`}>
+              <p className={`${LEAD} mt-5 max-w-[440px] text-white/85`}>
                 A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
                 map needs no account.
               </p>

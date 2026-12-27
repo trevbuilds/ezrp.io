@@ -51,25 +51,25 @@
 :root {
   --radius: 0.5rem;
   /* Logo finish square: green on paper, marker yellow on dark. */
-  --logo-accent: #17845a;
+  --logo-accent: #10c76b;
   /* The marker pen: only ever behind words quoted from the notes. */
   --marker: #fff2a0;
   /* One tint per job, used wherever that job is named on the website. */
-  --job-map: #00b85c;
-  --job-scope: #ffc800;
-  --job-choose: #2458ff;
-  --job-plan: #00b4d8;
-  --job-change: #ff3b30;
-  --job-benefits: #7a3cf0;
+  --job-map: #14d977;
+  --job-scope: #ffd60a;
+  --job-choose: #3d5afe;
+  --job-plan: #1cd3f5;
+  --job-change: #ff4f64;
+  --job-benefits: #8a4dff;
   /* The ink that reads on each of them. */
-  --job-map-ink: #04200f;
+  --job-map-ink: #03240f;
   --job-scope-ink: #231c00;
   --job-choose-ink: #ffffff;
   --job-plan-ink: #00222b;
-  --job-change-ink: #ffffff;
+  --job-change-ink: #2a0008;
   --job-benefits-ink: #ffffff;
   /* The website's page: off-white, so white panels and product pictures stand on it. */
-  --paper: #f6f6f3;
+  --paper: #f7f7fb;
   --panel: #ffffff;
   --night: #121513;
   --font-display-family:
@@ -131,12 +131,12 @@
   --tier-1: oklch(0.89 0.165 98);
   --tier-2: oklch(0.74 0.08 300);
   --tier-3: oklch(0.68 0.017 165);
-  --job-map: #00b85c;
-  --job-scope: #ffc800;
-  --job-choose: #2458ff;
-  --job-plan: #00b4d8;
-  --job-change: #ff3b30;
-  --job-benefits: #7a3cf0;
+  --job-map: #14d977;
+  --job-scope: #ffd60a;
+  --job-choose: #3d5afe;
+  --job-plan: #1cd3f5;
+  --job-change: #ff4f64;
+  --job-benefits: #8a4dff;
   --logo-accent: #ffe04a;
   --paper: oklch(0.18 0.018 165);
   --panel: oklch(0.225 0.02 165);
@@ -1353,6 +1353,105 @@ html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) {
  */
 .site {
   background: var(--paper);
+}
+/* On the website the one action is bright green with dark words on it. */
+html:not(.dark) .site {
+  --primary: #14d977;
+  --primary-foreground: #03240f;
+}
+
+/*
+ * Soft light behind a panel: three blurred rounds of the job colours that
+ * drift slowly. The panel needs `isolate` so they stay behind its words.
+ */
+.aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.aurora i {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.42;
+  animation: aurora 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.aurora i:nth-child(1) {
+  left: -12%;
+  top: -30%;
+  background: var(--job-benefits);
+}
+.aurora i:nth-child(2) {
+  right: -10%;
+  top: -18%;
+  background: var(--job-plan);
+  animation-duration: 31s;
+  animation-delay: -9s;
+}
+.aurora i:nth-child(3) {
+  left: 28%;
+  bottom: -55%;
+  background: var(--job-scope);
+  animation-duration: 27s;
+  animation-delay: -15s;
+}
+.aurora.quiet i {
+  opacity: 0.26;
+}
+.dark .aurora i {
+  opacity: 0.2;
+}
+.dark .aurora i:nth-child(3) {
+  background: var(--job-map);
+}
+@keyframes aurora {
+  from {
+    transform: translate3d(-6%, -4%, 0) scale(0.92);
+  }
+  to {
+    transform: translate3d(9%, 7%, 0) scale(1.12);
+  }
+}
+/* A block of colour that breathes: the same colour, a little lighter, passing across it. */
+.sheen {
+  background-image: linear-gradient(
+    115deg,
+    transparent 0%,
+    color-mix(in oklab, white 32%, transparent) 45%,
+    transparent 75%
+  );
+  background-size: 260% 100%;
+  animation: sheen 9s ease-in-out infinite alternate;
+}
+@keyframes sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+/* The dot grid creeps, so a board never sits quite still. */
+.dot-grid {
+  animation: dots 14s linear infinite;
+}
+@keyframes dots {
+  to {
+    background-position: 22px 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora i,
+  .sheen,
+  .dot-grid {
+    animation: none;
+  }
 }
 
 /* A board: the faint dot grid behind product pictures. */

@@ -35,6 +35,17 @@ export function Arrow() {
   );
 }
 
+/** Soft drifting light behind a panel. The panel needs `relative isolate`. */
+export function Aurora({ quiet = false }: { quiet?: boolean }) {
+  return (
+    <div aria-hidden className={`aurora ${quiet ? "quiet" : ""}`}>
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
 export const H2 =
   "text-balance text-[30px] font-semibold leading-[1.1] tracking-[-0.032em] md:text-[42px]";
 export const LEAD = "text-pretty text-[17px] leading-[1.6] text-muted-foreground md:text-[18px]";
@@ -127,7 +138,8 @@ export function Row({
 export function StartBand({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-28 px-2 print:hidden md:mt-44 md:px-3">
-      <div className="dot-grid rounded-[28px] bg-[var(--panel)] px-6 py-20 text-center shadow-[0_1px_24px_rgba(0,0,0,.03)] md:py-28">
+      <div className="dot-grid relative isolate rounded-[28px] bg-[var(--panel)] px-6 py-20 text-center shadow-[0_1px_24px_rgba(0,0,0,.03)] md:py-28">
+        <Aurora />
         <h2 className="statement mx-auto max-w-[720px] text-balance text-[34px] leading-[1.1] md:text-[48px]">
           {title}
         </h2>
