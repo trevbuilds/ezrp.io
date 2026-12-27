@@ -15,17 +15,17 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "EZRP — the engine that builds the engine" },
+      { title: "EZRP — know your own scope before anyone sells you one" },
       {
         name: "description",
         content:
-          "Run your whole transformation from one command centre. Start with your workshop notes, then map, scope, plan, deliver and prove the benefit.",
+          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
-      { property: "og:title", content: "EZRP — the engine that builds the engine" },
+      { property: "og:title", content: "EZRP — know your own scope before anyone sells you one" },
       {
         property: "og:description",
         content:
-          "Run your whole transformation from one command centre. Start with your workshop notes, then map, scope, plan, deliver and prove the benefit.",
+          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
