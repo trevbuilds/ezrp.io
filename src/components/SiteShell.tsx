@@ -156,7 +156,7 @@ export function SiteShell({
         </footer>
       )}
       <div className="print:hidden">
-        {pathname !== "/" && !under(pathname, SITE_PAGES) && <StepChat />}
+        {pathname !== "/" && <StepChat />}
         <GeneratingBar />
       </div>
     </div>
