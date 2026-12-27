@@ -21,6 +21,7 @@ import {
   valueStreams,
   type Fit,
 } from "@/lib/import/phase2";
+import { included, requirements, weightsSet } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
 import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
 
@@ -79,7 +80,7 @@ type Deliverable = {
   who: string;
   state: State;
   count: string;
-  to: "/scope" | "/gotchas" | "/design" | "/changes";
+  to: "/scope" | "/gotchas" | "/design" | "/select" | "/changes";
   search?: { view: "fit" };
   hash?: string;
 };
@@ -182,6 +183,16 @@ export function ScopeStatement() {
         : "",
       to: "/design",
       hash: "ig",
+    },
+    {
+      name: "Selection pack",
+      what: "Requirements, weighted criteria, a request for proposal, demo scripts and blank scoring sheets.",
+      who: "For the evaluation panel and the suppliers it invites",
+      state: scopeState,
+      count: scope
+        ? `${included(requirements(s)).length} requirements${weightsSet(s) ? "" : " · weights to set"}`
+        : "",
+      to: "/select",
     },
   ];
   const readyCount = deliverables.filter((d) => d.state !== "none" && d.state !== "working").length;

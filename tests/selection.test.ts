@@ -1,0 +1,182 @@
+/** The selection pack: traced, quiet about suppliers, and filled in only with answers a file really gives. */
+import { afterEach, beforeEach, expect, test } from "bun:test";
+
+import { setOwnKey } from "@/lib/allowance";
+import { docxFiles } from "@/lib/docx-write";
+import type { PartialMap } from "@/lib/import/process-map";
+import { demoDoc, rfpDoc, selectionBook } from "@/lib/import/selection-docs";
+import { requirements, setPriority, setWeight, weightsSet } from "@/lib/import/selection";
+import { getSession, resetSession, setSession } from "@/lib/import/session";
+import {
+  confirmAnswer,
+  factOf,
+  harvest,
+  rejectAnswer,
+  stillOpen,
+  unknowns,
+  waiting,
+} from "@/lib/import/unknowns";
+import { setPartner } from "@/lib/partner";
+import { xlsxFiles } from "@/lib/xlsx-write";
+import { copy, fakeAi, tallowbrook, type Sent } from "./ai";
+
+const realFetch = globalThis.fetch;
+
+beforeEach(() => {
+  resetSession();
+  setSession((s) => ({
+    intake: { ...s.intake, organisation: "Tallowbrook Council" },
+    constraints: { budget: "$1.4m secret" },
+    runs: Object.entries(tallowbrook.maps as unknown as Record<string, PartialMap>).map(
+      ([id, map]) => ({ id, name: map.name!, covers: "", status: "done" as const, map: copy(map) }),
+    ),
+    scope: { status: "done", data: copy(tallowbrook.scope) as never },
+  }));
+});
+afterEach(() => {
+  setPartner(null);
+  setOwnKey(null);
+  globalThis.fetch = realFetch;
+});
+
+test("every scope requirement traces to steps and to cells in the files", () => {
+  const scope = requirements(getSession()).filter((r) => r.origin === "scope");
+  expect(scope.length).toBe(tallowbrook.scope.lines.length);
+  for (const r of scope) expect(r.from).not.toBe("");
+  expect(scope.find((r) => r.id === "scope:purchasing-2")!.evidence).toContain("!");
+});
+
+test("refs hold when something is left out, and must-haves follow the maps", () => {
+  const before = requirements(getSession());
+  setPriority(before[0]!.id, "out");
+  const after = requirements(getSession());
+  expect(after.map((r) => r.ref)).toEqual(before.map((r) => r.ref));
+  const au = (id: string) => after.find((r) => r.id === `au:${id}`)!;
+  expect(au("aba").priority).toBe("must");
+  expect(au("stp").priority).toBe("out");
+  expect(JSON.stringify(rfpDoc(getSession()))).not.toContain(before[0]!.text);
+});
+
+test("suppliers don't see the budget, the source cells or our first-pass fit", () => {
+  const rfp = JSON.stringify(rfpDoc(getSession()));
+  expect(rfp).not.toContain("secret");
+  expect(rfp).not.toContain("Interviews!");
+  expect(rfp).not.toContain("Needs configuring");
+});
+
+test("the workbook only totals the panel's own scores, once weights add to 100", () => {
+  ["fit", "demos", "partner", "references", "cost"].forEach((id) => setWeight(id, 18));
+  expect(weightsSet(getSession())).toBe(false);
+  setWeight("support", 10);
+  expect(weightsSet(getSession())).toBe(true);
+  const { sheets, readme } = selectionBook(getSession());
+  const sheet = xlsxFiles(sheets, readme).find(
+    ([p, x]) => p.includes("worksheets/sheet") && String(x).includes("SUMPRODUCT"),
+  )![1] as string;
+  expect(sheet).toContain('<c r="C11"');
+  expect(sheet).toContain("SUMPRODUCT($B$5:$B$10,C5:C10)/100");
+});
+
+test("a partner's pack never names this site", () => {
+  setPartner({ firm: "Harbour & Co" });
+  const { sheets, readme } = selectionBook(getSession());
+  const text = [
+    ...docxFiles(rfpDoc(getSession())),
+    ...docxFiles(demoDoc(getSession())),
+    ...xlsxFiles(sheets, readme),
+  ]
+    .map(([, x]) => (typeof x === "string" ? x : ""))
+    .join("");
+  expect(text).toContain("Harbour");
+  expect(text).not.toMatch(/ezrp|easy resource planning/i);
+});
+
+const sheet = (line: string, file = "Bank call.txt") => ({
+  file,
+  sheet: { name: "Bank call", rows: [["Hello"], [line]] },
+});
+
+/** The number the request gave an unknown. */
+const idOf = (req: Sent, ask: string) =>
+  /^U\d+/.exec(
+    (req as Sent & { drawn: string }).drawn.split("\n").find((l) => l.includes(ask)) ?? "",
+  )![0];
+
+test("a new file answers an unknown only when it says so, and only once confirmed", async () => {
+  setOwnKey("sk-ant-0123456789abcdefghijklmnop");
+  const line = "We bank with Westpac and upload the file by hand.";
+  const sent = fakeAi({
+    unknowns: (req: Sent) => ({
+      answers: [
+        {
+          id: idOf(req, "Which bank"),
+          answer: "Westpac.",
+          step: "",
+          quote: line,
+          ref: "Bank call!2",
+        },
+        {
+          id: idOf(req, "legal entities"),
+          answer: "Three.",
+          step: "",
+          quote: "three entities",
+          ref: "x",
+        },
+      ],
+    }),
+  });
+  expect(await harvest([sheet(line)])).toBe(1);
+  expect(waiting(getSession()).map((u) => u.id)).toEqual(["fact:bank"]);
+  expect(factOf(getSession(), "bank")).toBe("");
+  confirmAnswer("fact:bank", "Westpac.");
+  expect(JSON.stringify(rfpDoc(getSession()))).toContain("Westpac.");
+  // The same file again costs nothing.
+  expect(await harvest([sheet(line)])).toBe(0);
+  expect(sent.length).toBe(1);
+});
+
+test("a rejected answer stays unknown and isn't offered again", async () => {
+  setOwnKey("sk-ant-0123456789abcdefghijklmnop");
+  const line = "We bank with Westpac.";
+  fakeAi({
+    unknowns: (req: Sent) => ({
+      answers: [
+        { id: idOf(req, "Which bank"), answer: "Westpac", step: "", quote: line, ref: "r" },
+      ],
+    }),
+  });
+  await harvest([sheet(line)]);
+  rejectAnswer("fact:bank");
+  expect(stillOpen(getSession()).some((u) => u.id === "fact:bank")).toBe(true);
+  await harvest([sheet(line, "Second.txt")]);
+  expect(waiting(getSession())).toEqual([]);
+});
+
+test("a confirmed answer to a map's question or gap goes onto the map with its source", async () => {
+  setOwnKey("sk-ant-0123456789abcdefghijklmnop");
+  const s = getSession();
+  const gap = unknowns(s).find((u) => u.kind === "gap")!;
+  const q = unknowns(s).find((u) => u.kind === "question")!;
+  const line = "The records team does it every Friday.";
+  fakeAi({
+    unknowns: (req: Sent) => {
+      const at = (u: { ask: string }) => idOf(req, u.ask.slice(0, 100));
+      const hit = { answer: "Records, on Fridays.", quote: line, ref: "Bank call!2" };
+      return {
+        answers: [
+          { id: at(gap), step: "Records team does it weekly", ...hit },
+          { id: at(q), step: "", ...hit },
+        ],
+      };
+    },
+  });
+  expect(await harvest([sheet(line)])).toBe(2);
+  confirmAnswer(gap.id, "Records, on Fridays.");
+  confirmAnswer(q.id, "Records, on Fridays.");
+  const map = (id: string) => getSession().runs.find((r) => r.id === id)!.map;
+  const step = map(gap.runId!).steps!.find((x) => x.id === gap.stepId)!;
+  expect(step).toMatchObject({ kind: "task", title: "Records team does it weekly" });
+  expect(step.sources).toContain("Bank call!2");
+  expect(JSON.stringify(map(q.runId!).openQuestions)).toContain("Records, on Fridays.");
+  expect(unknowns(getSession()).some((u) => u.id === gap.id || u.id === q.id)).toBe(false);
+});

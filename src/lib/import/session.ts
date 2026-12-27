@@ -25,11 +25,14 @@ import {
   type ResourceLine,
   type Scenario,
 } from "./scenarios";
+import type { SelectionChoices } from "./selection";
+import type { FoundAnswer } from "./unknowns";
 import type { Version } from "./versions";
 import type { PickedSheet, Workbook } from "./workbook";
 
 export type { ResourceLine, Scenario } from "./scenarios";
 export type { BriefLine, PlanBrief } from "./brief";
+export type { SelectionChoices } from "./selection";
 
 /**
  * The working session: notes, maps, scope, plan and tracker. Kept in this
@@ -166,6 +169,12 @@ export type Session = {
   resources?: ResourceLine[];
   /** Milestones, dependencies, cutover/comms for the active scenario. */
   brief?: PlanBrief;
+  /** The buyer's own choices for the selection pack. One per project, never per scenario. */
+  selection?: SelectionChoices;
+  /** Answers to what the project didn't know, by unknown id, found in files or typed. */
+  answers?: Record<string, FoundAnswer>;
+  /** Marks of the sheets already checked for answers. */
+  harvested?: string[];
   /** Who did what, oldest first. One log for the project, never per scenario. */
   activity?: ActivityEntry[];
   /** How many of the oldest entries have been let go to keep the log to size. */

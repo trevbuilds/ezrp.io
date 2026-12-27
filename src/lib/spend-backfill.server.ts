@@ -36,6 +36,7 @@ export const AI_SPEND_KINDS = new Set([
   "blueprint",
   "benefits",
   "lessons",
+  "unknowns",
   "harvest",
 ]);
 

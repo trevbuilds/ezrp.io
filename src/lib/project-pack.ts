@@ -15,6 +15,7 @@ import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
 import { drawable, numberSteps } from "@/lib/import/process-map";
 import { scopeDoc } from "@/lib/import/scope-doc";
+import { demoDoc, rfpDoc, selectionBook } from "@/lib/import/selection-docs";
 import type { Session } from "@/lib/import/session";
 import { flowOrder } from "@/lib/import/swimlane-layout";
 import { tasksCsv } from "@/lib/import/task-csv";
@@ -112,6 +113,36 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       forWho: "Solution architect and future-state design workshops",
       data: await bytes(xlsxBlob(design.sheets, design.readme)),
     });
+
+  if (s.scope.data) {
+    const book = selectionBook(s, asOf);
+    out.push(
+      {
+        path: `2 Scope/Selection pack/${stem("request-for-proposal")}.docx`,
+        step: "Scope",
+        about:
+          "The request for proposal: scope, requirements to answer line by line, criteria and what a proposal must include. Fill in what is still marked to be confirmed.",
+        forWho: "Suppliers, once the panel has approved it",
+        data: await bytes(docxBlob(rfpDoc(s, asOf))),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("demo-scripts")}.docx`,
+        step: "Scope",
+        about:
+          "Demonstration scripts built from your maps. They quote your pain points, so read them before sending.",
+        forWho: "Shortlisted suppliers",
+        data: await bytes(docxBlob(demoDoc(s, asOf))),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("selection-evaluation")}.xlsx`,
+        step: "Scope",
+        about:
+          "The traced requirements register, weighted criteria and blank scoring, reference and ten-year cost sheets. Not for suppliers.",
+        forWho: "The evaluation panel",
+        data: await bytes(xlsxBlob(book.sheets, book.readme)),
+      },
+    );
+  }
 
   // 3 Plan and 4 Deliver
   const plan = cleanPlan(s.plan.data);

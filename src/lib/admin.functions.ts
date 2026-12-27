@@ -269,6 +269,7 @@ const AI_SPEND_KINDS = new Set([
   "blueprint",
   "benefits",
   "lessons",
+  "unknowns",
   "harvest",
 ]);
 
@@ -412,6 +413,7 @@ function activityLabelSync(kind: string): string {
     blueprint: "Built a blueprint",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",
+    unknowns: "Checked new files for answers",
   };
   return labels[kind] ?? kind;
 }

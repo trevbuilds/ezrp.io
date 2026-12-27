@@ -28,6 +28,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectRouteImport } from './routes/project'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScopeRouteImport } from './routes/scope'
+import { Route as SelectRouteImport } from './routes/select'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -158,6 +159,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ScopeRoute = ScopeRouteImport.update({
   id: '/scope',
   path: '/scope',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SelectRoute = SelectRouteImport.update({
+  id: '/select',
+  path: '/select',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StartRoute = StartRouteImport.update({
@@ -363,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
+  '/select': typeof SelectRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -419,6 +426,7 @@ export interface FileRoutesByTo {
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
+  '/select': typeof SelectRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -475,6 +483,7 @@ export interface FileRoutesById {
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
   '/scope': typeof ScopeRoute
+  '/select': typeof SelectRoute
   '/start': typeof StartRoute
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -534,6 +543,7 @@ export interface FileRouteTypes {
     | '/project'
     | '/reset-password'
     | '/scope'
+    | '/select'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
@@ -590,6 +600,7 @@ export interface FileRouteTypes {
     | '/project'
     | '/reset-password'
     | '/scope'
+    | '/select'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
@@ -645,6 +656,7 @@ export interface FileRouteTypes {
     | '/project'
     | '/reset-password'
     | '/scope'
+    | '/select'
     | '/start'
     | '/work'
     | '/.well-known/oauth-protected-resource'
@@ -703,6 +715,7 @@ export interface RootRouteChildren {
   ProjectRoute: typeof ProjectRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScopeRoute: typeof ScopeRoute
+  SelectRoute: typeof SelectRoute
   StartRoute: typeof StartRoute
   WorkRoute: typeof WorkRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -862,6 +875,13 @@ declare module '@tanstack/react-router' {
       path: '/scope'
       fullPath: '/scope'
       preLoaderRoute: typeof ScopeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/select': {
+      id: '/select'
+      path: '/select'
+      fullPath: '/select'
+      preLoaderRoute: typeof SelectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/start': {
@@ -1191,6 +1211,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectRoute: ProjectRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ScopeRoute: ScopeRoute,
+  SelectRoute: SelectRoute,
   StartRoute: StartRoute,
   WorkRoute: WorkRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:

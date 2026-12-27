@@ -39,6 +39,7 @@ export function activityLabel(kind: string): string {
     blueprint: "Built a blueprint",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",
+    unknowns: "Checked new files for answers",
   };
   return labels[kind] ?? kind;
 }

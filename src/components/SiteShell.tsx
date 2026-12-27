@@ -239,6 +239,7 @@ function Journey({ dark }: { dark: boolean }) {
       on:
         pathname.startsWith("/scope") ||
         pathname.startsWith("/gotchas") ||
+        pathname.startsWith("/select") ||
         pathname.startsWith("/design"),
       done: s.scope.status === "done",
     },

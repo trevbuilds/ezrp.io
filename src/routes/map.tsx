@@ -9,6 +9,7 @@ import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SignInButton } from "@/components/SignInButton";
 import { SiteShell } from "@/components/SiteShell";
+import { FoundAnswers } from "@/components/Unknowns";
 import { useAuth } from "@/lib/auth";
 import { Versions } from "@/components/Versions";
 import { Swimlane } from "@/components/Swimlane";
@@ -111,6 +112,7 @@ function MapPage() {
         className={wide ? "w-full max-w-none px-4 py-4 md:px-6" : "mx-auto max-w-6xl px-5 py-10"}
       >
         {!s.runs.length && <Steps at={s.workbooks.length ? 1 : 0} />}
+        <FoundAnswers />
         {s.runs.length ? <Results s={s} /> : !s.workbooks.length ? <Empty /> : <Questions s={s} />}
       </div>
     </SiteShell>
