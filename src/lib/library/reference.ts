@@ -27,6 +27,7 @@ export type ReferenceMode =
   | "blueprint"
   | "benefits"
   | "lessons"
+  | "unknowns"
   | "org";
 
 /** Delivery guides every plan leans on, whatever is in scope. */

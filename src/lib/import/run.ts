@@ -37,7 +37,8 @@ type Req = {
     | "connects"
     | "blueprint"
     | "benefits"
-    | "lessons";
+    | "lessons"
+    | "unknowns";
   files: string[];
   text: string;
   context: Intake;

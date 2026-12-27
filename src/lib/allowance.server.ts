@@ -68,7 +68,8 @@ export type GenerationKind =
   | "connects"
   | "blueprint"
   | "benefits"
-  | "lessons";
+  | "lessons"
+  | "unknowns";
 
 /**
  * Credits per call, roughly in line with what each costs us to run. One
@@ -90,6 +91,7 @@ export const COSTS: Record<GenerationKind, number> = {
   blueprint: 1,
   benefits: 1,
   lessons: 1,
+  unknowns: 1,
 };
 
 type Tier = {

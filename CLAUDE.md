@@ -49,6 +49,10 @@ never require touching a component or a route.
 - `src/content/article.ts` — the `Article`/`ArticleBlock` types and the
   markdown parser. `article-loader.ts` holds the Vite glob, kept separate so
   the parser can be exercised outside a bundler.
+- `src/content/selection.ts` — what the selection pack starts with: Australian
+  must-haves (each citing a source an article already uses), criteria, facts to
+  find out, reference and cost questions. ezrp never names, ranks or scores a
+  supplier there or anywhere in the pack.
 - `src/content/flows.ts`, `flows-<area>.ts` — end-to-end flow data, rendered by
   `EndToEndFlow`.
 

@@ -83,7 +83,7 @@ export function NextBanner({
 }: {
   title: string;
   sub: string;
-  to: "/scope" | "/gotchas" | "/design" | "/plan" | "/deliver" | "/benefit";
+  to: "/scope" | "/gotchas" | "/design" | "/select" | "/plan" | "/deliver" | "/benefit";
   label: string;
   /** Only for /scope: open the fit and gap view rather than the scope statement. */
   search?: { view: "fit" };
