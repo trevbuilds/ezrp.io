@@ -240,11 +240,11 @@ export function Journey() {
             )}
           </ol>
           <div
-            className={`grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] ${
+            className={`grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] ${
               pinned ? "mt-8" : "mt-10 md:mt-14"
             }`}
           >
-            <div key={stage.id} className="scene-in">
+            <div key={stage.id} className="scene-in min-h-[372px] pt-2">
               <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
                 {stage.title}
               </h3>
@@ -277,9 +277,7 @@ export function Journey() {
             </div>
             <div
               style={block(stage.hue)}
-              className={`order-first max-h-[440px] overflow-hidden rounded-[20px] p-4 transition-colors duration-500 sm:p-10 lg:order-none ${
-                pinned ? "lg:max-h-[min(580px,calc(100vh-430px))]" : "lg:max-h-[580px]"
-              }`}
+              className="order-first h-[min(580px,calc(100vh-430px))] overflow-hidden rounded-[20px] p-10 transition-colors duration-500 lg:order-none"
             >
               <div key={stage.id} className="scene-in">
                 {stage.picture}
