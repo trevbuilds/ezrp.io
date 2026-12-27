@@ -5,7 +5,7 @@ import { jobs } from "@/content/jobs";
 
 import { LIBRARY } from "./SiteHeader";
 import { ThemeToggle } from "./ThemeToggle";
-import { WRAP } from "./parts";
+import { Aurora, WRAP } from "./parts";
 
 const USES = jobs.map((j) => ({ to: `/use-cases/${j.slug}`, label: j.name }));
 
@@ -48,7 +48,8 @@ function Column({
 export function SiteFooter({ feedback }: { feedback: string }) {
   return (
     <footer className="px-2 pb-2 pt-2 print:hidden md:px-3 md:pb-3 md:pt-3">
-      <div className="dark rounded-[28px] bg-[var(--night)] text-white">
+      <div className="dark relative isolate rounded-[28px] bg-[var(--night)] text-white">
+        <Aurora quiet />
         <div
           className={`${WRAP} grid gap-x-10 gap-y-12 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))]`}
         >

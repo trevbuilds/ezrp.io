@@ -12,7 +12,10 @@ const BANDS = allBusinessDomains
 const HUES = ["map", "scope", "choose", "plan", "change", "benefits"] as const;
 const COUNT =
   "grid h-9 min-w-9 place-items-center rounded-full px-2 text-[15px] font-medium tabular-nums";
-const CELL = `${CARD} block h-full p-6 transition-shadow hover:shadow-[0_2px_20px_rgba(0,0,0,.1)]`;
+const CELL = `${CARD} group/cell relative block h-full overflow-hidden p-6 transition-shadow hover:shadow-[0_2px_20px_rgba(0,0,0,.1)]`;
+/** A bar of the area's colour along the top, which fills the edge when the card is pointed at. */
+const BAR =
+  "absolute inset-x-0 top-0 h-1 origin-left scale-x-[0.18] transition-transform duration-500 ease-out group-hover/cell:scale-x-100";
 
 /** The library by area, each with its count and the first few guides by name. */
 export function LibraryWall() {
@@ -26,6 +29,7 @@ export function LibraryWall() {
         {BANDS.map(({ band, list }, i) => (
           <li key={band}>
             <Link to="/guides" search={{ domain: band }} className={CELL}>
+              <span aria-hidden className={BAR} style={tint(HUES[i % HUES.length]!)} />
               <span className="flex items-center justify-between gap-4">
                 <span className="text-[20px] tracking-[-0.015em]">{band}</span>
                 <span className={COUNT} style={tint(HUES[i % HUES.length]!)}>
@@ -43,6 +47,7 @@ export function LibraryWall() {
         ))}
         <li>
           <Link to="/locales" className={CELL}>
+            <span aria-hidden className={BAR} style={tint("change")} />
             <span className="flex items-center justify-between gap-4">
               <span className="text-[20px] tracking-[-0.015em]">State by state</span>
               <span className={COUNT} style={tint("change")}>

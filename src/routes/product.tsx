@@ -45,7 +45,7 @@ function Group({ group }: { group: ProductGroup }) {
       className="grid scroll-mt-24 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]"
     >
       <div
-        className="flex flex-col rounded-[20px] p-7 md:p-9 lg:min-h-[300px]"
+        className="sheen flex flex-col rounded-[20px] p-7 md:p-9 lg:min-h-[300px]"
         style={tint(group.job)}
       >
         <p className="text-[14.5px] font-medium opacity-80">{group.label}</p>
