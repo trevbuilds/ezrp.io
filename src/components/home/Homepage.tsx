@@ -265,11 +265,11 @@ function Hero() {
             id="top"
             className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
           >
-            From workshop notes to a scope everyone can stand behind.
+            Run the ERP programme everyone signed up for.
           </h1>
           <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
-            Drop in what your workshops, interviews and procedures already say. ezrp draws how the
-            work runs today and cites the sentence behind every step.
+            ezrp turns your workshops and interviews into the maps, scope and plan that client,
+            partner and vendor all work from.
           </p>
           <div className="mx-auto mt-8 max-w-[452px] min-[1200px]:hidden">
             <div className="grid grid-cols-3 gap-2">
