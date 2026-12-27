@@ -236,7 +236,7 @@ export function SiteHeader() {
                 to="/use-cases/$job"
                 params={{ job: j.slug }}
                 style={tint(j.id)}
-                className="on-colour rounded-[5px] px-4 py-3 text-[16px] font-medium"
+                className="rounded-[5px] px-4 py-3 text-[16px] font-medium"
               >
                 {j.name}
               </Link>

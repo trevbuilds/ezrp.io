@@ -51,17 +51,16 @@
 :root {
   --radius: 0.5rem;
   /* Logo finish square: green on paper, marker yellow on dark. */
-  --logo-accent: #00b368;
+  --logo-accent: #17845a;
   /* The marker pen: only ever behind words quoted from the notes. */
-  --marker: #ffe83d;
-  /* One full-strength colour per job, the same in both themes. Put `on-colour`
-     on the surface so text and buttons on it turn to ink. */
-  --job-map: #22d07f;
-  --job-scope: #ffcf1f;
-  --job-choose: #a18aff;
-  --job-plan: #1fcfd0;
-  --job-change: #ff7a9c;
-  --job-benefits: #b8e62e;
+  --marker: #fff2a0;
+  /* One tint per job, used wherever that job is named on the website. */
+  --job-map: #dcefe2;
+  --job-scope: #fff1b8;
+  --job-choose: #e8e2fb;
+  --job-plan: #d5eeec;
+  --job-change: #fbdfe5;
+  --job-benefits: #e6f1c3;
   --font-display-family:
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body-family:
@@ -76,7 +75,7 @@
   --card-foreground: oklch(0.19 0.03 165);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.03 165);
-  --primary: oklch(0.5 0.13 156);
+  --primary: oklch(0.42 0.095 160);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.945 0.004 165);
   --secondary-foreground: oklch(0.19 0.03 165);
@@ -90,7 +89,7 @@
   --grid: oklch(0.905 0.007 165);
   --input: oklch(0.86 0.009 165);
   --ring: oklch(0.55 0.12 160);
-  --tier-1: oklch(0.5 0.13 156);
+  --tier-1: oklch(0.42 0.095 160);
   --tier-2: oklch(0.48 0.07 300);
   --tier-3: oklch(0.55 0.011 165);
 }
@@ -121,7 +120,13 @@
   --tier-1: oklch(0.89 0.165 98);
   --tier-2: oklch(0.74 0.08 300);
   --tier-3: oklch(0.68 0.017 165);
-  --logo-accent: #ffe83d;
+  --job-map: #1d4a37;
+  --job-scope: #4d430f;
+  --job-choose: #3a3160;
+  --job-plan: #17474a;
+  --job-change: #572a38;
+  --job-benefits: #3c4a17;
+  --logo-accent: #ffe04a;
 }
 
 @layer base {
@@ -149,16 +154,6 @@
     background: var(--primary);
     color: var(--primary-foreground);
   }
-}
-
-@utility on-colour {
-  --foreground: #06201a;
-  --background: #ffffff;
-  --muted-foreground: #1c3a31;
-  --primary: #06201a;
-  --primary-foreground: #ffffff;
-  --border: rgb(6 32 26 / 0.3);
-  color: var(--foreground);
 }
 
 @utility panel {
@@ -626,7 +621,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --card-foreground: #1d1d1f;
   --popover: #fff;
   --popover-foreground: #1d1d1f;
-  --primary: oklch(0.5 0.13 156);
+  --primary: oklch(0.42 0.095 160);
   --primary-foreground: #fff;
   --secondary: #f5f5f7;
   --secondary-foreground: #1d1d1f;
@@ -648,7 +643,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --color-card-foreground: #1d1d1f;
   --color-popover: #fff;
   --color-popover-foreground: #1d1d1f;
-  --color-primary: oklch(0.5 0.13 156);
+  --color-primary: oklch(0.42 0.095 160);
   --color-primary-foreground: #fff;
   --color-secondary: #f5f5f7;
   --color-secondary-foreground: #1d1d1f;

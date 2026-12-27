@@ -45,7 +45,7 @@ function Column({
 /** The website's footer: every public page, starting with the jobs people come for. */
 export function SiteFooter({ feedback }: { feedback: string }) {
   return (
-    <footer className="dark border-t border-white/12 bg-[#00402d] text-white print:hidden">
+    <footer className="dark border-t border-white/12 bg-[#0f3d2e] text-white print:hidden">
       <div
         className={`${WRAP} grid gap-x-10 gap-y-12 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))]`}
       >

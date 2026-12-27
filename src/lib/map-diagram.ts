@@ -66,7 +66,7 @@ export function mapDrawio(map: PartialMap): string {
   const cells: string[] = [
     `<mxCell id="0"/>`,
     `<mxCell id="1" parent="0"/>`,
-    `<mxCell id="pool" value="${xml(html(name))}" style="swimlane;shape=swimlane;html=1;startSize=${poolHead};horizontal=1;fontStyle=1;fontSize=14;fillColor=#00402d;fontColor=#ffffff;strokeColor=#00402d;swimlaneFillColor=#ffffff;collapsible=0;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="${layout.width}" height="@POOLH@" as="geometry"/></mxCell>`,
+    `<mxCell id="pool" value="${xml(html(name))}" style="swimlane;shape=swimlane;html=1;startSize=${poolHead};horizontal=1;fontStyle=1;fontSize=14;fillColor=#0f3d2e;fontColor=#ffffff;strokeColor=#0f3d2e;swimlaneFillColor=#ffffff;collapsible=0;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="${layout.width}" height="@POOLH@" as="geometry"/></mxCell>`,
   ];
   for (const l of layout.lanes) {
     const label = l.sub

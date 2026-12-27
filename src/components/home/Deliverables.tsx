@@ -201,13 +201,13 @@ export function DocSheet({ id, wide = false }: { id: string; wide?: boolean }) {
   const doc = DOCS.find((d) => d.id === id)!;
   return (
     <article
-      className={`mx-auto flex min-h-[560px] flex-col bg-[#fff] p-5 text-[#00402d] ${
+      className={`mx-auto flex min-h-[560px] flex-col bg-[#fff] p-5 text-[#0f3d2e] ${
         wide
           ? "text-[15px] leading-[1.5] lg:px-14 lg:py-12"
           : "max-w-[780px] text-[14px] leading-[1.45]"
       } shadow-[0_1px_2px_rgba(15,45,34,.12),0_24px_48px_-32px_rgba(15,45,34,.4)] sm:p-9`}
     >
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-2 border-[#00402d] pb-4">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-2 border-[#0f3d2e] pb-4">
         <div>
           <h3 className="text-[22px] font-medium leading-tight tracking-[-0.02em]">{doc.name}</h3>
           <p className="mt-1 text-[#586c62]">Northbank finance and payroll renewal, sample</p>
@@ -220,7 +220,7 @@ export function DocSheet({ id, wide = false }: { id: string; wide?: boolean }) {
       </header>
       {doc.page}
       <footer className="mt-auto flex items-center gap-3 pt-6 text-[12.5px] text-[#586c62]">
-        <LogoMark className="size-4 shrink-0 text-[#00402d]" />
+        <LogoMark className="size-4 shrink-0 text-[#0f3d2e]" />
         {doc.foot}
       </footer>
     </article>

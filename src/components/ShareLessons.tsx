@@ -123,7 +123,7 @@ export function ShareLessons() {
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
-            className="size-4 accent-[oklch(0.5_0.13_156)]"
+            className="size-4 accent-[oklch(0.42_0.095_160)]"
             checked={on}
             onChange={(e) => setSession({ shareLessons: e.target.checked })}
           />
@@ -263,7 +263,7 @@ export function ShareLessons() {
                 size="sm"
                 disabled={sending || sentThis || !picked.length}
                 onClick={() => void send()}
-                className="bg-[oklch(0.5_0.13_156)] text-white hover:bg-[oklch(0.44_0.12_156)]"
+                className="bg-[oklch(0.42_0.095_160)] text-white hover:bg-[oklch(0.52_0.17_5)]"
               >
                 {sending
                   ? "Checking against published sources…"

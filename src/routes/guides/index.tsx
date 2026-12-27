@@ -217,10 +217,7 @@ function GuideLibrary() {
 
   return (
     <SiteShell>
-      <PageHead
-        colour="map"
-        title={activeModule ? activeModule.topic : "How ERP work really runs."}
-      >
+      <PageHead title={activeModule ? activeModule.topic : "How ERP work really runs."}>
         {activeModule?.definition ??
           "Each guide shows how a process runs, what a map of it usually misses, what to put in scope and what to measure. Process guides list the published pages behind them."}
       </PageHead>
