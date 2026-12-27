@@ -1518,3 +1518,60 @@ html:not(.dark) .site {
     opacity: 1;
   }
 }
+
+/*
+ * Scroll-led motion on the public pages (components/site/scroll.tsx). `--p` is
+ * how far the page has scrolled through a scene, `--drift` how far a piece has
+ * slipped against the page.
+ */
+.drift {
+  transform: translate3d(0, var(--drift, 0px), 0);
+  will-change: transform;
+}
+.aurora i {
+  translate: 0 var(--drift, 0px);
+}
+.lit-track {
+  height: 190vh;
+}
+.lit-hold {
+  position: sticky;
+  top: 0;
+  display: grid;
+  height: 100vh;
+  place-items: center;
+}
+.lit span {
+  opacity: clamp(0.14, calc(var(--p, 0) * (var(--n) + 5) - var(--i) + 0.4), 1);
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.scene-in {
+  animation: scene-in 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.scene-rail {
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    transform: none;
+  }
+  .lit-track,
+  .lit-hold {
+    height: auto;
+  }
+  .lit-hold {
+    position: static;
+  }
+  .lit span {
+    opacity: 1;
+  }
+  .scene-in {
+    animation: none;
+  }
+}
