@@ -1,13 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
 
-import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SemanticBrain } from "@/components/SemanticBrain";
 import { SiteShell } from "@/components/SiteShell";
+import { PageHead, SECONDARY, SectionHead, TEXT_LINK, WRAP } from "@/components/site/parts";
 import { SolutionFinder } from "@/components/SolutionFinder";
-import { Button } from "@/components/ui/button";
 import { guideBySlug, guides } from "@/content/guides";
-import { setStoredPack, useDomainPack, useDomainPackId } from "@/hooks/use-domain-pack";
 
 export const Route = createFileRoute("/explore")({
   head: () => ({
@@ -76,124 +73,74 @@ const STEPS = [
 ] as const;
 
 function Explore() {
-  const packId = useDomainPackId();
-  const pack = useDomainPack();
-
   return (
     <SiteShell>
-      <section className="dark cover-grid relative overflow-hidden bg-background px-5 py-12 text-foreground md:px-8 md:py-16 lg:px-12">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8">
-          <div>
-            <p className="label-xs">Easy Resource Planning · ERP and beyond</p>
-            <h1 className="mt-3 max-w-4xl text-4xl font-bold leading-tight md:text-5xl">
-              Map how much change you are asking for.
-            </h1>
-            <p className="mt-5 max-w-3xl text-base leading-relaxed text-muted-foreground md:text-lg">
-              Programmes rarely fail on features. They fail because an organisation can only absorb
-              so much change at once — and nobody maps how much is being asked for. EZRP makes the
-              shape of the work visible across finance, HCM, PPM and the wider operating model:
-              modules, processes, value streams, and the Australian obligations that differ federal
-              vs state.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <DomainPackSwitch value={packId} onChange={(id) => setStoredPack(id)} size="sm" />
-            </div>
-            <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild>
-                <Link to="/start" search={{ pack: packId === "finance" ? undefined : packId }}>
-                  Scope a change <ArrowRight />
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/framework">Understand the framework</Link>
-              </Button>
-            </div>
-            <p className="mt-5 max-w-2xl text-sm text-muted-foreground">
-              Working in Australia?{" "}
-              <Link to="/locales" className="text-primary hover:underline">
-                Locales
-              </Link>{" "}
-              maps federal vs state obligations — payroll tax, long service leave, workers
-              compensation and the rest — without embedding rates that go stale.
-            </p>
-            <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-              New here? Start with the guide to{" "}
-              <Link
-                to="/guides/$slug"
-                params={{ slug: pack.demo.slug }}
-                className="text-primary hover:underline"
+      <PageHead
+        title="Map how much change you are asking for."
+        aside={
+          <Link to="/framework" className={TEXT_LINK}>
+            Why change capacity is the limit
+          </Link>
+        }
+      >
+        Pick one part of the business and see what it is tied to: the modules, the processes and the
+        Australian obligations that move when it does.
+      </PageHead>
+
+      <section aria-label="How the guides connect" className="dark bg-[#08102b] text-white">
+        <div className={`${WRAP} py-6 md:py-10`}>
+          <SemanticBrain />
+        </div>
+      </section>
+
+      <div className={`${WRAP} space-y-24 pb-20 pt-20 md:space-y-32 md:pb-28 md:pt-28`}>
+        <section aria-labelledby="finder">
+          <SectionHead id="finder" title="Tell us three things, we’ll scope it.">
+            The scoping tool opens with your answers filled in and shows what that area drags in.
+          </SectionHead>
+          <div className="mt-10 md:mt-14">
+            <SolutionFinder />
+          </div>
+        </section>
+
+        <section aria-labelledby="steps">
+          <SectionHead id="steps" title="Guides for the step you are on.">
+            Each guide shows how a process runs, what a map of it usually misses, the scope lines it
+            tends to become and what to measure.
+          </SectionHead>
+          <ol className="mt-10 border-t border-foreground md:mt-14">
+            {STEPS.map((step) => (
+              <li
+                key={step.name}
+                className="grid gap-x-16 gap-y-4 border-b border-border py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
               >
-                {pack.demo.label}
-              </Link>
-              , then add it to your scope.
-            </p>
-          </div>
-          <div className="w-full min-w-0">
-            <SemanticBrain />
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto mt-12 max-w-6xl px-5">
-        <p className="label-xs">Find your starting point</p>
-        <h2 className="mt-2 text-2xl font-bold md:text-3xl">
-          Tell us three things, we'll scope it.
-        </h2>
-        <p className="mb-5 mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick a domain pack, your industry and the area you are changing. We open the scoping tool
-          with your answers filled in and show what that area drags in.
-        </p>
-        <SolutionFinder />
-      </section>
-
-      <section className="mx-auto mt-16 max-w-6xl px-5">
-        <h2 className="text-2xl font-bold md:text-3xl">Guides for the step you are on</h2>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Each guide shows how a process runs, what a map of it usually misses, the scope lines it
-          tends to become and what to measure.
-        </p>
-        <ol className="mt-6 border-t border-border">
-          {STEPS.map((step) => (
-            <li
-              key={step.name}
-              className="grid gap-x-10 gap-y-3 border-b border-border py-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-            >
-              <div>
-                <h3 className="text-lg font-semibold">
-                  <Link to={step.to} className="hover:text-primary">
-                    {step.name}
-                  </Link>
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.line}</p>
-              </div>
-              <ul className="grid content-start gap-x-8 sm:grid-cols-2">
-                {step.guides.map((slug) => (
-                  <li key={slug}>
-                    <Link
-                      to="/guides/$slug"
-                      params={{ slug }}
-                      className="block py-1.5 text-sm font-medium underline decoration-primary/40 underline-offset-[3px] transition hover:decoration-primary"
-                    >
-                      {guideBySlug.get(slug)?.topic ?? slug}
+                <div>
+                  <h3 className="text-[22px] font-medium tracking-[-0.022em]">
+                    <Link to={step.to} className="hover:underline">
+                      {step.name}
                     </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            There are {guides.length} guides. You can search them in your own words.
-          </p>
-          <Button asChild>
-            <Link to="/guides">
-              Search the library <ArrowRight />
-            </Link>
-          </Button>
-        </div>
-      </section>
+                  </h3>
+                  <p className="mt-2 text-[16px] leading-[1.6] text-muted-foreground">
+                    {step.line}
+                  </p>
+                </div>
+                <ul className="grid content-start gap-x-8 gap-y-3 text-[16px] sm:grid-cols-2">
+                  {step.guides.map((slug) => (
+                    <li key={slug}>
+                      <Link to="/guides/$slug" params={{ slug }} className={TEXT_LINK}>
+                        {guideBySlug.get(slug)?.topic ?? slug}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          <Link to="/guides" className={`${SECONDARY} mt-8`}>
+            Search all {guides.length} guides
+          </Link>
+        </section>
+      </div>
     </SiteShell>
   );
 }

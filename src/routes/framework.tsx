@@ -1,175 +1,114 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SiteShell } from "@/components/SiteShell";
-import { guides, pillars } from "@/content/guides";
-import { packs } from "@/content/packs";
-import { setStoredPack, useDomainPack, useDomainPackId } from "@/hooks/use-domain-pack";
+import { LEAD, PageHead, SectionHead, StartBand, TEXT_LINK, WRAP } from "@/components/site/parts";
+import { gates } from "@/content/build";
+import { deliverables } from "@/content/deliverables";
+
+const TITLE = "Method: change capacity, not software · Easy Resource Planning";
+const ABOUT =
+  "Why change capacity is the real constraint in an ERP programme, the five gates that keep one honest, and what has to be true before each gate opens.";
 
 export const Route = createFileRoute("/framework")({
   head: () => ({
     meta: [
-      { title: "The EZRP framework — change capacity, not software" },
-      {
-        name: "description",
-        content:
-          "Why change capacity is the real constraint in enterprise delivery, and how the EZRP map, library and assistant work together across finance, HCM and PPM.",
-      },
-      { property: "og:title", content: "The EZRP framework" },
-      {
-        property: "og:description",
-        content:
-          "Change capacity as the constraint, the pillars that organise the work, and the loop that keeps delivery honest — ERP and beyond.",
-      },
+      { title: TITLE },
+      { name: "description", content: ABOUT },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: ABOUT },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Framework,
+  component: Method,
 });
 
-const loop = [
-  {
-    step: "Map",
-    body: "Start from the picture. Every module, process and workflow step sits in one place, so scope is a position on a map instead of a line in a spreadsheet.",
-  },
-  {
-    step: "Decide",
-    body: "Governance, change requests and specifications are recorded where the work lives, so decisions stay attached to the process they affect.",
-  },
-  {
-    step: "Deliver",
-    body: "Cutover, functional implementation and the go-live checklist follow the same structure the map already describes.",
-  },
-  {
-    step: "Learn",
-    body: "Health checks and readiness reviews feed back into the guides, so the next project starts further along.",
-  },
+/** The guide that goes deepest on each gate, in gate order. */
+const READ_FIRST: { slug: string; label: string }[] = [
+  { slug: "governance", label: "Programme governance" },
+  { slug: "fit-to-standard", label: "Requirements and fit-to-standard" },
+  { slug: "testing", label: "ERP testing" },
+  { slug: "cutover-and-go-live", label: "Cutover and go live" },
+  { slug: "benefits-realisation", label: "Benefits realisation" },
 ];
 
-function Framework() {
-  const packId = useDomainPackId();
-  const pack = useDomainPack();
-
+function Method() {
   return (
     <SiteShell>
-      <article className="mx-auto max-w-3xl px-5 pb-16 pt-16">
-        <p className="label-xs">Framework · ERP and beyond</p>
-        <h1 className="mt-4 text-3xl font-semibold leading-[1.08] tracking-[-0.028em] md:text-5xl">
-          The constraint is change capacity, not software.
-        </h1>
-        <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
-          Programmes rarely fail on features. They fail because an organisation can only absorb so
-          much change at once — and nobody maps how much is being asked for. EZRP makes that
-          visible for finance, HCM, PPM and the wider operating model: the modules in play, the
-          processes inside them, and the workflow steps people will have to learn on Monday.
-        </p>
+      <PageHead title="The constraint is change capacity, not software.">
+        Programmes rarely fail on features. They fail because an organisation can only absorb so
+        much change at once, and nobody maps how much is being asked for.
+      </PageHead>
 
-        <section className="mt-10">
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="label-xs">Domain pack</p>
-            <DomainPackSwitch value={packId} onChange={(id) => setStoredPack(id)} />
-          </div>
-          <DomainPackIntro packId={packId} className="mt-3" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            Demo path:{" "}
-            <Link
-              to="/guides/$slug"
-              params={{ slug: pack.demo.slug }}
-              className="text-primary hover:underline"
-            >
-              {pack.demo.label}
-            </Link>
-            {pack.templates[0] ? (
-              <>
-                {" "}
-                · template{" "}
-                <Link
-                  to="/build/template/$slug"
-                  params={{ slug: pack.templates[0] }}
-                  className="text-primary hover:underline"
-                >
-                  {pack.templates[0]}
-                </Link>
-              </>
-            ) : null}
-            .
-          </p>
-        </section>
-
-        <section className="mt-16">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">
-            Three things hold the work together
-          </h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                t: "Structure",
-                b: `${pillars.length} pillars organise ${guides.length} guides across ${packs.length} domain packs, from financial accounting to workforce and capital.`,
-              },
-              {
-                t: "Process",
-                b: "Each guide records the workflow steps as they are actually run, not as a vendor diagram.",
-              },
-              {
-                t: "Language",
-                b: "One shared vocabulary across finance, people, projects and IT, so conversations start from the same map.",
-              },
-            ].map((c) => (
-              <div key={c.t} className="panel rounded-2xl p-5">
-                <p className="label-xs">{c.t}</p>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c.b}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-16">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">The EZRP loop</h2>
-          <ol className="mt-6 space-y-4">
-            {loop.map((l, i) => (
-              <li key={l.step} className="panel rounded-2xl p-5">
-                <p className="text-xs font-medium text-primary">
-                  {String(i + 1).padStart(2, "0")}
-                </p>
-                <h3 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em]">
-                  {l.step}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{l.body}</p>
+      <div className={`${WRAP} space-y-24 pt-20 md:space-y-32 md:pt-28`}>
+        <section aria-labelledby="gates">
+          <SectionHead id="gates" title="Five gates, each with one question.">
+            A gate opens when its question has an honest yes. The points beside it are what an
+            honest yes looks like, so nobody has to argue from how things feel.
+          </SectionHead>
+          <ol className="mt-10 border-t border-foreground md:mt-14">
+            {gates.map((gate, i) => (
+              <li
+                key={gate.name}
+                className="grid gap-x-16 gap-y-6 border-b border-border py-9 md:py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+              >
+                <div>
+                  <p className="text-[15px] text-muted-foreground">
+                    Gate {i + 1}: {gate.name}
+                  </p>
+                  <h3 className="mt-2 max-w-[440px] text-balance text-[26px] font-medium leading-[1.16] tracking-[-0.026em] md:text-[31px]">
+                    {gate.question}
+                  </h3>
+                  {READ_FIRST[i] && (
+                    <p className="mt-5 text-[15px]">
+                      <Link
+                        to="/guides/$slug"
+                        params={{ slug: READ_FIRST[i].slug }}
+                        className={TEXT_LINK}
+                      >
+                        {READ_FIRST[i].label}
+                      </Link>
+                    </p>
+                  )}
+                </div>
+                <ul className="divide-y divide-border">
+                  {gate.criteria.map((line) => (
+                    <li
+                      key={line}
+                      className="py-3.5 text-[16px] leading-[1.55] first:pt-0 last:pb-0 lg:first:pt-1"
+                    >
+                      {line}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="panel mt-16 rounded-2xl p-7">
-          <h2 className="font-display text-xl font-semibold tracking-[-0.02em]">
-            Not sure how to describe the change?
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Use <span className="text-foreground">Ask the library</span> in the corner — the
-            assistant helps you name what is in scope, maps it to modules and guides in this
-            library, and points you toward Start, Scope, Build and Locales. On a live programme
-            screen the same chat becomes <span className="text-foreground">Ask or change</span>{" "}
-            and can edit that step&rsquo;s work once you confirm. Corrections belong in Feedback →
-            GitHub.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              to="/start"
-              search={{ pack: packId === "finance" ? undefined : packId }}
-              className="inline-block rounded-lg bg-primary px-4 py-2.5 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
-            >
-              Start with {pack.label}
-            </Link>
-            <Link
-              to="/guides"
-              className="inline-block rounded-lg border border-border px-4 py-2.5 font-display text-sm font-semibold transition hover:border-primary"
-            >
-              Browse the library
-            </Link>
-          </div>
+        <section aria-labelledby="papers">
+          <SectionHead id="papers" title="What to write down, and what to gather first.">
+            The useful part of a template isn’t its headings. It is knowing what you need in hand
+            before you can fill them in truthfully.
+          </SectionHead>
+          <ul className="mt-10 grid gap-x-16 border-t border-foreground md:mt-14 lg:grid-cols-2">
+            {deliverables.map((d) => (
+              <li key={d.slug} className="border-b border-border py-7">
+                <h3 className="text-[21px] font-medium tracking-[-0.02em]">
+                  <Link to="/build/$slug" params={{ slug: d.slug }} className={TEXT_LINK}>
+                    {d.name}
+                  </Link>
+                </h3>
+                <p className={`${LEAD} mt-3 text-[16px]`}>{d.summary}</p>
+              </li>
+            ))}
+          </ul>
         </section>
-      </article>
+      </div>
+
+      <StartBand title="See how much you are asking for.">
+        Map the work as it runs today. The scope and a plan through these gates follow from it.
+      </StartBand>
     </SiteShell>
   );
 }

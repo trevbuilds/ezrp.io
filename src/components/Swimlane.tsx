@@ -52,8 +52,7 @@ export const MAP_COLOURS = {
   sysText: "#0c4a22",
 } as const;
 const C = MAP_COLOURS;
-const FONT =
-  "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+const FONT = "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Props = {
   lanes: Lane[];
@@ -179,7 +178,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         ))}
 
         {layout.steps.map((s, i) => (
-          <g key={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
+          <g key={s.id} data-step={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
             <StepShape
               s={s}
               active={activeStep === s.id}
