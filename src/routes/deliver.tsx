@@ -299,7 +299,7 @@ function DeliverPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="Tasks done" value={`${allDone} of ${plan.tasks.length}`}>
-            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#e4e9e6]">
               <span
                 className="block h-full bg-primary"
                 style={{ width: `${(allDone / plan.tasks.length) * 100}%` }}
@@ -477,14 +477,14 @@ function DeliverPage() {
             </p>
             <div className="grid gap-3 md:grid-cols-5">
               {plan.thread.steps.map((x, i) => (
-                <div key={i} className="relative rounded-lg border border-[#e3e8f0] p-4">
+                <div key={i} className="relative rounded-lg border border-[#e4e9e6] p-4">
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-primary">
                     {x.label}
                   </p>
                   <p className="mt-0.5 font-mono text-xs text-[#6b6b6b]">{x.ref}</p>
                   <p className="mt-2 text-sm">{x.text}</p>
                   {i < plan.thread.steps.length - 1 && (
-                    <ArrowRight className="absolute -right-3 top-1/2 hidden size-4 -translate-y-1/2 bg-white text-[#c0c4cc] md:block" />
+                    <ArrowRight className="absolute -right-3 top-1/2 hidden size-4 -translate-y-1/2 bg-white text-[#c0c5c2] md:block" />
                   )}
                 </div>
               ))}

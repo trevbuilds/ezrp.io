@@ -373,7 +373,7 @@ export function CurrentStateMap({
           />
         )}
       </div>
-      <div className="relative mt-4 min-w-0 overflow-x-auto rounded-lg border border-[#e3e8f0] bg-white p-3">
+      <div className="relative mt-4 min-w-0 overflow-x-auto rounded-lg border border-[#e4e9e6] bg-white p-3">
         {steps.length === 0 ? (
           <div className="grid h-48 place-items-center text-sm text-[#6b6b6b]">
             {live ? "Reading the notes for this process…" : "No steps came back for this process."}
@@ -421,20 +421,20 @@ export function CurrentStateMap({
                   <button
                     type="button"
                     data-step-num={nums.get(g.id) ?? ""}
-                    className={`w-full rounded-lg border-[1.5px] border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3 text-left text-sm transition print:cursor-default ${
+                    className={`w-full rounded-lg border-[1.5px] border-dashed border-[#5f7168] bg-[#ffffff] p-3 text-left text-sm transition print:cursor-default ${
                       selection?.type === "step" && selection.id === g.id
-                        ? "ring-2 ring-[#c2581f] print:ring-0"
-                        : "hover:border-[#c2581f]"
+                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                        : "hover:border-[#0b5c3f]"
                     }`}
                     onClick={(e) =>
                       setSelection({ type: "step", id: g.id, anchor: rectFromEl(e.currentTarget) })
                     }
                   >
-                    <b className="text-[#b25a12]">{nums.get(g.id)}.</b> {g.title}
+                    <b className="text-[#33433a]">{nums.get(g.id)}.</b> {g.title}
                     {g.detail && g.detail !== "Gap: still open" && (
                       <span className="text-[#4a4a4a]"> {g.detail}</span>
                     )}
-                    <span className="block text-xs text-[#b25a12]">
+                    <span className="block text-xs text-[#33433a]">
                       {g.edited ? "Gap: updated on this map" : "Gap: still open"}
                     </span>
                   </button>
@@ -498,7 +498,7 @@ export function CurrentStateMap({
                       : "border-[#ff6464] bg-[#ffc6c6]/40"
                   } ${
                     selection?.type === "pain" && selection.index === i
-                      ? "ring-2 ring-[#c2581f] print:ring-0"
+                      ? "ring-2 ring-[#0b5c3f] print:ring-0"
                       : "hover:brightness-[0.98]"
                   }`}
                   onClick={(e) =>
@@ -540,12 +540,12 @@ export function CurrentStateMap({
                       a.status === "confirmed"
                         ? "border-[#7a9280] bg-[#eef3ef]"
                         : a.status === "challenged"
-                          ? "border-[#fe9f4d] bg-[#fff5ed]"
-                          : "border-[#d0d7e2] bg-[#f7f8fa]"
+                          ? "border-[#5f7168] bg-[#ffffff]"
+                          : "border-[#d1d9d4] bg-[#f7f8fa]"
                     } ${
                       selection?.type === "assumption" && selection.index === i
-                        ? "ring-2 ring-[#c2581f] print:ring-0"
-                        : "hover:border-[#659df2]"
+                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                        : "hover:border-[#53b287]"
                     }`}
                     onClick={(e) =>
                       setSelection({
@@ -632,12 +632,12 @@ export function CurrentStateMap({
                       (q.status ?? "open") === "answered"
                         ? "border-[#7a9280] bg-[#eef3ef]"
                         : (q.status ?? "open") === "addressed"
-                          ? "border-[#659df2] bg-[#f0f5fd]"
-                          : "border-[#d0d7e2] bg-white"
+                          ? "border-[#53b287] bg-[#f1f6f3]"
+                          : "border-[#d1d9d4] bg-white"
                     } ${
                       selection?.type === "question" && selection.index === i
-                        ? "ring-2 ring-[#c2581f] print:ring-0"
-                        : "hover:border-[#659df2]"
+                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                        : "hover:border-[#53b287]"
                     }`}
                     onClick={(e) =>
                       setSelection({
@@ -683,7 +683,7 @@ export function CurrentStateMap({
                       {r.num ? `${r.num}. ` : ""}
                       {r.title}
                     </span>
-                    <span className="mt-0.5 block font-mono text-xs text-[#33415c]">
+                    <span className="mt-0.5 block font-mono text-xs text-[#2d483b]">
                       {r.sources.join(" · ")}
                     </span>
                   </li>
@@ -795,7 +795,7 @@ function AnchoredEditor({
         role="dialog"
         aria-modal="true"
         style={{ top: pos.top, left: pos.left }}
-        className="fixed z-50 flex max-h-[min(36rem,calc(100vh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded-lg border border-[#d0d7e2] bg-white p-4 text-sm shadow-lg print:hidden"
+        className="fixed z-50 flex max-h-[min(36rem,calc(100vh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded-lg border border-[#d1d9d4] bg-white p-4 text-sm shadow-lg print:hidden"
       >
         {selection.type === "step" && (
           <StepEditor
@@ -862,7 +862,7 @@ function HistoryBlock({
 }) {
   if (!history.length) {
     return (
-      <p className="mt-3 border-t border-[#e3e8f0] pt-3 text-[11px] text-[#6b6b6b]">
+      <p className="mt-3 border-t border-[#e4e9e6] pt-3 text-[11px] text-[#6b6b6b]">
         No earlier versions yet. Each save keeps one so you can undo.
       </p>
     );
@@ -875,7 +875,7 @@ function HistoryBlock({
       minute: "2-digit",
     });
   return (
-    <div className="mt-3 space-y-2 border-t border-[#e3e8f0] pt-3">
+    <div className="mt-3 space-y-2 border-t border-[#e4e9e6] pt-3">
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#6b6b6b]">
         <History className="size-3.5" /> Edit history
       </p>
@@ -1072,7 +1072,7 @@ function StepEditor({
 
           {lockNoteBaseline ? (
             <>
-              <div className="rounded-md border border-[#e3e8f0] bg-[#f8f9fb] p-2.5">
+              <div className="rounded-md border border-[#e4e9e6] bg-[#f8f9fb] p-2.5">
                 <p className="text-xs font-semibold text-[#6b6b6b]">Current note</p>
                 <p className="mt-1 whitespace-pre-wrap text-sm text-[#4a4a4a]">
                   {detail.trim() || "—"}
@@ -1279,7 +1279,7 @@ function StepEditor({
       )}
 
       {step.sources.length > 0 && (
-        <div className="mt-4 space-y-1.5 border-t border-[#e3e8f0] pt-3">
+        <div className="mt-4 space-y-1.5 border-t border-[#e4e9e6] pt-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#6b6b6b]">
             From your notes
           </p>
@@ -1287,7 +1287,7 @@ function StepEditor({
             const text = lookup?.(ref);
             return (
               <p key={ref} className="text-xs leading-snug">
-                <span className="font-mono text-[#33415c]">{ref}</span>
+                <span className="font-mono text-[#2d483b]">{ref}</span>
                 {text && <span className="block text-[#4a4a4a]">“{text.slice(0, 220)}”</span>}
               </p>
             );
@@ -1692,7 +1692,7 @@ function ImpactPreview({
   return (
     <div
       role="status"
-      className="mt-4 rounded-lg border border-[#c6dcff] bg-[#f0f5fd] p-4 text-sm print:hidden"
+      className="mt-4 rounded-lg border border-[#c2e4d2] bg-[#f1f6f3] p-4 text-sm print:hidden"
     >
       <p className="font-semibold text-[#1a1a1a]">Saved — how this edit flows on</p>
       <p className="mt-1 text-[#4a4a4a]">
@@ -1703,7 +1703,7 @@ function ImpactPreview({
         {areas.map((a) => {
           const k = keyOf(a);
           return (
-            <li key={k} className="rounded-md border border-[#c6dcff] bg-white p-3">
+            <li key={k} className="rounded-md border border-[#c2e4d2] bg-white p-3">
               <label className="flex cursor-pointer items-start gap-2">
                 <input
                   type="checkbox"
@@ -1719,7 +1719,7 @@ function ImpactPreview({
                 <span>
                   <span className="font-medium">{a.label}</span>
                   {a.stale && (
-                    <span className="ml-2 rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 text-[11px] font-medium text-[oklch(0.42_0.1_70)]">
+                    <span className="ml-2 rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 text-[11px] font-medium text-[oklch(0.42_0.1_5)]">
                       Out of date
                     </span>
                   )}
@@ -1761,8 +1761,8 @@ function AddGapForm({
   const [detail, setDetail] = useState("Gap: still open");
   const [lane, setLane] = useState(lanes[0]?.id ?? "");
   return (
-    <div className="rounded-lg border border-dashed border-[#fe9f4d] bg-[#fff5ed] p-3">
-      <p className="text-xs font-semibold text-[#b25a12]">Add a missing gap</p>
+    <div className="rounded-lg border border-dashed border-[#5f7168] bg-[#ffffff] p-3">
+      <p className="text-xs font-semibold text-[#33433a]">Add a missing gap</p>
       <label className="mt-2 block text-xs text-[#6b6b6b]">
         Title
         <Input className="mt-1 bg-white" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -1815,8 +1815,8 @@ function AddAssumptionForm({
 }) {
   const [text, setText] = useState("");
   return (
-    <div className="rounded-lg border border-dashed border-[#d0d7e2] bg-[#f7f8fa] p-3">
-      <p className="text-xs font-semibold text-[#33415c]">Add an assumption</p>
+    <div className="rounded-lg border border-dashed border-[#d1d9d4] bg-[#f7f8fa] p-3">
+      <p className="text-xs font-semibold text-[#2d483b]">Add an assumption</p>
       <label className="mt-2 block text-xs text-[#6b6b6b]">
         Assumed fact
         <Textarea
@@ -1862,7 +1862,7 @@ function Section({
 }) {
   open ??= true;
   return (
-    <details open={open} className="group mb-3 break-inside-avoid border-t border-[#e3e8f0] pt-3">
+    <details open={open} className="group mb-3 break-inside-avoid border-t border-[#e4e9e6] pt-3">
       <summary className="flex cursor-pointer list-none items-center gap-2">
         <ChevronDown className="size-4 shrink-0 text-[#6b6b6b] transition group-open:rotate-180" />
         <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">{title}</h3>
@@ -1896,7 +1896,7 @@ function Exports({
   ...rest
 }: Omit<MapExport, "svg"> & { svgRef: React.RefObject<SVGSVGElement | null> }) {
   const btn =
-    "inline-flex items-center gap-1.5 rounded border border-[#d0d7e2] bg-white px-2.5 py-1 text-xs text-[#33415c] transition hover:border-[#659df2]";
+    "inline-flex items-center gap-1.5 rounded border border-[#d1d9d4] bg-white px-2.5 py-1 text-xs text-[#2d483b] transition hover:border-[#53b287]";
   const run = (f: (m: MapExport) => unknown) => () => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -1907,7 +1907,7 @@ function Exports({
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       <button
         type="button"
-        className={`${btn} border-[#08122c] bg-[#08122c] text-white hover:border-[#ed6531]`}
+        className={`${btn} border-[#0f3d2e] bg-[#0f3d2e] text-white hover:border-[#17845a]`}
         onClick={run(downloadMapPack)}
         title="PNG, SVG, draw.io, BPMN, Excel, CSV and JSON in one zip, with a README"
       >

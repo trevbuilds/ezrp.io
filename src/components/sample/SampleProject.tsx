@@ -26,7 +26,7 @@ export function SampleProject({ thread, start = 0 }: { thread: Thread; start?: n
         film.root.current = el;
       }}
       aria-label="Sample project, from notes to benefits"
-      className="overflow-hidden rounded-[6px] border border-foreground/20 bg-card text-left text-foreground shadow-[0_40px_80px_-56px_rgba(8,16,43,.45)]"
+      className="overflow-hidden rounded-[6px] border border-foreground/20 bg-card text-left text-foreground shadow-[0_40px_80px_-56px_rgba(15,45,34,.45)]"
     >
       <div ref={box}>
         <div className="flex items-center gap-x-3 border-b border-border px-4 py-2.5 text-[13px] md:px-6">

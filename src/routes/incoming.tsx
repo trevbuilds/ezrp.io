@@ -195,7 +195,7 @@ function PlaceItems({ place, checking }: { place: WatchedPlace; checking: boolea
         </Button>
       )}
       {waiting.length || unreadable.length ? (
-        <ul className="divide-y divide-[#eef0f4]">
+        <ul className="divide-y divide-[#eef1ef]">
           {[...waiting, ...unreadable].map((i) => (
             <Item key={i.id} place={place} i={i} />
           ))}
@@ -230,7 +230,7 @@ function Fold({
       </summary>
       {open && (
         <>
-          <ul className="divide-y divide-[#eef0f4]">
+          <ul className="divide-y divide-[#eef1ef]">
             {items.slice(0, show).map((i) => (
               <Item key={i.id} place={place} i={i} />
             ))}

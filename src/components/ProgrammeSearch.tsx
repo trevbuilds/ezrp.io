@@ -103,7 +103,7 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
         aria-label="Search this programme"
         className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-[13px] transition ${
           dark
-            ? "border-white/20 text-[#f6f1ea]/80 hover:border-white/40 hover:text-[#f6f1ea]"
+            ? "border-white/20 text-[#f2f6f3]/80 hover:border-white/40 hover:text-[#f2f6f3]"
             : "border-[#d2d2d7] bg-white text-[#6e6e73] hover:border-[#1d1d1f]/25 hover:text-[#1d1d1f] dark:border-border dark:bg-background dark:text-muted-foreground dark:hover:border-foreground/25 dark:hover:text-foreground"
         }`}
       >
@@ -111,7 +111,7 @@ export function ProgrammeSearch({ dark = false }: { dark?: boolean }) {
         <span className="hidden min-[1700px]:inline">Search</span>
         <kbd
           className={`hidden font-mono text-[10px] tracking-wide min-[1700px]:inline ${
-            dark ? "text-[#f6f1ea]/45" : "text-muted-foreground/80"
+            dark ? "text-[#f2f6f3]/45" : "text-muted-foreground/80"
           }`}
         >
           {mod ? "⌘K" : "Ctrl K"}

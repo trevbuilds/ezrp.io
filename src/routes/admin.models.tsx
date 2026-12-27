@@ -124,7 +124,7 @@ function AdminModelsPage() {
               onClick={() => setStrategy(opt.id)}
               className={`rounded-lg border px-3 py-2 text-left text-sm ${
                 strategy === opt.id
-                  ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.97_0.01_265)]"
+                  ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.97_0.006_165)]"
                   : "border-border"
               }`}
             >

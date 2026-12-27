@@ -80,7 +80,7 @@ export function SourceSummary({ gotchas }: { gotchas: Gotcha[] }) {
   );
 }
 
-const LINK = "flex min-w-0 items-start gap-1 text-xs text-[#3f5d8c] underline";
+const LINK = "flex min-w-0 items-start gap-1 text-xs text-[#645185] underline";
 const SMALL = "text-[11px] text-muted-foreground";
 
 /** The web search the AI suggested, as a way to look further. Never a citation. */

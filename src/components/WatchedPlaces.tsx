@@ -261,7 +261,7 @@ function Place({
       <label className="mt-3 flex items-start gap-2 border-t border-border pt-3">
         <input
           type="checkbox"
-          className="mt-0.5 size-4 shrink-0 accent-[oklch(0.57_0.17_40)]"
+          className="mt-0.5 size-4 shrink-0 accent-[oklch(0.42_0.095_160)]"
           checked={p.autoAssess}
           onChange={(e) => setAutoAssess(p.id, e.target.checked)}
         />

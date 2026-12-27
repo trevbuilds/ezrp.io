@@ -119,8 +119,8 @@ function AdminNav() {
                 {...(sections[0] ? { search: { s: sections[0].id } } : {})}
                 className={`min-w-0 flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${
                   active
-                    ? "bg-[oklch(0.19_0.055_265)] text-white"
-                    : "text-foreground hover:bg-[oklch(0.96_0.005_250)]"
+                    ? "bg-[oklch(0.19_0.03_165)] text-white"
+                    : "text-foreground hover:bg-[oklch(0.96_0.003_165)]"
                 }`}
               >
                 {item.label}

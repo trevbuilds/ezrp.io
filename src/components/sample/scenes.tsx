@@ -31,7 +31,7 @@ export const FIT_TINT: Record<Fit, string> = {
 };
 const FIT_BAR: Record<Fit, string> = {
   standard: "bg-[oklch(0.6_0.13_155)]",
-  configure: "bg-[oklch(0.58_0.1_255)]",
+  configure: "bg-[oklch(0.58_0.1_300)]",
   gap: "bg-[var(--logo-accent)]",
   validate: "bg-[oklch(0.8_0.14_85)]",
 };

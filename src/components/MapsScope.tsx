@@ -56,14 +56,14 @@ type ScopePeek = "lines" | "maps";
 
 const FIT_COLOUR: Record<Fit, string> = {
   standard: "#1f7a45",
-  configure: "#3f5d8c",
-  gap: "#c2410c",
-  validate: "#f59e42",
+  configure: "#645185",
+  gap: "#c03865",
+  validate: "#fe8ca8",
 };
 const FIT_PILL: Record<Fit, string> = {
   standard: "bg-[#e7f6ec] text-[#1f7a45]",
-  configure: "bg-[#e6eefc] text-[#3f5d8c]",
-  gap: "bg-[#ffe7d9] text-[#c2410c]",
+  configure: "bg-[#f0e9ff] text-[#645185]",
+  gap: "bg-[#ffe5ea] text-[#c03865]",
   validate: "bg-[#fff1c2] text-[#7a5a00]",
 };
 
@@ -200,7 +200,7 @@ export function MapsScope() {
         actions={
           lines.length > 0 && (
             <div className="w-full min-w-[22rem] max-w-md">
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+              <div className="flex h-2.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                 {tally.map(({ f, n }) => (
                   <span
                     key={f}
@@ -366,7 +366,7 @@ function LineRow({
   return (
     <tr
       data-search-id={`scope:${l.id}`}
-      className="border-t border-[#eef0f4] align-top"
+      className="border-t border-[#eef1ef] align-top"
     >
       <td className="px-3 py-2">
         <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
@@ -379,7 +379,7 @@ function LineRow({
           <Link
             to="/map"
             search={{ map: l.map }}
-            className="mt-1 block text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+            className="mt-1 block text-[11px] text-[#645185] underline-offset-2 hover:underline"
           >
             {mapName}
           </Link>
@@ -415,7 +415,7 @@ function LineRow({
             <button
               type="button"
               onClick={() => editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")}
-              className="text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+              className="text-[11px] text-[#645185] underline-offset-2 hover:underline"
             >
               Use recommendation
             </button>
@@ -424,7 +424,7 @@ function LineRow({
             <Link
               to="/plan"
               search={{ task: registerId }}
-              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#3f5d8c] hover:underline"
+              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#645185] hover:underline"
             >
               On actions register
             </Link>
@@ -483,7 +483,7 @@ function ScopeNotesLog({ notes }: { notes: ScopeNoteEntry[] }) {
         <span className="text-xs text-muted-foreground">{open ? "Hide" : "Show"}</span>
       </button>
       {open && (
-        <ul className="max-h-72 divide-y divide-[#eef0f4] overflow-y-auto border-t border-border">
+        <ul className="max-h-72 divide-y divide-[#eef1ef] overflow-y-auto border-t border-border">
           {notes.map((n) => (
             <li key={n.id} className="px-4 py-2.5 text-sm">
               <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -652,7 +652,7 @@ function ScopeWeb({
               key={`${p.map}>${p.mod}`}
               d={p.d}
               fill="none"
-              stroke={hot(p) ? "oklch(0.57 0.17 40)" : "#b9c6d8"}
+              stroke={hot(p) ? "oklch(0.42 0.095 160)" : "#bbc9c1"}
               strokeWidth={hot(p) ? 2 : 1.3}
             />
           ))}
@@ -775,7 +775,7 @@ function ScopeWeb({
                                   <Link
                                     to="/map"
                                     search={{ map: id }}
-                                    className="text-[#3f5d8c] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="text-[#645185] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   >
                                     {mapName(id)}
                                   </Link>
@@ -791,7 +791,7 @@ function ScopeWeb({
                     )}
                   </div>
                 </div>
-                <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+                <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                   {!leftOut &&
                     FITS.map((f) => {
                       const n = ls.filter((l) => l.fit === f).length;
@@ -858,7 +858,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
                 setOpenAt(index);
                 setNoteDraft(o.note ?? "");
               }}
-              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.055_265)]/45 hover:bg-[#fafbfd] ${
+              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.03_165)]/45 hover:bg-[#fafbfd] ${
                 status === "Made" ? "bg-[#f7faf8]" : "bg-white"
               }`}
               aria-label={`${o.name}: ${o.kind === "stays" ? "Stays as it is" : "Not decided"}. Open decision.`}
@@ -868,7 +868,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
               </p>
               <p className="mt-1 font-semibold">{o.name}</p>
               <p className="mt-0.5 text-muted-foreground">{o.note}</p>
-              <p className="mt-2 text-[11px] font-medium text-[#3f5d8c]">
+              <p className="mt-2 text-[11px] font-medium text-[#645185]">
                 {o.kind === "undecided" ? "Open decision →" : "View / reopen decision →"}
               </p>
             </button>
@@ -943,7 +943,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
                 <Link
                   to="/plan"
                   search={{ decision: decisionId, section: "decisions" }}
-                  className="inline-flex text-xs font-medium text-[#3f5d8c] underline-offset-2 hover:underline"
+                  className="inline-flex text-xs font-medium text-[#645185] underline-offset-2 hover:underline"
                   onClick={() => setOpenAt(null)}
                 >
                   Open in Decisions

@@ -70,8 +70,8 @@ export const Route = createFileRoute("/gotchas")({
 const KIND_CLS: Record<GotchaKind, string> = {
   decide: "bg-[#ffe1e1] text-[#b42323]",
   pilot: "bg-[#fff1c2] text-[#7a5a00]",
-  validate: "bg-[#ffe7d9] text-[#c2410c]",
-  know: "bg-[#f1f1f1] text-[#5b6478]",
+  validate: "bg-[#ffe5ea] text-[#c03865]",
+  know: "bg-[#f1f1f1] text-[#5a6860]",
 };
 const PLAN_AS: Record<Gotcha["planAs"], string> = {
   decision: "Design decision",
@@ -175,7 +175,7 @@ function GotchasPage() {
                     value={vendor || "Not chosen yet"}
                     onChange={(e) => changeVendor(e.target.value)}
                     disabled={working}
-                    className="rounded-full border border-border bg-[oklch(0.19_0.055_265)] px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full border border-border bg-[oklch(0.19_0.03_165)] px-4 py-2 text-sm font-medium text-white"
                     aria-label="Target system"
                   >
                     {[...VENDORS, "Not chosen yet"].map((v) => (
@@ -261,8 +261,8 @@ function GotchasPage() {
                           <p className="mt-1.5 text-sm leading-relaxed text-[#4a4a4a]">{g.body}</p>
                         )}
                         {g.ask && (
-                          <div className="mt-3 rounded-md border-l-4 border-[oklch(0.19_0.055_265)] bg-[#e9f0fb] px-4 py-2.5 text-sm">
-                            <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
+                          <div className="mt-3 rounded-md border-l-4 border-[oklch(0.19_0.03_165)] bg-[#f2ecff] px-4 py-2.5 text-sm">
+                            <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5a6860]">
                               Ask your implementer
                             </p>
                             <p className="mt-0.5">{g.ask}</p>
@@ -270,7 +270,7 @@ function GotchasPage() {
                         )}
                       </div>
                       <div className="flex min-w-0 flex-col gap-2 border-border text-sm md:border-l md:pl-5">
-                        <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
+                        <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5a6860]">
                           Lands on your map
                         </p>
                         <StepChips
@@ -282,7 +282,7 @@ function GotchasPage() {
                           <Link
                             to="/map"
                             search={{ map: g.map }}
-                            className="text-xs text-[#3f5d8c] underline-offset-2 hover:underline"
+                            className="text-xs text-[#645185] underline-offset-2 hover:underline"
                           >
                             {mapName.get(g.map) ?? "Open source map"}
                           </Link>
@@ -292,7 +292,7 @@ function GotchasPage() {
                         <GotchaSource g={g} />
                         {!working && (
                           <fieldset className="mt-auto pt-2">
-                            <legend className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
+                            <legend className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5a6860]">
                               Carry into the plan as
                             </legend>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -307,8 +307,8 @@ function GotchasPage() {
                                     onClick={() => carryAs(g.id, k)}
                                     className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                                       on
-                                        ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
-                                        : "border-border bg-white text-[#1a1a1a] hover:border-[oklch(0.19_0.055_265)]/60"
+                                        ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
+                                        : "border-border bg-white text-[#1a1a1a] hover:border-[oklch(0.19_0.03_165)]/60"
                                     }`}
                                   >
                                     {PLAN_AS[k]}
@@ -345,10 +345,10 @@ function GotchasPage() {
 
               <aside className="space-y-4 lg:sticky lg:top-24">
                 <div className="rounded-xl border border-border bg-white p-4 text-sm text-[#1a1a1a]">
-                  <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5b6478]">
+                  <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5a6860]">
                     Where they land
                   </p>
-                  <ul className="mt-3 divide-y divide-[#eef0f4]">
+                  <ul className="mt-3 divide-y divide-[#eef1ef]">
                     {[...byMap]
                       .sort((a, b) => b[1] - a[1])
                       .map(([m, n]) => (

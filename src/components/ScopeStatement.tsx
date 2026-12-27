@@ -33,21 +33,21 @@ import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
 
 const FIT_COLOUR: Record<Fit, string> = {
   standard: "#1f7a45",
-  configure: "#3f5d8c",
-  gap: "#c2410c",
-  validate: "#f59e42",
+  configure: "#645185",
+  gap: "#c03865",
+  validate: "#fe8ca8",
 };
 
 type State = "none" | "working" | "ready" | "stale" | "baselined";
 const STATE: Record<State, { label: string; cls: string; icon: ReactNode }> = {
   none: {
     label: "Not made yet",
-    cls: "bg-[#eef0f4] text-[#6b6b6b]",
+    cls: "bg-[#eef1ef] text-[#6b6b6b]",
     icon: <Circle className="size-3.5" aria-hidden />,
   },
   working: {
     label: "Working",
-    cls: "bg-[#e6eefc] text-[#3f5d8c]",
+    cls: "bg-[#f0e9ff] text-[#645185]",
     icon: <Circle className="size-3.5 animate-pulse" aria-hidden />,
   },
   ready: {
@@ -57,7 +57,7 @@ const STATE: Record<State, { label: string; cls: string; icon: ReactNode }> = {
   },
   stale: {
     label: "Out of date",
-    cls: "bg-[oklch(0.94_0.07_85)] text-[oklch(0.42_0.1_70)]",
+    cls: "bg-[oklch(0.94_0.07_85)] text-[oklch(0.42_0.1_5)]",
     icon: <CircleAlert className="size-3.5" aria-hidden />,
   },
   baselined: {
@@ -315,7 +315,7 @@ export function ScopeStatement() {
               ), {done.length} process{done.length === 1 ? "" : "es"} mapped, {lines.length} scope
               lines.
             </p>
-            <ul className="mt-3 divide-y divide-[#eef0f4]">
+            <ul className="mt-3 divide-y divide-[#eef1ef]">
               {modules.map((m) => {
                 const ls = lines.filter((l) => l.module === m.id);
                 return (
@@ -328,7 +328,7 @@ export function ScopeStatement() {
                       <span className="text-xs text-muted-foreground">{m.why}</span>
                     </span>
                     <span>
-                      <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+                      <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                         {FITS.map((f) => {
                           const n = ls.filter((l) => l.fit === f).length;
                           return (

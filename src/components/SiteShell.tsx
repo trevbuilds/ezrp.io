@@ -92,7 +92,14 @@ const FEEDBACK_URL = `${REPO}/issues/new?labels=feedback&title=${encodeURICompon
 )}`;
 
 /** Pages about the product. Everyone sees them as a website, signed in or not. */
-const SITE_PAGES = ["/demo", "/framework", "/consultants", "/disclaimer"];
+const SITE_PAGES = [
+  "/use-cases",
+  "/examples",
+  "/demo",
+  "/framework",
+  "/consultants",
+  "/disclaimer",
+];
 /** Reference pages: part of the website, until there is a project open to use them on. */
 const LIBRARY_PAGES = ["/guides", "/pillars", "/locales", "/explore", "/start"];
 
@@ -289,7 +296,7 @@ function Journey() {
           >
             <i
               className={`grid size-[22px] place-items-center rounded-full font-mono text-[11px] not-italic ${
-                step.on ? "bg-primary text-white" : "border border-current opacity-75"
+                step.on ? "bg-primary text-primary-foreground" : "border border-current opacity-75"
               }`}
             >
               {step.done && !step.on ? "✓" : step.n}
@@ -509,7 +516,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
     setEditing(false);
   };
   return (
-    <div className="border-t border-primary/25 bg-[#fdf1ea]">
+    <div className="border-t border-primary/25 bg-[#eaf4ee]">
       <div
         className={`mx-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-1.5 text-[13px] ${
           wide ? "max-w-none md:px-6" : "max-w-[1760px] md:px-12"
@@ -742,7 +749,7 @@ function LibraryMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {library.map((item) => (
             <Link
@@ -815,7 +822,7 @@ function AdminNavLink() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {adminPages.map((item) => {
             const active =

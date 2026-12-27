@@ -88,9 +88,9 @@ const STATUS_CLS: Record<BenefitStatus, string> = {
   Realised: "bg-[#e7f6ec] text-[#1f7a45]",
   Behind: "bg-[#ffe1e1] text-[#b42323]",
   "Baseline needed": "bg-[#fff1c2] text-[#7a5a00]",
-  "Not started": "bg-[#f1f1f1] text-[#5b6478]",
+  "Not started": "bg-[#f1f1f1] text-[#5a6860]",
 };
-const ORANGE = "oklch(0.57 0.17 40)";
+const LINE = "oklch(0.42 0.095 160)";
 
 function BenefitPage() {
   const s = useSession();
@@ -189,7 +189,7 @@ function BenefitPage() {
                     size="sm"
                     disabled={working}
                     onClick={() => setPicked(addBenefit())}
-                    className="bg-[oklch(0.19_0.055_265)] text-white hover:bg-[oklch(0.25_0.055_265)]"
+                    className="bg-[oklch(0.19_0.03_165)] text-white hover:bg-[oklch(0.25_0.03_165)]"
                   >
                     <Plus /> Add a benefit
                   </Button>
@@ -283,8 +283,8 @@ function BenefitPage() {
                           <tr
                             key={b.id}
                             onClick={() => setPicked(b.id)}
-                            className={`cursor-pointer border-t border-[#eef0f4] align-middle transition ${
-                              sel?.id === b.id ? "bg-primary/5" : "hover:bg-[#faf8f4]"
+                            className={`cursor-pointer border-t border-[#eef1ef] align-middle transition ${
+                              sel?.id === b.id ? "bg-primary/5" : "hover:bg-[#f7f9f7]"
                             }`}
                           >
                             <td className="py-3 pr-3 font-mono text-xs text-muted-foreground">
@@ -420,7 +420,7 @@ function BenefitPage() {
                         Nothing behind right now.
                       </p>
                     )}
-                    <ul className="mt-2 divide-y divide-[#eef0f4]">
+                    <ul className="mt-2 divide-y divide-[#eef1ef]">
                       {attention.map((b) => {
                         const st = statusOfBenefit(b, track[b.id]);
                         return (
@@ -456,10 +456,10 @@ function BenefitPage() {
             {benefits.length > 0 && <ShareLessons />}
 
             {benefits.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.055_265)] px-6 py-5 text-[#f6f1ea]">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.03_165)] px-6 py-5 text-[#f2f6f3]">
                 <div>
                   <p className="font-display text-xl">Close the loop</p>
-                  <p className="text-sm text-[#f6f1ea]/75">
+                  <p className="text-sm text-[#f2f6f3]/75">
                     Lessons from what landed and what didn&rsquo;t feed the next value
                     stream&rsquo;s maps.
                   </p>
@@ -520,8 +520,8 @@ function Tile({
       </p>
       <div className="mt-1 text-xs text-[#6b6b6b]">{children}</div>
       {bar && (
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-[#e3e8f0]">
-          <div className="h-full bg-[oklch(0.19_0.055_265)]" style={{ width: `${pct}%` }} />
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-[#e4e9e6]">
+          <div className="h-full bg-[oklch(0.19_0.03_165)]" style={{ width: `${pct}%` }} />
         </div>
       )}
     </div>
@@ -553,7 +553,7 @@ function Spark({ b, t }: { b: Benefit; t?: BenefitTrack | undefined }) {
     .join(" ");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      <polyline points={d} fill="none" stroke={ORANGE} strokeWidth="1.8" />
+      <polyline points={d} fill="none" stroke={LINE} strokeWidth="1.8" />
     </svg>
   );
 }
@@ -598,7 +598,7 @@ function PainToPayoff({
               </span>
               {b.pain}
             </div>
-            <div className={`${node} border-border bg-[#eef1f8]`}>
+            <div className={`${node} border-border bg-[#eef2f0]`}>
               <span className={tag}>Capability · {b.capabilityRef || "Scope"}</span>
               {b.capability}
             </div>
@@ -607,7 +607,7 @@ function PainToPayoff({
               {words(b) ? `${words(b)}: ` : ""}
               {b.measure}
             </div>
-            <div className={`${node} border-transparent bg-[oklch(0.19_0.055_265)] text-[#f6f1ea]`}>
+            <div className={`${node} border-transparent bg-[oklch(0.19_0.03_165)] text-[#f2f6f3]`}>
               <span className={tag}>Objective</span>
               {b.objective}
             </div>
@@ -648,7 +648,7 @@ function PainToPayoff({
                     <div
                       key={b.id}
                       {...click}
-                      className={`${node} ${on} border-border bg-[#eef1f8]`}
+                      className={`${node} ${on} border-border bg-[#eef2f0]`}
                     >
                       <span className={tag}>{b.capabilityRef || "Scope"}</span>
                       {b.capability}
@@ -670,7 +670,7 @@ function PainToPayoff({
                   <div
                     key={b.id}
                     {...click}
-                    className={`${node} ${on} border-transparent bg-[oklch(0.19_0.055_265)] text-[#f6f1ea]`}
+                    className={`${node} ${on} border-transparent bg-[oklch(0.19_0.03_165)] text-[#f2f6f3]`}
                   >
                     <span className={tag}>Objective</span>
                     {b.objective}
@@ -763,7 +763,7 @@ function BenefitDetail({
               <polyline
                 points={exp.map((e) => `${X(e.m)},${Y(e.v!)}`).join(" ")}
                 fill="none"
-                stroke="#9aa6bd"
+                stroke="#9aaaa1"
                 strokeWidth={2}
                 strokeDasharray="6 5"
               />
@@ -772,18 +772,18 @@ function BenefitDetail({
               <polyline
                 points={pts.map((p) => `${X(p.month)},${Y(p.value)}`).join(" ")}
                 fill="none"
-                stroke={ORANGE}
+                stroke={LINE}
                 strokeWidth={2.6}
               />
             )}
             {last && (
               <>
-                <circle cx={X(last.month)} cy={Y(last.value)} r={4.5} fill={ORANGE} />
+                <circle cx={X(last.month)} cy={Y(last.value)} r={4.5} fill={LINE} />
                 <text
                   x={X(last.month) + (X(last.month) > W - 140 ? -8 : 8)}
                   y={Y(last.value) - 8}
                   fontSize={12}
-                  fill="#1b2340"
+                  fill="#0d2c1e"
                   textAnchor={X(last.month) > W - 140 ? "end" : "start"}
                 >
                   {fmt(last.value, b.unit)}
@@ -802,7 +802,7 @@ function BenefitDetail({
           : ""}
         The owner confirms the number at each review.
       </p>
-      <div className="mt-4 flex flex-wrap items-end gap-4 border-t border-[#eef0f4] pt-4">
+      <div className="mt-4 flex flex-wrap items-end gap-4 border-t border-[#eef1ef] pt-4">
         <label className="text-xs text-muted-foreground">
           Who owns it
           <input
@@ -940,7 +940,7 @@ function Editable({
         const v = (e.currentTarget.textContent ?? "").trim();
         if (v && v !== value) onSave(v);
       }}
-      className={`block rounded px-1 -mx-1 outline-none hover:bg-[#f4f1ec] focus:bg-white focus:ring-1 focus:ring-border ${className}`}
+      className={`block rounded px-1 -mx-1 outline-none hover:bg-[#f1f4f2] focus:bg-white focus:ring-1 focus:ring-border ${className}`}
     >
       {value}
     </span>

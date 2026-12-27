@@ -1,9 +1,10 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { LogoMark } from "@/components/Logo";
 import { SignInButton } from "@/components/SignInButton";
+import { jobs, tint } from "@/content/jobs";
 import { useAuth } from "@/lib/auth";
 
 import { rememberSignIn, takeSignIn } from "./after-sign-in";
@@ -11,12 +12,13 @@ import { WRAP } from "./parts";
 
 const PAGES = [
   { to: "/demo", label: "How it works" },
-  { to: "/framework", label: "Method" },
+  { to: "/examples", label: "Examples" },
   { to: "/consultants", label: "For consultants" },
   { to: "/disclaimer", label: "Security" },
 ] as const;
 
 export const LIBRARY = [
+  { to: "/framework", label: "The method", note: "Five gates and the documents behind them" },
   { to: "/guides", label: "All guides", note: "How each process runs, step by step" },
   { to: "/locales", label: "Australia, state by state", note: "Payroll tax, leave, super, awards" },
   { to: "/explore", label: "Map the change", note: "Finance, people and projects on one page" },
@@ -24,6 +26,40 @@ export const LIBRARY = [
 ] as const;
 
 const LINK = "rounded-[5px] px-3 py-2 text-[15px] transition-colors hover:text-foreground";
+
+/** A menu in the bar: its label, and the panel it opens. */
+function MenuButton({
+  label,
+  on,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  on: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`${LINK} ${on || open ? "text-foreground" : "text-muted-foreground"} flex items-center gap-1.5`}
+      >
+        {label}
+        <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full mt-2 rounded-[6px] border border-border bg-popover shadow-[0_24px_48px_-24px_rgba(15,45,34,.35)]">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * The website's header, for visitors and members alike. A member sees the same
@@ -35,14 +71,14 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [menu, setMenu] = useState(false);
-  const [library, setLibrary] = useState(false);
+  const [open, setOpen] = useState<"jobs" | "library" | null>(null);
   const root = useRef<HTMLElement>(null);
   const member = auth.status === "signed-in";
   const inLibrary = LIBRARY.some((l) => pathname.startsWith(l.to));
 
   useEffect(() => {
     setMenu(false);
-    setLibrary(false);
+    setOpen(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -50,10 +86,10 @@ export function SiteHeader() {
   }, [member, navigate]);
 
   useEffect(() => {
-    if (!menu && !library) return;
+    if (!menu && !open) return;
     const close = () => {
       setMenu(false);
-      setLibrary(false);
+      setOpen(null);
     };
     const onPointer = (e: PointerEvent) => {
       const at = e.target as Element;
@@ -69,7 +105,7 @@ export function SiteHeader() {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menu, library]);
+  }, [menu, open]);
 
   const tone = (on: boolean) => (on ? "text-foreground" : "text-muted-foreground");
   const app = member ? (
@@ -106,39 +142,56 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Website" className="ml-4 hidden items-center lg:flex">
-          {PAGES.slice(0, 3).map((p) => (
+          <MenuButton
+            label="Use cases"
+            on={pathname.startsWith("/use-cases")}
+            open={open === "jobs"}
+            onToggle={() => setOpen((v) => (v === "jobs" ? null : "jobs"))}
+          >
+            <div className="grid w-[640px] grid-cols-2 gap-1 p-2">
+              {jobs.map((j) => (
+                <Link
+                  key={j.id}
+                  to="/use-cases/$job"
+                  params={{ job: j.slug }}
+                  className="grid grid-cols-[14px_minmax(0,1fr)] gap-3 rounded-[4px] p-3 transition-colors hover:bg-muted"
+                >
+                  <span className="mt-1 h-9 rounded-[2px]" style={tint(j.id)} />
+                  <span>
+                    <span className="block text-[15px] font-medium">{j.name}</span>
+                    <span className="block text-[13.5px] leading-[1.4] text-muted-foreground">
+                      {j.note}
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </MenuButton>
+          {PAGES.slice(0, 2).map((p) => (
             <Link key={p.to} to={p.to} className={`${LINK} ${tone(pathname.startsWith(p.to))}`}>
               {p.label}
             </Link>
           ))}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setLibrary((v) => !v)}
-              aria-expanded={library}
-              className={`${LINK} ${tone(inLibrary)} flex items-center gap-1.5`}
-            >
-              Library
-              <ChevronDown
-                className={`size-3.5 transition-transform ${library ? "rotate-180" : ""}`}
-              />
-            </button>
-            {library && (
-              <div className="absolute left-0 top-full mt-2 w-[320px] rounded-[6px] border border-border bg-popover p-1.5 shadow-[0_24px_48px_-24px_rgba(8,16,43,.35)]">
-                {LIBRARY.map((l) => (
-                  <Link
-                    key={l.to}
-                    to={l.to}
-                    className="block rounded-[4px] px-3 py-2.5 transition-colors hover:bg-muted"
-                  >
-                    <span className="block text-[15px] font-medium">{l.label}</span>
-                    <span className="block text-[13.5px] text-muted-foreground">{l.note}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          {PAGES.slice(3).map((p) => (
+          <MenuButton
+            label="Library"
+            on={inLibrary}
+            open={open === "library"}
+            onToggle={() => setOpen((v) => (v === "library" ? null : "library"))}
+          >
+            <div className="w-[330px] p-1.5">
+              {LIBRARY.map((l) => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className="block rounded-[4px] px-3 py-2.5 transition-colors hover:bg-muted"
+                >
+                  <span className="block text-[15px] font-medium">{l.label}</span>
+                  <span className="block text-[13.5px] text-muted-foreground">{l.note}</span>
+                </Link>
+              ))}
+            </div>
+          </MenuButton>
+          {PAGES.slice(2).map((p) => (
             <Link key={p.to} to={p.to} className={`${LINK} ${tone(pathname.startsWith(p.to))}`}>
               {p.label}
             </Link>
@@ -173,8 +226,23 @@ export function SiteHeader() {
       {menu && (
         <nav
           aria-label="Website"
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-b border-border bg-background px-5 pb-6 pt-2 shadow-[0_24px_48px_-24px_rgba(8,16,43,.35)] lg:hidden"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-b border-border bg-background px-5 pb-6 pt-2 shadow-[0_24px_48px_-24px_rgba(15,45,34,.35)] lg:hidden"
         >
+          <p className="pb-1 pt-4 text-[14px] text-muted-foreground">Use cases</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {jobs.map((j) => (
+              <Link
+                key={j.id}
+                to="/use-cases/$job"
+                params={{ job: j.slug }}
+                style={tint(j.id)}
+                className="rounded-[5px] px-4 py-3 text-[16px] font-medium"
+              >
+                {j.name}
+              </Link>
+            ))}
+          </div>
+          <p className="pb-1 pt-6 text-[14px] text-muted-foreground">Everything else</p>
           {[...PAGES, ...LIBRARY].map((p) => (
             <Link
               key={p.to}

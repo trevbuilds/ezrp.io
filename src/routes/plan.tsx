@@ -557,7 +557,7 @@ function ResourcesPanel({
                 const days = Number(r.days) || 0;
                 const rate = Number(r.rate) || 0;
                 return (
-                  <tr key={r.id} className="border-t border-[#eef0f4] align-top">
+                  <tr key={r.id} className="border-t border-[#eef1ef] align-top">
                     <td className="py-2 pr-2">
                       <input
                         value={r.role}
@@ -619,7 +619,7 @@ function ResourcesPanel({
               })}
             </tbody>
             <tfoot>
-              <tr className="border-t border-[#eef0f4] font-medium">
+              <tr className="border-t border-[#eef1ef] font-medium">
                 <td className="py-2.5 pr-2">Total</td>
                 <td className="px-2 py-2.5 tabular-nums">{totals.days}</td>
                 <td className="px-2 py-2.5" />
@@ -648,7 +648,7 @@ function ResourcesPanel({
             : "Effort and rates for this scenario — compare totals across futures"}
         </span>
       </summary>
-      <div className="border-t border-[#eef0f4] px-5 py-4">{body}</div>
+      <div className="border-t border-[#eef1ef] px-5 py-4">{body}</div>
     </details>
   );
 }
@@ -687,7 +687,7 @@ function ScenarioCompare({
           Hide
         </button>
       </summary>
-      <div className="overflow-x-auto border-t border-[#eef0f4] px-4 pb-4 pt-1">
+      <div className="overflow-x-auto border-t border-[#eef1ef] px-4 pb-4 pt-1">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="text-left font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#6b6b6b]">
             <tr>
@@ -708,7 +708,7 @@ function ScenarioCompare({
               return (
                 <tr
                   key={r.id}
-                  className={`border-t border-[#eef0f4] ${on ? "bg-[#f7f8fa]" : ""}`}
+                  className={`border-t border-[#eef1ef] ${on ? "bg-[#f7f8fa]" : ""}`}
                 >
                   <td className="py-2.5 pr-3">
                     <span className="font-medium">{r.name}</span>
@@ -763,7 +763,7 @@ function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: st
             : "Fixed dates, blackout periods, people, budget. Add what applies, then regenerate."}
         </span>
       </summary>
-      <div className="grid gap-3 border-t border-[#eef0f4] px-4 py-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 border-t border-[#eef1ef] px-4 py-3 md:grid-cols-2 xl:grid-cols-3">
         <label className="block text-sm">
           <span className="font-medium">Fixed go-live date</span>
           <span className="block text-xs text-muted-foreground">
@@ -790,7 +790,7 @@ function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: st
         ))}
       </div>
       {shaped.length > 0 && (
-        <div className="border-t border-[#eef0f4] px-4 py-3 text-sm">
+        <div className="border-t border-[#eef1ef] px-4 py-3 text-sm">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
             How they shaped this plan
           </p>

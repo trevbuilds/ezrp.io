@@ -18,6 +18,7 @@ import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DisclaimerRouteImport } from './routes/disclaimer'
+import { Route as ExamplesRouteImport } from './routes/examples'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as GotchasRouteImport } from './routes/gotchas'
@@ -62,6 +63,7 @@ import { Route as LocalesCodeRouteImport } from './routes/locales/$code'
 import { Route as PillarsSlugRouteImport } from './routes/pillars/$slug'
 import { Route as ProgrammesIndexRouteImport } from './routes/programmes/index'
 import { Route as ProgrammesSlugRouteImport } from './routes/programmes/$slug'
+import { Route as UseCasesJobRouteImport } from './routes/use-cases/$job'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as ApiConnectCallbackRouteImport } from './routes/api/connect.callback'
@@ -112,6 +114,11 @@ const DesignRoute = DesignRouteImport.update({
 const DisclaimerRoute = DisclaimerRouteImport.update({
   id: '/disclaimer',
   path: '/disclaimer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExamplesRoute = ExamplesRouteImport.update({
+  id: '/examples',
+  path: '/examples',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -335,6 +342,11 @@ const ProgrammesSlugRoute = ProgrammesSlugRouteImport.update({
   path: '/programmes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UseCasesJobRoute = UseCasesJobRouteImport.update({
+  id: '/use-cases/$job',
+  path: '/use-cases/$job',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -377,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/examples': typeof ExamplesRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
@@ -416,6 +429,7 @@ export interface FileRoutesByFullPath {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/use-cases/$job': typeof UseCasesJobRoute
   '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
@@ -437,6 +451,7 @@ export interface FileRoutesByTo {
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/examples': typeof ExamplesRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
@@ -475,6 +490,7 @@ export interface FileRoutesByTo {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/use-cases/$job': typeof UseCasesJobRoute
   '/admin': typeof AdminIndexRoute
   '/build': typeof BuildIndexRoute
   '/guides': typeof GuidesIndexRoute
@@ -497,6 +513,7 @@ export interface FileRoutesById {
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
   '/disclaimer': typeof DisclaimerRoute
+  '/examples': typeof ExamplesRoute
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
@@ -536,6 +553,7 @@ export interface FileRoutesById {
   '/locales/$code': typeof LocalesCodeRoute
   '/pillars/$slug': typeof PillarsSlugRoute
   '/programmes/$slug': typeof ProgrammesSlugRoute
+  '/use-cases/$job': typeof UseCasesJobRoute
   '/admin/': typeof AdminIndexRoute
   '/build/': typeof BuildIndexRoute
   '/guides/': typeof GuidesIndexRoute
@@ -560,6 +578,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/design'
     | '/disclaimer'
+    | '/examples'
     | '/explore'
     | '/framework'
     | '/gotchas'
@@ -599,6 +618,7 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/use-cases/$job'
     | '/admin/'
     | '/build/'
     | '/guides/'
@@ -620,6 +640,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/design'
     | '/disclaimer'
+    | '/examples'
     | '/explore'
     | '/framework'
     | '/gotchas'
@@ -658,6 +679,7 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/use-cases/$job'
     | '/admin'
     | '/build'
     | '/guides'
@@ -679,6 +701,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/design'
     | '/disclaimer'
+    | '/examples'
     | '/explore'
     | '/framework'
     | '/gotchas'
@@ -718,6 +741,7 @@ export interface FileRouteTypes {
     | '/locales/$code'
     | '/pillars/$slug'
     | '/programmes/$slug'
+    | '/use-cases/$job'
     | '/admin/'
     | '/build/'
     | '/guides/'
@@ -741,6 +765,7 @@ export interface RootRouteChildren {
   DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
   DisclaimerRoute: typeof DisclaimerRoute
+  ExamplesRoute: typeof ExamplesRoute
   ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
   GotchasRoute: typeof GotchasRoute
@@ -773,6 +798,7 @@ export interface RootRouteChildren {
   LocalesCodeRoute: typeof LocalesCodeRoute
   PillarsSlugRoute: typeof PillarsSlugRoute
   ProgrammesSlugRoute: typeof ProgrammesSlugRoute
+  UseCasesJobRoute: typeof UseCasesJobRoute
   BuildIndexRoute: typeof BuildIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   LocalesIndexRoute: typeof LocalesIndexRoute
@@ -844,6 +870,13 @@ declare module '@tanstack/react-router' {
       path: '/disclaimer'
       fullPath: '/disclaimer'
       preLoaderRoute: typeof DisclaimerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/examples': {
+      id: '/examples'
+      path: '/examples'
+      fullPath: '/examples'
+      preLoaderRoute: typeof ExamplesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore': {
@@ -1154,6 +1187,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgrammesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/use-cases/$job': {
+      id: '/use-cases/$job'
+      path: '/use-cases/$job'
+      fullPath: '/use-cases/$job'
+      preLoaderRoute: typeof UseCasesJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users/': {
       id: '/admin/users/'
       path: '/'
@@ -1261,6 +1301,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
   DisclaimerRoute: DisclaimerRoute,
+  ExamplesRoute: ExamplesRoute,
   ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
   GotchasRoute: GotchasRoute,
@@ -1294,6 +1335,7 @@ const rootRouteChildren: RootRouteChildren = {
   LocalesCodeRoute: LocalesCodeRoute,
   PillarsSlugRoute: PillarsSlugRoute,
   ProgrammesSlugRoute: ProgrammesSlugRoute,
+  UseCasesJobRoute: UseCasesJobRoute,
   BuildIndexRoute: BuildIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   LocalesIndexRoute: LocalesIndexRoute,

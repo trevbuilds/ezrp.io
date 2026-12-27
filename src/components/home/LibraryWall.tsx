@@ -11,13 +11,13 @@ const BANDS = allBusinessDomains
 /** Every guide by name. The size of the list is the argument. Phones get the areas only. */
 export function LibraryWall() {
   return (
-    <section aria-labelledby="library" className="bg-[#08102b] text-white">
+    <section aria-labelledby="library" className="bg-[#0f3d2e] text-white">
       <div className={`${WRAP} py-20 md:py-28`}>
         <div className="grid gap-x-16 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
           <h2 id="library" className={`${H2} max-w-[760px]`}>
             It already knows how the work runs.
           </h2>
-          <p className="max-w-[560px] text-[17px] leading-[1.6] text-[#b9c2da]">
+          <p className="max-w-[560px] text-[17px] leading-[1.6] text-[#b7c7be]">
             {guides.length} guides, free to read. Each one shows how a process runs, what a map of
             it usually misses, what belongs in scope and what to measure.
           </p>
@@ -37,9 +37,9 @@ export function LibraryWall() {
                 >
                   {band}
                 </Link>
-                <span className="ml-2 font-normal text-[#8f9bbd]">{list.length}</span>
+                <span className="ml-2 font-normal text-[#86a494]">{list.length}</span>
               </h3>
-              <ul className="flex flex-wrap max-md:hidden gap-x-5 gap-y-0.5 text-[15px] leading-[1.45] text-[#b9c2da]">
+              <ul className="flex flex-wrap max-md:hidden gap-x-5 gap-y-0.5 text-[15px] leading-[1.45] text-[#b7c7be]">
                 {list.map((g) => (
                   <li key={g.slug}>
                     <Link
@@ -59,9 +59,9 @@ export function LibraryWall() {
               <Link to="/locales" className="underline-offset-4 hover:underline">
                 State by state
               </Link>
-              <span className="ml-2 font-normal text-[#8f9bbd]">{allJurisdictions.length}</span>
+              <span className="ml-2 font-normal text-[#86a494]">{allJurisdictions.length}</span>
             </h3>
-            <ul className="flex flex-wrap max-md:hidden gap-x-5 gap-y-0.5 text-[15px] leading-[1.45] text-[#b9c2da]">
+            <ul className="flex flex-wrap max-md:hidden gap-x-5 gap-y-0.5 text-[15px] leading-[1.45] text-[#b7c7be]">
               {allJurisdictions.map((code) => (
                 <li key={code}>
                   <Link

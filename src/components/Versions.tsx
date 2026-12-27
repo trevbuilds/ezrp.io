@@ -96,12 +96,12 @@ export function Versions({
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground print:hidden">
       {stale && (
-        <span className="rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 font-medium text-[oklch(0.42_0.1_70)]">
+        <span className="rounded-full bg-[oklch(0.94_0.07_85)] px-2 py-0.5 font-medium text-[oklch(0.42_0.1_5)]">
           Your maps or answers have changed since this version
         </span>
       )}
       {cut && !error && (
-        <span className="text-[oklch(0.42_0.1_70)]">
+        <span className="text-[oklch(0.42_0.1_5)]">
           {cut.replace(/[.\s]+$/, "")}. Regenerate to try for the whole thing.
         </span>
       )}

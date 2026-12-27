@@ -27,13 +27,13 @@ export function FirmCover() {
         </p>
       </div>
       <div className="px-6 pt-2 sm:pt-10 md:px-10">
-        <div className="mx-auto flex aspect-[1/1.12] max-w-[340px] flex-col bg-[#fff] p-7 text-[#08102b] shadow-[0_24px_48px_-32px_rgba(8,16,43,.45)]">
+        <div className="mx-auto flex aspect-[1/1.12] max-w-[340px] flex-col bg-[#fff] p-7 text-[#0f3d2e] shadow-[0_24px_48px_-32px_rgba(15,45,34,.45)]">
           <p className="break-words text-[17px] font-semibold tracking-[-0.015em]">{name}</p>
           <p className="mt-auto text-[27px] font-medium leading-[1.1] tracking-[-0.03em]">
             Current state and scope statement
           </p>
-          <p className="mt-3 text-[14px] text-[#5b6684]">Northbank Water</p>
-          <p className="mt-6 break-words border-t border-[#dfe3ec] pt-3 text-[12.5px] text-[#5b6684]">
+          <p className="mt-3 text-[14px] text-[#586c62]">Northbank Water</p>
+          <p className="mt-6 break-words border-t border-[#dfe5e1] pt-3 text-[12.5px] text-[#586c62]">
             Prepared by {name}
           </p>
         </div>

@@ -65,20 +65,20 @@ const when = (iso: string) =>
   new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
 const STATUS_CLS: Record<CrStatus, string> = {
-  Draft: "bg-[#eef0f4] text-[#4a4a4a]",
-  Submitted: "bg-[#e6eefc] text-[#3f5d8c]",
+  Draft: "bg-[#eef1ef] text-[#4a4a4a]",
+  Submitted: "bg-[#f0e9ff] text-[#645185]",
   Approved: "bg-[#e7f6ec] text-[#1f7a45]",
-  Rejected: "bg-[#ffe7d9] text-[#c2410c]",
+  Rejected: "bg-[#ffe5ea] text-[#c03865]",
   Deferred: "bg-[#fff1c2] text-[#7a5a00]",
   Implemented: "bg-[#1f7a45] text-white",
-  Withdrawn: "bg-[#eef0f4] text-[#6b6b6b] line-through",
+  Withdrawn: "bg-[#eef1ef] text-[#6b6b6b] line-through",
 };
 
 const KIND_MARK: Record<ChangeItem["kind"], string> = { added: "+", removed: "−", changed: "~" };
 const KIND_CLS: Record<ChangeItem["kind"], string> = {
   added: "text-[#1f7a45]",
-  removed: "text-[#c2410c]",
-  changed: "text-[#3f5d8c]",
+  removed: "text-[#c03865]",
+  changed: "text-[#645185]",
 };
 
 function ChangesPage() {
@@ -323,7 +323,7 @@ function BaselineCard({
         <>
           {b.note && <p className="text-sm">{b.note}</p>}
           <p
-            className={`mt-1 text-sm ${changes.length ? "font-medium text-[oklch(0.42_0.1_70)]" : "text-muted-foreground"}`}
+            className={`mt-1 text-sm ${changes.length ? "font-medium text-[oklch(0.42_0.1_5)]" : "text-muted-foreground"}`}
           >
             {changes.length
               ? `${changes.length} difference${changes.length === 1 ? "" : "s"} in the working copy`
@@ -359,7 +359,7 @@ function BaselineCard({
               </Button>
             )}
             {confirm && (
-              <span className="flex flex-wrap items-center gap-2 rounded-md bg-[#fff5ed] px-2 py-1 text-sm">
+              <span className="flex flex-wrap items-center gap-2 rounded-md bg-[#ffffff] px-2 py-1 text-sm">
                 Replace the working copy with baseline v{b.version}? The current one is kept as an
                 earlier version.
                 <Button
@@ -727,7 +727,7 @@ function CrCard({ r }: { r: ChangeRequest }) {
           {r.status}
         </span>
       </summary>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-[#eef0f4] px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-[#eef1ef] px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 text-sm">
           <p className="text-muted-foreground">
             {r.reason} · raised by {r.raisedBy}
@@ -748,7 +748,7 @@ function CrCard({ r }: { r: ChangeRequest }) {
               A proposed change: make it once approved, then implement it to re-baseline.
             </p>
           )}
-          <ol className="mt-3 space-y-0.5 border-t border-[#eef0f4] pt-2 text-xs text-muted-foreground">
+          <ol className="mt-3 space-y-0.5 border-t border-[#eef1ef] pt-2 text-xs text-muted-foreground">
             {r.log.map((e, i) => (
               <li key={i}>
                 {when(e.at)} · <b className="text-foreground">{e.status}</b> · {e.by}
@@ -918,10 +918,10 @@ function RejectedRevert({ r }: { r: ChangeRequest }) {
       !mine.has(`${x.area}|${x.what}|${x.text}`),
   );
   return (
-    <div className="rounded-lg border border-[#ffd2b8] bg-[#fff5ed] p-3">
+    <div className="rounded-lg border border-[#ffced7] bg-[#ffffff] p-3">
       <p>The rejected change is still in the working copy.</p>
       {others.length > 0 && (
-        <p className="mt-1 text-xs text-[#7a3a12]">
+        <p className="mt-1 text-xs text-[#7b3347]">
           Putting the baseline back also undoes {others.length} other change
           {others.length === 1 ? "" : "s"} made since it was set:{" "}
           {others

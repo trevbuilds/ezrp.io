@@ -50,7 +50,7 @@ export function FoundAnswers() {
         )}
       </div>
       {list.length > 0 && (
-        <ul className="mt-2 divide-y divide-[#eef0f4]">
+        <ul className="mt-2 divide-y divide-[#eef1ef]">
           {list.map((u) => (
             <Found key={`${u.id}${u.found.at}`} u={u} />
           ))}
@@ -122,7 +122,7 @@ export function StillUnknown() {
           )}
         </div>
       )}
-      <ul className="mt-2 divide-y divide-[#eef0f4]">
+      <ul className="mt-2 divide-y divide-[#eef1ef]">
         {shown.map((u) => (
           <Ask key={u.id} u={u} />
         ))}

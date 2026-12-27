@@ -82,7 +82,7 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
               Extra answers
             </p>
             {moreEntries.map(([q, a]) => (
-              <div key={q} className="rounded-lg border border-border bg-[oklch(0.98_0.005_250)] p-3">
+              <div key={q} className="rounded-lg border border-border bg-[oklch(0.98_0.003_165)] p-3">
                 <p className="text-xs font-medium text-muted-foreground">{q}</p>
                 <p className="mt-1 whitespace-pre-wrap text-sm">{a}</p>
               </div>
@@ -263,7 +263,7 @@ export function AdminProjectViewer({ data, name, focusMapId }: Props) {
       </Expander>
 
       <Expander title="Raw JSON" summary="Fallback only">
-        <pre className="max-h-[24rem] overflow-auto rounded-lg bg-[oklch(0.97_0.01_250)] p-3 text-[11px] leading-relaxed">
+        <pre className="max-h-[24rem] overflow-auto rounded-lg bg-[oklch(0.97_0.006_165)] p-3 text-[11px] leading-relaxed">
           {JSON.stringify(data, null, 2)}
         </pre>
       </Expander>
