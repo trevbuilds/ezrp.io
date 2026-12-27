@@ -55,12 +55,12 @@
   /* The marker pen: only ever behind words quoted from the notes. */
   --marker: #fff2a0;
   /* One tint per job, used wherever that job is named on the website. */
-  --job-map: #9fe3b6;
-  --job-scope: #ffe476;
-  --job-choose: #c9bdff;
-  --job-plan: #8fdfd8;
-  --job-change: #ffb3c4;
-  --job-benefits: #d3ea76;
+  --job-map: #3fd486;
+  --job-scope: #ffd81f;
+  --job-choose: #a98dff;
+  --job-plan: #2fcfc6;
+  --job-change: #ff7f9b;
+  --job-benefits: #b6e02b;
   /* The website's page: off-white, so white panels and product pictures stand on it. */
   --paper: #f6f6f3;
   --panel: #ffffff;
@@ -79,7 +79,7 @@
   --card-foreground: oklch(0.19 0.03 165);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.03 165);
-  --primary: oklch(0.42 0.095 160);
+  --primary: oklch(0.5 0.14 157);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.945 0.004 165);
   --secondary-foreground: oklch(0.19 0.03 165);
@@ -124,12 +124,12 @@
   --tier-1: oklch(0.89 0.165 98);
   --tier-2: oklch(0.74 0.08 300);
   --tier-3: oklch(0.68 0.017 165);
-  --job-map: #1d4a37;
-  --job-scope: #4d430f;
-  --job-choose: #3a3160;
-  --job-plan: #17474a;
-  --job-change: #572a38;
-  --job-benefits: #3c4a17;
+  --job-map: #1f9a5c;
+  --job-scope: #b89a00;
+  --job-choose: #6f55d6;
+  --job-plan: #16938c;
+  --job-change: #c94a68;
+  --job-benefits: #7f9f12;
   --logo-accent: #ffe04a;
   --paper: oklch(0.18 0.018 165);
   --panel: oklch(0.225 0.02 165);
@@ -1135,11 +1135,10 @@ html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) { background-color:var(--for
   background-size: 22px 22px;
 }
 
-/* Headlines that state the case: a light serif, set large. */
+/* Headlines that state the case: solid and tight, set large. */
 .statement {
-  font-family: "IBM Plex Serif", Georgia, "Times New Roman", serif;
-  font-weight: 300;
-  letter-spacing: -0.022em;
+  font-weight: 600;
+  letter-spacing: -0.04em;
 }
 
 /* The hero's connecting lines arrive once, after the page has settled. */

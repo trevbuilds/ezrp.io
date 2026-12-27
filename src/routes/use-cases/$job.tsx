@@ -97,10 +97,10 @@ function UseCase() {
         </div>
       </header>
       <div className="px-2 md:px-3">
-        <div className="dot-grid rounded-[28px] bg-[color-mix(in_oklab,var(--foreground)_4%,var(--paper))] py-6 md:py-12">
+        <div className="rounded-[28px] py-6 md:py-14" style={tint(job.id)}>
           <div className={WRAP}>
             <Working key={job.id} job={job} />
-            <p className="mt-5 text-center text-[14px] text-muted-foreground">
+            <p className="mt-5 text-center text-[14px] text-[#14201a]">
               From the sample project. Northbank Water is made up.
             </p>
           </div>

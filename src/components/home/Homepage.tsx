@@ -9,7 +9,6 @@ import { SiteShell } from "@/components/SiteShell";
 import { Questions } from "@/components/site/Questions";
 import {
   Arrow,
-  BOARD,
   CARD,
   GO,
   LEAD,
@@ -63,12 +62,14 @@ const [scans, overtime] = THREADS as [(typeof THREADS)[number], (typeof THREADS)
 /** A scrap of the product, standing on the hero's board. */
 const SCRAP =
   "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
-const TAB = "border-b border-border px-3.5 py-2 text-[12px] text-muted-foreground";
+const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium text-[#14201a]";
 
 function NoteScrap({ thread, row }: { thread: typeof scans; row: number }) {
   return (
     <div className={SCRAP}>
-      <p className={TAB}>northbank-workshop-notes.xlsx</p>
+      <p className={TAB} style={tint("scope")}>
+        northbank-workshop-notes.xlsx
+      </p>
       <div className="grid grid-cols-[26px_minmax(0,1fr)] text-[13.5px] leading-[1.45]">
         <span className="border-r border-border py-2.5 text-center text-[11px] text-muted-foreground">
           {row}
@@ -101,7 +102,9 @@ function MapScrap() {
   const box = "rounded-[7px] border px-2.5 py-2 text-[12px] leading-[1.3]";
   return (
     <div className={SCRAP}>
-      <p className={TAB}>Pay a supplier without an order</p>
+      <p className={TAB} style={tint("map")}>
+        Pay a supplier without an order
+      </p>
       <div className="p-3.5">
         <p
           style={tint("map")}
@@ -114,7 +117,9 @@ function MapScrap() {
             2. Read the invoice in
           </p>
           <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
-          <p className={`${box} w-[78%] border-[#ff6b7f] bg-[#ffd3da] text-center text-[#3b0d15]`}>
+          <p
+            className={`${box} w-[78%] border-[#e84f6f] bg-[var(--job-change)] text-center text-[#3b0d15]`}
+          >
             <span className="font-medium">3. Check and fix the scan</span>
             <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
           </p>
@@ -131,7 +136,9 @@ function LineScrap() {
   const line = "grid grid-cols-[38px_minmax(0,1fr)] gap-2 px-3.5 py-2.5 text-[13px] leading-[1.4]";
   return (
     <div className={SCRAP}>
-      <p className={TAB}>Scope, plan and benefit</p>
+      <p className={TAB} style={tint("choose")}>
+        Scope, plan and benefit
+      </p>
       <p className={`${line} border-b border-border`}>
         <span className="tabular-nums text-muted-foreground">{scans.says.scope.ref}</span>
         <span>
@@ -197,7 +204,7 @@ function Hero() {
         <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
           <h1
             id="top"
-            className="statement text-balance text-[40px] leading-[1.08] sm:text-[52px] md:text-[60px]"
+            className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
           >
             Know your own scope before anyone sells you one.
           </h1>
@@ -210,7 +217,7 @@ function Hero() {
             tabIndex={0}
             onClick={chooseFiles}
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseFiles()}
-            className={`mx-auto mt-9 max-w-[452px] cursor-pointer rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_38%,transparent)] transition-colors ${
+            className={`mx-auto mt-9 max-w-[452px] cursor-pointer rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_45%,transparent)] transition-colors ${
               over ? "border-foreground" : "border-foreground/30 hover:border-foreground/60"
             }`}
           >
@@ -346,7 +353,7 @@ function JobTabs() {
         className="mt-10 grid items-center gap-x-14 gap-y-8 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]"
       >
         <div>
-          <h3 className="text-balance text-[26px] leading-[1.16] tracking-[-0.02em] md:text-[32px]">
+          <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
             {job.title}
           </h3>
           <ul className="mt-5 space-y-2.5 text-[16px] leading-[1.5] text-muted-foreground">
@@ -366,7 +373,10 @@ function JobTabs() {
             </Link>
           </div>
         </div>
-        <div className={`${BOARD} max-h-[560px] overflow-hidden p-4 sm:p-8`}>
+        <div
+          style={tint(job.id)}
+          className="max-h-[580px] overflow-hidden rounded-[20px] p-4 sm:p-10"
+        >
           {job.id === "map" ? (
             <div className="w-max rounded-[10px] bg-white p-3 shadow-[0_1px_12px_rgba(0,0,0,.06)] [zoom:.7]">
               <Swimlane
@@ -395,8 +405,13 @@ function Security() {
         The full page names the suppliers that handle your data, and lists what isn’t in place yet.
       </SectionHead>
       <dl className="mt-10 grid gap-3 sm:grid-cols-2 md:mt-14 lg:grid-cols-4">
-        {FACTS.map(([k, v]) => (
+        {FACTS.map(([k, v], i) => (
           <div key={k} className={`${CARD} p-6`}>
+            <span
+              aria-hidden
+              className="mb-5 block size-9 rounded-[9px]"
+              style={tint(jobs[(i + 1) % jobs.length]!.id)}
+            />
             <dt className="text-[19px] tracking-[-0.012em]">{k}</dt>
             <dd className="mt-2 text-[15px] leading-[1.55] text-muted-foreground">{v}</dd>
           </div>
@@ -446,7 +461,7 @@ export function Homepage() {
         <Questions title="Before you start." items={QUESTIONS} />
       </div>
       <section id="start" aria-labelledby="start-title" className="scroll-mt-24 px-2 md:px-3">
-        <div className="dark rounded-[28px] bg-[var(--night)] text-white">
+        <div className="dark rounded-[28px] bg-[#0b3d2a] text-white">
           <div
             className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
           >
@@ -457,7 +472,7 @@ export function Homepage() {
               >
                 Start from your own notes.
               </h2>
-              <p className={`${LEAD} mt-5 max-w-[440px] text-[#a9aea9]`}>
+              <p className={`${LEAD} mt-5 max-w-[440px] text-[#bfd3c8]`}>
                 A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
                 map needs no account.
               </p>

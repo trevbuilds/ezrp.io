@@ -5,7 +5,7 @@ import { DocSheet } from "@/components/home/Deliverables";
 import { OpenSample, type SampleStep } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
 import { Swimlane } from "@/components/Swimlane";
-import { BOARD, PageHead, PRIMARY, StartBand, WRAP } from "@/components/site/parts";
+import { PageHead, PRIMARY, StartBand, WRAP } from "@/components/site/parts";
 import { flows } from "@/content/flows";
 import { guideBySlug } from "@/content/guides";
 import { tint, type JobId } from "@/content/jobs";
@@ -84,8 +84,12 @@ function Card({
 }) {
   return (
     <li className="flex min-w-0 flex-col">
-      <div aria-hidden inert className={`${BOARD} relative h-[300px] overflow-hidden px-6 pt-6`}>
-        <span className="absolute right-4 top-4 z-10 size-3 rounded-full" style={tint(job)} />
+      <div
+        aria-hidden
+        inert
+        className="h-[300px] overflow-hidden rounded-[20px] px-6 pt-6"
+        style={tint(job)}
+      >
         {look}
       </div>
       <div className="mt-4 flex items-start justify-between gap-5">

@@ -12,7 +12,7 @@ export const WRAP = "mx-auto w-full max-w-[1200px] px-5 md:px-10";
 
 const BUTTON =
   "inline-flex min-h-10 items-center justify-center rounded-[8px] px-4 text-[14px] font-semibold transition-colors";
-export const PRIMARY = `${BUTTON} bg-foreground text-background hover:bg-foreground/85`;
+export const PRIMARY = `${BUTTON} bg-primary text-primary-foreground hover:bg-primary/88`;
 export const SECONDARY = `${BUTTON} border border-foreground/20 bg-[var(--panel)] text-foreground hover:border-foreground/60`;
 export const ON_DARK = `${BUTTON} border border-white/30 text-white hover:border-white`;
 export const TEXT_LINK =
@@ -36,7 +36,7 @@ export function Arrow() {
 }
 
 export const H2 =
-  "text-balance text-[30px] font-normal leading-[1.14] tracking-[-0.022em] md:text-[40px]";
+  "text-balance text-[30px] font-semibold leading-[1.1] tracking-[-0.032em] md:text-[42px]";
 export const LEAD = "text-pretty text-[17px] leading-[1.6] text-muted-foreground md:text-[18px]";
 
 /** A white card: soft corners, no border, a shadow you barely see. */
@@ -60,7 +60,7 @@ export function PageHead({
   return (
     <header>
       <div className={`${WRAP} pb-10 pt-14 md:pb-14 md:pt-24`}>
-        <h1 className="max-w-[860px] text-balance text-[38px] font-normal leading-[1.08] tracking-[-0.03em] md:text-[56px]">
+        <h1 className="max-w-[860px] text-balance text-[38px] font-semibold leading-[1.04] tracking-[-0.04em] md:text-[58px]">
           {title}
         </h1>
         {children && <div className={`${LEAD} mt-6 max-w-[620px]`}>{children}</div>}
