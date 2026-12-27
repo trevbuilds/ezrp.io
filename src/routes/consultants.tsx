@@ -81,7 +81,6 @@ function Consultants() {
   return (
     <SiteShell>
       <PageHead
-        colour="choose"
         title="Walk into the second workshop with the maps already drawn."
         aside={<OpenSample className={PRIMARY}>Open the sample project</OpenSample>}
       >

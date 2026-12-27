@@ -302,7 +302,7 @@ function ProjectPage() {
                     <label className="flex items-start gap-2 text-sm">
                       <input
                         type="checkbox"
-                        className="mt-0.5 size-4 accent-[oklch(0.5_0.13_156)]"
+                        className="mt-0.5 size-4 accent-[oklch(0.42_0.095_160)]"
                         checked={s.shareLessons === true}
                         onChange={(e) => {
                           const on = e.target.checked;
