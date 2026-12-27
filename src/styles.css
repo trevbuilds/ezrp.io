@@ -5,10 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * EZRP design system — Apple-clean Clariti.
- * Warm paper, deep ink navy and one orange accent. Display and body both
- * use IBM Plex Sans for SF-like clarity (no editorial serif / Playfair /
- * slab drama). Mono stays IBM Plex Mono. Light is the default; `.dark`
+ * EZRP design system.
+ * White paper, deep ink navy, cool greys and one orange accent. Display and
+ * body both use IBM Plex Sans; headings are medium weight and set large
+ * rather than bold. Mono stays IBM Plex Mono. Light is the default; `.dark`
  * flips paper and ink. All colours are oklch tokens; components must never
  * hardcode colours.
  */
@@ -58,28 +58,27 @@
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
 
-  --background: oklch(0.982 0.009 75);
+  --background: oklch(1 0 0);
   --foreground: oklch(0.19 0.055 265);
-  --surface: oklch(0.965 0.008 73);
+  --surface: oklch(0.982 0.004 262);
   --surface-foreground: oklch(0.19 0.055 265);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.19 0.055 265);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.055 265);
   --primary: oklch(0.57 0.17 40);
-  --primary-foreground: oklch(0.982 0.009 75);
-  --secondary: oklch(0.934 0.018 78);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.945 0.008 262);
   --secondary-foreground: oklch(0.19 0.055 265);
-  --muted: oklch(0.955 0.012 75);
-  --muted-foreground: oklch(0.46 0.02 265);
+  --muted: oklch(0.968 0.006 262);
+  --muted-foreground: oklch(0.47 0.035 265);
   --accent: oklch(0.48 0.07 255);
-  --accent-foreground: oklch(0.982 0.009 75);
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.55 0.22 27);
-  --destructive-foreground: oklch(0.98 0.005 75);
-  /* Lighter hairlines — Apple-clean, less stamped frame. */
-  --border: oklch(0.925 0.008 78);
-  --grid: oklch(0.925 0.008 78);
-  --input: oklch(0.91 0.01 78);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.905 0.012 262);
+  --grid: oklch(0.905 0.012 262);
+  --input: oklch(0.86 0.016 262);
   --ring: oklch(0.67 0.18 40);
   --tier-1: oklch(0.57 0.17 40);
   --tier-2: oklch(0.48 0.07 255);
@@ -159,10 +158,8 @@
 
 @utility label-xs {
   font-family: var(--font-body-family);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--muted-foreground);
 }
 

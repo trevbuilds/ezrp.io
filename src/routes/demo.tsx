@@ -1,5 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { SiteShell } from "@/components/SiteShell";
 import { SCENES } from "@/components/sample/film";
@@ -8,6 +7,7 @@ import { SampleProject } from "@/components/sample/SampleProject";
 import { ThreadPicker } from "@/components/sample/ThreadPicker";
 import { THREADS } from "@/components/sample/threads";
 import { WhatIf } from "@/components/sample/WhatIf";
+import { PageHead, PRIMARY, SectionHead, StartBand, WRAP } from "@/components/site/parts";
 
 const TITLE = "Watch one project go from notes to results · EZRP";
 const ABOUT =
@@ -37,8 +37,6 @@ export const Route = createFileRoute("/demo")({
   component: Demo,
 });
 
-const DISPLAY = "font-['IBM_Plex_Sans_Condensed','IBM_Plex_Sans',sans-serif] font-bold";
-
 /** What someone can take away from each step, all of it real in the workspace. */
 const TAKE: { step: string; what: string; as: string }[] = [
   {
@@ -66,86 +64,59 @@ function Demo() {
   );
 
   return (
-    <SiteShell
-      hero={
-        <div className="px-4 pb-12 md:px-12 md:pb-16">
-          <div className="mx-auto max-w-[1248px]">
-            <h1
-              className={`${DISPLAY} max-w-[940px] text-balance pt-7 text-[36px] leading-none tracking-[-0.015em] sm:text-[46px] lg:pt-9 lg:text-[56px]`}
-            >
-              Watch one project go from notes to results.
-            </h1>
-            <div className="mb-5 mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
-              <p className="max-w-[560px] flex-[1_1_360px] text-[17px] leading-relaxed text-[#c9cee0]">
-                Northbank Water is made up. The maps, scope, plan and numbers are what ezrp makes
-                from a workshop spreadsheet like theirs.
-              </p>
-              <ThreadPicker
-                value={thread}
-                onPick={(x) =>
-                  void navigate({
-                    search: (prev) => ({ ...prev, follow: x.id }),
-                    replace: true,
-                    resetScroll: false,
-                  })
-                }
-              />
-            </div>
-            <SampleProject thread={thread} start={start} />
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <OpenSample className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-lg bg-[#c9501d] px-[22px] text-[15px] font-semibold text-white hover:bg-[#b4471a]">
-                Open this project and look around
-                <ArrowRight className="size-4" />
-              </OpenSample>
-              <span className="text-[14.5px] text-[#c9cee0]">
-                It opens in the real workspace with every step already made. No sign-in.
-              </span>
-            </div>
+    <SiteShell>
+      <PageHead title="Watch one project go from notes to results.">
+        Northbank Water is made up. The maps, scope, plan and numbers are what ezrp makes from a
+        workshop spreadsheet like theirs.
+      </PageHead>
+
+      <div className={`${WRAP} space-y-24 pt-8 md:space-y-32 md:pt-10`}>
+        <section aria-label="The sample project">
+          <div className="mb-5">
+            <ThreadPicker
+              value={thread}
+              onPick={(x) =>
+                void navigate({
+                  search: (prev) => ({ ...prev, follow: x.id }),
+                  replace: true,
+                  resetScroll: false,
+                })
+              }
+            />
           </div>
-        </div>
-      }
-    >
-      <div className="mx-auto max-w-[1344px] px-4 md:px-12">
-        <section className="pt-16 md:pt-24">
-          <WhatIf />
+          <SampleProject thread={thread} start={start} />
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <OpenSample className={PRIMARY}>Open this project and look around</OpenSample>
+            <span className="text-[15px] text-muted-foreground">
+              It opens in the real workspace with every step already made. No sign-in.
+            </span>
+          </div>
         </section>
 
-        <section className="pt-20 md:pt-28">
-          <h2 className={`${DISPLAY} max-w-[760px] text-[34px] leading-[1.04] md:text-[48px]`}>
-            Everything it makes is yours to take.
-          </h2>
-          <dl className="mt-8">
+        <WhatIf />
+
+        <section aria-labelledby="take">
+          <SectionHead id="take" title="Everything it makes is yours to take.">
+            Ordinary files, in the formats your team already opens.
+          </SectionHead>
+          <dl className="mt-10 border-t border-foreground md:mt-14">
             {TAKE.map((x) => (
               <div
                 key={x.step}
-                className="grid gap-x-8 gap-y-0.5 border-t border-border py-4 last:border-b md:grid-cols-[120px_minmax(0,1fr)_auto] md:items-baseline"
+                className="grid gap-x-8 gap-y-1 border-b border-border py-5 md:grid-cols-[170px_minmax(0,1fr)_auto] md:items-baseline"
               >
-                <dt className="text-[17px] font-semibold">{x.step}</dt>
+                <dt className="text-[19px] font-medium tracking-[-0.018em]">{x.step}</dt>
                 <dd className="text-[16px]">{x.what}</dd>
-                <dd className="text-[14.5px] text-muted-foreground">{x.as}</dd>
+                <dd className="text-[15px] text-muted-foreground">{x.as}</dd>
               </div>
             ))}
           </dl>
         </section>
-
-        <section className="ezrp-hero mt-20 flex flex-wrap items-center justify-between gap-x-10 gap-y-7 rounded-3xl px-6 py-12 text-[#f6f1ea] md:px-14 md:py-16">
-          <div className="max-w-[620px]">
-            <h2 className={`${DISPLAY} text-balance text-[34px] leading-none md:text-[48px]`}>
-              Now do it with your own notes.
-            </h2>
-            <p className="mt-4 text-[16.5px] leading-relaxed text-[#c9cee0]">
-              A workshop spreadsheet, a slide deck or a page of typed notes is enough to start.
-            </p>
-          </div>
-          <Link
-            to="/"
-            hash="start"
-            className="inline-flex min-h-12 items-center rounded-lg bg-[#c9501d] px-[22px] text-[15px] font-semibold text-white hover:bg-[#b4471a]"
-          >
-            Drop in your notes
-          </Link>
-        </section>
       </div>
+
+      <StartBand title="Now do it with your own notes.">
+        A workshop spreadsheet, a slide deck or a page of typed notes is enough to start.
+      </StartBand>
     </SiteShell>
   );
 }

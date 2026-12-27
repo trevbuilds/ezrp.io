@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
 import { SiteShell } from "@/components/SiteShell";
+import { PageHead, TEXT_LINK, WRAP } from "@/components/site/parts";
 import { childrenOf, guideBySlug, type Guide } from "@/content/guides";
 
 export const Route = createFileRoute("/pillars/$slug")({
@@ -37,67 +38,65 @@ function PillarPage() {
 
   return (
     <SiteShell>
-      <section className="mx-auto max-w-4xl px-5 pt-12">
-        <nav aria-label="Where this sits" className="label-xs">
-          <Link to="/guides" className="hover:text-foreground">
-            Library
-          </Link>
-        </nav>
-        <h1 className="mt-3 text-3xl font-bold md:text-4xl">{pillar.topic}</h1>
-        {pillar.definition && (
-          <p className="mt-4 max-w-2xl text-lg text-muted-foreground">{pillar.definition}</p>
-        )}
+      <PageHead
+        title={pillar.topic}
+        aside={
+          <p className="flex flex-wrap gap-x-7 gap-y-2 text-[16px]">
+            <Link to="/guides/$slug" params={{ slug: pillar.slug }} className={TEXT_LINK}>
+              Read the {pillar.topic} guide
+            </Link>
+            <Link to="/guides" className={TEXT_LINK}>
+              All guides
+            </Link>
+          </p>
+        }
+      >
+        {pillar.definition}
+      </PageHead>
+      <section className={`${WRAP} pb-20 pt-10 md:pb-28 md:pt-14`}>
         {pillar.workflow.length > 0 && (
-          <p className="mt-4 font-mono text-xs text-accent">{pillar.workflow.join("  →  ")}</p>
+          <p className="mb-10 text-[16px] text-muted-foreground">
+            {pillar.workflow.join(", then ")}
+          </p>
         )}
-
-        <Link
-          to="/guides/$slug"
-          params={{ slug: pillar.slug }}
-          className="mt-5 inline-block text-sm font-semibold text-primary hover:underline"
-        >
-          Read the {pillar.topic} guide
-        </Link>
-
-        <div className="mt-8 space-y-3 pb-6">
+        <ul className="border-t border-foreground">
           {kids.map((k) => {
             const grandKids = childrenOf(k.slug);
             return (
-              <div key={k.slug} className="panel rounded-lg p-4">
-                <Link
-                  to="/guides/$slug"
-                  params={{ slug: k.slug }}
-                  className="font-display text-lg font-semibold hover:text-primary"
-                >
-                  {k.topic}
-                </Link>
-                {k.definition && (
-                  <p className="mt-1 text-sm text-muted-foreground">{k.definition}</p>
-                )}
-                {k.workflow.length > 0 && (
-                  <p className="mt-2 font-mono text-xs text-accent">{k.workflow.join("  →  ")}</p>
-                )}
-                {grandKids.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {grandKids.map((g) => (
-                      <Link
-                        key={g.slug}
-                        to="/guides/$slug"
-                        params={{ slug: g.slug }}
-                        className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:text-foreground"
-                      >
-                        {g.topic}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <li
+                key={k.slug}
+                className="grid gap-x-16 gap-y-3 border-b border-border py-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+              >
+                <h2 className="text-[22px] font-medium tracking-[-0.022em]">
+                  <Link to="/guides/$slug" params={{ slug: k.slug }} className={TEXT_LINK}>
+                    {k.topic}
+                  </Link>
+                </h2>
+                <div className="space-y-3 text-[16px] leading-[1.6] text-muted-foreground">
+                  {k.definition && <p>{k.definition}</p>}
+                  {k.workflow.length > 0 && <p>{k.workflow.join(", then ")}</p>}
+                  {grandKids.length > 0 && (
+                    <p className="flex flex-wrap gap-x-6 gap-y-2 text-foreground">
+                      {grandKids.map((g) => (
+                        <Link
+                          key={g.slug}
+                          to="/guides/$slug"
+                          params={{ slug: g.slug }}
+                          className={TEXT_LINK}
+                        >
+                          {g.topic}
+                        </Link>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              </li>
             );
           })}
-          {kids.length === 0 && (
-            <p className="text-sm text-muted-foreground">No guides sit under this area yet.</p>
-          )}
-        </div>
+        </ul>
+        {kids.length === 0 && (
+          <p className="text-[16px] text-muted-foreground">No guides sit under this area yet.</p>
+        )}
       </section>
     </SiteShell>
   );

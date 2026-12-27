@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { NewInLibrary } from "@/components/FieldLessons";
 import { SiteShell } from "@/components/SiteShell";
+import { PageHead, WRAP } from "@/components/site/parts";
 import { parsePicks, serialisePicks } from "@/content/scope";
 import { useLibrarySearch, type LibraryHit } from "@/hooks/use-library-search";
 import { useScopeSync } from "@/hooks/use-scope";
@@ -216,17 +217,12 @@ function GuideLibrary() {
 
   return (
     <SiteShell>
-      <section className="mx-auto max-w-6xl px-5 pt-12">
-        <p className="label-xs">Library</p>
-        <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-          {activeModule ? activeModule.topic : "How ERP work really runs"}
-        </h1>
-        <p className="mt-3 max-w-2xl text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {activeModule?.definition ??
-            "Each guide shows how a process runs, what a map of it usually misses, what to put in scope and what to measure. Process guides list the published pages behind them."}
-        </p>
-
-        <div className="relative mt-6">
+      <PageHead title={activeModule ? activeModule.topic : "How ERP work really runs."}>
+        {activeModule?.definition ??
+          "Each guide shows how a process runs, what a map of it usually misses, what to put in scope and what to measure. Process guides list the published pages behind them."}
+      </PageHead>
+      <section className={`${WRAP} pb-12 pt-8 md:pt-10`}>
+        <div className="relative">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
@@ -240,7 +236,7 @@ function GuideLibrary() {
             }}
             aria-label="Search the library"
             placeholder="Ask in your own words"
-            className="w-full rounded-lg border border-input bg-card py-3.5 pl-12 pr-4 text-base outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
+            className="h-14 w-full rounded-[5px] border border-foreground/30 bg-card pl-12 pr-4 text-[17px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
           />
         </div>
         {!hasFilter && (
@@ -303,7 +299,7 @@ function GuideLibrary() {
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
           {/* On a phone the tree would push every result below the fold. */}
           <button
             onClick={() => setNavOpen((v) => !v)}
@@ -323,7 +319,7 @@ function GuideLibrary() {
             so it sits with the guidance rather than among the modules.
           */}
           <nav
-            className={`space-y-7 ${navOpen ? "" : "hidden lg:block"} lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto`}
+            className={`space-y-7 ${navOpen ? "" : "hidden lg:block"} lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto`}
           >
             <div>
               <div className="flex items-baseline justify-between gap-2">
@@ -569,8 +565,10 @@ function GuideLibrary() {
             {shelves ? (
               <div className="pb-6">
                 {shelves.map(({ band, areas }) => (
-                  <section key={band} className="mt-8 first:mt-4">
-                    <h2 className="border-b border-border pb-2 text-xl font-semibold">{band}</h2>
+                  <section key={band} className="mt-14 first:mt-6">
+                    <h2 className="border-b border-foreground pb-3 text-[26px] font-medium tracking-[-0.026em]">
+                      {band}
+                    </h2>
                     {areas.map(({ pillar, guides: inside }) => (
                       <Shelf key={pillar.slug} pillar={pillar} guides={inside} />
                     ))}
@@ -578,7 +576,7 @@ function GuideLibrary() {
                 ))}
                 {loose.length > 0 && (
                   <section className="mt-8">
-                    <h2 className="border-b border-border pb-2 text-xl font-semibold">
+                    <h2 className="border-b border-foreground pb-3 text-[26px] font-medium tracking-[-0.026em]">
                       About the library
                     </h2>
                     <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -644,7 +642,7 @@ function Shelf({ pillar, guides: inside }: { pillar: Guide; guides: Guide[] }) {
         <Link
           to="/guides/$slug"
           params={{ slug: pillar.slug }}
-          className="font-display text-base font-semibold hover:text-primary"
+          className="text-[17px] font-medium tracking-[-0.012em] hover:text-primary"
         >
           {pillar.topic}
         </Link>
@@ -660,7 +658,7 @@ function Shelf({ pillar, guides: inside }: { pillar: Guide; guides: Guide[] }) {
             <Link
               to="/guides/$slug"
               params={{ slug: g.slug }}
-              className="block py-2 text-sm font-medium transition hover:text-primary"
+              className="block py-2.5 text-[15px] transition hover:text-primary"
             >
               {g.topic}
             </Link>

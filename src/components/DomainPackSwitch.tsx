@@ -34,7 +34,7 @@ export function DomainPackSwitch({
     <div
       role="radiogroup"
       aria-label="Domain pack"
-      className={`inline-flex flex-wrap items-center gap-1 rounded-full border border-border p-0.5 ${className}`}
+      className={`inline-flex flex-wrap items-center gap-1 rounded-[6px] border border-border p-1 ${className}`}
     >
       {packs.map((pack) => {
         const on = pack.id === current;
@@ -45,10 +45,8 @@ export function DomainPackSwitch({
             role="radio"
             aria-checked={on}
             onClick={() => pick(pack.id)}
-            className={`rounded-full font-medium transition ${pad} ${
-              on
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
+            className={`rounded-[4px] font-medium transition ${pad} ${
+              on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {pack.label}
