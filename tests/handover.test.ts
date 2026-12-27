@@ -118,6 +118,30 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
   const book = gotchasBook(getSession())!;
   expect(book.sheets[0]!.rows).toHaveLength(all.length + 1);
   expect(book.sheets[0]!.rows[1]![7]).toBe("Left out");
+  // Making the gotchas checked their sources too, and each row says how that went.
+  expect(book.sheets[0]!.rows[0]!.slice(7)).toEqual([
+    "In the plan as",
+    "Source status",
+    "Source",
+    "What it says",
+    "Checked on",
+    "Suggested search",
+  ]);
+  expect(book.sheets[0]!.rows.slice(1, 4).map((r) => r.slice(8, 12))).toEqual([
+    [
+      "Found",
+      "https://learn.microsoft.com/made-up/0",
+      "What the made-up page says.",
+      "2026-12-27",
+    ],
+    [
+      "Related",
+      "https://learn.microsoft.com/made-up/1",
+      "What the made-up page says.",
+      "2026-12-27",
+    ],
+    ["None found", "", "", "2026-12-27"],
+  ]);
   expect(book.readme.stats).toContainEqual(["Left out", 1]);
   expect(scopeBook(getSession())!.sheets.map((x) => x.name)).toEqual([
     "Scope lines",

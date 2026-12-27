@@ -163,6 +163,11 @@ function TrustPage() {
               decision, and it can be wrong.
             </p>
             <p>
+              Sources for the vendor gotchas are found by a web search limited to recognised
+              publishers, such as regulators, standards bodies and ERP vendors, and we show only
+              pages that search returned. A gotcha with no page found says so.
+            </p>
+            <p>
               The Library learns from projects only when you tick{" "}
               <b className="text-foreground">Help us learn from my data</b> on the project page.
               Lessons are stripped of names in your browser and reviewed by a person before anything

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { ActivityEntry } from "./activity";
 import type { BenefitTrack, Benefits } from "./benefits";
 import type { ChangeControl } from "./change";
+import type { SourceCheck } from "./gotcha-sources";
 import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
@@ -94,6 +95,12 @@ export type Session = {
   startedAt: string | null;
   scope: Phase<Scope>;
   gotchas: Phase<Gotchas>;
+  /**
+   * Published sources found for the gotchas, keyed by gotchaKey (id and a
+   * fingerprint of its words). One list for the project: scenarios and earlier
+   * versions find their own by what their gotchas say.
+   */
+  gotchaSources?: Record<string, SourceCheck>;
   /** Gotcha ids the person left out of the plan. */
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */

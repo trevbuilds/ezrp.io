@@ -64,6 +64,7 @@ export type GenerationKind =
   | "chat"
   | "scope"
   | "gotchas"
+  | "gotcha-sources"
   | "plan"
   | "connects"
   | "blueprint"
@@ -72,8 +73,8 @@ export type GenerationKind =
 
 /**
  * Credits per call, roughly in line with what each costs us to run. One
- * process end to end (outline, map, scope, gotchas, plan, integrations,
- * blueprint, benefits, lessons) is 13, plus 1 for each PDF or picture read.
+ * process end to end (outline, map, scope, gotchas, their source check, plan,
+ * integrations, blueprint, benefits, lessons) is 14, plus 1 for each PDF or picture read.
  */
 export const COSTS: Record<GenerationKind, number> = {
   org: 0,
@@ -85,6 +86,8 @@ export const COSTS: Record<GenerationKind, number> = {
   layers: 1,
   scope: 2,
   gotchas: 1,
+  // A web search over up to 12 gotchas, run once straight after they are made.
+  "gotcha-sources": 1,
   plan: 3,
   connects: 1,
   blueprint: 1,
@@ -103,7 +106,7 @@ type Tier = {
 
 /** One process end to end, with a few file reads or questions spare. */
 export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
-/** One process end to end a week (13), with one redraw or question spare. */
+/** One process end to end a week (14), with one redraw or question spare. */
 export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
 
 /** What a visitor without an account can run. Everything else asks them to sign in. */
