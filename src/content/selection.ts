@@ -243,6 +243,19 @@ export const CRITERIA: Criterion[] = [
   },
 ];
 
+/**
+ * An example split, shown greyed until the buyer sets their own. It is ours and
+ * not a published standard, so the page says so and files print "To be set".
+ */
+export const EXAMPLE_WEIGHTS: Record<string, number> = {
+  fit: 30,
+  demos: 20,
+  partner: 15,
+  references: 10,
+  cost: 20,
+  support: 5,
+};
+
 export const REFERENCE_QUESTIONS = [
   "What went wrong, and what would you do differently?",
   "What do finance and payroll still do in a spreadsheet?",
@@ -299,6 +312,8 @@ export type PackFact = {
   /** Short label, as printed in the request for proposal. */
   label: string;
   ask: string;
+  /** Greyed in the empty box, to show the kind of answer wanted. Never saved. */
+  eg: string;
   /** Only asked when the project touches this. */
   when?: RegExp;
   /** Printed in the request for proposal. False: for the panel only. */
@@ -310,24 +325,28 @@ export const PACK_FACTS: PackFact[] = [
     id: "why",
     label: "Why we are changing",
     ask: "Why is the organisation replacing its system now?",
+    eg: "For example: support for the current system ends in 2028",
     toSuppliers: true,
   },
   {
     id: "entities",
     label: "Entities",
     ask: "How many legal entities and ABNs are there, and do any operate outside Australia?",
+    eg: "For example: 3 companies, 3 ABNs, all in Australia",
     toSuppliers: true,
   },
   {
     id: "users",
     label: "Users",
     ask: "How many people will use the system, and in which roles?",
+    eg: "For example: 40 finance, 12 purchasing, 250 approvers",
     toSuppliers: true,
   },
   {
     id: "volumes",
     label: "Volumes",
     ask: "What are the monthly volumes, such as invoices, payments, orders and people paid?",
+    eg: "For example: 2,000 supplier invoices and 600 people paid",
     toSuppliers: true,
   },
   {
@@ -335,6 +354,7 @@ export const PACK_FACTS: PackFact[] = [
     label: "Where people work",
     ask: "In which states and territories do employees work?",
     when: PAYROLL,
+    eg: "For example: Victoria and New South Wales",
     toSuppliers: true,
   },
   {
@@ -342,6 +362,7 @@ export const PACK_FACTS: PackFact[] = [
     label: "Awards and agreements",
     ask: "Which awards and enterprise agreements apply?",
     when: PAYROLL,
+    eg: "For example: the enterprise agreement and one modern award",
     toSuppliers: true,
   },
   {
@@ -349,43 +370,56 @@ export const PACK_FACTS: PackFact[] = [
     label: "Bank",
     ask: "Which bank is used, and how do payment files reach it?",
     when: PAYMENTS,
+    eg: "For example: one bank, ABA file uploaded by hand",
     toSuppliers: true,
   },
   {
     id: "history",
     label: "Data to move",
     ask: "How many years of history must move, and from which systems?",
+    eg: "For example: 2 years of transactions and all open items",
     toSuppliers: true,
   },
   {
     id: "hosting",
     label: "Hosting and security",
     ask: "Are there rules on where data is held, or on security certification?",
+    eg: "For example: data held in Australia, ISO 27001 certified",
     toSuppliers: true,
   },
   {
     id: "procurement",
     label: "Procurement rules",
     ask: "Which procurement rules apply, including any for public or government-owned entities?",
+    eg: "For example: the state's procurement policy, or our own",
     toSuppliers: true,
   },
   {
     id: "questions-due",
     label: "Questions due",
     ask: "When must suppliers send their questions?",
+    eg: "For example: 5 pm, Friday 12 March 2027",
     toSuppliers: true,
   },
   {
     id: "proposals-due",
     label: "Proposals due",
     ask: "When are proposals due?",
+    eg: "For example: 2 pm, Thursday 1 April 2027",
     toSuppliers: true,
   },
-  { id: "contact", label: "Contact", ask: "Who is the contact for suppliers?", toSuppliers: true },
+  {
+    id: "contact",
+    label: "Contact",
+    ask: "Who is the contact for suppliers?",
+    eg: "For example: Procurement lead, tenders@example.com.au",
+    toSuppliers: true,
+  },
   {
     id: "panel",
     label: "Evaluation panel",
     ask: "Who is on the evaluation panel, and who approves the decision?",
+    eg: "For example: CFO approves; finance, payroll and IT leads score",
     toSuppliers: false,
   },
 ];

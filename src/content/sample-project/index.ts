@@ -1,10 +1,11 @@
 import { SAMPLE_NAME } from "./name";
+import { EXAMPLE_WEIGHTS } from "@/content/selection";
 import { emptyBrief } from "@/lib/import/brief";
 import type { Outline } from "@/lib/import/process-map";
 import { emptySession, type Session } from "@/lib/import/session";
 
 import { sampleMaps } from "./maps";
-import { sampleWorkbook } from "./notes";
+import { cite, noteById, sampleWorkbook } from "./notes";
 import {
   benefits,
   blueprint,
@@ -86,6 +87,18 @@ export function sampleSession(now = new Date()): Partial<Session> {
     benefits: made(benefits),
     benefitTrack: {},
     brief: emptyBrief(),
+    selection: { weights: { ...EXAMPLE_WEIGHTS } },
+    // Found in the notes and waiting for a yes, as it would be on a real project.
+    answers: {
+      "fact:volumes": {
+        status: "found",
+        answer: "About 26,000 supplier invoices a year.",
+        file: sampleWorkbook.fileName,
+        ref: cite("volume"),
+        quote: noteById("volume")!.said,
+        at: madeAt,
+      },
+    },
     scenarios: [],
     shareLessons: false,
     project: {
