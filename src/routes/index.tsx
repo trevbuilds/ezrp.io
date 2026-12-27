@@ -9,20 +9,20 @@ import { Homepage } from "@/components/home/Homepage";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Easy Resource Planning: know your own scope before anyone sells you one" },
+      { title: "Easy Resource Planning: from workshop notes to a scope everyone can stand behind" },
       {
         name: "description",
         content:
-          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
+          "From workshop notes to a scope everyone can stand behind. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       {
         property: "og:title",
-        content: "Easy Resource Planning: know your own scope before anyone sells you one",
+        content: "Easy Resource Planning: from workshop notes to a scope everyone can stand behind",
       },
       {
         property: "og:description",
         content:
-          "Know your own scope before anyone sells you one. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
+          "From workshop notes to a scope everyone can stand behind. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -188,16 +188,27 @@ function Named({ children }: { children: ReactNode }) {
   return <span className={`${PILL} pl-4`}>{children}</span>;
 }
 
-/** What the drop box reads, as the tools people already keep their notes in. */
-const READS: [LogoId, string][] = [
-  ["excel", "Workshop spreadsheet"],
-  ["word", "Procedure"],
-  ["teams", "Meeting transcript"],
-  ["powerpoint", "Slide deck"],
-  ["visio", "Existing map"],
-  ["pdf", "PDF"],
+/** What the drop box reads, grouped by the kind of thing it is. */
+const READS: [string, LogoId[]][] = [
+  ["Spreadsheets, documents and slides", ["excel", "word", "powerpoint", "pdf"]],
+  ["Meeting transcripts", ["teams", "zoom"]],
+  ["Process maps you already have", ["visio", "drawio"]],
 ];
-const READ_Y = [128, 204, 280, 356, 432, 508];
+const READ_Y = [150, 290, 430];
+
+/** Several tools that carry the same kind of note, as one box. */
+function Group({ label, ids }: { label: string; ids: LogoId[] }) {
+  return (
+    <div className="rounded-[14px] bg-white px-4 py-3.5 text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)]">
+      <div className="flex gap-2.5">
+        {ids.map((id) => (
+          <Mark key={id} id={id} className="size-6" />
+        ))}
+      </div>
+      <p className="mt-2.5 text-[14px] font-medium leading-[1.3]">{label}</p>
+    </div>
+  );
+}
 
 /** A thin line from a scrap to the drop box. Heights are in the panel's own pixels. */
 function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: number }) {
@@ -246,7 +257,7 @@ function Hero() {
             id="top"
             className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
           >
-            Know your own scope before anyone sells you one.
+            From workshop notes to a scope everyone can stand behind.
           </h1>
           <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
             Drop in your workshop notes. ezrp draws how the work runs today and cites the sentence
@@ -283,18 +294,14 @@ function Hero() {
 
         {/* Wide screens: the tools feed the drop box on the left, and what it makes stands on the right. */}
         {READ_Y.map((y, n) => (
-          <Thread key={y} side="left" from={y + 20} to={452 + n * 22} />
+          <Thread key={y} side="left" from={y + 44} to={470 + n * 34} />
         ))}
         <Thread side="right" from={212} to={488} />
         <Thread side="right" from={536} to={528} />
         <div className="hidden min-[1200px]:block">
-          {READS.map(([id, note], n) => (
-            <div
-              key={id}
-              className="absolute left-[2.5%] flex w-[264px] justify-end"
-              style={{ top: READ_Y[n] }}
-            >
-              <Tool id={id} note={note} />
+          {READS.map(([label, ids], n) => (
+            <div key={label} className="absolute left-[2.5%] w-[264px]" style={{ top: READ_Y[n] }}>
+              <Group label={label} ids={ids} />
             </div>
           ))}
           <div className="absolute right-[2.5%] top-[92px] w-[264px]">
@@ -305,9 +312,9 @@ function Hero() {
           </div>
         </div>
         {/* Narrower screens: the same scraps in a row underneath. */}
-        <div className="flex flex-wrap justify-center gap-2 px-4 pb-6 min-[1200px]:hidden">
-          {READS.map(([id, note]) => (
-            <Tool key={id} id={id} note={note} />
+        <div className="grid gap-3 px-4 pb-3 sm:grid-cols-3 min-[1200px]:hidden">
+          {READS.map(([label, ids]) => (
+            <Group key={label} label={label} ids={ids} />
           ))}
         </div>
         <div className="grid gap-3 px-4 pb-6 sm:grid-cols-3 min-[1200px]:hidden">
