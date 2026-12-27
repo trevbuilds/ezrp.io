@@ -39,6 +39,7 @@ function PillarPage() {
   return (
     <SiteShell>
       <PageHead
+        colour="map"
         title={pillar.topic}
         aside={
           <p className="flex flex-wrap gap-x-7 gap-y-2 text-[16px]">

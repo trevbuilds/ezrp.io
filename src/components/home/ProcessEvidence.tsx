@@ -253,7 +253,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
                       <th
                         scope="row"
                         className={`w-11 border-r border-border px-2 py-3 text-center text-[13px] font-normal tabular-nums ${
-                          r.cited ? "bg-[#0b5c3f] text-white" : "bg-muted"
+                          r.cited ? "bg-[#00784a] text-white" : "bg-muted"
                         }`}
                       >
                         {r.no}
@@ -315,8 +315,8 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
 
       {line && (
         <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
-          <path d={line.d} fill="none" stroke="#17845a" strokeWidth="2" />
-          <circle cx={line.x} cy={line.y} r="4.5" fill="#17845a" />
+          <path d={line.d} fill="none" stroke="#00b368" strokeWidth="2" />
+          <circle cx={line.x} cy={line.y} r="4.5" fill="#00b368" />
         </svg>
       )}
     </div>

@@ -140,7 +140,7 @@ function Queue() {
               <button
                 onClick={() => setSel(r.id)}
                 className={`block w-full border-b border-border px-4 py-3 text-left ${
-                  r.id === sel ? "bg-white shadow-[inset_3px_0_0_oklch(0.42_0.095_160)]" : ""
+                  r.id === sel ? "bg-white shadow-[inset_3px_0_0_oklch(0.5_0.13_156)]" : ""
                 }`}
               >
                 <b className="block text-sm font-semibold leading-snug">{r.title}</b>
@@ -301,7 +301,7 @@ function Detail({ row, onDone }: { row: ReviewRow; onDone: () => void }) {
             size="sm"
             disabled={busy}
             onClick={() => void act("accept")}
-            className="bg-[oklch(0.42_0.095_160)] text-white hover:bg-[oklch(0.52_0.17_5)]"
+            className="bg-[oklch(0.5_0.13_156)] text-white hover:bg-[oklch(0.44_0.12_156)]"
           >
             {editing ? "Save and accept" : "Accept"}
           </Button>

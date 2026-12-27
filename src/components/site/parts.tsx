@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { tint, type JobId } from "@/content/jobs";
+
 /**
  * The few pieces every public page is built from, so the homepage, the method,
  * the library and the security page read as one site. One measure, one heading
- * scale, square-ish corners, green for actions, and marker yellow only behind words
+ * scale, square-ish corners, green for actions, full-strength job colours, and marker yellow only behind words
  * quoted from the notes. Dark bands carry the `dark` class, so buttons on them
  * turn yellow on their own.
  */
@@ -14,7 +16,7 @@ export const WRAP = "mx-auto w-full max-w-[1360px] px-5 md:px-10";
 const BUTTON =
   "inline-flex min-h-11 items-center justify-center rounded-[5px] px-5 text-[15px] font-medium transition-colors";
 export const PRIMARY = `${BUTTON} bg-primary text-primary-foreground hover:bg-primary/85`;
-export const SECONDARY = `${BUTTON} border border-foreground/25 text-foreground hover:border-foreground`;
+export const SECONDARY = `${BUTTON} border border-foreground/50 text-foreground hover:border-foreground`;
 export const ON_DARK = `${BUTTON} border border-white/35 text-white hover:border-white`;
 export const TEXT_LINK =
   "font-medium underline decoration-foreground/30 underline-offset-[5px] transition-colors hover:decoration-foreground";
@@ -28,13 +30,19 @@ export function PageHead({
   title,
   children,
   aside,
+  colour,
 }: {
   title: ReactNode;
   children?: ReactNode;
   aside?: ReactNode;
+  /** Sets the opening on one of the job colours. */
+  colour?: JobId;
 }) {
   return (
-    <header className="border-b border-border">
+    <header
+      className={colour ? "on-colour" : "border-b border-border"}
+      style={colour && tint(colour)}
+    >
       <div
         className={`${WRAP} grid gap-x-16 gap-y-7 pb-12 pt-12 md:pb-16 md:pt-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end`}
       >
@@ -73,7 +81,7 @@ export function SectionHead({
 /** The band at the foot of a public page that leads into the product. */
 export function StartBand({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="dark mt-24 bg-[#0f3d2e] text-white print:hidden md:mt-32">
+    <section className="dark mt-24 bg-[#00402d] text-white print:hidden md:mt-32">
       <div
         className={`${WRAP} flex flex-wrap items-end justify-between gap-x-16 gap-y-8 py-16 md:py-20`}
       >

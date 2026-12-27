@@ -423,8 +423,8 @@ export function CurrentStateMap({
                     data-step-num={nums.get(g.id) ?? ""}
                     className={`w-full rounded-lg border-[1.5px] border-dashed border-[#5f7168] bg-[#ffffff] p-3 text-left text-sm transition print:cursor-default ${
                       selection?.type === "step" && selection.id === g.id
-                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
-                        : "hover:border-[#0b5c3f]"
+                        ? "ring-2 ring-[#00784a] print:ring-0"
+                        : "hover:border-[#00784a]"
                     }`}
                     onClick={(e) =>
                       setSelection({ type: "step", id: g.id, anchor: rectFromEl(e.currentTarget) })
@@ -498,7 +498,7 @@ export function CurrentStateMap({
                       : "border-[#ff6464] bg-[#ffc6c6]/40"
                   } ${
                     selection?.type === "pain" && selection.index === i
-                      ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                      ? "ring-2 ring-[#00784a] print:ring-0"
                       : "hover:brightness-[0.98]"
                   }`}
                   onClick={(e) =>
@@ -544,7 +544,7 @@ export function CurrentStateMap({
                           : "border-[#d1d9d4] bg-[#f7f8fa]"
                     } ${
                       selection?.type === "assumption" && selection.index === i
-                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                        ? "ring-2 ring-[#00784a] print:ring-0"
                         : "hover:border-[#53b287]"
                     }`}
                     onClick={(e) =>
@@ -636,7 +636,7 @@ export function CurrentStateMap({
                           : "border-[#d1d9d4] bg-white"
                     } ${
                       selection?.type === "question" && selection.index === i
-                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                        ? "ring-2 ring-[#00784a] print:ring-0"
                         : "hover:border-[#53b287]"
                     }`}
                     onClick={(e) =>
@@ -1907,7 +1907,7 @@ function Exports({
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       <button
         type="button"
-        className={`${btn} border-[#0f3d2e] bg-[#0f3d2e] text-white hover:border-[#17845a]`}
+        className={`${btn} border-[#00402d] bg-[#00402d] text-white hover:border-[#00b368]`}
         onClick={run(downloadMapPack)}
         title="PNG, SVG, draw.io, BPMN, Excel, CSV and JSON in one zip, with a README"
       >

@@ -168,7 +168,7 @@ function StartPage() {
 
   return (
     <SiteShell>
-      <PageHead title="Start from your industry.">
+      <PageHead colour="scope" title="Start from your industry.">
         What dominates for a water utility is not what dominates for a consultancy, and a listed
         company carries obligations a family business does not. Answer a few questions, then take a
         starting scope you can argue with.

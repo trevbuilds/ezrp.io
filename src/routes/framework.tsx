@@ -35,7 +35,7 @@ const READ_FIRST: { slug: string; label: string }[] = [
 function Method() {
   return (
     <SiteShell>
-      <PageHead title="The constraint is change capacity, not software.">
+      <PageHead colour="change" title="The constraint is change capacity, not software.">
         Programmes rarely fail on features. They fail because an organisation can only absorb so
         much change at once, and nobody maps how much is being asked for.
       </PageHead>

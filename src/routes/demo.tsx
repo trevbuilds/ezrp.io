@@ -65,7 +65,7 @@ function Demo() {
 
   return (
     <SiteShell>
-      <PageHead title="Watch one project go from notes to results.">
+      <PageHead colour="plan" title="Watch one project go from notes to results.">
         Northbank Water is made up. The maps, scope, plan and numbers are what ezrp makes from a
         workshop spreadsheet like theirs.
       </PageHead>

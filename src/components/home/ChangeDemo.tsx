@@ -80,7 +80,7 @@ export function ChangePanel() {
               )}
               <span
                 className={`absolute inset-y-0 transition-all duration-700 motion-reduce:transition-none ${
-                  approved && (i === 1 || i === 2) ? "bg-[#17845a]" : "bg-foreground/80"
+                  approved && (i === 1 || i === 2) ? "bg-[#00b368]" : "bg-foreground/80"
                 }`}
                 style={{ left: `${approved ? x1 : x0}%`, width: `${approved ? w1 : w0}%` }}
               />

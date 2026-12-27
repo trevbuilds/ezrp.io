@@ -18,7 +18,7 @@ const PEEK: Record<JobId, ReactNode> = {
       <mark className="bg-[var(--marker)] box-decoration-clone px-1.5 py-0.5 text-[#0f2a20]">
         “I fix about one in five scans by hand.”
       </mark>
-      <span className="mt-2 block text-[14px] font-normal text-foreground/70">
+      <span className="mt-2 block text-[14px] font-normal text-foreground/85">
         Becomes step 3, a pain point
       </span>
     </p>
@@ -26,7 +26,7 @@ const PEEK: Record<JobId, ReactNode> = {
   scope: (
     <p className="text-[16px] leading-[1.45]">
       <span className="line-clamp-2 text-[17px] font-medium">{gap.text}</span>
-      <span className="mt-2 block text-[14px] text-foreground/70">
+      <span className="mt-2 block text-[14px] text-foreground/85">
         {gap.id}, {fitLabel[gap.fit].toLowerCase()}
       </span>
     </p>
@@ -56,7 +56,7 @@ const PEEK: Record<JobId, ReactNode> = {
           <li key={g.name} className="grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-2">
             <span className="truncate">{g.name}</span>
             <span className="h-2.5 bg-foreground/85" style={{ width: `${(n / most) * 100}%` }} />
-            <span className="tabular-nums text-foreground/70">{n}</span>
+            <span className="tabular-nums text-foreground/85">{n}</span>
           </li>
         );
       })}
@@ -64,18 +64,18 @@ const PEEK: Record<JobId, ReactNode> = {
   ),
   change: (
     <p>
-      <span className="text-[17px] text-foreground/65 line-through">1 June</span>
+      <span className="text-[17px] text-foreground/80 line-through">1 June</span>
       <span className="ml-3 text-[28px] font-medium tracking-[-0.03em]">15 June</span>
-      <span className="mt-1.5 block text-[14px] text-foreground/70">
+      <span className="mt-1.5 block text-[14px] text-foreground/85">
         Go-live, if the request is approved
       </span>
     </p>
   ),
   benefits: (
     <p>
-      <span className="text-[17px] text-foreground/65">{benefit.baseline} to</span>
+      <span className="text-[17px] text-foreground/80">{benefit.baseline} to</span>
       <span className="ml-2 text-[28px] font-medium tracking-[-0.03em]">{benefit.target}</span>
-      <span className="mt-1.5 block text-[14px] text-foreground/70">{benefit.title}</span>
+      <span className="mt-1.5 block text-[14px] text-foreground/85">{benefit.title}</span>
     </p>
   ),
 };
@@ -92,7 +92,7 @@ export function JobTiles({ except }: { except?: JobId }) {
               to="/use-cases/$job"
               params={{ job: j.slug }}
               style={tint(j.id)}
-              className={`group flex h-full flex-col rounded-[6px] p-6 transition-shadow hover:shadow-[inset_0_0_0_2px_var(--foreground)] ${
+              className={`on-colour group flex h-full flex-col rounded-[6px] p-6 transition-shadow hover:shadow-[inset_0_0_0_2px_var(--foreground)] ${
                 except ? "min-h-[150px]" : "min-h-[270px] md:p-7"
               }`}
             >
@@ -101,7 +101,7 @@ export function JobTiles({ except }: { except?: JobId }) {
               >
                 {j.name}
               </h3>
-              <span className="mt-1.5 text-[15px] leading-[1.45] text-foreground/75">{j.note}</span>
+              <span className="mt-1.5 text-[15px] leading-[1.45] text-foreground/85">{j.note}</span>
               {!except && <div className="mt-auto pt-8">{PEEK[j.id]}</div>}
             </Link>
           </li>

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { DragEvent, ReactNode } from "react";
 
 import { DropZone } from "@/components/DropZone";
+import { tint } from "@/content/jobs";
 import { JobTiles } from "@/components/jobs/JobTiles";
 import { OpenSample } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
@@ -53,13 +54,15 @@ function dropOnHero(e: DragEvent) {
 function Hero() {
   return (
     <section onDragOver={(e) => e.preventDefault()} onDrop={dropOnHero}>
-      <div className={`${WRAP} pt-10 md:pt-14`}>
-        <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,7.4fr)_minmax(0,4.6fr)] lg:items-end">
+      <div className="on-colour" style={tint("map")}>
+        <div
+          className={`${WRAP} grid gap-x-14 gap-y-6 pb-52 pt-10 md:pb-72 md:pt-14 lg:grid-cols-[minmax(0,7.4fr)_minmax(0,4.6fr)] lg:items-end`}
+        >
           <h1 className="text-balance text-[42px] font-medium leading-[1] tracking-[-0.045em] sm:text-[58px] xl:text-[76px]">
             Know your own scope before anyone sells you one.
           </h1>
           <div>
-            <p className="text-pretty text-[17px] leading-[1.55] text-muted-foreground xl:text-[18px]">
+            <p className="text-pretty text-[17px] leading-[1.55] text-foreground/90 xl:text-[18px]">
               Drop in your workshop notes. ezrp draws how the work runs today, cites the sentence
               behind every step, then carries it through scope, plan and delivery.
             </p>
@@ -71,9 +74,9 @@ function Hero() {
             </div>
           </div>
         </div>
-        <div className="mt-9 md:mt-11">
-          <ProcessEvidence onOwnNotes={chooseFiles} />
-        </div>
+      </div>
+      <div className={`${WRAP} -mt-44 md:-mt-60`}>
+        <ProcessEvidence onOwnNotes={chooseFiles} />
       </div>
     </section>
   );
@@ -200,7 +203,7 @@ export function Homepage() {
       <section
         id="start"
         aria-labelledby="start-title"
-        className="dark scroll-mt-24 bg-[#0f3d2e] text-white"
+        className="dark scroll-mt-24 bg-[#00402d] text-white"
       >
         <div
           className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}

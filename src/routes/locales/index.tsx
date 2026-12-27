@@ -37,7 +37,10 @@ const federal = guides.filter(
 function LocalesIndex() {
   return (
     <SiteShell>
-      <PageHead title="&ldquo;Applies in Australia&rdquo; is not precise enough to configure anything.">
+      <PageHead
+        colour="benefits"
+        title="&ldquo;Applies in Australia&rdquo; is not precise enough to configure anything."
+      >
         Some Australian obligations are federal and the same everywhere. Others have a different
         threshold, a different scheme and a different instrument in each state, so an employer
         working across a border is running two rules rather than one rule twice.

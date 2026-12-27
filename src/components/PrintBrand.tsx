@@ -28,9 +28,9 @@ export function PrintBrand({ end = false }: { end?: boolean }) {
       </div>
     );
   return (
-    <div className="mb-6 hidden items-end justify-between gap-6 border-b-[3px] border-[#17845a] px-5 pb-3 print:flex">
+    <div className="mb-6 hidden items-end justify-between gap-6 border-b-[3px] border-[#00b368] px-5 pb-3 print:flex">
       {partner ? (
-        <p className="text-base font-semibold text-[#0f3d2e]">{partner.firm}</p>
+        <p className="text-base font-semibold text-[#00402d]">{partner.firm}</p>
       ) : (
         <svg
           viewBox="0 0 432 64"
