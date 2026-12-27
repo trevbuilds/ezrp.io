@@ -68,6 +68,7 @@ import { GOLIVE } from "@/lib/import/intake-options";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { SourceCheckLine } from "@/components/GotchaSources";
+import { Known } from "@/components/Known";
 import { stopAll } from "@/lib/import/versions";
 
 type PlanSearch = {
@@ -565,6 +566,8 @@ function ResourcesPanel({
                         type="number"
                         min={0}
                         step={0.5}
+                        placeholder="0"
+                        aria-label={`Days for ${r.role || "this role"}`}
                         value={r.days || ""}
                         onChange={(e) =>
                           setResourceLine(r.id, { days: Number(e.target.value) || 0 })
@@ -775,6 +778,9 @@ function ConstraintsPanel({ shaped }: { shaped: { constraint: string; effect: st
               rows={2}
               className="mt-1 w-full rounded-md border border-border px-2 py-1.5"
             />
+            {f.key === "legacy" && (
+              <Known field="legacy" value={c.legacy} onUse={(a) => set("legacy", a)} />
+            )}
           </label>
         ))}
       </div>

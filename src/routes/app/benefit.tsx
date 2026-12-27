@@ -333,6 +333,7 @@ function BenefitPage() {
                                   type="number"
                                   min={1}
                                   max={36}
+                                  placeholder="12"
                                   defaultValue={b.targetMonth || ""}
                                   onClick={(e) => e.stopPropagation()}
                                   onBlur={(e) => {
@@ -727,6 +728,7 @@ function BenefitDetail({
         type="number"
         key={v ?? "none"}
         defaultValue={v ?? ""}
+        placeholder="Not set"
         onBlur={(e) => {
           const n = e.target.value === "" ? null : Number(e.target.value);
           if (n !== v) on(n);
@@ -842,6 +844,7 @@ function BenefitDetail({
             type="number"
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            placeholder={pts.length ? `Last: ${pts[pts.length - 1]!.value}` : "Measured"}
             className="mt-1 block w-24 rounded-md border border-border px-2 py-1 font-mono text-sm text-foreground"
           />
         </label>

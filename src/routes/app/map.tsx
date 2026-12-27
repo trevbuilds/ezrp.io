@@ -60,6 +60,7 @@ import { DETAIL_LABELS } from "@/lib/import/activity";
 import { useProgrammeScenario } from "@/hooks/use-programme-scenario";
 import { withSearch } from "@/lib/import/programme-url";
 import { InfoTip } from "@/components/InfoTip";
+import { Known } from "@/components/Known";
 
 type MapSearch = {
   scenario?: string | undefined;
@@ -929,6 +930,11 @@ function MoreQuestions({
             placeholder="For example Finance One, an Access database, spreadsheets"
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
+          <Known
+            field="replaced"
+            value={m["Systems being replaced"]}
+            onUse={(a) => setMore("Systems being replaced", a)}
+          />
         </Field>
         <Field label="Why now?" hint="Feeds the benefits and the case for change.">
           <input
@@ -937,11 +943,13 @@ function MoreQuestions({
             placeholder="For example end of support, audit findings, growth"
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
+          <Known field="why-now" value={m["Why now"]} onUse={(a) => setMore("Why now", a)} />
         </Field>
         <Field label="Anything else we should know?">
           <textarea
             value={m["Other context"] ?? ""}
             onChange={(e) => setMore("Other context", e.target.value)}
+            placeholder="For example a restructure under way, a shared service, a past attempt that stalled"
             rows={3}
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />

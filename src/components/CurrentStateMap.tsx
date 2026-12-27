@@ -1067,6 +1067,7 @@ function StepEditor({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={120}
+              placeholder="What happens at this step"
             />
           </label>
 
@@ -1352,7 +1353,12 @@ function PainEditor({
         <div className="mt-3 space-y-3">
           <label className="block text-xs text-[#6b6b6b]">
             Title
-            <Input className="mt-1" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input
+              className="mt-1"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="A short name for it"
+            />
           </label>
           <label className="block text-xs text-[#6b6b6b]">
             Description
@@ -1360,6 +1366,7 @@ function PainEditor({
               className="mt-1 min-h-[64px]"
               value={text}
               onChange={(e) => setText(e.target.value)}
+              placeholder="What happens, and who it affects"
             />
           </label>
           <label className="block text-xs text-[#6b6b6b]">
@@ -1377,6 +1384,7 @@ function PainEditor({
               className="mt-1 min-h-[48px]"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              placeholder="Who said it, when, and anything to follow up"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -1465,6 +1473,7 @@ function QuestionEditor({
               className="mt-1 min-h-[56px]"
               value={text}
               onChange={(e) => setText(e.target.value)}
+              placeholder="What you still need to find out"
             />
           </label>
           <label className="block text-xs text-[#6b6b6b]">
@@ -1482,6 +1491,7 @@ function QuestionEditor({
               className="mt-1 min-h-[48px]"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              placeholder="Who said it, when, and anything to follow up"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -1588,6 +1598,7 @@ function AssumptionEditor({
               className="mt-1 min-h-[56px]"
               value={text}
               onChange={(e) => setText(e.target.value)}
+              placeholder="What you are taking as true until someone confirms it"
             />
           </label>
           <label className="block text-xs text-[#6b6b6b]">
@@ -1605,6 +1616,7 @@ function AssumptionEditor({
               className="mt-1 min-h-[48px]"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              placeholder="Who said it, when, and anything to follow up"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -1765,7 +1777,12 @@ function AddGapForm({
       <p className="text-xs font-semibold text-[#33433a]">Add a missing gap</p>
       <label className="mt-2 block text-xs text-[#6b6b6b]">
         Title
-        <Input className="mt-1 bg-white" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Input
+          className="mt-1 bg-white"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="For example Nobody owns supplier bank changes"
+        />
       </label>
       <label className="mt-2 block text-xs text-[#6b6b6b]">
         Note
@@ -1773,6 +1790,7 @@ function AddGapForm({
           className="mt-1 min-h-[56px] bg-white"
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
+          placeholder="What is missing, and who would know"
         />
       </label>
       <label className="mt-2 block text-xs text-[#6b6b6b]">

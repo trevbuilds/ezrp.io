@@ -167,6 +167,7 @@ function Form({ sites, onBusy }: { sites: WorkingSite[]; onBusy: (busy: boolean)
         <input
           type="text"
           value={parent}
+          placeholder="Paste the page's link or its number"
           disabled={publishing}
           onChange={(e) => setParent(e.target.value)}
           aria-invalid={parentId === undefined}

@@ -336,6 +336,7 @@ function BaselineCard({
                 type="number"
                 min={0}
                 value={c.tolerance}
+                placeholder="10"
                 onChange={(e) => setTolerance(Number(e.target.value))}
                 className="w-16 rounded border border-border px-1.5 py-0.5"
                 aria-label="Tolerance in days"
