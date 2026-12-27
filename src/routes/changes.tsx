@@ -215,6 +215,9 @@ function ChangesPage() {
                 ? `${c.requests.length} change request${c.requests.length === 1 ? "" : "s"}, ${open.length} open`
                 : "No change requests yet"}
             </span>
+            <Link to="/incoming" className="text-sm underline underline-offset-2">
+              See new material and what it changes
+            </Link>
           </div>
           {c.requests.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border bg-white p-5 text-sm text-muted-foreground">

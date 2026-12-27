@@ -40,6 +40,7 @@ export function activityLabel(kind: string): string {
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",
     unknowns: "Checked new files for answers",
+    impact: "Assessed new material",
   };
   return labels[kind] ?? kind;
 }

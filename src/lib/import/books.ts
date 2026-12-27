@@ -4,6 +4,7 @@
  */
 import type { ActivityEntry } from "./activity";
 import { docControl } from "./doc-control";
+import type { Assessment, ImpactState } from "./impact";
 import { sourceCheckOf, type SourceCheck } from "./gotcha-sources";
 import { cleanBrief } from "@/lib/import/brief";
 import {
@@ -569,6 +570,154 @@ export function statusModel(s: Session, asOf = new Date()): StatusReportModel | 
   };
 }
 
+const IMPACT_STATE: Record<ImpactState, string> = {
+  open: "To look at",
+  raised: "Change raised",
+  noted: "Noted",
+  dismissed: "Dismissed",
+};
+const IMPACT_AREA = {
+  map: "Maps",
+  scope: "Scope",
+  design: "Design",
+  gotchas: "Gotchas",
+  plan: "Plan",
+  benefit: "Benefits",
+} as const;
+const RELEVANT = { yes: "Yes", partly: "Partly", no: "No" } as const;
+const capital = (x: string) => `${x.slice(0, 1).toUpperCase()}${x.slice(1)}`;
+
+/** What new material affects, one row an impact, and every piece of material that was assessed. */
+export function impactBook(s: Session): Book | null {
+  const all: Assessment[] = s.watch?.assessments ?? [];
+  if (!all.length) return null;
+  const day = (iso: string) => (iso ? localDay(new Date(iso)) : "");
+  const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
+  const rows = all.flatMap((a) => a.impacts.map((i) => ({ a, i })));
+  const count = (state: ImpactState) => rows.filter((r) => r.i.state === state).length;
+  return {
+    sheets: [
+      {
+        name: "Impacts",
+        about: "Everything new material was found to affect, newest assessment first",
+        columns: [
+          ["Date", "The day the material was assessed."],
+          ["Source", "The file or page the impact came from."],
+          ["Link", "Where to open it. Empty for a file added by hand."],
+          ["Area", "The part of the saved work that is affected."],
+          ["Target", "The step, scope line, task or other item, with its map where there is one."],
+          [
+            "Effect",
+            "Confirms, Changes, Contradicts or Adds, compared with the work as it was saved that day.",
+          ],
+          ["What is affected", "One sentence written by AI. Check it against the quote."],
+          ["Quote", "Copied word for word from the source, and checked against it."],
+          ["Where", "Where in the source the quote is: a time, paragraph, page or cell."],
+          ["Size", "Small, medium or large, as judged by AI."],
+          ["Suggestion", "What to do about it, suggested by AI."],
+          [
+            "State",
+            "To look at, Change raised (with its number), Noted, or Dismissed by someone on the project.",
+          ],
+        ],
+        widths: [13, 34, 40, 12, 36, 13, 50, 50, 22, 10, 50, 22],
+        rows: [
+          [
+            "Date",
+            "Source",
+            "Link",
+            "Area",
+            "Target",
+            "Effect",
+            "What is affected",
+            "Quote",
+            "Where",
+            "Size",
+            "Suggestion",
+            "State",
+          ],
+          ...rows.map(({ a, i }) => [
+            day(a.at),
+            a.source.name,
+            a.source.url,
+            IMPACT_AREA[i.area],
+            [i.target.mapId && mapName.get(i.target.mapId), i.target.label]
+              .filter((x, n, both) => x && both.indexOf(x) === n)
+              .join(": "),
+            capital(i.effect),
+            i.what,
+            i.evidence.quote,
+            i.evidence.where,
+            capital(i.size),
+            i.suggestion,
+            i.cr ? `${IMPACT_STATE[i.state]} (${i.cr})` : IMPACT_STATE[i.state],
+          ]),
+        ],
+      },
+      {
+        name: "Material assessed",
+        about: "Every file and page that was assessed, including those that affect nothing",
+        columns: [
+          ["Changed on", "When the file or page was last changed, where the tool says so."],
+          ["Relevant", "Whether it bears on this project, as judged by AI, with why beside it."],
+          [
+            "Left out",
+            "Impacts the AI suggested that were thrown away, because the quote or step couldn't be found.",
+          ],
+          ["Read in full", "No means it was too long, so its last part was not assessed."],
+        ],
+        widths: [13, 34, 40, 14, 24, 10, 44, 60, 10, 10, 12],
+        rows: [
+          [
+            "Assessed",
+            "Source",
+            "Link",
+            "Changed on",
+            "Assessed by",
+            "Relevant",
+            "Why",
+            "Summary",
+            "Impacts",
+            "Left out",
+            "Read in full",
+          ],
+          ...all.map((a) => [
+            day(a.at),
+            a.source.name,
+            a.source.url,
+            day(a.source.modifiedAt),
+            a.by,
+            RELEVANT[a.relevance],
+            a.why,
+            a.summary,
+            a.impacts.length,
+            a.dropped,
+            a.cut ? "No" : "Yes",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Impact register",
+      project: s.intake.organisation || "",
+      control: docControl(s),
+      summary:
+        "What new meetings, documents and pages affect in this project's maps, scope, design, plan and benefits, and what was done about each. Every impact carries the words it rests on.",
+      stats: [
+        ["Files and pages assessed", all.length],
+        ["Impacts", rows.length],
+        ["To look at", count("open")],
+        ["Raised as changes", count("raised")],
+      ],
+      howTo: [
+        "Filter Impacts by State to see what still needs a decision.",
+        "Read the quote before acting. The sentence beside it was written by AI.",
+        "Changes raised from here are in the change register under the same number.",
+      ],
+    },
+  };
+}
+
 /** What the pack would hold right now, without building any file: for showing what's ready. */
 export function packContents(s: Session) {
   const maps = s.runs.filter((r) => r.status === "done").length;
@@ -593,6 +742,17 @@ export function packContents(s: Session) {
       count: 0,
     },
     { step: "Change control", what: "Change register", ready: !!change, count: 0 },
+    // Listed only once something has been assessed: most projects never watch a place.
+    ...(s.watch?.assessments.length
+      ? [
+          {
+            step: "Project" as const,
+            what: "Impact register" as const,
+            ready: true,
+            count: s.watch.assessments.length,
+          },
+        ]
+      : []),
     {
       step: "Project",
       what: "Activity log",

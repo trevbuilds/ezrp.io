@@ -14,6 +14,16 @@ import {
 import { ConnectError } from "./errors";
 import type { Account } from "./oauth.server";
 import type { PushStore } from "./store.server";
+import {
+  MAX_PAGES_LISTED,
+  pageListed,
+  pageSheet,
+  readReason,
+  type Listed,
+  type Listing,
+  type WikiPage,
+} from "./watch-map";
+import type { Sheet } from "@/lib/import/workbook";
 
 const wiki = <T>(site: AtlassianSite, path: string, init?: Ask) =>
   call<T & ConfluenceErrors>(
@@ -45,11 +55,23 @@ export async function confluenceAccount(accessToken: string): Promise<Account> {
 export type ConfluenceSpace = { key: string; name: string };
 export const MAX_SPACES = 200;
 
+/** Only the cursor is taken from the link, so the token never follows an address. */
+const cursorOf = (next: string | undefined): string | null =>
+  next ? new URL(next, "https://site.invalid").searchParams.get("cursor") : null;
+
 /** Current global spaces this person can see, by name. `more` when the list was cut. */
 export async function confluenceSpaces(
   site: AtlassianSite,
 ): Promise<{ spaces: ConfluenceSpace[]; more: boolean }> {
-  const spaces: ConfluenceSpace[] = [];
+  const { spaces, more } = await confluenceSpaceIds(site);
+  return { spaces: spaces.map(({ key, name }) => ({ key, name })), more };
+}
+
+/** The same list with each space's id, which is what listing its pages takes. */
+export async function confluenceSpaceIds(
+  site: AtlassianSite,
+): Promise<{ spaces: (ConfluenceSpace & { id: string })[]; more: boolean }> {
+  const spaces: (ConfluenceSpace & { id: string })[] = [];
   let cursor: string | null = null;
   do {
     const query: URLSearchParams = new URLSearchParams({
@@ -60,23 +82,93 @@ export async function confluenceSpaces(
       ...(cursor ? { cursor } : {}),
     });
     const { ok, status, data } = await wiki<{
-      results?: ConfluenceSpace[];
+      results?: (ConfluenceSpace & { id?: string | number })[];
       _links?: { next?: string };
     }>(site, `/api/v2/spaces?${query}`);
     if (!ok) throw new ConnectError("refused", pageReason(status, data));
     const found = data.results ?? [];
-    spaces.push(...found.map(({ key, name }) => ({ key, name })));
-    // Only the cursor is taken from the link, so the token never follows an address.
-    const next = data._links?.next;
-    const after: string | null = next
-      ? new URL(next, "https://site.invalid").searchParams.get("cursor")
-      : null;
+    spaces.push(...found.map(({ id, key, name }) => ({ id: String(id ?? ""), key, name })));
+    const after = cursorOf(data._links?.next);
     cursor = found.length && after !== cursor ? after : null;
   } while (cursor && spaces.length < MAX_SPACES);
   return {
     spaces: spaces.slice(0, MAX_SPACES),
     more: !!cursor || spaces.length > MAX_SPACES,
   };
+}
+
+/** How many people one listing looks up by name. */
+const MAX_NAMES = 8;
+
+/** Names for account ids. Only for showing, so one that can't be found is left out. */
+async function namesOf(site: AtlassianSite, ids: (string | undefined)[]) {
+  const wanted = [...new Set(ids.filter((id): id is string => !!id))].slice(0, MAX_NAMES);
+  const found = await Promise.all(
+    wanted.map(async (id): Promise<[string, string]> => {
+      const who = await wiki<{ displayName?: string }>(
+        site,
+        `/rest/api/user?${new URLSearchParams({ accountId: id })}`,
+      ).catch(() => null);
+      return [id, who?.ok ? (who.data.displayName ?? "") : ""];
+    }),
+  );
+  return new Map(found);
+}
+
+/** A space's pages, most recently changed first. Titles, versions and dates only. */
+export async function listPages(site: AtlassianSite, spaceId: string): Promise<Listing> {
+  const pages: WikiPage[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: URLSearchParams = new URLSearchParams({
+      status: "current",
+      sort: "-modified-date",
+      limit: "100",
+      ...(cursor ? { cursor } : {}),
+    });
+    const { ok, status, data } = await wiki<{ results?: WikiPage[]; _links?: { next?: string } }>(
+      site,
+      `/api/v2/spaces/${encodeURIComponent(spaceId)}/pages?${query}`,
+    );
+    if (!ok) throw new ConnectError("refused", readReason(status, data));
+    const found = data.results ?? [];
+    pages.push(...found.filter((p) => p.id));
+    const after = cursorOf(data._links?.next);
+    cursor = found.length && after !== cursor ? after : null;
+  } while (cursor && pages.length < MAX_PAGES_LISTED);
+  const kept = pages.slice(0, MAX_PAGES_LISTED);
+  const names = await namesOf(
+    site,
+    kept.map((p) => p.version?.authorId),
+  );
+  return {
+    items: kept.map((p) =>
+      pageListed(p, webLink(site, p), names.get(p.version?.authorId ?? "") ?? ""),
+    ),
+    more: !!cursor || pages.length > MAX_PAGES_LISTED,
+  };
+}
+
+/** One page's words, and the version they came from. */
+export async function pageText(
+  site: AtlassianSite,
+  pageId: string,
+): Promise<{ listed: Listed; sheet: Sheet }> {
+  const { ok, status, data } = await wiki<WikiPage>(
+    site,
+    `/api/v2/pages/${encodeURIComponent(pageId)}?body-format=storage`,
+  );
+  if (!ok) throw new ConnectError("refused", readReason(status, data));
+  if (["trashed", "deleted"].includes(data.status ?? ""))
+    throw new ConnectError("refused", "That page has been deleted in Confluence.");
+  const names = await namesOf(site, [data.version?.authorId]);
+  const page = { ...data, id: data.id ?? pageId };
+  const listed = pageListed(
+    page,
+    webLink(site, page),
+    names.get(data.version?.authorId ?? "") ?? "",
+  );
+  return { listed, sheet: pageSheet(listed.name, data.body?.storage?.value ?? "") };
 }
 
 // ---------------------------------------------------------------- publishing
@@ -93,10 +185,10 @@ type Page = {
 const pagePath = (id: string) => `/api/v2/pages/${encodeURIComponent(id)}`;
 
 /** Always on the connected site, whatever the reply says. */
-const webLink = (site: AtlassianSite, page: Page) =>
+const webLink = (site: AtlassianSite, page: Pick<WikiPage, "id" | "_links">) =>
   page._links?.webui?.startsWith("/")
     ? `${site.siteUrl}/wiki${page._links.webui}`
-    : `${site.siteUrl}/wiki/pages/viewpage.action?pageId=${encodeURIComponent(page.id)}`;
+    : `${site.siteUrl}/wiki/pages/viewpage.action?pageId=${encodeURIComponent(String(page.id))}`;
 
 export type PageToPublish = {
   spaceKey: string;

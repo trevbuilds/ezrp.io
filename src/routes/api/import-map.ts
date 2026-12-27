@@ -35,6 +35,7 @@ import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import
  *
  * - mode "gotcha-sources": a web search, limited to recognised publishers, for
  *   a page that backs each gotcha. Sent as one JSON answer after heartbeats.
+ * - mode "impact": what new material in `text` affects in the saved project, sent the same way.
  *
  * Nothing is stored: the request carries the cell text and the answers to the
  * intake questions; the response carries the JSON as it is written.
@@ -82,6 +83,7 @@ const Body = z.object({
     "benefits",
     "lessons",
     "unknowns",
+    "impact",
   ]),
   files: z.array(z.string().max(300)).max(LIMITS.files),
   text: z.string().max(LIMITS.text),
@@ -106,6 +108,22 @@ const Body = z.object({
     )
     .min(1)
     .max(12)
+    .optional(),
+  /** mode "impact": what the material is, and the saved project to compare it with. */
+  impact: z
+    .object({
+      name: z.string().max(300),
+      date: z.string().max(40),
+      author: z.string().max(200),
+      saved: z.object({
+        text: z.string().max(200_000),
+        maps: z
+          .array(
+            z.object({ id: z.string().max(200), steps: z.array(z.string().max(200)).max(1000) }),
+          )
+          .max(500),
+      }),
+    })
     .optional(),
   /** Saved project this call belongs to, when the tab has one. */
   projectId: z.string().uuid().optional(),
@@ -523,6 +541,32 @@ async function handle(request: Request): Promise<Response> {
   }
   if (!text.trim()) {
     return Response.json({ message: "That request didn't include any notes." }, { status: 400 });
+  }
+  if (mode === "impact") {
+    const about = parsed.data.impact;
+    if (!about?.saved.text.trim())
+      return Response.json({ message: "There is no saved work to compare with." }, { status: 400 });
+    const ok = await spendAllowance(request, mode, artefact);
+    if (!ok.ok) return ok.response;
+    if (!ok.key)
+      return Response.json(
+        {
+          message:
+            "Assessing isn't switched on yet: the AI key is missing from the site's settings.",
+        },
+        { status: 503 },
+      );
+    const impactModel = await resolveModel(mode, { userId: ok.userId });
+    const { impactResponse } = await import("@/lib/import/impact.server");
+    return impactResponse({
+      ...about,
+      text,
+      key: ok.key,
+      ownKey: ok.ownKey,
+      model: impactModel,
+      onUsage: (usage) =>
+        recordSpend(ok.meter, mode, costUsd(impactModel, usage), spendDetail(impactModel, usage)),
+    });
   }
   if (mode === "map" && !proc) {
     return Response.json({ message: "Pick a process to map." }, { status: 400 });

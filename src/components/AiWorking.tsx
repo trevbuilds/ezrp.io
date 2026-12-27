@@ -5,6 +5,7 @@ import { Activity } from "@/components/Activity";
 import { Button } from "@/components/ui/button";
 import { stopMaps } from "@/lib/import/run";
 import { useSourceRun, type SourceRun } from "@/lib/import/gotcha-sources";
+import { useImpactRun, type ImpactRun } from "@/lib/import/impact-run";
 import { useSession, type Session } from "@/lib/import/session";
 import { stopAll, type Kept } from "@/lib/import/versions";
 
@@ -45,6 +46,7 @@ function lastThought(t: string | undefined): string | undefined {
 function generating(
   s: Session,
   sources: SourceRun,
+  impact: ImpactRun,
 ): { what: string; phase?: Kept<unknown> } | null {
   const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
   if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
@@ -69,6 +71,15 @@ function generating(
         ...(sources.startedAt ? { startedAt: sources.startedAt } : {}),
       },
     };
+  if (impact.working)
+    return {
+      what: "Assessing new material",
+      phase: {
+        data: null,
+        status: "working",
+        ...(impact.startedAt ? { startedAt: impact.startedAt } : {}),
+      },
+    };
   return null;
 }
 
@@ -78,7 +89,7 @@ function generating(
  */
 export function GeneratingBar() {
   const s = useSession();
-  const g = generating(s, useSourceRun());
+  const g = generating(s, useSourceRun(), useImpactRun());
   if (!g) return null;
   const so = tally(g.phase?.data);
   return (

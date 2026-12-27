@@ -211,8 +211,24 @@ function TrustPage() {
               </li>
               <li>
                 Nothing is sent to a connected tool until you press Send, Publish or Save. Nothing
-                is read from it in the background.
+                is read from one unless you open or pick something there, or choose a place to
+                watch.
               </li>
+              <li>
+                A watched place is a Microsoft 365 folder or a Confluence space you choose. It is
+                checked when you open the project or press Check now, and never while the project is
+                closed. A check reads names, dates, links and who last changed each file or page.
+                That list is saved with your project so the next check can tell what is new.
+              </li>
+              <li>
+                The text of a file or page in a watched place is read only when it is assessed. You
+                press Assess, or you turn on Assess automatically for that place, which is off until
+                you do. The text then goes to the AI model the same way as an uploaded file, together
+                with a summary of your saved project. We save the assessment and the short quotes in
+                it, not the file or its text. If the same text answers one of your open questions,
+                that answer and its quote are saved for you to confirm.
+              </li>
+              <li>Audio and video in a watched place are never opened or sent to the AI model.</li>
               <li>
                 Files you pick from Microsoft 365 pass through our server to your browser and are
                 not stored. Files you save there pass through it the same way.

@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { initAnalytics, trackPageView } from "../lib/analytics";
 import { AllowancePrompt } from "../components/AllowancePrompt";
 import { ProjectAutosave } from "../components/ProjectAutosave";
+import { WatchOnOpen } from "../components/WatchOnOpen";
 import { ScopeAutosave } from "../components/ScopeAutosave";
 import { initialiseAuth, useAuth } from "@/lib/auth";
 import { trackSignedIn, trackVisit } from "@/lib/funnel";
@@ -178,6 +179,7 @@ function RootComponent() {
       {/* Once, here, so autosave outlives any one page. Renders nothing. */}
       <ScopeAutosave />
       <ProjectAutosave />
+      <WatchOnOpen />
       <AllowancePrompt />
     </QueryClientProvider>
   );

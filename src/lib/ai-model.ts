@@ -135,6 +135,7 @@ export const AI_TASK_TYPES = [
   "blueprint",
   "benefits",
   "lessons",
+  "impact",
   "multi-doc",
 ] as const;
 export type AiTaskType = (typeof AI_TASK_TYPES)[number];

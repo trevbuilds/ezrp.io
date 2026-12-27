@@ -7,6 +7,7 @@ import { Connections } from "@/components/Connections";
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { DownloadEverything } from "@/components/ProjectPackButton";
 import { SiteShell } from "@/components/SiteShell";
+import { WatchedPlaces } from "@/components/WatchedPlaces";
 import { usePartner } from "@/lib/partner";
 import { Button } from "@/components/ui/button";
 import { useEditLog } from "@/hooks/use-edit-log";
@@ -511,6 +512,8 @@ function ProjectPage() {
         </Panel>
 
         <Connections />
+
+        <WatchedPlaces />
 
         <Panel title="Or move it by file">
           <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
