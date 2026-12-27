@@ -204,8 +204,8 @@ function GotchasPage() {
 
             <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
-              configuration will do. Check it against the source named on the card, and with your
-              implementer. Leave out any that don&rsquo;t apply.
+              configuration will do. The source named on each card is a suggestion of where to look and has not been
+              checked, so find it and read it yourself, and check with your implementer. Leave out any that don&rsquo;t apply.
             </div>
 
             {s.gotchas.status === "error" && (
@@ -291,7 +291,14 @@ function GotchasPage() {
                             rel="noreferrer"
                             className="inline-flex items-start gap-1 text-xs text-[#3f5d8c] underline"
                           >
-                            <ExternalLink className="mt-0.5 size-3 shrink-0" /> Check it: {g.source}
+                            <ExternalLink className="mt-0.5 size-3 shrink-0" />
+                            <span>
+                              Search for: {g.source}
+                              <span className="block text-[11px] text-muted-foreground no-underline">
+                                Suggested by AI as a place to look. It has not been checked, so
+                                confirm it exists.
+                              </span>
+                            </span>
                           </a>
                         )}
                         {!working && (
