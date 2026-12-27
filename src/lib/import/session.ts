@@ -28,6 +28,7 @@ import {
 import type { SelectionChoices } from "./selection";
 import type { FoundAnswer } from "./unknowns";
 import type { Version } from "./versions";
+import type { WatchState } from "./watch";
 import type { PickedSheet, Workbook } from "./workbook";
 
 export type { ResourceLine, Scenario } from "./scenarios";
@@ -175,6 +176,8 @@ export type Session = {
   answers?: Record<string, FoundAnswer>;
   /** Marks of the sheets already checked for answers. */
   harvested?: string[];
+  /** Places watched for new material, what was found there, and the assessments made. */
+  watch?: WatchState;
   /** Who did what, oldest first. One log for the project, never per scenario. */
   activity?: ActivityEntry[];
   /** How many of the oldest entries have been let go to keep the log to size. */

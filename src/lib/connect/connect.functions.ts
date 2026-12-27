@@ -335,3 +335,55 @@ export const microsoftUpload = createServerFn({ method: "POST" })
       return uploadChunk(site.accessToken, upload, data.start, data.chunk);
     }),
   );
+
+// ---------------------------------------------------------------- watched places
+
+const wikiId = z.string().regex(/^\d{1,30}$/);
+
+/** The names, dates and tags of what is in a folder now. Opens no file. */
+export const checkMicrosoftPlace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, driveId: msId, itemId: msId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { listPlace } = await import("./microsoft.server");
+      const site = await siteFor("microsoft", context.userId as string, data.connectionId);
+      return listPlace(site.accessToken, data.driveId, data.itemId);
+    }),
+  );
+
+/** The spaces that can be watched, with the ids checkConfluencePlace takes. */
+export const confluenceWatchSpaces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { confluenceSpaceIds } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return { ...(await confluenceSpaceIds(site)), siteUrl: site.siteUrl };
+    }),
+  );
+
+/** The titles, versions and dates of a space's pages. Opens no page. */
+export const checkConfluencePlace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, spaceId: wikiId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { listPages } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return listPages(site, data.spaceId);
+    }),
+  );
+
+/** One page's words, for an assessment the person asked for. Nothing is kept or logged here. */
+export const confluencePageText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, pageId: wikiId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { pageText } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return pageText(site, data.pageId);
+    }),
+  );

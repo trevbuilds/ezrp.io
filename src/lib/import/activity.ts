@@ -61,7 +61,18 @@ export type ActivityKind =
   | "brought-from-microsoft"
   | "saved-to-microsoft"
   | "connected"
-  | "disconnected";
+  | "disconnected"
+  | "place-watched"
+  | "place-changed"
+  | "place-removed"
+  | "place-restored"
+  | "place-checked"
+  | "item-skipped"
+  | "item-restored"
+  | "impact-assessed"
+  | "impact-noted"
+  | "impact-dismissed"
+  | "impact-restored";
 
 export type ActivityEntry = {
   id: string;
@@ -83,7 +94,8 @@ export const MAX_ACTIVITY = 2000;
 
 export const NOT_SIGNED_IN = "Not signed in";
 
-function whoNow(): string {
+/** The signed-in account, as an entry names it. */
+export function whoNow(): string {
   const auth = getAuthState();
   if (auth.status !== "signed-in") return NOT_SIGNED_IN;
   return auth.email ?? auth.name ?? "Signed in, no email on the account";

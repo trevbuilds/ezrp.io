@@ -19,6 +19,7 @@ import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 import { allNames, listed, logActivity } from "@/lib/import/activity";
 import { logBroughtIn } from "@/lib/connect/microsoft-files";
+import { offerFiles } from "@/lib/import/impact";
 import { harvest } from "@/lib/import/unknowns";
 import { emptyIntake, getSession, pickedSheets, setSession } from "@/lib/import/session";
 import {
@@ -161,6 +162,8 @@ export function DropZone({
     void startOutline();
     // A file added to a mapped project may answer what it didn't know.
     if (adding) void harvest(pickedSheets(getSession()).filter((p) => names.includes(p.file)));
+    // The map page then offers to say what it changes. Nothing runs until they ask.
+    if (adding) offerFiles(read);
     if (!append) void navigate({ to: "/map" });
   }
 

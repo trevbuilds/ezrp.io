@@ -37,6 +37,7 @@ export const AI_SPEND_KINDS = new Set([
   "benefits",
   "lessons",
   "unknowns",
+  "impact",
   "harvest",
 ]);
 
@@ -76,6 +77,7 @@ const KIND_ESTIMATE: Record<string, { model: string; input: number; output: numb
   benefits: { model: SONNET, input: 45_000, output: 2_500 },
   chat: { model: SONNET, input: 8_000, output: 1_200 },
   "read-file": { model: HAIKU, input: 20_000, output: 800 },
+  impact: { model: SONNET, input: 45_000, output: 2_500 },
   lessons: { model: FABLE, input: 60_000, output: 4_000 },
   harvest: { model: HAIKU, input: 8_000, output: 1_000 },
   org: { model: HAIKU, input: 2_000, output: 400 },

@@ -22,6 +22,14 @@ import {
   type UploadStep,
 } from "./microsoft-map";
 import type { Account } from "./oauth.server";
+import {
+  driveListing,
+  drivePath,
+  MAX_FILES,
+  MAX_SUBFOLDERS,
+  type Listed,
+  type Listing,
+} from "./watch-map";
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const NAME = "Microsoft 365";
@@ -114,16 +122,18 @@ const FIELDS = "id,name,size,lastModifiedDateTime,file,folder,remoteItem";
 
 type ChildrenPage = { value?: DriveItem[]; "@odata.nextLink"?: string } & GraphErrors;
 
-/** What is in a folder, up to a thousand items. `itemId` is "root" at the top. */
-export async function listChildren(
+/** A folder's items as Graph sends them, a page at a time. */
+async function children(
   token: string,
   driveId: string,
   itemId: string,
-): Promise<FolderView> {
+  fields: string,
+  pages: number,
+): Promise<{ items: DriveItem[]; more: boolean }> {
   const items: DriveItem[] = [];
   let next: string | null =
-    `${GRAPH}${itemPath(driveId, itemId)}/children?$top=${PAGE}&$select=${FIELDS}`;
-  for (let page = 0; next && page < MAX_PAGES; page++) {
+    `${GRAPH}${itemPath(driveId, itemId)}/children?$top=${PAGE}&$select=${fields}`;
+  for (let page = 0; next && page < pages; page++) {
     const reply: Reply<ChildrenPage> = await call<ChildrenPage>(NAME, token, next);
     if (!reply.ok) throw new ConnectError("refused", microsoftReason(reply.status, reply.data));
     items.push(...(reply.data.value ?? []));
@@ -131,8 +141,68 @@ export async function listChildren(
     const link: string | undefined = reply.data["@odata.nextLink"];
     next = link?.startsWith(`${GRAPH}/`) ? link : null;
   }
-  return folderView(driveId, itemId, items, !!next);
+  return { items, more: !!next };
 }
+
+/** What is in a folder, up to a thousand items. `itemId` is "root" at the top. */
+export async function listChildren(
+  token: string,
+  driveId: string,
+  itemId: string,
+): Promise<FolderView> {
+  const { items, more } = await children(token, driveId, itemId, FIELDS, MAX_PAGES);
+  return folderView(driveId, itemId, items, more);
+}
+
+const WATCH_FIELDS = `${FIELDS},eTag,cTag,lastModifiedBy,webUrl`;
+/** How many subfolders are opened at once. */
+const TOGETHER = 4;
+
+/**
+ * Every file in a watched folder and in the folders directly inside it. Names,
+ * dates and tags only: no file is opened.
+ */
+export async function listPlace(token: string, driveId: string, itemId: string): Promise<Listing> {
+  const [folder, top] = await Promise.all([
+    // Only for showing where it is, so a failure here doesn't matter.
+    graph<DriveItem & { parentReference?: { path?: string } }>(
+      token,
+      `${itemPath(driveId, itemId)}?$select=name,webUrl,parentReference`,
+    ).catch(() => null),
+    children(token, driveId, itemId, WATCH_FIELDS, MAX_PAGES),
+  ]);
+  const { files, folders } = driveListing(driveId, top.items);
+  let more = top.more || folders.length > MAX_SUBFOLDERS;
+  const open = folders.slice(0, MAX_SUBFOLDERS);
+  const below: Listed[][] = [];
+  for (let i = 0; i < open.length; i += TOGETHER)
+    below.push(
+      ...(await Promise.all(
+        open.slice(i, i + TOGETHER).map(async (f) => {
+          const inside = await children(token, f.driveId, f.id, WATCH_FIELDS, 1).catch((e) => {
+            // One subfolder this person can't open doesn't hide the rest.
+            if (e instanceof ConnectError && e.code === "refused") return { items: [], more: true };
+            throw e;
+          });
+          more ||= inside.more;
+          return driveListing(f.driveId, inside.items, f.name).files;
+        }),
+      )),
+    );
+  const items = [...new Map([...files, ...below.flat()].map((f) => [f.id, f])).values()];
+  const path = folder?.ok
+    ? drivePath(folder.data.parentReference?.path, folder.data.name)
+    : undefined;
+  return {
+    items: items.slice(0, MAX_FILES),
+    more: more || items.length > MAX_FILES,
+    ...(path ? { path } : {}),
+    ...(folder?.ok && folder.data.webUrl?.startsWith("https://")
+      ? { url: folder.data.webUrl }
+      : {}),
+  };
+}
+
 // ---------------------------------------------------------------- bringing a file in
 
 const tooBig = (limit: number) =>

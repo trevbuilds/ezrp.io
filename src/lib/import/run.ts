@@ -3,6 +3,7 @@ import { allNames, listed, logActivity, trackOwn } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
 import type { ToCheck } from "./gotcha-sources";
+import type { Saved } from "./impact-spec";
 import type { Constraints } from "./phase2";
 import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
@@ -40,7 +41,8 @@ type Req = {
     | "blueprint"
     | "benefits"
     | "lessons"
-    | "unknowns";
+    | "unknowns"
+    | "impact";
   files: string[];
   text: string;
   context: Intake;
@@ -49,6 +51,8 @@ type Req = {
   stream?: string;
   /** Mode "gotcha-sources": what to look for a published source on. */
   gotchas?: ToCheck[];
+  /** Mode "impact": what the material is, and the saved project to compare it with. */
+  impact?: { name: string; date: string; author: string; saved: Saved };
   projectId?: string;
   idempotencyKey?: string;
 };

@@ -9,7 +9,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { Swimlane } from "@/components/Swimlane";
 import { benefitReadme, benefitSheets } from "@/lib/import/benefits";
-import { activityBook, designBook, packContents, scopeBook, statusModel } from "@/lib/import/books";
+import {
+  activityBook,
+  designBook,
+  impactBook,
+  packContents,
+  scopeBook,
+  statusModel,
+} from "@/lib/import/books";
 import { registerSheets } from "@/lib/import/change";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
@@ -212,6 +219,16 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       about: "The baselines agreed and every change request raised against them.",
       forWho: "Change control board",
       data: await bytes(xlsxBlob(registerSheets(s))),
+    });
+  const impacts = impactBook(s);
+  if (impacts)
+    out.push({
+      path: `${stem("impact-register")}.xlsx`,
+      step: "Project",
+      about:
+        "What new meetings and documents affect in the saved work, each with the words it rests on and what was decided.",
+      forWho: "Project manager and the change control board",
+      data: await bytes(xlsxBlob(impacts.sheets, impacts.readme)),
     });
   const activity = activityBook(s);
   if (out.length && activity)

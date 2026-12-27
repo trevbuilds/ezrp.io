@@ -10,6 +10,12 @@ export type Sent = {
   stream?: string;
   drawn?: string;
   gotchas?: { id: string; title: string }[];
+  impact?: {
+    name: string;
+    date: string;
+    author: string;
+    saved: { text: string; maps: { id: string; steps: string[] }[] };
+  };
 };
 
 export const tallowbrook = fixture;
@@ -50,6 +56,8 @@ function answer(req: Sent, own: Answers): unknown {
     return Object.fromEntries(Object.entries(map).filter(([k]) => !LAYERS.includes(k)));
   }
   if (req.mode === "gotcha-sources") return { results: (req.gotchas ?? []).map(checked) };
+  if (req.mode === "impact")
+    return { relevance: "no", why: "Made-up reason.", summary: "", impacts: [], dropped: 0 };
   return (fixture as Record<string, unknown>)[req.mode];
 }
 

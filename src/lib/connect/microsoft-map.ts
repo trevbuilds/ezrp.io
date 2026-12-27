@@ -58,6 +58,9 @@ export type DriveItem = {
   size?: number;
   lastModifiedDateTime?: string;
   webUrl?: string;
+  eTag?: string;
+  cTag?: string;
+  lastModifiedBy?: { user?: { displayName?: string } };
   file?: { mimeType?: string };
   folder?: object;
   remoteItem?: DriveItem & { parentReference?: { driveId?: string } };

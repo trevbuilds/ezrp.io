@@ -104,7 +104,7 @@ const row =
   "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-secondary disabled:pointer-events-none disabled:opacity-50";
 
 /** The account, and the way to a folder. `children` shows what is in the open one. */
-function Browser({
+export function Browser({
   accounts,
   disabled,
   children,
