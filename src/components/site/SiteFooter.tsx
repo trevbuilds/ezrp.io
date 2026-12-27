@@ -31,7 +31,7 @@ function Column({
           <li key={l.to}>
             <Link
               to={l.to}
-              className="inline-block py-1.5 text-[15px] text-[#b7c7be] transition-colors hover:text-white"
+              className="inline-block py-1.5 text-[15px] text-[#a9aea9] transition-colors hover:text-white"
             >
               {l.label}
             </Link>
@@ -45,31 +45,33 @@ function Column({
 /** The website's footer: every public page, starting with the jobs people come for. */
 export function SiteFooter({ feedback }: { feedback: string }) {
   return (
-    <footer className="dark border-t border-white/12 bg-[#0f3d2e] text-white print:hidden">
-      <div
-        className={`${WRAP} grid gap-x-10 gap-y-12 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))]`}
-      >
-        <div className="sm:col-span-3 lg:col-span-1">
-          <span className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.015em]">
-            <LogoMark className="size-6" />
-            Easy Resource Planning
-          </span>
-          <p className="mt-4 max-w-[340px] text-[15px] leading-[1.6] text-[#b7c7be]">
-            Current-state maps, scope and plan from your own workshop notes. Australian payroll and
-            finance rules are in the library.
-          </p>
+    <footer className="px-2 pb-2 pt-2 print:hidden md:px-3 md:pb-3 md:pt-3">
+      <div className="dark rounded-[28px] bg-[var(--night)] text-white">
+        <div
+          className={`${WRAP} grid gap-x-10 gap-y-12 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))]`}
+        >
+          <div className="sm:col-span-3 lg:col-span-1">
+            <span className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.015em]">
+              <LogoMark className="size-6" />
+              Easy Resource Planning
+            </span>
+            <p className="mt-4 max-w-[340px] text-[15px] leading-[1.6] text-[#a9aea9]">
+              Current-state maps, scope and plan from your own workshop notes. Australian payroll
+              and finance rules are in the library.
+            </p>
+          </div>
+          <Column title="Use cases" links={USES} />
+          <Column title="Library" links={LIBRARY} />
+          <Column title="About" links={ABOUT} />
         </div>
-        <Column title="Use cases" links={USES} />
-        <Column title="Library" links={LIBRARY} />
-        <Column title="About" links={ABOUT} />
-      </div>
-      <div className={WRAP}>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/12 py-6 text-[14px] text-[#b7c7be]">
-          <span>ezrp.io</span>
-          <a href={feedback} target="_blank" rel="noreferrer" className="hover:text-white">
-            Send feedback
-          </a>
-          <ThemeToggle className="ml-auto grid size-9 place-items-center rounded-[5px] border border-white/25 text-[#b7c7be] transition-colors hover:border-white hover:text-white" />
+        <div className={WRAP}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/12 py-6 text-[14px] text-[#a9aea9]">
+            <span>ezrp.io</span>
+            <a href={feedback} target="_blank" rel="noreferrer" className="hover:text-white">
+              Send feedback
+            </a>
+            <ThemeToggle className="ml-auto grid size-9 place-items-center rounded-[5px] border border-white/25 text-[#a9aea9] transition-colors hover:border-white hover:text-white" />
+          </div>
         </div>
       </div>
     </footer>

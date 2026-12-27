@@ -6,7 +6,15 @@ import { ProcessEvidence } from "@/components/home/ProcessEvidence";
 import { JobTiles } from "@/components/jobs/JobTiles";
 import { OpenSample } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
-import { H2, PRIMARY, SECONDARY, StartBand, WRAP } from "@/components/site/parts";
+import {
+  CARD,
+  LEAD,
+  PRIMARY,
+  SECONDARY,
+  SectionHead,
+  StartBand,
+  WRAP,
+} from "@/components/site/parts";
 import { Questions } from "@/components/site/Questions";
 import { guideBySlug } from "@/content/guides";
 import { jobBySlug, tint, type Job } from "@/content/jobs";
@@ -48,13 +56,13 @@ function Working({ job }: { job: Job }) {
 
 function List({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="border-t border-foreground pt-5">
-      <h3 className="text-[20px] font-medium tracking-[-0.018em]">{title}</h3>
+    <div className={`${CARD} p-7`}>
+      <h3 className="text-[22px] tracking-[-0.018em]">{title}</h3>
       <ul className="mt-3">
         {items.map((i) => (
           <li
             key={i}
-            className="border-b border-border py-3 text-[16px] leading-[1.5] last:border-0"
+            className="border-b border-border py-3 text-[15.5px] leading-[1.5] text-muted-foreground last:border-0"
           >
             {i}
           </li>
@@ -70,59 +78,54 @@ function UseCase() {
   const reading = job.guides.flatMap((s) => guideBySlug.get(s) ?? []);
   return (
     <SiteShell>
-      {/* The tint runs behind the top of the working piece, so it reads as part of the opening. */}
-      <header style={tint(job.id)}>
-        <div
-          className={`${WRAP} grid gap-x-14 gap-y-6 pb-44 pt-12 md:pb-56 md:pt-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end`}
-        >
-          <h1 className="text-balance text-[40px] font-medium leading-[1.02] tracking-[-0.042em] md:text-[66px]">
-            {job.title}
-          </h1>
-          <div className="max-w-[540px]">
-            <p className="text-pretty text-[17px] leading-[1.6] text-foreground/80">{job.lead}</p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <OpenSample to={job.open} className={PRIMARY}>
-                {job.openLabel}
-              </OpenSample>
-              <Link to="/" hash="start" className={SECONDARY}>
-                Use your own notes
-              </Link>
-            </div>
-          </div>
+      <header className={`${WRAP} pb-12 pt-14 text-center md:pb-16 md:pt-24`}>
+        <p className="mx-auto flex w-fit items-center gap-2 rounded-full border border-foreground/15 bg-[var(--panel)] px-3.5 py-1.5 text-[13.5px]">
+          <span aria-hidden className="size-2.5 rounded-full" style={tint(job.id)} />
+          {job.name}
+        </p>
+        <h1 className="statement mx-auto mt-6 max-w-[820px] text-balance text-[40px] leading-[1.08] md:text-[60px]">
+          {job.title}
+        </h1>
+        <p className={`${LEAD} mx-auto mt-5 max-w-[600px]`}>{job.lead}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <OpenSample to={job.open} className={PRIMARY}>
+            {job.openLabel}
+          </OpenSample>
+          <Link to="/" hash="start" className={SECONDARY}>
+            Use your own notes
+          </Link>
         </div>
       </header>
-      <div className={`${WRAP} -mt-32 md:-mt-40`}>
-        <Working key={job.id} job={job} />
-        <p className="mt-4 text-[14px] text-muted-foreground">
-          From the sample project. Northbank Water is made up.
-        </p>
+      <div className="px-2 md:px-3">
+        <div className="rounded-[28px] py-6 md:py-14" style={tint(job.id)}>
+          <div className={WRAP}>
+            <div className="text-foreground">
+              <Working key={job.id} job={job} />
+            </div>
+            <p className="mt-5 text-center text-[14px]">
+              From the sample project. Northbank Water is made up.
+            </p>
+          </div>
+        </div>
       </div>
 
-      <div className={`${WRAP} space-y-24 pt-20 md:space-y-32 md:pt-28`}>
+      <div className={`${WRAP} space-y-28 pt-28 md:space-y-44 md:pt-44`}>
         <section aria-label="What goes in and what comes out">
-          <div className="grid gap-x-10 gap-y-12 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3">
             <List title="What you bring" items={job.bring} />
             <List title="What you get" items={job.get} />
             <List title="What stays with you" items={job.yours} />
           </div>
         </section>
 
-        <section
-          aria-labelledby="steps"
-          className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
-        >
-          <h2 id="steps" className={H2}>
-            How it goes.
-          </h2>
-          <ol className="border-t border-foreground">
+        <section aria-labelledby="steps">
+          <SectionHead id="steps" title="How it goes." />
+          <ol className="mx-auto mt-10 max-w-[760px] space-y-2.5 md:mt-14">
             {job.steps.map(([name, text], i) => (
-              <li
-                key={name}
-                className="grid grid-cols-[44px_minmax(0,1fr)] border-b border-border py-5"
-              >
-                <span className="text-[20px] font-medium tabular-nums text-primary">{i + 1}</span>
+              <li key={name} className={`${CARD} grid grid-cols-[52px_minmax(0,1fr)] px-6 py-5`}>
+                <span className="statement text-[28px] leading-none tabular-nums">{i + 1}</span>
                 <span>
-                  <span className="block text-[20px] font-medium tracking-[-0.018em]">{name}</span>
+                  <span className="block text-[19px] tracking-[-0.015em]">{name}</span>
                   <span className="mt-1 block text-[16px] leading-[1.6] text-muted-foreground">
                     {text}
                   </span>
@@ -136,24 +139,22 @@ function UseCase() {
 
         {reading.length > 0 && (
           <section aria-labelledby="reading">
-            <h2 id="reading" className={H2}>
-              Read up first.
-            </h2>
-            <ul className="mt-8 grid gap-x-10 md:grid-cols-3">
+            <SectionHead id="reading" title="Read up first." />
+            <ul className="mt-10 grid gap-3 md:mt-14 md:grid-cols-3">
               {reading.map((g) => (
-                <li key={g.slug} className="border-t border-foreground pb-6 pt-5">
+                <li key={g.slug}>
                   <Link
                     to="/guides/$slug"
                     params={{ slug: g.slug }}
-                    className="text-[20px] font-medium tracking-[-0.018em] underline-offset-4 hover:underline"
+                    className={`${CARD} block h-full p-6 transition-shadow hover:shadow-[0_2px_20px_rgba(0,0,0,.1)]`}
                   >
-                    {g.topic}
+                    <span className="text-[20px] tracking-[-0.018em]">{g.topic}</span>
+                    {g.definition && (
+                      <span className="mt-2 line-clamp-3 block text-[15px] leading-[1.55] text-muted-foreground">
+                        {g.definition}
+                      </span>
+                    )}
                   </Link>
-                  {g.definition && (
-                    <p className="mt-2 line-clamp-3 text-[15.5px] leading-[1.55] text-muted-foreground">
-                      {g.definition}
-                    </p>
-                  )}
                 </li>
               ))}
             </ul>
@@ -161,10 +162,10 @@ function UseCase() {
         )}
 
         <section aria-labelledby="next">
-          <h2 id="next" className={`${H2} mb-8`}>
-            Then what?
-          </h2>
-          <JobTiles except={job.id} />
+          <SectionHead id="next" title="Then what?" />
+          <div className="mt-10 md:mt-14">
+            <JobTiles except={job.id} />
+          </div>
         </section>
       </div>
 

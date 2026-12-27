@@ -8,7 +8,7 @@ import { Swimlane } from "@/components/Swimlane";
 import { PageHead, PRIMARY, StartBand, WRAP } from "@/components/site/parts";
 import { flows } from "@/content/flows";
 import { guideBySlug } from "@/content/guides";
-import { tint, type JobId } from "@/content/jobs";
+import { block, type JobId } from "@/content/jobs";
 import { sampleMaps } from "@/content/sample-project/maps";
 
 const TITLE = "Examples you can open · Easy Resource Planning";
@@ -87,8 +87,8 @@ function Card({
       <div
         aria-hidden
         inert
-        className="h-[300px] overflow-hidden rounded-[6px] px-6 pt-6"
-        style={tint(job)}
+        className="h-[300px] overflow-hidden rounded-[20px] px-6 pt-6"
+        style={block(job)}
       >
         {look}
       </div>
