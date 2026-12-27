@@ -1067,7 +1067,8 @@ const QUIRKS = [
  * Keeps the left rail inside the screen at every scroll position, so the
  * chat's input and Send button are always in view on wide screens. The rail
  * sticks under the header once scrolled; before that it starts lower down,
- * so its height is worked out from where it actually is.
+ * so its height is worked out from where it actually is, and it never runs
+ * past the end of the maps beside it.
  */
 function useRailFit() {
   const ref = useRef<HTMLElement>(null);
@@ -1084,7 +1085,12 @@ function useRailFit() {
           return;
         }
         const top = Math.max(el.getBoundingClientRect().top, 108);
-        el.style.height = `${Math.max(240, window.innerHeight - top - 12)}px`;
+        // Near the foot of the page the maps end above the bottom of the screen.
+        // A rail taller than what is left gets pushed up under the header, and
+        // its first rows can't be reached, so it stops where the maps stop.
+        const floor = el.parentElement?.getBoundingClientRect().bottom ?? Infinity;
+        const bottom = Math.min(window.innerHeight - 12, floor);
+        el.style.height = `${Math.max(240, bottom - top)}px`;
       });
     };
     fit();
