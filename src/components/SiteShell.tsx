@@ -123,7 +123,7 @@ export function SiteShell({
         className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
       >
         <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>Easy Resource Planning, the engine that builds the engine</span>
+          <span>Easy Resource Planning: your scope, traced to your own notes</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
             <Link to="/demo" className="hover:text-foreground">
               Sample project
