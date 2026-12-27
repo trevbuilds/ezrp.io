@@ -346,7 +346,7 @@ function constraintsFromFiles(now: Constraints | undefined, c: Company | undefin
 }
 
 /** Company details the files state, put into any intake answer still empty. */
-function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
+export function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
   if (!c) return intake;
   const take = (now: string, v: string | undefined) => (now.trim() ? now : (v ?? "").trim());
   return {
@@ -365,6 +365,15 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
         : {}),
       ...(!intake.more["Systems being replaced"] && c.replacing?.length
         ? { "Systems being replaced": c.replacing.join(", ") }
+        : {}),
+      ...(!intake.more["Organisation type"]?.trim() && c.orgType?.trim()
+        ? { "Organisation type": c.orgType.trim() }
+        : {}),
+      ...(!intake.more["Country"]?.trim() && c.country?.trim()
+        ? { Country: c.country.trim() }
+        : {}),
+      ...(!intake.more["Why now"]?.trim() && c.whyNow?.trim()
+        ? { "Why now": c.whyNow.trim() }
         : {}),
     },
   };
