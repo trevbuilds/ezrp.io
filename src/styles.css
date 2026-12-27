@@ -1539,10 +1539,15 @@ html:not(.dark) .site {
   top: 0;
   display: grid;
   height: 100vh;
+  height: 100svh;
   place-items: center;
+  padding: 84px 0 16px;
+}
+.lit-panel {
+  height: 100%;
 }
 .lit span {
-  opacity: clamp(0.14, calc(var(--p, 0) * (var(--n) + 5) - var(--i) + 0.4), 1);
+  opacity: clamp(0.3, calc(var(--p, 0) * (var(--n) + 5) - var(--i) + 0.4), 1);
 }
 @keyframes scene-in {
   from {
@@ -1557,7 +1562,15 @@ html:not(.dark) .site {
   transform: scaleX(var(--p, 0));
   transform-origin: left;
 }
+/* Stage cards on small screens pile up under the header, each a little lower than the last. */
+.stack-card {
+  position: sticky;
+  top: calc(80px + var(--n, 0) * 9px);
+}
 @media (prefers-reduced-motion: reduce) {
+  .stack-card {
+    position: static;
+  }
   .drift {
     transform: none;
   }
@@ -1567,6 +1580,10 @@ html:not(.dark) .site {
   }
   .lit-hold {
     position: static;
+    padding: 0;
+  }
+  .lit-panel {
+    padding-block: 96px;
   }
   .lit span {
     opacity: 1;

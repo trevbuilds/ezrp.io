@@ -155,7 +155,7 @@ const STAGES: Stage[] = [
     id: "trail",
     name: "Trail",
     hue: "change",
-    title: "One sentence, followed all the way through.",
+    title: "One sentence. All the way through.",
     get: [
       "Open a step on the map to see the words it came from",
       "The same step carries into a scope line, a task and a benefit",
@@ -189,6 +189,7 @@ export function Journey() {
     const run = el.offsetHeight - window.innerHeight;
     window.scrollTo({ top: top + ((n + 0.5) / STAGES.length) * run, behavior: "smooth" });
   };
+  if (!pinned) return <Stack />;
   return (
     <section aria-labelledby="journey">
       <div
@@ -196,9 +197,8 @@ export function Journey() {
         style={pinned ? { height: `calc(100vh + ${STAGES.length * 50}vh)` } : undefined}
       >
         <div className={pinned ? "sticky top-0 flex h-screen flex-col justify-center pt-16" : ""}>
-          <SectionHead id="journey" title="Watch one process go from notes to benefits.">
-            This is the sample project, in the order the work happens. Every stage is built from the
-            one before it.
+          <SectionHead id="journey" title="Notes in. Benefits out.">
+            One sample project, in the order the work happens. Each stage builds on the last.
           </SectionHead>
           <ol
             aria-label="Stages"
@@ -240,11 +240,11 @@ export function Journey() {
             )}
           </ol>
           <div
-            className={`grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] ${
+            className={`grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] ${
               pinned ? "mt-8" : "mt-10 md:mt-14"
             }`}
           >
-            <div key={stage.id} className="scene-in">
+            <div key={stage.id} className="scene-in min-h-[372px] pt-2">
               <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
                 {stage.title}
               </h3>
@@ -277,9 +277,7 @@ export function Journey() {
             </div>
             <div
               style={block(stage.hue)}
-              className={`order-first max-h-[440px] overflow-hidden rounded-[20px] p-4 transition-colors duration-500 sm:p-10 lg:order-none ${
-                pinned ? "lg:max-h-[min(580px,calc(100vh-430px))]" : "lg:max-h-[580px]"
-              }`}
+              className="order-first h-[min(580px,calc(100vh-430px))] overflow-hidden rounded-[20px] p-10 transition-colors duration-500 lg:order-none"
             >
               <div key={stage.id} className="scene-in">
                 {stage.picture}
@@ -287,6 +285,69 @@ export function Journey() {
             </div>
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The same eight stages where the screen is too small to hold a scene: one
+ * card a stage, each sliding up over the last and leaving its top edge
+ * showing, so the pile grows as the work does.
+ */
+function Stack() {
+  return (
+    <section aria-labelledby="journey">
+      <SectionHead id="journey" title="Notes in. Benefits out.">
+        One sample project, in the order the work happens. Each stage builds on the last.
+      </SectionHead>
+      <ol className="mx-auto mt-10 max-w-[760px] md:mt-12">
+        {STAGES.map((s, n) => (
+          <li key={s.id} className="stack-card mb-5" style={{ "--n": n } as React.CSSProperties}>
+            <article
+              className={`${CARD} overflow-hidden shadow-[0_-10px_30px_-18px_rgb(0_0_0/0.35)]`}
+            >
+              <header
+                style={tint(s.hue)}
+                className="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-semibold"
+              >
+                <span
+                  aria-hidden
+                  className="grid size-5 place-items-center rounded-full bg-white/85 text-[11px] tabular-nums text-[#16181a]"
+                >
+                  {n + 1}
+                </span>
+                {s.name}
+                <span className="ml-auto text-[12px] font-medium tabular-nums opacity-80">
+                  {n + 1} of {STAGES.length}
+                </span>
+              </header>
+              <div style={block(s.hue)} className="max-h-[250px] overflow-hidden p-4 sm:p-6">
+                {s.picture}
+              </div>
+              <div className="p-5 sm:p-6">
+                <h3 className="text-balance text-[22px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[26px]">
+                  {s.title}
+                </h3>
+                <ul className="mt-3 space-y-1.5 text-[15px] leading-[1.45] text-muted-foreground">
+                  {s.get.slice(0, 2).map((g) => (
+                    <li key={g} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2">
+                      <span
+                        aria-hidden
+                        className="mt-[8px] size-1.5 rounded-full"
+                        style={tint(s.hue)}
+                      />
+                      {g}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-8 flex justify-center">
+        <OpenSample className={PRIMARY}>Open the sample project</OpenSample>
       </div>
     </section>
   );

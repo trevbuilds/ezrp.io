@@ -12,9 +12,9 @@ const HUES: JobId[] = ["scope", "map", "choose", "plan", "change", "benefits"];
 export function TraceTable() {
   return (
     <section aria-labelledby="trace">
-      <SectionHead id="trace" title="Every requirement keeps its reason.">
-        Months later, someone will ask why a line is in scope. The answer is one click away, in the
-        words of the person who said it.
+      <SectionHead id="trace" title="Traceability. Built in.">
+        Months later, someone will ask why a line is in scope. The answer is one tap away, in the
+        words it came from.
       </SectionHead>
       {/* A table from lg up, one list per sentence below that. */}
       <div className={`${CARD} mt-10 hidden px-8 pb-3 pt-4 md:mt-14 lg:block`}>
@@ -59,24 +59,43 @@ export function TraceTable() {
           </tbody>
         </table>
       </div>
-      <div className="mt-8 grid gap-10 md:grid-cols-3 md:gap-8 lg:hidden">
+      <div className="mt-10 grid gap-4 md:grid-cols-3 lg:hidden">
         {THREADS.map((t, n) => (
-          <dl key={t.id} className={`${CARD} px-5 py-2 ${n > 0 ? "max-md:hidden" : ""}`}>
-            {SCENES.map((s) => (
-              <div
+          <ol key={t.id} className={`${CARD} px-5 py-6 ${n > 0 ? "max-md:hidden" : ""}`}>
+            {SCENES.map((s, i) => (
+              <li
                 key={s.key}
-                className="grid grid-cols-[72px_minmax(0,1fr)] gap-3 border-b border-border py-3 text-[15px] leading-[1.4] last:border-0"
+                className="relative grid grid-cols-[14px_minmax(0,1fr)] gap-x-4 pb-6 last:pb-0"
               >
-                <dt className="text-muted-foreground">{s.label}</dt>
-                <dd>
-                  {t.says[s.key].text}
-                  <span className="block text-[13.5px] tabular-nums text-muted-foreground">
+                {i < SCENES.length - 1 && (
+                  <span
+                    aria-hidden
+                    className="absolute bottom-0 left-[6px] top-[18px] w-[2px] rounded-full bg-border"
+                  />
+                )}
+                <span
+                  aria-hidden
+                  className="relative mt-[5px] size-[14px] rounded-full ring-4 ring-card"
+                  style={tint(HUES[i % HUES.length]!)}
+                />
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-semibold leading-[1.3]">{s.label}</p>
+                  <p
+                    className={`mt-1 leading-[1.35] tracking-[-0.012em] ${
+                      i === 0 || i === SCENES.length - 1
+                        ? "text-[19px] font-semibold"
+                        : "text-[16px] text-muted-foreground"
+                    }`}
+                  >
+                    {t.says[s.key].text}
+                  </p>
+                  <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
                     {t.says[s.key].ref}
-                  </span>
-                </dd>
-              </div>
+                  </p>
+                </div>
+              </li>
             ))}
-          </dl>
+          </ol>
         ))}
       </div>
       <p className="mt-8 text-center">
