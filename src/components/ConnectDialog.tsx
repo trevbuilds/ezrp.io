@@ -116,7 +116,7 @@ export function SiteGate({
             : `No ${name} ${unit} is connected yet. Connect one on Project settings, then come back here.`}
         </p>
         <Button asChild size="sm">
-          <Link to="/project" hash="connections">
+          <Link to="/app/project" hash="connections">
             Go to Connections
           </Link>
         </Button>

@@ -306,400 +306,406 @@ function HarvestAdminPage() {
       )}
 
       {sec === "seeds" && (
-      <section>
-        <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Full catalogue across packs. Expand a pack to manage seeds; open a seed to view harvested
-          versions. AU facets stay scoped (payroll, STP, super, awards).
-        </p>
-        <div className="mt-3 space-y-2">
-          {seedsByPack.map(({ pack, items }) => {
-            const open = openPacks[pack.id] ?? false;
-            const harvested = items.filter((s) => s.version_count > 0).length;
-            return (
-              <div
-                key={pack.id}
-                className="overflow-hidden rounded-xl border border-border bg-white"
-              >
-                <button
-                  type="button"
-                  onClick={() => togglePack(pack.id)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30"
-                  aria-expanded={open}
+        <section>
+          <h3 className="font-display text-lg font-medium">Seed list (all packs)</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Full catalogue across packs. Expand a pack to manage seeds; open a seed to view
+            harvested versions. AU facets stay scoped (payroll, STP, super, awards).
+          </p>
+          <div className="mt-3 space-y-2">
+            {seedsByPack.map(({ pack, items }) => {
+              const open = openPacks[pack.id] ?? false;
+              const harvested = items.filter((s) => s.version_count > 0).length;
+              return (
+                <div
+                  key={pack.id}
+                  className="overflow-hidden rounded-xl border border-border bg-white"
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <ChevronDown
-                      className={`size-4 shrink-0 text-muted-foreground transition-transform ${
-                        open ? "rotate-0" : "-rotate-90"
-                      }`}
-                      aria-hidden
-                    />
-                    <span className="text-sm font-semibold">{pack.label}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {items.length} seed{items.length === 1 ? "" : "s"}
-                      {harvested ? ` · ${harvested} harvested` : ""}
+                  <button
+                    type="button"
+                    onClick={() => togglePack(pack.id)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30"
+                    aria-expanded={open}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ChevronDown
+                        className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                          open ? "rotate-0" : "-rotate-90"
+                        }`}
+                        aria-hidden
+                      />
+                      <span className="text-sm font-semibold">{pack.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {items.length} seed{items.length === 1 ? "" : "s"}
+                        {harvested ? ` · ${harvested} harvested` : ""}
+                      </span>
                     </span>
-                  </span>
-                </button>
-                {open ? (
-                  <ul className="divide-y divide-border border-t border-border">
-                    {items.length === 0 ? (
-                      <li className="px-4 py-3 text-sm text-muted-foreground">No seeds yet.</li>
-                    ) : (
-                      items.map((s) => (
-                        <li key={s.id} className="px-4 py-3">
-                          <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-sm font-semibold">{s.label}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {s.kind} · {s.facet ?? "unscoped"}
-                                {s.version_count > 0
-                                  ? ` · ${s.version_count} version${s.version_count === 1 ? "" : "s"}${s.latest_changed ? " · updated" : ""}`
-                                  : " · not harvested"}
-                                {s.last_fetched_at
-                                  ? ` · ${formatAdminWhen(s.last_fetched_at)}`
-                                  : ""}
-                              </p>
-                              <SeedValueLink seed={s} />
-                            </div>
-                            <div className="flex shrink-0 flex-wrap items-center gap-3">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void openSeedHistory(s.id)}
-                              >
-                                {historySeedId === s.id ? "Hide content" : "View content"}
-                              </Button>
-                              <label className="flex items-center gap-2 text-sm">
-                                <input
-                                  type="checkbox"
-                                  checked={s.enabled}
-                                  onChange={(e) => void toggleSeed(s.id, e.target.checked)}
-                                />
-                                Enabled
-                              </label>
-                            </div>
-                          </div>
-                          {historySeedId === s.id ? (
-                            <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
-                              {historyLoading ? (
-                                <p className="text-sm text-muted-foreground">Loading history…</p>
-                              ) : historyVersions.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                  No harvest versions yet. Run harvest with this seed enabled.
+                  </button>
+                  {open ? (
+                    <ul className="divide-y divide-border border-t border-border">
+                      {items.length === 0 ? (
+                        <li className="px-4 py-3 text-sm text-muted-foreground">No seeds yet.</li>
+                      ) : (
+                        items.map((s) => (
+                          <li key={s.id} className="px-4 py-3">
+                            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-semibold">{s.label}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {s.kind} · {s.facet ?? "unscoped"}
+                                  {s.version_count > 0
+                                    ? ` · ${s.version_count} version${s.version_count === 1 ? "" : "s"}${s.latest_changed ? " · updated" : ""}`
+                                    : " · not harvested"}
+                                  {s.last_fetched_at
+                                    ? ` · ${formatAdminWhen(s.last_fetched_at)}`
+                                    : ""}
                                 </p>
-                              ) : (
-                                <div className="grid gap-3 lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)]">
-                                  <ul className="max-h-72 space-y-1 overflow-y-auto">
-                                    {historyVersions.map((v) => (
-                                      <li key={v.id}>
-                                        <button
-                                          type="button"
-                                          onClick={() => setViewVersionId(v.id)}
-                                          className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
-                                            viewVersionId === v.id
-                                              ? "bg-[oklch(0.97_0.006_165)] ring-1 ring-border"
-                                              : "hover:bg-white"
-                                          }`}
-                                        >
-                                          <span className="font-medium">
-                                            v{v.version}
-                                            {v.changed
-                                              ? " · update"
-                                              : v.version === 1
-                                                ? " · first"
-                                                : ""}
-                                          </span>
-                                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                            {v.status} · {formatAdminWhen(v.fetched_at)}
-                                          </span>
-                                        </button>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                  <div className="min-w-0">
-                                    {!viewingVersion ? (
-                                      <p className="text-sm text-muted-foreground">
-                                        Select a version.
-                                      </p>
-                                    ) : (
-                                      <div className="space-y-3">
-                                        <div>
-                                          <p className="label-xs">Captured page</p>
-                                          <a
-                                            href={viewingVersion.url}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="mt-1 block break-all text-sm font-medium text-primary underline-offset-2 hover:underline"
-                                          >
-                                            {viewingVersion.title || viewingVersion.url}
-                                          </a>
-                                          <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {viewingVersion.status}
-                                            {viewingVersion.http_status
-                                              ? ` · HTTP ${viewingVersion.http_status}`
-                                              : ""}
-                                            {viewingVersion.changed
-                                              ? " · content changed vs prior version"
-                                              : ""}
-                                          </p>
-                                        </div>
-                                        {viewingVersion.error ? (
-                                          <p className="text-sm text-destructive">
-                                            {viewingVersion.error}
-                                          </p>
-                                        ) : null}
-                                        {viewingVersion.raw_text ? (
-                                          <div>
-                                            {followedPages(viewingVersion.raw_text).length ? (
-                                              <details className="mb-2" open>
-                                                <summary className="cursor-pointer text-xs text-muted-foreground">
-                                                  {followedPages(viewingVersion.raw_text).length} pages
-                                                  followed from this page
-                                                </summary>
-                                                <ul className="mt-1 space-y-0.5 text-xs">
-                                                  {followedPages(viewingVersion.raw_text).map((f) => (
-                                                    <li key={f.url} className="break-all">
-                                                      <a
-                                                        href={f.url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="text-primary underline-offset-2 hover:underline"
-                                                      >
-                                                        {f.title || f.url}
-                                                      </a>
-                                                    </li>
-                                                  ))}
-                                                </ul>
-                                              </details>
-                                            ) : null}
-                                            <p className="label-xs">Collected context</p>
-                                            <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
-                                              {collectContext(viewingVersion.raw_text).map(
-                                                (pt, i) => (
-                                                  <li key={i}>{pt}</li>
-                                                ),
-                                              )}
-                                            </ul>
-                                            <details className="mt-2">
-                                              <summary className="cursor-pointer text-xs text-muted-foreground">
-                                                Show raw page text
-                                              </summary>
-                                              <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-white p-3 text-xs leading-relaxed text-muted-foreground">
-                                                {viewingVersion.raw_text}
-                                              </pre>
-                                            </details>
-                                          </div>
-                                        ) : (
-                                          <p className="text-sm text-muted-foreground">
-                                            No text stored for this version.
-                                          </p>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
+                                <SeedValueLink seed={s} />
+                              </div>
+                              <div className="flex shrink-0 flex-wrap items-center gap-3">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => void openSeedHistory(s.id)}
+                                >
+                                  {historySeedId === s.id ? "Hide content" : "View content"}
+                                </Button>
+                                <label className="flex items-center gap-2 text-sm">
+                                  <input
+                                    type="checkbox"
+                                    checked={s.enabled}
+                                    onChange={(e) => void toggleSeed(s.id, e.target.checked)}
+                                  />
+                                  Enabled
+                                </label>
+                              </div>
                             </div>
-                          ) : null}
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+                            {historySeedId === s.id ? (
+                              <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
+                                {historyLoading ? (
+                                  <p className="text-sm text-muted-foreground">Loading history…</p>
+                                ) : historyVersions.length === 0 ? (
+                                  <p className="text-sm text-muted-foreground">
+                                    No harvest versions yet. Run harvest with this seed enabled.
+                                  </p>
+                                ) : (
+                                  <div className="grid gap-3 lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)]">
+                                    <ul className="max-h-72 space-y-1 overflow-y-auto">
+                                      {historyVersions.map((v) => (
+                                        <li key={v.id}>
+                                          <button
+                                            type="button"
+                                            onClick={() => setViewVersionId(v.id)}
+                                            className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
+                                              viewVersionId === v.id
+                                                ? "bg-[oklch(0.97_0.006_165)] ring-1 ring-border"
+                                                : "hover:bg-white"
+                                            }`}
+                                          >
+                                            <span className="font-medium">
+                                              v{v.version}
+                                              {v.changed
+                                                ? " · update"
+                                                : v.version === 1
+                                                  ? " · first"
+                                                  : ""}
+                                            </span>
+                                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                              {v.status} · {formatAdminWhen(v.fetched_at)}
+                                            </span>
+                                          </button>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                    <div className="min-w-0">
+                                      {!viewingVersion ? (
+                                        <p className="text-sm text-muted-foreground">
+                                          Select a version.
+                                        </p>
+                                      ) : (
+                                        <div className="space-y-3">
+                                          <div>
+                                            <p className="label-xs">Captured page</p>
+                                            <a
+                                              href={viewingVersion.url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="mt-1 block break-all text-sm font-medium text-primary underline-offset-2 hover:underline"
+                                            >
+                                              {viewingVersion.title || viewingVersion.url}
+                                            </a>
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                              {viewingVersion.status}
+                                              {viewingVersion.http_status
+                                                ? ` · HTTP ${viewingVersion.http_status}`
+                                                : ""}
+                                              {viewingVersion.changed
+                                                ? " · content changed vs prior version"
+                                                : ""}
+                                            </p>
+                                          </div>
+                                          {viewingVersion.error ? (
+                                            <p className="text-sm text-destructive">
+                                              {viewingVersion.error}
+                                            </p>
+                                          ) : null}
+                                          {viewingVersion.raw_text ? (
+                                            <div>
+                                              {followedPages(viewingVersion.raw_text).length ? (
+                                                <details className="mb-2" open>
+                                                  <summary className="cursor-pointer text-xs text-muted-foreground">
+                                                    {followedPages(viewingVersion.raw_text).length}{" "}
+                                                    pages followed from this page
+                                                  </summary>
+                                                  <ul className="mt-1 space-y-0.5 text-xs">
+                                                    {followedPages(viewingVersion.raw_text).map(
+                                                      (f) => (
+                                                        <li key={f.url} className="break-all">
+                                                          <a
+                                                            href={f.url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="text-primary underline-offset-2 hover:underline"
+                                                          >
+                                                            {f.title || f.url}
+                                                          </a>
+                                                        </li>
+                                                      ),
+                                                    )}
+                                                  </ul>
+                                                </details>
+                                              ) : null}
+                                              <p className="label-xs">Collected context</p>
+                                              <ul className="mt-1 max-h-96 list-disc space-y-1.5 overflow-auto rounded-lg border border-border bg-white py-3 pl-7 pr-3 text-sm leading-relaxed">
+                                                {collectContext(viewingVersion.raw_text).map(
+                                                  (pt, i) => (
+                                                    <li key={i}>{pt}</li>
+                                                  ),
+                                                )}
+                                              </ul>
+                                              <details className="mt-2">
+                                                <summary className="cursor-pointer text-xs text-muted-foreground">
+                                                  Show raw page text
+                                                </summary>
+                                                <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-white p-3 text-xs leading-relaxed text-muted-foreground">
+                                                  {viewingVersion.raw_text}
+                                                </pre>
+                                              </details>
+                                            </div>
+                                          ) : (
+                                            <p className="text-sm text-muted-foreground">
+                                              No text stored for this version.
+                                            </p>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : null}
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
 
-        <div className="mt-4 grid gap-2 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <p className="sm:col-span-2 lg:col-span-4 text-sm font-medium">Add seed</p>
-          <select
-            className="rounded-lg border border-border px-3 py-2 text-sm"
-            value={newPack}
-            onChange={(e) => setNewPack(e.target.value as HarvestPackId)}
-            aria-label="Pack"
-          >
-            {harvestPacks.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <select
-            className="rounded-lg border border-border px-3 py-2 text-sm"
-            value={newKind}
-            onChange={(e) => setNewKind(e.target.value as "url" | "query")}
-          >
-            <option value="url">URL</option>
-            <option value="query">Query</option>
-          </select>
-          <input
-            className="rounded-lg border border-border px-3 py-2 text-sm lg:col-span-2"
-            placeholder="Label"
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-          />
-          <input
-            className="rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2 lg:col-span-2"
-            placeholder={newKind === "url" ? "https://…" : "Search query"}
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-          />
-          <select
-            className="rounded-lg border border-border px-3 py-2 text-sm"
-            value={newFacet}
-            onChange={(e) => setNewFacet(e.target.value as "au" | "global" | "")}
-          >
-            <option value="global">Global</option>
-            <option value="au">AU facet</option>
-            <option value="">Unscoped</option>
-          </select>
-          <Button type="button" variant="outline" onClick={() => void addSeed()}>
-            Add seed
-          </Button>
-        </div>
-      </section>
+          <div className="mt-4 grid gap-2 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="sm:col-span-2 lg:col-span-4 text-sm font-medium">Add seed</p>
+            <select
+              className="rounded-lg border border-border px-3 py-2 text-sm"
+              value={newPack}
+              onChange={(e) => setNewPack(e.target.value as HarvestPackId)}
+              aria-label="Pack"
+            >
+              {harvestPacks.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded-lg border border-border px-3 py-2 text-sm"
+              value={newKind}
+              onChange={(e) => setNewKind(e.target.value as "url" | "query")}
+            >
+              <option value="url">URL</option>
+              <option value="query">Query</option>
+            </select>
+            <input
+              className="rounded-lg border border-border px-3 py-2 text-sm lg:col-span-2"
+              placeholder="Label"
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+            />
+            <input
+              className="rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2 lg:col-span-2"
+              placeholder={newKind === "url" ? "https://…" : "Search query"}
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+            />
+            <select
+              className="rounded-lg border border-border px-3 py-2 text-sm"
+              value={newFacet}
+              onChange={(e) => setNewFacet(e.target.value as "au" | "global" | "")}
+            >
+              <option value="global">Global</option>
+              <option value="au">AU facet</option>
+              <option value="">Unscoped</option>
+            </select>
+            <Button type="button" variant="outline" onClick={() => void addSeed()}>
+              Add seed
+            </Button>
+          </div>
+        </section>
       )}
 
       {sec === "queue" && (
-      <section>
-        <h3 className="font-display text-lg font-medium">Review queue</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Accept stages the citation for later promotion. Reject drops it. Nothing writes into{" "}
-          <code className="text-xs">guides.ts</code> from here.
-        </p>
-        <div className="mt-3 flex gap-1.5">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setStatus(t.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
-                status === t.id
-                  ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
-                  : "border-border bg-white"
-              }`}
-            >
-              {t.label} ({counts[t.id] ?? 0})
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 grid overflow-hidden rounded-xl border border-border bg-white lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
-          <ul className="max-h-[520px] divide-y divide-border overflow-y-auto border-b border-border lg:border-b-0 lg:border-r">
-            {rows.length === 0 ? (
-              <li className="px-4 py-6 text-sm text-muted-foreground">Nothing in this tab.</li>
-            ) : (
-              rows.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSel(r.id)}
-                    className={`w-full px-4 py-3 text-left ${
-                      sel === r.id ? "bg-[oklch(0.97_0.006_165)]" : "hover:bg-muted/40"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold">{r.proposed_topic || "Untitled"}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {r.pack}
-                      {r.proposed_slug ? ` · ${r.proposed_slug}` : " · no slot"}
-                      {r.wiki_def_null ? " · null wiki def" : ""}
-                    </p>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-
-          <div className="min-h-[280px] p-5">
-            {!selected ? (
-              <p className="text-sm text-muted-foreground">Select an item to review.</p>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <p className="label-xs">Proposed slot</p>
-                  <h4 className="mt-1 font-display text-2xl font-medium">
-                    {selected.proposed_topic}
-                  </h4>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {selected.proposed_slug ?? "No guide slug"}
-                    {" · "}
-                    pack {selected.pack}
-                    {" · "}
-                    {formatAdminWhen(selected.classified_at)}
-                  </p>
-                </div>
-                {selected.wiki_def_null ? (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                    Target guide has a null wiki definition. Accept stages the citation only — it
-                    will not invent or fill that definition.
-                  </p>
-                ) : null}
-                <div>
-                  <p className="label-xs">Citation</p>
-                  <a
-                    href={selected.citation_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1 block text-sm font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    {selected.citation_title || selected.citation_url}
-                  </a>
-                  <p className="mt-0.5 break-all text-xs text-muted-foreground">
-                    {selected.citation_url}
-                  </p>
-                </div>
-                {selected.proposed_intro ? (
-                  <div>
-                    <p className="label-xs">Proposed intro</p>
-                    <p className="mt-1 text-sm">{selected.proposed_intro}</p>
-                  </div>
-                ) : null}
-                {selected.proposed_body ? (
-                  <div>
-                    <p className="label-xs">Excerpt</p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
-                      {selected.proposed_body}
-                    </p>
-                  </div>
-                ) : null}
-                {selected.classifier_note ? (
-                  <div>
-                    <p className="label-xs">Classifier note</p>
-                    {selected.classifier_note.startsWith("[AI knowledge") ? (
-                      <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                        Includes AI knowledge · date-sensitive · verify against the cited page
-                      </span>
-                    ) : null}
-                    <p className="mt-1 text-sm">{selected.classifier_note}</p>
-                  </div>
-                ) : null}
-                {selected.reject_reason ? (
-                  <p className="text-sm text-destructive">{selected.reject_reason}</p>
-                ) : null}
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {status === "pending" ? (
-                    <>
-                      <Button type="button" onClick={() => void review("accept")}>
-                        Accept to staging
-                      </Button>
-                      <Button type="button" variant="outline" onClick={() => void review("reject")}>
-                        Reject
-                      </Button>
-                    </>
-                  ) : (
-                    <Button type="button" variant="outline" onClick={() => void review("reopen")}>
-                      Reopen
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
+        <section>
+          <h3 className="font-display text-lg font-medium">Review queue</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Accept stages the citation for later promotion. Reject drops it. Nothing writes into{" "}
+            <code className="text-xs">guides.ts</code> from here.
+          </p>
+          <div className="mt-3 flex gap-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setStatus(t.id)}
+                className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
+                  status === t.id
+                    ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
+                    : "border-border bg-white"
+                }`}
+              >
+                {t.label} ({counts[t.id] ?? 0})
+              </button>
+            ))}
           </div>
-        </div>
-      </section>
+
+          <div className="mt-4 grid overflow-hidden rounded-xl border border-border bg-white lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
+            <ul className="max-h-[520px] divide-y divide-border overflow-y-auto border-b border-border lg:border-b-0 lg:border-r">
+              {rows.length === 0 ? (
+                <li className="px-4 py-6 text-sm text-muted-foreground">Nothing in this tab.</li>
+              ) : (
+                rows.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSel(r.id)}
+                      className={`w-full px-4 py-3 text-left ${
+                        sel === r.id ? "bg-[oklch(0.97_0.006_165)]" : "hover:bg-muted/40"
+                      }`}
+                    >
+                      <p className="text-sm font-semibold">{r.proposed_topic || "Untitled"}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {r.pack}
+                        {r.proposed_slug ? ` · ${r.proposed_slug}` : " · no slot"}
+                        {r.wiki_def_null ? " · null wiki def" : ""}
+                      </p>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+
+            <div className="min-h-[280px] p-5">
+              {!selected ? (
+                <p className="text-sm text-muted-foreground">Select an item to review.</p>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <p className="label-xs">Proposed slot</p>
+                    <h4 className="mt-1 font-display text-2xl font-medium">
+                      {selected.proposed_topic}
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {selected.proposed_slug ?? "No guide slug"}
+                      {" · "}
+                      pack {selected.pack}
+                      {" · "}
+                      {formatAdminWhen(selected.classified_at)}
+                    </p>
+                  </div>
+                  {selected.wiki_def_null ? (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                      Target guide has a null wiki definition. Accept stages the citation only — it
+                      will not invent or fill that definition.
+                    </p>
+                  ) : null}
+                  <div>
+                    <p className="label-xs">Citation</p>
+                    <a
+                      href={selected.citation_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 block text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      {selected.citation_title || selected.citation_url}
+                    </a>
+                    <p className="mt-0.5 break-all text-xs text-muted-foreground">
+                      {selected.citation_url}
+                    </p>
+                  </div>
+                  {selected.proposed_intro ? (
+                    <div>
+                      <p className="label-xs">Proposed intro</p>
+                      <p className="mt-1 text-sm">{selected.proposed_intro}</p>
+                    </div>
+                  ) : null}
+                  {selected.proposed_body ? (
+                    <div>
+                      <p className="label-xs">Excerpt</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                        {selected.proposed_body}
+                      </p>
+                    </div>
+                  ) : null}
+                  {selected.classifier_note ? (
+                    <div>
+                      <p className="label-xs">Classifier note</p>
+                      {selected.classifier_note.startsWith("[AI knowledge") ? (
+                        <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                          Includes AI knowledge · date-sensitive · verify against the cited page
+                        </span>
+                      ) : null}
+                      <p className="mt-1 text-sm">{selected.classifier_note}</p>
+                    </div>
+                  ) : null}
+                  {selected.reject_reason ? (
+                    <p className="text-sm text-destructive">{selected.reject_reason}</p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {status === "pending" ? (
+                      <>
+                        <Button type="button" onClick={() => void review("accept")}>
+                          Accept to staging
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void review("reject")}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    ) : (
+                      <Button type="button" variant="outline" onClick={() => void review("reopen")}>
+                        Reopen
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
       )}
     </div>
   );

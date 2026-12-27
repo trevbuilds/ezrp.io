@@ -276,14 +276,14 @@ function GuideLibrary() {
             ))}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Link
-                to="/scope"
+                to="/app/scope"
                 search={{ pick: search.pick }}
                 className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
               >
                 View scope ({picks.length}) →
               </Link>
               <Link
-                to="/build"
+                to="/app/build"
                 search={{ pick: search.pick }}
                 className="rounded border border-border px-4 py-2 font-display text-sm font-semibold text-muted-foreground transition hover:border-primary hover:text-foreground"
               >

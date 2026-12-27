@@ -95,7 +95,7 @@ function Method() {
             {deliverables.map((d) => (
               <li key={d.slug} className="border-b border-border py-7">
                 <h3 className="text-[21px] font-medium tracking-[-0.02em]">
-                  <Link to="/build/$slug" params={{ slug: d.slug }} className={TEXT_LINK}>
+                  <Link to="/app/build/$slug" params={{ slug: d.slug }} className={TEXT_LINK}>
                     {d.name}
                   </Link>
                 </h3>

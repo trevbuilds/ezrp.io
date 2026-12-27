@@ -37,31 +37,31 @@ export const Route = createFileRoute("/explore")({
 const STEPS = [
   {
     name: "Map",
-    to: "/map",
+    to: "/app/map",
     line: "See how the work happens today, and what the interviews left out.",
     guides: ["process-mapping", "accounts-payable", "order-to-cash", "payroll"],
   },
   {
     name: "Scope",
-    to: "/scope",
+    to: "/app/scope",
     line: "Decide what the new system does, and where standard is good enough.",
     guides: ["fit-to-standard", "integration", "sod-and-rbac", "master-data-management"],
   },
   {
     name: "Plan",
-    to: "/plan",
+    to: "/app/plan",
     line: "Work out the order, the money and who decides.",
     guides: ["erp-project-budgeting", "governance", "data-migration", "change-impact-and-training"],
   },
   {
     name: "Deliver",
-    to: "/deliver",
+    to: "/app/deliver",
     line: "Test it end to end, then switch over without losing a day.",
     guides: ["testing", "cutover-and-go-live", "actions-and-decisions", "change-requests"],
   },
   {
     name: "Benefit",
-    to: "/benefit",
+    to: "/app/benefit",
     line: "Baseline the numbers early and prove they moved.",
     guides: [
       "benefits-realisation",

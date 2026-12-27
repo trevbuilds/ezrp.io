@@ -33,7 +33,9 @@ export const stepLabel: Record<Step, string> = {
 
 /** Which step a page is, from its path. Anything outside the journey is the library. */
 export function stepOf(pathname: string): Step {
-  const first = pathname.split("/").filter(Boolean)[0] ?? "";
+  // The app lives under /app; its first segment there is the step.
+  const parts = pathname.split("/").filter(Boolean);
+  const first = (parts[0] === "app" ? parts[1] : parts[0]) ?? "";
   return (
     (
       {

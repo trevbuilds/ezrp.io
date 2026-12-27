@@ -37,7 +37,7 @@ export const jobs: Job[] = [
     note: "Swimlanes from your workshop notes",
     title: "Process maps that remember who said what.",
     lead: "Drop in interview notes, transcripts or an old Visio. ezrp draws the swimlanes, marks the pain points and cites the sentence behind every step.",
-    open: "/map",
+    open: "/app/map",
     openLabel: "Open the sample maps",
     bring: [
       "Workshop spreadsheets, typed notes and meeting transcripts",
@@ -91,7 +91,7 @@ export const jobs: Job[] = [
     note: "Fit, gaps and integrations, line by line",
     title: "A scope you can defend line by line.",
     lead: "Each line says what the new system does, how well it fits and which step of today’s process it answers. When someone asks why it is there, you can show them.",
-    open: "/scope",
+    open: "/app/scope",
     openLabel: "Open the sample scope",
     bring: [
       "The maps you have checked",
@@ -138,7 +138,7 @@ export const jobs: Job[] = [
     note: "Tender request, demo scripts, blank scoring",
     title: "Run the selection on your terms.",
     lead: "Requirements come from your maps, demonstrations follow your own processes, and you set the weights. ezrp never names, ranks or scores a supplier.",
-    open: "/select",
+    open: "/app/select",
     openLabel: "Open the sample selection pack",
     bring: [
       "An agreed scope",
@@ -185,7 +185,7 @@ export const jobs: Job[] = [
     note: "Tasks, owners and risks through five gates",
     title: "A plan that starts from the work, not a template.",
     lead: "Tasks come from your scope lines and gaps, sit under five gates and have an owner from day one.",
-    open: "/plan",
+    open: "/app/plan",
     openLabel: "Open the sample plan",
     bring: ["The scope you agreed", "A go-live window", "The people who will own the work"],
     get: [
@@ -228,7 +228,7 @@ export const jobs: Job[] = [
     note: "See what moves before you approve it",
     title: "See what moves before anyone says yes.",
     lead: "Freeze a baseline, raise a request and see which scope lines and tasks it touches. The old version stays on the record.",
-    open: "/changes",
+    open: "/app/changes",
     openLabel: "Open change control in the sample",
     bring: ["An agreed scope and plan", "The change someone is asking for", "Who may approve it"],
     get: [
@@ -270,7 +270,7 @@ export const jobs: Job[] = [
     note: "Baseline, target and owner for each benefit",
     title: "Know what better looks like before you start.",
     lead: "Each benefit comes from a pain point on the map. It gets a measure, a baseline, a target and an owner, then you track it from go-live.",
-    open: "/benefit",
+    open: "/app/benefit",
     openLabel: "Open the sample benefits",
     bring: [
       "Pain points people put a number on",

@@ -118,7 +118,7 @@ export function SiteHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    if (member && takeSignIn()) void navigate({ to: "/home" });
+    if (member && takeSignIn()) void navigate({ to: "/app" });
   }, [member, navigate]);
 
   useEffect(() => {
@@ -153,7 +153,7 @@ export function SiteHeader() {
     </Link>
   ) : member ? (
     <Link
-      to="/home"
+      to="/app"
       className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[8px] bg-foreground px-3.5 text-[14px] font-semibold text-background transition-opacity hover:opacity-85"
     >
       Open the app

@@ -80,7 +80,7 @@ type Deliverable = {
   who: string;
   state: State;
   count: string;
-  to: "/scope" | "/gotchas" | "/design" | "/select" | "/changes";
+  to: "/app/scope" | "/app/gotchas" | "/app/design" | "/app/select" | "/app/changes";
   search?: { view: "fit" };
   hash?: string;
 };
@@ -135,7 +135,7 @@ export function ScopeStatement() {
       who: "Signed off by the sponsor or steering committee",
       state: base ? "baselined" : scopeState,
       count: scope ? `${modules.length} modules · ${outside.length} outside` : "",
-      to: "/scope",
+      to: "/app/scope",
       hash: "statement",
     },
     {
@@ -144,7 +144,7 @@ export function ScopeStatement() {
       who: "For vendor demos and the partner's own fit-gap",
       state: scopeState,
       count: scope ? `${lines.length} lines · ${gaps} gap${gaps === 1 ? "" : "s"}` : "",
-      to: "/scope",
+      to: "/app/scope",
       search: { view: "fit" },
     },
     {
@@ -153,7 +153,7 @@ export function ScopeStatement() {
       who: "For vendor selection and design workshops",
       state: stateOf(s.gotchas, () => inputsNow("gotchas")),
       count: s.gotchas.data ? `${carried.length} carried · ${leftOut.length} left out` : "",
-      to: "/gotchas",
+      to: "/app/gotchas",
     },
     {
       name: "Service blueprints",
@@ -161,7 +161,7 @@ export function ScopeStatement() {
       who: "For future-state design workshops",
       state: bps.length === 0 ? "none" : bpStale ? "stale" : "ready",
       count: streams.length ? `${bps.length} of ${streams.length} value streams` : "",
-      to: "/design",
+      to: "/app/design",
       hash: "bp",
     },
     {
@@ -170,7 +170,7 @@ export function ScopeStatement() {
       who: "For the solution architect and enterprise architecture",
       state: stateOf(s.connects, () => inputsNow("connects")),
       count: s.connects.data ? `${systems.length} systems` : "",
-      to: "/design",
+      to: "/app/design",
       hash: "ctx",
     },
     {
@@ -181,7 +181,7 @@ export function ScopeStatement() {
       count: s.connects.data
         ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
         : "",
-      to: "/design",
+      to: "/app/design",
       hash: "ig",
     },
     {
@@ -192,7 +192,7 @@ export function ScopeStatement() {
       count: scope
         ? `${included(requirements(s)).length} requirements${weightsSet(s) ? "" : " · weights to set"}`
         : "",
-      to: "/select",
+      to: "/app/select",
     },
   ];
   const readyCount = deliverables.filter((d) => d.state !== "none" && d.state !== "working").length;
@@ -403,20 +403,20 @@ export function ScopeStatement() {
                 ))}
                 <Settle
                   n={decideFirst.length}
-                  to="/gotchas"
+                  to="/app/gotchas"
                   text="gotcha to decide before design"
                   many="gotchas to decide before design"
                 />
                 <Settle
                   n={intDecisions.length}
-                  to="/design"
+                  to="/app/design"
                   hash="ig"
                   text="integration decision"
                   many="integration decisions"
                 />
                 <Settle
                   n={designDecisions}
-                  to="/design"
+                  to="/app/design"
                   hash="bp"
                   text="future-state design decision"
                   many="future-state design decisions"
@@ -454,7 +454,7 @@ export function ScopeStatement() {
                 {!constraints.length && !s.constraints?.date && (
                   <li className="text-muted-foreground">
                     No constraints recorded.{" "}
-                    <Link to="/plan" className="text-primary underline">
+                    <Link to="/app/plan" className="text-primary underline">
                       Add them on Plan
                     </Link>
                     .
@@ -470,7 +470,7 @@ export function ScopeStatement() {
         <NextBanner
           title="Next: the fit and gap, line by line"
           sub="Check each line's first-pass fit, then the gotchas, blueprints and integrations."
-          to="/scope"
+          to="/app/scope"
           label="Open fit and gap"
           search={{ view: "fit" }}
         />
@@ -487,7 +487,7 @@ function Settle({
   many,
 }: {
   n: number;
-  to: "/gotchas" | "/design";
+  to: "/app/gotchas" | "/app/design";
   hash?: string;
   text: string;
   many: string;

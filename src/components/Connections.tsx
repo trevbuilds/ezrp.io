@@ -50,7 +50,9 @@ function takeOutcome(): Outcome | null {
       text: CONNECT_ERRORS[failed] ?? "The connection didn't work. Try again in a minute.",
     };
   const provider = PROVIDERS.find((p) => p.id === connected);
-  return provider ? { ok: true, text: `${provider.name} is connected.`, connected: provider.name } : null;
+  return provider
+    ? { ok: true, text: `${provider.name} is connected.`, connected: provider.name }
+    : null;
 }
 
 /** Live connections to other tools: what is connected, and what can be. */
@@ -145,7 +147,7 @@ function LiveCard({
     onProblem(null);
     try {
       const { url } = await startConnect({
-        data: { provider: provider.id, returnTo: "/project" },
+        data: { provider: provider.id, returnTo: "/app/project" },
       });
       window.location.assign(url);
     } catch (error) {

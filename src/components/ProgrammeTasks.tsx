@@ -57,7 +57,7 @@ export type ProgrammeTasksProps = {
   /** Quieter chrome when nested under Plan's gate accordion. */
   compact?: boolean;
   /** Path used when copying a shareable link. */
-  linkPath?: "/plan" | "/deliver";
+  linkPath?: "/app/plan" | "/app/deliver";
 };
 
 const pill = (on: boolean) =>
@@ -89,7 +89,7 @@ export function ProgrammeTasks({
   onFocusChange,
   gate,
   compact,
-  linkPath = "/deliver",
+  linkPath = "/app/deliver",
 }: ProgrammeTasksProps) {
   const s = useSession();
   const [view, setView] = useState<ViewMode>("list");
@@ -375,10 +375,7 @@ function TaskTable({
             const pri = priorityOf(tracker, t.id);
             const comments = tracker.tasks[t.id]?.comments?.length ?? 0;
             return (
-              <tr
-                key={t.id}
-                className="border-t border-[#eef1ef] align-top hover:bg-[#fafafa]"
-              >
+              <tr key={t.id} className="border-t border-[#eef1ef] align-top hover:bg-[#fafafa]">
                 <td className="px-3 py-2.5">
                   <button
                     type="button"
@@ -414,9 +411,7 @@ function TaskTable({
                 <td className="px-2 py-2">
                   <select
                     value={pri}
-                    onChange={(e) =>
-                      setTask(t.id, { priority: e.target.value as TaskPriority })
-                    }
+                    onChange={(e) => setTask(t.id, { priority: e.target.value as TaskPriority })}
                     className={`${selectQuiet} font-medium ${priorityCls[pri] ?? ""}`}
                     aria-label={`Priority of ${t.title}`}
                   >
@@ -584,7 +579,7 @@ function TaskSheet({
   onClose: () => void;
   onCopy: () => void;
   copied: boolean;
-  linkPath: "/plan" | "/deliver";
+  linkPath: "/app/plan" | "/app/deliver";
 }) {
   const [draft, setDraft] = useState("");
   const [whoDraft, setWhoDraft] = useState("");

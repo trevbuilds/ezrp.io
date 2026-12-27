@@ -300,7 +300,7 @@ export function startOutline(): Promise<void> {
         const headline =
           n === 1 ? "Import ready · 1 process found" : `Import ready · ${n} processes found`;
         const notice = withProjectContext(getSession(), headline);
-        reportReady("import_ready", notice.title, { ...notice, href: "/map" });
+        reportReady("import_ready", notice.title, { ...notice, href: "/app/map" });
       });
     })
     .catch((err: unknown) => {
@@ -781,7 +781,7 @@ export async function startMaps() {
         headline,
         done < planned ? `${done} of ${planned} finished` : undefined,
       );
-      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+      reportReady("map_ready", notice.title, { ...notice, href: "/app/map" });
     });
   }
 }
@@ -811,7 +811,7 @@ export async function redrawMaps(ids: string[]) {
     void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
       const headline = done === 1 ? "Redrawn map ready" : `${done} redrawn maps ready`;
       const notice = withProjectContext(getSession(), headline);
-      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+      reportReady("map_ready", notice.title, { ...notice, href: "/app/map" });
     });
   }
 }

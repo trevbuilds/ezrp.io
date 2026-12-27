@@ -63,7 +63,7 @@ export function ImpactOffer() {
           {done.length === files.length && !busy ? (
             <>
               Compared {names} with your saved work.{" "}
-              <Link to="/incoming" className="font-medium underline">
+              <Link to="/app/incoming" className="font-medium underline">
                 See what it changes
               </Link>
             </>
@@ -251,7 +251,7 @@ function ImpactRow({ a, i }: { a: Assessment; i: KeptImpact }) {
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
         {i.state === "raised" ? (
-          <Link to="/changes" className="font-medium underline">
+          <Link to="/app/changes" className="font-medium underline">
             Raised as {i.cr}, a draft change request
           </Link>
         ) : dismissed ? (
@@ -292,12 +292,12 @@ function ImpactRow({ a, i }: { a: Assessment; i: KeptImpact }) {
 }
 
 const PAGE = {
-  map: "/map",
-  scope: "/scope",
-  design: "/design",
-  gotchas: "/gotchas",
-  plan: "/plan",
-  benefit: "/benefit",
+  map: "/app/map",
+  scope: "/app/scope",
+  design: "/app/design",
+  gotchas: "/app/gotchas",
+  plan: "/app/plan",
+  benefit: "/app/benefit",
 } as const;
 
 /** The page the impact lands on: the very step when it names one. */
@@ -308,7 +308,7 @@ function OpenPage({ i }: { i: KeptImpact }) {
   if (run && (i.area === "map" || i.target.stepId)) {
     const step = i.target.stepId ? stepNumbers(run.map).get(i.target.stepId) : undefined;
     return (
-      <Link to="/map" search={{ map: run.id, ...(step ? { step } : {}) }} className={cls}>
+      <Link to="/app/map" search={{ map: run.id, ...(step ? { step } : {}) }} className={cls}>
         {step ? `Open ${step.startsWith("G") ? "gap" : "step"} ${step}` : "Open the map"}
       </Link>
     );

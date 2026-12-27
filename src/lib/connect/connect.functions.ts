@@ -80,7 +80,7 @@ export const startConnect = createServerFn({ method: "POST" })
       const { origin, protocol } = getRequestUrl({ xForwardedHost: true, xForwardedProto: true });
       const { url, nonce } = await authorizeUrl(
         provider,
-        { userId, origin, returnTo: safeReturnPath(data.returnTo) ?? "/project" },
+        { userId, origin, returnTo: safeReturnPath(data.returnTo) ?? "/app/project" },
         also,
       );
       setCookie(NONCE_COOKIE, nonce, {

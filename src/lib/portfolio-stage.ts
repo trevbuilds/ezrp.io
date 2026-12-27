@@ -4,15 +4,16 @@ export const STAGES = ["Map", "Scope", "Plan", "Deliver", "Benefit"] as const;
 /** A response to a buyer's request has no stages: it is a project of its own kind. */
 export type PortfolioStage = (typeof STAGES)[number] | "Response";
 
-type HomePath = "/respond" | "/map" | "/scope" | "/plan" | "/deliver" | "/benefit";
+type HomePath =
+  "/app/respond" | "/app/map" | "/app/scope" | "/app/plan" | "/app/deliver" | "/app/benefit";
 
 const STAGE_PATH: Record<PortfolioStage, HomePath> = {
-  Map: "/map",
-  Scope: "/scope",
-  Plan: "/plan",
-  Deliver: "/deliver",
-  Benefit: "/benefit",
-  Response: "/respond",
+  Map: "/app/map",
+  Scope: "/app/scope",
+  Plan: "/app/plan",
+  Deliver: "/app/deliver",
+  Benefit: "/app/benefit",
+  Response: "/app/respond",
 };
 
 function phaseOn(phase: { data?: unknown; status?: string } | null | undefined): boolean {
@@ -48,7 +49,8 @@ export function portfolioPath(stage: PortfolioStage): HomePath {
 }
 
 /** Where opening a project lands. */
-export const openPath = (data: Partial<Session>): HomePath => (data.response ? "/respond" : "/map");
+export const openPath = (data: Partial<Session>): HomePath =>
+  data.response ? "/app/respond" : "/app/map";
 
 /** Same stage the row shows, so Continue lands on that stage. */
 export function continuePath(data: Partial<Session>): HomePath {

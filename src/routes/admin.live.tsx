@@ -122,7 +122,9 @@ function LiveLogPage() {
                 fresh.has(it.key) ? "bg-amber-50" : ""
               }`}
             >
-              <span className={`size-2 shrink-0 translate-y-[-1px] rounded-full ${DOT[it.type] ?? DOT["other"]}`} />
+              <span
+                className={`size-2 shrink-0 translate-y-[-1px] rounded-full ${DOT[it.type] ?? DOT["other"]}`}
+              />
               <span className="w-36 shrink-0 text-xs tabular-nums text-muted-foreground">
                 {formatAdminWhen(it.at)}
               </span>

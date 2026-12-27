@@ -88,37 +88,37 @@ export function GuideSteps({ guide, article }: { guide: Guide; article: Article 
   const steps = [
     checks && {
       name: "Map",
-      to: "/map" as const,
+      to: "/app/map" as const,
       anchor: anchorOfBlock(article!, "checks"),
       gives: count(checks, "thing your map may miss", "things your map may miss"),
     },
     lines && {
       name: "Scope",
-      to: "/scope" as const,
+      to: "/app/scope" as const,
       anchor: anchorOfBlock(article!, "scope"),
       gives: count(lines, "scope line to start from", "scope lines to start from"),
     },
     artefacts && {
       name: "Plan",
-      to: "/plan" as const,
+      to: "/app/plan" as const,
       anchor: "what-has-to-exist",
       gives: count(artefacts, "thing to produce", "things to produce"),
     },
     handoffs && {
       name: "Deliver",
-      to: "/deliver" as const,
+      to: "/app/deliver" as const,
       anchor: "data-in-and-out",
       gives: count(handoffs, "handoff to test", "handoffs to test"),
     },
     measures && {
       name: "Benefit",
-      to: "/benefit" as const,
+      to: "/app/benefit" as const,
       anchor: anchorOfBlock(article!, "metrics"),
       gives: count(measures, "measure to baseline", "measures to baseline"),
     },
   ].filter((s) => !!s && !!s.anchor) as {
     name: string;
-    to: "/map" | "/scope" | "/plan" | "/deliver" | "/benefit";
+    to: "/app/map" | "/app/scope" | "/app/plan" | "/app/deliver" | "/app/benefit";
     anchor: string;
     gives: string;
   }[];

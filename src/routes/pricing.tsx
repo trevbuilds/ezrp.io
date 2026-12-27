@@ -58,7 +58,7 @@ function Action({ plan }: { plan: Plan }) {
       </span>
     );
   return (
-    <Link to="/home" className={`${plan.featured ? PRIMARY : SECONDARY} w-full`}>
+    <Link to="/app" className={`${plan.featured ? PRIMARY : SECONDARY} w-full`}>
       Buy this pack
     </Link>
   );

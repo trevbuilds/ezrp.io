@@ -202,7 +202,7 @@ function Header({
         }`}
       >
         <Link
-          to={member ? "/home" : "/"}
+          to={member ? "/app" : "/"}
           aria-label={member ? "Your projects" : "Easy Resource Planning, home"}
           className="flex items-center gap-[10px] font-sans text-[18px] font-semibold tracking-[-0.01em]"
         >
@@ -241,30 +241,42 @@ function Journey() {
     {
       n: 1,
       label: "Map",
-      to: "/map",
-      on: pathname.startsWith("/map"),
+      to: "/app/map",
+      on: pathname.startsWith("/app/map"),
       done: s.runs.some((r) => r.status === "done"),
     },
     {
       n: 2,
       label: "Scope",
-      to: "/scope",
+      to: "/app/scope",
       on:
-        pathname.startsWith("/scope") ||
-        pathname.startsWith("/gotchas") ||
-        pathname.startsWith("/select") ||
-        pathname.startsWith("/design"),
+        pathname.startsWith("/app/scope") ||
+        pathname.startsWith("/app/gotchas") ||
+        pathname.startsWith("/app/select") ||
+        pathname.startsWith("/app/design"),
       done: s.scope.status === "done",
     },
     {
       n: 3,
       label: "Plan",
-      to: "/plan",
-      on: pathname.startsWith("/plan") || pathname.startsWith("/build"),
+      to: "/app/plan",
+      on: pathname.startsWith("/app/plan") || pathname.startsWith("/app/build"),
       done: s.plan.status === "done",
     },
-    { n: 4, label: "Deliver", to: "/deliver", on: pathname.startsWith("/deliver"), done: false },
-    { n: 5, label: "Benefit", to: "/benefit", on: pathname.startsWith("/benefit"), done: false },
+    {
+      n: 4,
+      label: "Deliver",
+      to: "/app/deliver",
+      on: pathname.startsWith("/app/deliver"),
+      done: false,
+    },
+    {
+      n: 5,
+      label: "Benefit",
+      to: "/app/benefit",
+      on: pathname.startsWith("/app/benefit"),
+      done: false,
+    },
   ] as const;
   const fromMaps = s.runs.length > 0;
   return (
@@ -278,7 +290,7 @@ function Journey() {
           <Link
             to={step.to}
             search={
-              step.to === "/scope" && !fromMaps && pick
+              step.to === "/app/scope" && !fromMaps && pick
                 ? { ...(scenario ? { scenario } : {}), pick }
                 : scenario
                   ? { scenario }
@@ -312,7 +324,7 @@ function Journey() {
             >
               {step.label}
             </span>
-            {step.to === "/scope" && !fromMaps && picks.length > 0 && (
+            {step.to === "/app/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}
                 className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 font-mono text-[0.625rem] font-semibold leading-[1.25rem] text-primary-foreground"
@@ -435,14 +447,14 @@ function AccountMenu() {
             <SaveNote />
           </div>
           <Link
-            to="/work"
+            to="/app/work"
             role="menuitem"
             className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
           >
             My work
           </Link>
           <Link
-            to="/profile"
+            to="/app/profile"
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
@@ -484,7 +496,7 @@ function DeletionBar() {
   return (
     <div className="border-t border-destructive/30 bg-[#fdecea] px-5 py-1.5 text-center text-[13px] text-[#1a1a1a]">
       Your account is set to be deleted on {formatDay(purgeDate(auth.deletionRequestedAt))}.{" "}
-      <Link to="/profile" className="font-semibold underline underline-offset-2">
+      <Link to="/app/profile" className="font-semibold underline underline-offset-2">
         Restore it
       </Link>
     </div>
@@ -566,7 +578,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
               <ProjectSwitcher userId={auth.userId} title={title} />
             ) : (
               <Link
-                to="/project"
+                to="/app/project"
                 className="min-w-0 truncate font-semibold hover:underline"
                 title={`${title}: settings and sources`}
               >
@@ -603,9 +615,9 @@ function ProjectBar({ wide }: { wide: boolean }) {
         {!editing && (
           <>
             <span className="ml-auto hidden shrink-0 text-muted-foreground lg:inline">{saved}</span>
-            {!pathname.startsWith("/project") && (
+            {!pathname.startsWith("/app/project") && (
               <Link
-                to="/project"
+                to="/app/project"
                 className="ml-auto hidden shrink-0 underline underline-offset-2 md:inline lg:ml-0"
               >
                 Settings and sources
@@ -616,7 +628,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
                 type="button"
                 onClick={() => {
                   startNewProject();
-                  void navigate({ to: "/home" });
+                  void navigate({ to: "/app" });
                 }}
                 className="ml-auto shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[12px] font-medium hover:border-primary/60 md:ml-0"
               >
@@ -702,10 +714,10 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/project">Settings and sources</Link>
+          <Link to="/app/project">Settings and sources</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/work">All projects, archived and deleted</Link>
+          <Link to="/app/work">All projects, archived and deleted</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

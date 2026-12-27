@@ -210,13 +210,13 @@ export function ChangeBar({ area, compact = false }: { area: ChangeArea; compact
       <span className="ml-auto flex flex-wrap gap-2">
         {unraised.length > 0 && (
           <Button size="sm" className="h-7" asChild>
-            <Link to="/changes" search={{ raise: area }}>
+            <Link to="/app/changes" search={{ raise: area }}>
               <GitPullRequestArrow /> Raise change request
             </Link>
           </Button>
         )}
         <Button size="sm" variant="outline" className="h-7" asChild>
-          <Link to="/changes">Change control</Link>
+          <Link to="/app/changes">Change control</Link>
         </Button>
       </span>
     </div>

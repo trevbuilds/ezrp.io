@@ -50,8 +50,7 @@ function AdminActivityPage() {
     try {
       const { listAdminActivity } = await import("@/lib/admin.functions");
       // sign_in / saved work are synthetic; AI kinds hit usage_events.
-      const kind =
-        search.kind && search.kind !== "sign_in" ? search.kind : undefined;
+      const kind = search.kind && search.kind !== "sign_in" ? search.kind : undefined;
       const res = await listAdminActivity({
         data: {
           userId: search.user || undefined,
@@ -115,8 +114,8 @@ function AdminActivityPage() {
         <div>
           <h2 className="font-display text-xl font-medium">Activity</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Generations, app-attributed Claude spend, saved work, and sign-ins. Search by
-            person, kind, or free text.
+            Generations, app-attributed Claude spend, saved work, and sign-ins. Search by person,
+            kind, or free text.
           </p>
         </div>
         <label className="block w-full sm:w-80">
@@ -244,10 +243,7 @@ function AdminActivityPage() {
                   </td>
                   <td className="max-w-[14rem] px-3.5 py-2 align-top text-xs text-muted-foreground">
                     <span className="line-clamp-2">
-                      {row.detail
-                        ?? (row.artefact?.projectName
-                          ? row.artefact.projectName
-                          : "—")}
+                      {row.detail ?? (row.artefact?.projectName ? row.artefact.projectName : "—")}
                     </span>
                     {row.claude &&
                       (row.claude.inputTokens != null || row.claude.outputTokens != null) && (
@@ -260,7 +256,9 @@ function AdminActivityPage() {
                   </td>
                   <td className="whitespace-nowrap px-3.5 py-2 align-top text-xs text-muted-foreground">
                     {row.claude ? (
-                      <span title={row.claude.source === "recorded" ? "Recorded $" : "Tokens × rates"}>
+                      <span
+                        title={row.claude.source === "recorded" ? "Recorded $" : "Tokens × rates"}
+                      >
                         {formatAdminMoney(row.claude.usd, null)}
                       </span>
                     ) : row.cost != null && row.cost > 0 ? (

@@ -1,7 +1,7 @@
 /**
  * Build: what the scope turns into once somebody has to deliver it.
  *
- * `/scope` answers what is in — which streams, which modules, what got dragged
+ * `/app/scope` answers what is in — which streams, which modules, what got dragged
  * in, what concerns it raises. That is a diagnostic, and a diagnostic is not a
  * plan. Build answers the next question: given that scope, what has to be
  * written, decided, specified and proved, and in what order.

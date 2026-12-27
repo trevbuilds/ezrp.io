@@ -180,7 +180,7 @@ function GuidePage() {
             </button>
             {basket.length > 0 && (
               <Link
-                to="/scope"
+                to="/app/scope"
                 search={{ pick: serialisePicks(basket) }}
                 className="inline-flex min-h-10 items-center rounded px-3 py-2 text-sm font-semibold text-primary hover:underline"
               >
@@ -309,7 +309,7 @@ function Implied({ guide, basket, inScope }: { guide: Guide; basket: string[]; i
         .
       </p>
       <Link
-        to="/scope"
+        to="/app/scope"
         search={{ pick: serialisePicks(all) }}
         // Put it in the basket first, so the scope page opens on a basket that
         // already matches and the saved scope (if there is one) is extended

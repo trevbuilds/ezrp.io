@@ -62,30 +62,30 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
     );
     if (id === "statement")
       return (
-        <Link key={id} to="/scope" className={cls}>
+        <Link key={id} to="/app/scope" className={cls}>
           {inner}
         </Link>
       );
     if (id === "fit")
       return (
-        <Link key={id} to="/scope" search={{ view: "fit" }} className={cls}>
+        <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls}>
           {inner}
         </Link>
       );
     if (id === "gotchas")
       return (
-        <Link key={id} to="/gotchas" className={cls}>
+        <Link key={id} to="/app/gotchas" className={cls}>
           {inner}
         </Link>
       );
     if (id === "select")
       return (
-        <Link key={id} to="/select" className={cls}>
+        <Link key={id} to="/app/select" className={cls}>
           {inner}
         </Link>
       );
     return (
-      <Link key={id} to="/design" search={{ tab: id }} className={cls}>
+      <Link key={id} to="/app/design" search={{ tab: id }} className={cls}>
         {inner}
       </Link>
     );
