@@ -1381,6 +1381,16 @@ html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) {
     opacity: 1;
   }
 }
+/* A hero line that is carrying something: dashes that walk towards where it is going. */
+.thread-flow {
+  stroke-dasharray: 7 7;
+  animation: thread-flow 0.45s linear infinite;
+}
+@keyframes thread-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
 /* The word that takes turns in the homepage headline. */
 .swap-in {
   animation: swap-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);

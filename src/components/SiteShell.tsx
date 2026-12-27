@@ -95,6 +95,8 @@ const FEEDBACK_URL = `${REPO}/issues/new?labels=feedback&title=${encodeURICompon
 /** Pages about the product. Everyone sees them as a website, signed in or not. */
 const SITE_PAGES = [
   "/use-cases",
+  "/product",
+  "/pricing",
   "/examples",
   "/demo",
   "/framework",

@@ -1,6 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Upload } from "lucide-react";
-import { useEffect, useState, type DragEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 
 import { DropZone } from "@/components/DropZone";
 import { OpenSample } from "@/components/sample/OpenSample";
@@ -23,6 +30,7 @@ import {
 import { Swimlane } from "@/components/Swimlane";
 import { block, jobs, tint, type JobId } from "@/content/jobs";
 import { sampleMaps } from "@/content/sample-project/maps";
+import { benefits, plan, scope } from "@/content/sample-project/programme";
 
 import { ChangePanel } from "./ChangeDemo";
 import { DocSheet } from "./Deliverables";
@@ -60,10 +68,55 @@ function dropOnHero(e: DragEvent) {
 
 const [scans, overtime] = THREADS as [(typeof THREADS)[number], (typeof THREADS)[number]];
 
+/**
+ * The first screen plays the product's story in three scenes: a kind of note
+ * goes in on the left, and what ezrp makes of it builds on the right, a piece
+ * at a time. Each scene lasts `BEATS` beats. With reduced motion nothing
+ * moves: the first scene stands finished.
+ */
+const BEATS = 7;
+const BEAT_MS = 850;
+const STILL = { scene: 0, beat: BEATS, live: false };
+const Story = createContext(STILL);
+
+function useStory(scenes: number) {
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setT(0);
+    const id = window.setInterval(() => setT((x) => ((x ?? 0) + 1) % (BEATS * scenes)), BEAT_MS);
+    return () => window.clearInterval(id);
+  }, [scenes]);
+  return t === null ? STILL : { scene: Math.floor(t / BEATS), beat: t % BEATS, live: true };
+}
+
+/** A piece of a scrap that arrives on its beat. */
+function Piece({
+  at,
+  className = "",
+  children,
+}: {
+  at: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { beat } = useContext(Story);
+  return (
+    <div
+      className={`transition-[opacity,transform] duration-500 ease-out ${
+        beat >= at ? "" : "translate-y-1.5 opacity-0"
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** A scrap of the product, standing on the hero's board. */
 const SCRAP =
   "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
 const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium";
+const LINE = "grid grid-cols-[38px_minmax(0,1fr)] gap-2 px-3.5 py-2.5 text-[13px] leading-[1.4]";
 
 function Tag({ job, children }: { job: Parameters<typeof tint>[0]; children: ReactNode }) {
   return (
@@ -84,58 +137,179 @@ function MapScrap() {
         Pay a supplier without an order
       </p>
       <div className="p-3.5">
-        <p
-          style={tint("map")}
-          className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium"
-        >
-          Accounts payable
-        </p>
-        <div className="mt-3 grid justify-items-center gap-1">
-          <p className={`${box} w-[78%] border-foreground/25 text-center`}>
-            2. Read the invoice in
-          </p>
-          <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
+        <Piece at={1}>
           <p
-            className={`${box} w-[78%] border-transparent bg-[var(--job-change)] text-center text-[var(--job-change-ink)]`}
+            style={tint("map")}
+            className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium"
           >
-            <span className="font-medium">3. Check and fix the scan</span>
-            <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
+            Accounts payable
           </p>
+        </Piece>
+        <div className="mt-3 grid justify-items-center gap-1">
+          <Piece at={1} className="w-[78%]">
+            <p className={`${box} border-foreground/25 text-center`}>2. Read the invoice in</p>
+          </Piece>
+          <Piece at={2} className="grid w-[78%] justify-items-center gap-1">
+            <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
+            <p
+              className={`${box} w-full border-transparent bg-[var(--job-change)] text-center text-[var(--job-change-ink)]`}
+            >
+              <span className="font-medium">3. Check and fix the scan</span>
+              <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
+            </p>
+          </Piece>
         </div>
-        <p className="mt-3 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
-          {scans.says.map.ref}, pain point <Tag job="choose">AP officer</Tag>
-        </p>
+        <Piece at={3}>
+          <p className="mt-3 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+            {scans.says.map.ref}, pain point <Tag job="choose">AP officer</Tag>
+          </p>
+        </Piece>
       </div>
     </div>
   );
 }
 
 function LineScrap() {
-  const line = "grid grid-cols-[38px_minmax(0,1fr)] gap-2 px-3.5 py-2.5 text-[13px] leading-[1.4]";
   return (
     <div className={SCRAP}>
       <p className={TAB} style={tint("choose")}>
         Scope, plan and benefit
       </p>
-      <p className={`${line} border-b border-border`}>
-        <span className="tabular-nums text-muted-foreground">{scans.says.scope.ref}</span>
-        <span>
-          {scans.says.scope.text} <Tag job="scope">Needs configuring</Tag>
-        </span>
-      </p>
-      <p className={`${line} border-b border-border`}>
-        <span className="tabular-nums text-muted-foreground">{scans.says.plan.ref}</span>
-        <span>{scans.says.plan.text}</span>
-      </p>
-      <p className={line}>
-        <span className="tabular-nums text-muted-foreground">{scans.says.benefit.ref}</span>
-        <span>
-          {scans.says.benefit.text} <Tag job="benefits">Benefit</Tag>
-        </span>
-      </p>
+      <Piece at={3}>
+        <p className={`${LINE} border-b border-border`}>
+          <span className="tabular-nums text-muted-foreground">{scans.says.scope.ref}</span>
+          <span>
+            {scans.says.scope.text} <Tag job="scope">Needs configuring</Tag>
+          </span>
+        </p>
+      </Piece>
+      <Piece at={4}>
+        <p className={`${LINE} border-b border-border`}>
+          <span className="tabular-nums text-muted-foreground">{scans.says.plan.ref}</span>
+          <span>{scans.says.plan.text}</span>
+        </p>
+      </Piece>
+      <Piece at={5}>
+        <p className={LINE}>
+          <span className="tabular-nums text-muted-foreground">{scans.says.benefit.ref}</span>
+          <span>
+            {scans.says.benefit.text} <Tag job="benefits">Benefit</Tag>
+          </span>
+        </p>
+      </Piece>
     </div>
   );
 }
+
+const pick = <T extends { id: string }>(list: T[], ids: string[]) =>
+  ids.map((id) => list.find((x) => x.id === id)!);
+const FIT = { standard: "Standard", configure: "Needs configuring" } as const;
+
+/** Scene two, above: lines of the sample project's scope. */
+function ScopeScrap() {
+  return (
+    <div className={SCRAP}>
+      <p className={TAB} style={tint("scope")}>
+        Scope, with fit and gaps
+      </p>
+      {pick(scope.lines, ["S-02", "S-03", "S-05"]).map((l, n) => (
+        <Piece key={l.id} at={n + 1}>
+          <p className={`${LINE} ${n < 2 ? "border-b border-border" : ""}`}>
+            <span className="tabular-nums text-muted-foreground">{l.id}</span>
+            <span>
+              {l.text}{" "}
+              <Tag job={l.fit === "standard" ? "map" : "scope"}>
+                {FIT[l.fit as keyof typeof FIT] ?? "Gap"}
+              </Tag>
+            </span>
+          </p>
+        </Piece>
+      ))}
+    </div>
+  );
+}
+
+const PACK: [LogoId, string][] = [
+  ["excel", "Requirements register"],
+  ["word", "Tender request"],
+  ["word", "Demo scripts"],
+  ["excel", "Scoring sheet, left blank"],
+];
+
+/** Scene two, below: the documents a selection runs on. */
+function PackScrap() {
+  return (
+    <div className={SCRAP}>
+      <p className={TAB} style={tint("choose")}>
+        Selection pack
+      </p>
+      <div className="p-2">
+        {PACK.map(([id, name], n) => (
+          <Piece key={name} at={Math.min(n + 3, 5)}>
+            <p className="flex items-center gap-2.5 rounded-[7px] px-2 py-[7px] text-[13px]">
+              <Mark id={id} className="size-[18px]" />
+              {name}
+            </p>
+          </Piece>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Scene three, above: tasks from the sample project's plan, by gate. */
+function PlanScrap() {
+  return (
+    <div className={SCRAP}>
+      <p className={TAB} style={tint("plan")}>
+        Programme plan
+      </p>
+      {pick(plan.tasks, ["T-01", "T-05", "T-12"]).map((t, n) => (
+        <Piece key={t.id} at={n + 1}>
+          <p className={`${LINE} ${n < 2 ? "border-b border-border" : ""}`}>
+            <span className="tabular-nums text-muted-foreground">{t.id}</span>
+            <span>
+              {t.title} <Tag job="plan">Gate {t.gate}</Tag>
+            </span>
+          </p>
+        </Piece>
+      ))}
+    </div>
+  );
+}
+
+/** Scene three, below: benefits with where they start and where they should end. */
+function BenefitScrap() {
+  return (
+    <div className={SCRAP}>
+      <p className={TAB} style={tint("benefits")}>
+        Benefits register
+      </p>
+      {pick(benefits.benefits, ["B-01", "B-03"]).map((b, n) => (
+        <Piece key={b.id} at={n + 4}>
+          <div
+            className={`px-3.5 py-2.5 text-[13px] leading-[1.4] ${n ? "" : "border-b border-border"}`}
+          >
+            <p>{b.title}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+              <span className="tabular-nums">{b.baseline}</span>
+              <Arrow />
+              <span className="tabular-nums font-medium text-foreground">{b.target}</span>
+              <span className="ml-auto truncate">{b.owner}</span>
+            </p>
+          </div>
+        </Piece>
+      ))}
+    </div>
+  );
+}
+
+/** What stands on the right in each scene: one scrap above, one below. */
+const SCENES = [
+  [MapScrap, LineScrap],
+  [ScopeScrap, PackScrap],
+  [PlanScrap, BenefitScrap],
+] as const;
 
 /** A tool's own mark, in its own colour. */
 function Mark({ id, className = "size-5" }: { id: LogoId; className?: string }) {
@@ -174,12 +348,22 @@ const READS: [string, LogoId[]][] = [
 const READ_Y = [150, 290, 430];
 
 /** Several tools that carry the same kind of note, as one box. */
-function Group({ label, ids, small }: { label: string; ids: LogoId[]; small?: boolean }) {
+function Group({
+  label,
+  ids,
+  small,
+  lit,
+}: {
+  label: string;
+  ids: LogoId[];
+  small?: boolean;
+  lit?: boolean;
+}) {
   return (
     <div
-      className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] ${
-        small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"
-      }`}
+      className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] outline outline-2 transition-[outline-color] duration-500 ${
+        lit ? "outline-[#5b54e6]" : "outline-transparent"
+      } ${small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"}`}
     >
       <div className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2.5"}`}>
         {ids.map((id) => (
@@ -196,12 +380,22 @@ function Group({ label, ids, small }: { label: string; ids: LogoId[]; small?: bo
 }
 
 /** A thin line from a scrap to the drop box. Heights are in the panel's own pixels. */
-function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: number }) {
+function Thread({
+  side,
+  from,
+  to,
+  flow,
+}: {
+  side: "left" | "right";
+  from: number;
+  to: number;
+  flow?: boolean;
+}) {
   const [a, b] = side === "left" ? [from, to] : [to, from];
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-y-0 hidden text-[#5b54e6] min-[1200px]:block ${
+      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#5b54e6] min-[1200px]:block ${
         side === "left"
           ? "left-[calc(2.5%+264px)] right-[calc(50%+226px)]"
           : "left-[calc(50%+226px)] right-[calc(2.5%+264px)]"
@@ -212,9 +406,9 @@ function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: 
           d={`M0 ${a} C55 ${a} 45 ${b} 100 ${b}`}
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth={flow ? 2.5 : 1.5}
           vectorEffect="non-scaling-stroke"
-          className="thread-in"
+          className={flow ? "thread-flow" : undefined}
         />
       </svg>
     </div>
@@ -222,7 +416,18 @@ function Thread({ side, from, to }: { side: "left" | "right"; from: number; to: 
 }
 
 /** Narrower screens: the same lines, drawn downwards, so the picture stays wired. */
-function Fan({ from, to, className = "" }: { from: number[]; to: number[]; className?: string }) {
+function Fan({
+  from,
+  to,
+  flow,
+  className = "",
+}: {
+  from: number[];
+  to: number[];
+  /** Which line is carrying something, if any. */
+  flow?: number | undefined;
+  className?: string;
+}) {
   return (
     <svg
       aria-hidden
@@ -236,8 +441,9 @@ function Fan({ from, to, className = "" }: { from: number[]; to: number[]; class
           d={`M${a} 0 C${a} 26 ${to[n]} 18 ${to[n]} 44`}
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth={flow === n ? 2.5 : 1.5}
           vectorEffect="non-scaling-stroke"
+          className={flow === n ? "thread-flow" : undefined}
         />
       ))}
     </svg>
@@ -273,111 +479,137 @@ function Swap() {
 
 function Hero() {
   const [over, setOver] = useState(false);
+  const story = useStory(SCENES.length);
+  const { scene, beat, live } = story;
+  const [Upper, Lower] = SCENES[scene]!;
+  // A note travels in for the first beats, then what it became travels out.
+  const goingIn = live && beat <= 1;
+  const comingOut = live && beat >= 1 && beat <= 5;
   return (
-    <section className="px-2 pt-2 md:px-3" aria-labelledby="top">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          setOver(false);
-          dropOnHero(e);
-        }}
-        className="dot-grid relative overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
-      >
-        <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
-          <h1
-            id="top"
-            aria-label="Run the ERP programme everyone signed up for."
-            className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
-          >
-            <span aria-hidden className="block">
-              Run the <Swap />
-            </span>
-            <span aria-hidden className="block text-balance">
-              programme everyone signed up for.
-            </span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
-            ezrp turns your workshops and interviews into the maps, scope and plan that client,
-            partner and vendor all work from.
-          </p>
-          <div className="mx-auto mt-8 max-w-[452px] min-[1200px]:hidden">
-            <div className="grid grid-cols-3 gap-2">
-              {READS.map(([label, ids]) => (
-                <Group key={label} label={label} ids={ids} small />
-              ))}
-            </div>
-            <Fan from={[50, 150, 250]} to={[128, 150, 172]} />
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={chooseFiles}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseFiles()}
-            className={`mx-auto max-w-[452px] cursor-pointer min-[1200px]:mt-9 rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_45%,transparent)] transition-colors ${
-              over ? "border-foreground" : "border-foreground/30 hover:border-foreground/60"
-            }`}
-          >
-            <span
-              className="mx-auto grid size-11 place-items-center rounded-full"
-              style={tint("map")}
+    <Story.Provider value={story}>
+      <section className="px-2 pt-2 md:px-3" aria-labelledby="top">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            setOver(false);
+            dropOnHero(e);
+          }}
+          className="dot-grid relative overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
+        >
+          <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
+            <h1
+              id="top"
+              aria-label="Run the ERP programme everyone signed up for."
+              className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
             >
-              <Upload className="size-5" strokeWidth={1.75} />
-            </span>
-            <p className="mt-3 text-[17px] font-medium">Drop your notes here</p>
-            <p className="mt-1 text-[14px] text-muted-foreground">
-              Workshop notes, interview transcripts, procedures, existing maps, or a photo of the
-              whiteboard
+              <span aria-hidden className="block">
+                Run the <Swap />
+              </span>
+              <span aria-hidden className="block text-balance">
+                programme everyone signed up for.
+              </span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
+              ezrp turns your workshops and interviews into the maps, scope and plan that client,
+              partner and vendor all work from.
             </p>
-            <span className={`${PRIMARY} mt-5`}>Choose files</span>
+            <div className="mx-auto mt-8 max-w-[452px] min-[1200px]:hidden">
+              <div className="grid grid-cols-3 gap-2">
+                {READS.map(([label, ids], n) => (
+                  <Group key={label} label={label} ids={ids} small lit={live && scene === n} />
+                ))}
+              </div>
+              <Fan from={[50, 150, 250]} to={[128, 150, 172]} flow={goingIn ? scene : undefined} />
+            </div>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={chooseFiles}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseFiles()}
+              className={`mx-auto max-w-[452px] cursor-pointer min-[1200px]:mt-9 rounded-[16px] border border-dashed bg-[var(--panel)] px-6 py-7 shadow-[0_0_60px_10px_color-mix(in_oklab,var(--job-map)_45%,transparent)] transition-colors ${
+                over ? "border-foreground" : "border-foreground/30 hover:border-foreground/60"
+              }`}
+            >
+              <span
+                className="mx-auto grid size-11 place-items-center rounded-full"
+                style={tint("map")}
+              >
+                <Upload className="size-5" strokeWidth={1.75} />
+              </span>
+              <p className="mt-3 text-[17px] font-medium">Drop your notes here</p>
+              <p className="mt-1 text-[14px] text-muted-foreground">
+                Workshop notes, interview transcripts, procedures, existing maps, or a photo of the
+                whiteboard
+              </p>
+              <span className={`${PRIMARY} mt-5`}>Choose files</span>
+            </div>
+            <p className="mt-5 hidden text-[15px] text-muted-foreground min-[1200px]:block">
+              Your first map needs no account.{" "}
+              <OpenSample className={`${TEXT_LINK} text-foreground`}>
+                Open the sample project
+              </OpenSample>
+            </p>
+            <div className="mx-auto max-w-[452px] min-[1200px]:hidden">
+              <Fan from={[150]} to={[150]} flow={comingOut ? 0 : undefined} className="sm:hidden" />
+              <Fan
+                from={[140, 160]}
+                to={[75, 225]}
+                flow={comingOut ? (beat <= 3 ? 0 : 1) : undefined}
+                className="hidden sm:block"
+              />
+            </div>
           </div>
-          <p className="mt-5 hidden text-[15px] text-muted-foreground min-[1200px]:block">
+
+          {/* Wide screens: the tools feed the drop box on the left, and what it makes stands on the right. */}
+          {READ_Y.map((y, n) => (
+            <Thread
+              key={y}
+              side="left"
+              from={y + 44}
+              to={470 + n * 34}
+              flow={goingIn && scene === n}
+            />
+          ))}
+          <Thread side="right" from={212} to={488} flow={comingOut && beat <= 3} />
+          <Thread side="right" from={536} to={528} flow={comingOut && beat >= 3} />
+          <div className="hidden min-[1200px]:block">
+            {READS.map(([label, ids], n) => (
+              <div
+                key={label}
+                className="absolute left-[2.5%] w-[264px]"
+                style={{ top: READ_Y[n] }}
+              >
+                <Group label={label} ids={ids} lit={live && scene === n} />
+              </div>
+            ))}
+            <div key={`a${scene}`} className="absolute right-[2.5%] top-[92px] w-[264px]">
+              <Upper />
+            </div>
+            <div key={`b${scene}`} className="absolute right-[2.5%] top-[440px] w-[264px]">
+              <Lower />
+            </div>
+          </div>
+          {/* Narrower screens: what it makes stands underneath, still joined to the box. */}
+          <div
+            key={scene}
+            className="mx-auto -mt-10 grid min-h-[470px] max-w-[640px] content-start items-start gap-3 px-4 sm:min-h-[250px] sm:grid-cols-2 min-[1200px]:hidden"
+          >
+            <Upper />
+            <Lower />
+          </div>
+          <p className="px-5 pb-8 pt-6 text-center text-[15px] text-muted-foreground min-[1200px]:hidden">
             Your first map needs no account.{" "}
             <OpenSample className={`${TEXT_LINK} text-foreground`}>
               Open the sample project
             </OpenSample>
           </p>
-          <div className="mx-auto max-w-[452px] min-[1200px]:hidden">
-            <Fan from={[150]} to={[150]} className="sm:hidden" />
-            <Fan from={[140, 160]} to={[75, 225]} className="hidden sm:block" />
-          </div>
         </div>
-
-        {/* Wide screens: the tools feed the drop box on the left, and what it makes stands on the right. */}
-        {READ_Y.map((y, n) => (
-          <Thread key={y} side="left" from={y + 44} to={470 + n * 34} />
-        ))}
-        <Thread side="right" from={212} to={488} />
-        <Thread side="right" from={536} to={528} />
-        <div className="hidden min-[1200px]:block">
-          {READS.map(([label, ids], n) => (
-            <div key={label} className="absolute left-[2.5%] w-[264px]" style={{ top: READ_Y[n] }}>
-              <Group label={label} ids={ids} />
-            </div>
-          ))}
-          <div className="absolute right-[2.5%] top-[92px] w-[264px]">
-            <MapScrap />
-          </div>
-          <div className="absolute right-[2.5%] top-[440px] w-[264px]">
-            <LineScrap />
-          </div>
-        </div>
-        {/* Narrower screens: what it makes stands underneath, still joined to the box. */}
-        <div className="mx-auto -mt-10 grid max-w-[640px] gap-3 px-4 sm:grid-cols-2 min-[1200px]:hidden">
-          <MapScrap />
-          <LineScrap />
-        </div>
-        <p className="px-5 pb-8 pt-6 text-center text-[15px] text-muted-foreground min-[1200px]:hidden">
-          Your first map needs no account.{" "}
-          <OpenSample className={`${TEXT_LINK} text-foreground`}>
-            Open the sample project
-          </OpenSample>
-        </p>
-      </div>
-    </section>
+      </section>
+    </Story.Provider>
   );
 }
 
