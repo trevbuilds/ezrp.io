@@ -14,7 +14,7 @@ import {
 
 /**
  * A current-state swimlane in the palette of Trev's client maps in Miro:
- * green lane headers, white steps, pink pain points, yellow decisions, empty
+ * sage lane headers, white steps, pink pain points, yellow decisions, empty
  * dashed boxes for gaps, and small purple or green tags for "done by a person" and
  * "done by a system". Drawn as one SVG with fixed colours, so what is on
  * screen is exactly what downloads, and it opens the same in PowerPoint,
@@ -28,10 +28,10 @@ export const MAP_COLOURS = {
   sub: "#2d483b",
   muted: "#4a4a4a",
   wire: "#313131",
-  laneBody: "#f1fbf6",
-  laneLine: "#bfe8d3",
-  laneHead: "#6fe3ab",
-  laneHeadLine: "#00a862",
+  laneBody: "#f5f8f6",
+  laneLine: "#d3dfd7",
+  laneHead: "#dfeae3",
+  laneHeadLine: "#9dbbab",
   box: "#ffffff",
   boxLine: "#b0b0b0",
   pain: "#ffc6c6",
@@ -265,7 +265,7 @@ function StepShape({
   const isPain = !!s.pain && s.kind !== "gap";
   const title = `${s.num}. ${s.title}`;
   const common = { onClick, style: onClick ? { cursor: "pointer" } : undefined };
-  const focus = active ? { filter: "drop-shadow(0 0 0 #00784a)" } : undefined;
+  const focus = active ? { filter: "drop-shadow(0 0 0 #0b5c3f)" } : undefined;
 
   if (s.kind === "decision") {
     const lines = wrap(title, 17);
@@ -275,7 +275,7 @@ function StepShape({
         <polygon
           points={`${s.cx},${y} ${x + s.w},${s.cy} ${s.cx},${y + s.h} ${x},${s.cy}`}
           fill={isPain ? C.pain : C.dec}
-          stroke={active ? "#00784a" : isPain ? C.painLine : C.decLine}
+          stroke={active ? "#0b5c3f" : isPain ? C.painLine : C.decLine}
           strokeWidth={active ? 2.6 : 1.6}
         />
         {lines.map((t, i) => (
@@ -328,7 +328,7 @@ function StepShape({
         height={s.h}
         rx={s.kind === "start" || s.kind === "end" ? 18 : 9}
         fill={fill}
-        stroke={active ? "#00784a" : stroke}
+        stroke={active ? "#0b5c3f" : stroke}
         strokeWidth={active ? 2.6 : s.kind === "end" ? 2.2 : isGap ? 1.6 : 1.4}
         strokeDasharray={!gapClosed && (isGap || s.kind === "wait") ? "5 4" : undefined}
       />

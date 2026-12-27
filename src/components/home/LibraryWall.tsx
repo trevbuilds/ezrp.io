@@ -11,7 +11,7 @@ const BANDS = allBusinessDomains
 /** Every guide by name. The size of the list is the argument. Phones get the areas only. */
 export function LibraryWall() {
   return (
-    <section aria-labelledby="library" className="bg-[#00402d] text-white">
+    <section aria-labelledby="library" className="bg-[#0f3d2e] text-white">
       <div className={`${WRAP} py-20 md:py-28`}>
         <div className="grid gap-x-16 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
           <h2 id="library" className={`${H2} max-w-[760px]`}>
