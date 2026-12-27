@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FileSpreadsheet, FileText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { NeedsMaps, NextBanner, PageHead, Panel } from "@/components/delivery";
 import { ScopeTabs } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { FoundAnswers, StillUnknown } from "@/components/Unknowns";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
 import { COST_LINES, REFERENCE_QUESTIONS, RFX } from "@/content/selection";
 import {
   addOwn,
   criteria,
   demoRuns,
+  exampleWeights,
   included,
   originLabel,
   PRIORITIES,
@@ -21,12 +23,14 @@ import {
   setPriority,
   setRfx,
   setWeight,
+  takeExampleWeights,
   toggleDemo,
   weightTotal,
   type Priority,
   type Requirement,
 } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
+import { harvestExisting } from "@/lib/import/unknowns";
 import { exportStem } from "@/lib/xlsx-write";
 
 export const Route = createFileRoute("/app/select")({
@@ -88,7 +92,11 @@ function Pack() {
   const demos = demoRuns(s);
   const demosOut = new Set(s.selection?.demosOut ?? []);
   const total = weightTotal(s);
+  const example = exampleWeights(s);
   const rfx = rfxOf(s);
+  // Facts already sitting in the project's own files are looked up without asking.
+  const auth = useAuth().status;
+  useEffect(() => harvestExisting(), [auth]);
   const unset = list.filter((r) => !r.priority).length;
   return (
     <div className="space-y-5">
@@ -177,7 +185,18 @@ function Pack() {
           <p className="text-sm text-muted-foreground">
             Agree these before any supplier sees the requirements, and don&rsquo;t change them after
             a demonstration.
+            {rfx.id === "rfi" && " A request for information isn\u2019t scored, so these can wait."}
           </p>
+          {Object.keys(example).length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <Button size="sm" variant="outline" onClick={takeExampleWeights}>
+                {total ? `Share out the other ${100 - total}%` : "Start from the example"}
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                Grey numbers are our example, not a standard. They count only once you use them.
+              </span>
+            </div>
+          )}
           <ul className="mt-2 divide-y divide-[#eef1ef]">
             {criteria(s).map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-4 py-2.5">
@@ -193,6 +212,7 @@ function Pack() {
                     min={0}
                     max={100}
                     value={c.weight ?? ""}
+                    placeholder={String(example[c.id] ?? 0)}
                     onChange={(e) =>
                       setWeight(c.id, e.target.value === "" ? null : Number(e.target.value))
                     }

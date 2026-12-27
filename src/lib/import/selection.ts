@@ -6,6 +6,7 @@
 
 import {
   CRITERIA,
+  EXAMPLE_WEIGHTS,
   MUST_HAVES,
   RFX,
   type Criterion,
@@ -15,7 +16,7 @@ import {
 
 import { valueStreams } from "./phase2";
 import { drawable, asRequirements, numberSteps } from "./process-map";
-import { setSession, type Session } from "./session";
+import { getSession, setSession, type Session } from "./session";
 import { flowOrder } from "./swimlane-layout";
 
 export const PRIORITIES = ["must", "should", "could", "out"] as const;
@@ -172,6 +173,27 @@ export function criteria(s: Session): WeightedCriterion[] {
 export const weightTotal = (s: Session) => criteria(s).reduce((n, c) => n + (c.weight ?? 0), 0);
 export const weightsSet = (s: Session) => weightTotal(s) === 100;
 
+/**
+ * Example weights for the criteria still empty: what is left of 100, shared
+ * out in the example's proportions. Whole numbers that always add up.
+ */
+export function exampleWeights(s: Session): Record<string, number> {
+  const empty = criteria(s).filter((c) => c.weight === null);
+  const left = 100 - weightTotal(s);
+  if (!empty.length || left <= 0) return {};
+  const all = empty.reduce((n, c) => n + (EXAMPLE_WEIGHTS[c.id] ?? 0), 0);
+  let share = 0;
+  let given = 0;
+  return Object.fromEntries(
+    empty.map((c) => {
+      share += ((EXAMPLE_WEIGHTS[c.id] ?? 0) / all) * left;
+      const n = Math.round(share) - given;
+      given += n;
+      return [c.id, n];
+    }),
+  );
+}
+
 /** The processes to script, in value stream order. */
 export function demoRuns(s: Session) {
   const order = valueStreams(s.runs);
@@ -210,6 +232,10 @@ export const setWeight = (id: string, n: number | null) =>
     else weights[id] = Math.min(100, Math.max(0, Math.round(n)));
     return { ...c, weights };
   });
+
+/** The buyer takes the example for whatever they haven't set. */
+export const takeExampleWeights = () =>
+  choose((c) => ({ ...c, weights: { ...c.weights, ...exampleWeights(getSession()) } }));
 
 export const addOwn = (text: string) => {
   const t = text.trim();

@@ -9,11 +9,15 @@ import {
   canHarvest,
   confirmAnswer,
   harvest,
+  hint,
+  known,
   rejectAnswer,
   stillOpen,
+  toSuppliers,
   unread,
   useHarvest,
   waiting,
+  type Suggestion,
   type Unknown,
   type WithAnswer,
 } from "@/lib/import/unknowns";
@@ -98,11 +102,17 @@ export function StillUnknown() {
   useAuth();
   const h = useHarvest();
   const [all, setAll] = useState(false);
-  const list = stillOpen(s);
+  // What the project already holds comes first, ready to save.
+  const open = stillOpen(s).map((u) => ({ u, has: known(s, u) }));
+  const list = [...open.filter((x) => x.has), ...open.filter((x) => !x.has)];
+  const ready = open.length - open.filter((x) => !x.has).length;
   const files = unread(s);
   const shown = all ? list : list.slice(0, 8);
   return (
-    <Panel title="Still unknown" aside={`${list.length} open`}>
+    <Panel
+      title="Still unknown"
+      aside={`${list.length} open${ready ? `, ${ready} filled in to check` : ""}`}
+    >
       <p className="text-sm text-muted-foreground">
         Add notes, transcripts or documents on Map and we check them against this list. You can also
         type an answer here.
@@ -123,8 +133,8 @@ export function StillUnknown() {
         </div>
       )}
       <ul className="mt-2 divide-y divide-[#eef1ef]">
-        {shown.map((u) => (
-          <Ask key={u.id} u={u} />
+        {shown.map(({ u, has }) => (
+          <Ask key={`${u.id}${has?.answer ?? ""}`} u={u} has={has} />
         ))}
       </ul>
       {list.length > 8 && (
@@ -136,8 +146,8 @@ export function StillUnknown() {
   );
 }
 
-function Ask({ u }: { u: Unknown }) {
-  const [text, setText] = useState("");
+function Ask({ u, has }: { u: Unknown; has: Suggestion | null }) {
+  const [text, setText] = useState(has?.answer ?? "");
   return (
     <li className="py-2.5">
       <form
@@ -149,15 +159,25 @@ function Ask({ u }: { u: Unknown }) {
       >
         <span className="min-w-0 text-sm">
           {u.ask}
-          <span className="block text-xs text-muted-foreground">{u.where}</span>
+          <span className="block text-xs text-muted-foreground">
+            {u.where}
+            {toSuppliers(u) && ". Goes to suppliers"}
+          </span>
         </span>
-        <input
-          aria-label={`Answer: ${u.ask}`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Type the answer"
-          className="w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm"
-        />
+        <span className="min-w-0">
+          <input
+            aria-label={`Answer: ${u.ask}`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={hint(u)}
+            className="w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm"
+          />
+          {has && (
+            <span className="mt-1 block text-xs text-muted-foreground">
+              From {has.from}. Check it, then save.
+            </span>
+          )}
+        </span>
         <Button size="sm" variant="outline" type="submit" disabled={!text.trim()}>
           Save
         </Button>

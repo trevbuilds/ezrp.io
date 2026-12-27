@@ -279,13 +279,14 @@ function FilePile({
 
 // ---------------------------------------------------------------- the request in brief
 
-const FACTS: [keyof About, string][] = [
-  ["buyer", "Buyer"],
-  ["title", "Request"],
-  ["due", "Responses due"],
-  ["questionsDue", "Questions due"],
-  ["contact", "Contact"],
-  ["submit", "How to submit"],
+/** Field, label, and an example of what goes there. */
+const FACTS: [keyof About, string, string][] = [
+  ["buyer", "Buyer", "Northbank Water"],
+  ["title", "Request", "ERP replacement, RFT 2027-04"],
+  ["due", "Responses due", "2 pm, 1 April 2027"],
+  ["questionsDue", "Questions due", "5 pm, 12 March 2027"],
+  ["contact", "Contact", "tenders@example.com.au"],
+  ["submit", "How to submit", "upload to the tender portal"],
 ];
 
 function Facts({ about, rules }: { about: About; rules: { text: string; at: string }[] }) {
@@ -293,7 +294,7 @@ function Facts({ about, rules }: { about: About; rules: { text: string; at: stri
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Panel title="The request in brief" aside="Check these against the request">
         <dl className="space-y-2">
-          {FACTS.map(([k, label]) => (
+          {FACTS.map(([k, label, eg]) => (
             <div
               key={k}
               className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center"
@@ -303,7 +304,7 @@ function Facts({ about, rules }: { about: About; rules: { text: string; at: stri
                 <input
                   aria-label={label}
                   value={about[k]}
-                  placeholder="Not found in the request"
+                  placeholder={`Not found. For example: ${eg}`}
                   onChange={(e) => setAbout(k, e.target.value)}
                   className="w-full min-w-0 rounded-md border border-border bg-background px-2.5 py-1.5 text-foreground"
                 />
@@ -399,6 +400,12 @@ function Answers({ asks }: { asks: Ask[] }) {
   );
 }
 
+const ANSWER_HINT: Record<Ask["kind"], string> = {
+  answer: "Type the answer, or add a file that covers it and draft again",
+  price: "Your price or rate, and whether it includes GST",
+  document: "The file name, or where it is attached",
+};
+
 function Row({ a }: { a: Ask }) {
   const [text, setText] = useState(a.answer);
   useEffect(() => setText(a.answer), [a.answer]);
@@ -456,6 +463,7 @@ function Row({ a }: { a: Ask }) {
             )}
             <textarea
               aria-label={`Answer to ${name}`}
+              placeholder={ANSWER_HINT[a.kind]}
               value={text}
               rows={Math.min(8, Math.max(2, Math.ceil(text.length / 90)))}
               onChange={(e) => setText(e.target.value)}
@@ -532,7 +540,7 @@ function Missed() {
     >
       <input
         aria-label="Its number in the request"
-        placeholder="Number"
+        placeholder="Such as 3.1"
         value={ref}
         onChange={(e) => setRef(e.target.value)}
         className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"

@@ -10,6 +10,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { SAMPLE_NAME } from "@/content/sample-project/name";
 import { PACK_FACTS } from "@/content/selection";
 import { getOwnKey } from "@/lib/allowance";
 import { getAuthState } from "@/lib/auth";
@@ -93,6 +94,78 @@ export function waiting(s: Session): WithAnswer[] {
 
 export const stillOpen = (s: Session) =>
   unknowns(s).filter((u) => s.answers?.[u.id]?.status !== "found");
+
+export type Suggestion = { answer: string; from: string };
+
+/**
+ * An answer the project already holds somewhere else, to fill the box with.
+ * It still takes a person to save it, because facts go to suppliers.
+ */
+export function known(s: Session, u: Unknown): Suggestion | null {
+  const more = s.intake.more ?? {};
+  const say = (answer: string | undefined, from: string) =>
+    answer?.trim() ? { answer: answer.trim(), from } : null;
+  switch (u.id) {
+    case "fact:why":
+      return (
+        say(more["Why now"], "your project details") ??
+        say(s.constraints?.legacy, "the limits on your plan")
+      );
+    case "fact:states":
+      return say(more["States and territories"], "your project details");
+    case "fact:history": {
+      const going = (s.connects.data?.systems ?? [])
+        .filter((x) => x?.name && x.disposition === "retire")
+        .map((x) => x.name);
+      const systems = more["Systems being replaced"]?.trim() || going.join(", ");
+      return systems
+        ? {
+            answer: `From ${systems}. Years of history to be confirmed.`,
+            from: more["Systems being replaced"]?.trim()
+              ? "your project details"
+              : "the How it connects page",
+          }
+        : null;
+    }
+    case "fact:panel":
+      return s.project?.sponsor?.trim()
+        ? {
+            answer: `Sponsor: ${s.project.sponsor.trim()}. Panel members to be confirmed.`,
+            from: "your project settings",
+          }
+        : null;
+  }
+  if (u.kind !== "question") return null;
+  // The same question, already answered on another map.
+  for (const r of s.runs) {
+    if (r.status !== "done" || r.id === u.runId) continue;
+    const twin = asQuestions(r.map.openQuestions).find(
+      (q) => q.answer?.trim() && questionKey(q) === questionKey(u.ask),
+    );
+    if (twin) return { answer: twin.answer!.trim(), from: r.map.name ?? r.name };
+  }
+  return null;
+}
+
+/** What to grey into an empty box, by the kind of answer the question wants. */
+export function hint(u: Unknown): string {
+  const fact = u.kind === "fact" && PACK_FACTS.find((f) => `fact:${f.id}` === u.id);
+  if (fact) return fact.eg;
+  const ask = u.ask.trim().toLowerCase();
+  if (/^who\b/.test(ask)) return "The role or team, and how they do it";
+  if (/^when\b|^how (often|long)\b/.test(ask)) return "A day, date or how often";
+  if (/^how (many|much)\b/.test(ask)) return "A number, and where it comes from";
+  if (/^why\b/.test(ask)) return "The reason, and who decided it";
+  if (/^(is|are|does|do|can|will|has|have|should)\b/.test(ask))
+    return "Yes or no, and any exceptions";
+  return u.kind === "gap"
+    ? "What happens here, and who does it"
+    : "The answer, and who confirmed it";
+}
+
+/** Goes into the request, so the page can say so next to the box. */
+export const toSuppliers = (u: Unknown) =>
+  PACK_FACTS.some((f) => `fact:${f.id}` === u.id && f.toSuppliers);
 
 /** A confirmed fact, or "" while it isn't known. */
 export const factOf = (s: Session, id: string) => {
@@ -248,6 +321,23 @@ export function harvest(sheets: PickedSheet[]): Promise<number> {
   const job = queue.then(() => (here() ? read(sheets, here) : 0));
   queue = job.catch(() => 0);
   return job;
+}
+
+const tried = new Set<string>();
+
+/**
+ * Checks files that were in the project before anyone looked for answers in
+ * them, such as the ones its maps were drawn from. Once per set of files, so a
+ * read that failed is only repeated when a person asks.
+ */
+export function harvestExisting() {
+  const s = getSession();
+  if (!canHarvest() || state.status === "reading" || s.project?.name === SAMPLE_NAME) return;
+  const files = unread(s);
+  const key = files.map(mark).join();
+  if (!files.length || tried.has(key)) return;
+  tried.add(key);
+  void harvest(files);
 }
 
 async function read(sheets: PickedSheet[], here: () => boolean): Promise<number> {

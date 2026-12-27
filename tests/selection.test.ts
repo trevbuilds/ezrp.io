@@ -5,12 +5,26 @@ import { setOwnKey } from "@/lib/allowance";
 import { docxFiles } from "@/lib/docx-write";
 import type { PartialMap } from "@/lib/import/process-map";
 import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selection-docs";
-import { requirements, setPriority, setRfx, setWeight, weightsSet } from "@/lib/import/selection";
+import {
+  criteria,
+  exampleWeights,
+  requirements,
+  setPriority,
+  setRfx,
+  setWeight,
+  takeExampleWeights,
+  weightsSet,
+  weightTotal,
+} from "@/lib/import/selection";
+import { sampleSession } from "@/content/sample-project";
 import { getSession, resetSession, setSession } from "@/lib/import/session";
 import {
   confirmAnswer,
   factOf,
   harvest,
+  harvestExisting,
+  hint,
+  known,
   rejectAnswer,
   stillOpen,
   unknowns,
@@ -211,4 +225,69 @@ test("a confirmed answer to a map's question or gap goes onto the map with its s
   expect(step.sources).toContain("Bank call!2");
   expect(JSON.stringify(map(q.runId!).openQuestions)).toContain("Records, on Fridays.");
   expect(unknowns(getSession()).some((u) => u.id === gap.id || u.id === q.id)).toBe(false);
+});
+
+test("example weights fill only what is empty, add to 100, and count only once taken", () => {
+  expect(weightTotal(getSession())).toBe(0);
+  expect(JSON.stringify(rfxDoc(getSession()))).toContain("To be set");
+  for (const set of [0, 1, 33, 47, 99]) {
+    setSession({ selection: {} });
+    setWeight("cost", set);
+    const add = Object.values(exampleWeights(getSession()));
+    expect(add.length).toBe(5);
+    expect(Math.min(...add)).toBeGreaterThanOrEqual(0);
+    takeExampleWeights();
+    expect(weightsSet(getSession())).toBe(true);
+    expect(criteria(getSession()).find((c) => c.id === "cost")!.weight).toBe(set);
+  }
+  setSession({ selection: {} });
+  setWeight("fit", 100);
+  expect(exampleWeights(getSession())).toEqual({});
+});
+
+test("what the project already holds fills the box, and is used only once saved", () => {
+  const of = (id: string) =>
+    known(
+      getSession(),
+      unknowns(getSession()).find((u) => u.id === id)!,
+    );
+  expect(of("fact:why")).toBeNull();
+  setSession((s) => ({
+    constraints: { ...s.constraints, legacy: "Support ends in May" },
+    project: { sponsor: "CFO" },
+  }));
+  expect(of("fact:why")!.answer).toBe("Support ends in May");
+  setSession((s) => ({
+    intake: {
+      ...s.intake,
+      more: { "Why now": "Audit findings", "Systems being replaced": "Apollo" },
+    },
+  }));
+  expect(of("fact:why")!.answer).toBe("Audit findings");
+  expect(of("fact:history")!.answer).toContain("Apollo");
+  expect(of("fact:panel")!.answer).toContain("CFO");
+  // Never the budget, and nothing reaches suppliers by itself.
+  const all = unknowns(getSession()).map((u) => known(getSession(), u)?.answer);
+  expect(JSON.stringify(all)).not.toContain("secret");
+  expect(JSON.stringify(rfxDoc(getSession()))).not.toContain("Audit findings");
+  confirmAnswer("fact:why", of("fact:why")!.answer);
+  expect(JSON.stringify(rfxDoc(getSession()))).toContain("Audit findings");
+  for (const u of unknowns(getSession())) expect(hint(u)).not.toBe("");
+});
+
+test("files already in the project are checked once, and the sample never is", async () => {
+  setOwnKey("sk-ant-0123456789abcdefghijklmnop");
+  const sent = fakeAi({ unknowns: { answers: [] } });
+  setSession(sampleSession());
+  expect(waiting(getSession()).map((u) => u.id)).toEqual(["fact:volumes"]);
+  harvestExisting();
+  await harvest([]);
+  expect(sent.length).toBe(0);
+  setSession({ project: { name: "Real" } });
+  harvestExisting();
+  await harvest([]);
+  expect(sent.length).toBe(1);
+  harvestExisting();
+  await harvest([]);
+  expect(sent.length).toBe(1);
 });
