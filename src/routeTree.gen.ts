@@ -31,6 +31,7 @@ import { Route as PlanRouteImport } from './routes/plan'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectRouteImport } from './routes/project'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RespondRouteImport } from './routes/respond'
 import { Route as ScopeRouteImport } from './routes/scope'
 import { Route as SelectRouteImport } from './routes/select'
 import { Route as StartRouteImport } from './routes/start'
@@ -179,6 +180,11 @@ const ProjectRoute = ProjectRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RespondRoute = RespondRouteImport.update({
+  id: '/respond',
+  path: '/respond',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScopeRoute = ScopeRouteImport.update({
@@ -402,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/respond': typeof RespondRoute
   '/scope': typeof ScopeRoute
   '/select': typeof SelectRoute
   '/start': typeof StartRoute
@@ -464,6 +471,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/respond': typeof RespondRoute
   '/scope': typeof ScopeRoute
   '/select': typeof SelectRoute
   '/start': typeof StartRoute
@@ -526,6 +534,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/project': typeof ProjectRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/respond': typeof RespondRoute
   '/scope': typeof ScopeRoute
   '/select': typeof SelectRoute
   '/start': typeof StartRoute
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/project'
     | '/reset-password'
+    | '/respond'
     | '/scope'
     | '/select'
     | '/start'
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/project'
     | '/reset-password'
+    | '/respond'
     | '/scope'
     | '/select'
     | '/start'
@@ -714,6 +725,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/project'
     | '/reset-password'
+    | '/respond'
     | '/scope'
     | '/select'
     | '/start'
@@ -778,6 +790,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ProjectRoute: typeof ProjectRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RespondRoute: typeof RespondRoute
   ScopeRoute: typeof ScopeRoute
   SelectRoute: typeof SelectRoute
   StartRoute: typeof StartRoute
@@ -961,6 +974,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/respond': {
+      id: '/respond'
+      path: '/respond'
+      fullPath: '/respond'
+      preLoaderRoute: typeof RespondRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scope': {
@@ -1314,6 +1334,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ProjectRoute: ProjectRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RespondRoute: RespondRoute,
   ScopeRoute: ScopeRoute,
   SelectRoute: SelectRoute,
   StartRoute: StartRoute,

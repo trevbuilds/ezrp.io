@@ -169,12 +169,13 @@ export function DropZone({
 
   async function load(files: File[], into?: "same" | "new") {
     if (!files.length) return;
-    if (!append && !into && hasWork(getSession())) {
+    // A response never takes on a client's notes, wherever the files were dropped.
+    if (!into && hasWork(getSession()) && (!append || getSession().response)) {
       setPending(files);
       return;
     }
     if (into === "new") startNewProject();
-    const adding = append || into === "same";
+    const adding = into !== "new" && (append || into === "same");
 
     abortRef.current?.abort(new ReadCancelled());
     let ctl = new AbortController();
@@ -330,6 +331,7 @@ export function DropZone({
   }
 
   const current = projectTitle(getSession());
+  const responding = !!getSession().response;
   const progressPanel = busy && loadUi && (
     <div
       className={
@@ -420,8 +422,10 @@ export function DropZone({
           <DialogTitle>Which project are these files for?</DialogTitle>
           <DialogDescription>
             You have <b className="text-foreground">{current}</b> open.{" "}
-            {pending?.length === 1 ? pending[0]!.name : `${pending?.length ?? 0} files`} can be
-            added to it, or start a project of their own.
+            {pending?.length === 1 ? pending[0]!.name : `${pending?.length ?? 0} files`}{" "}
+            {responding
+              ? "can’t be added to it here, because a response is kept apart from client work. Start a project for them, or add them on the response’s own page."
+              : "can be added to it, or start a project of their own."}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -434,16 +438,18 @@ export function DropZone({
           >
             Start a new project
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              const f = pending ?? [];
-              setPending(null);
-              void load(f, "same");
-            }}
-          >
-            Add to this project
-          </Button>
+          {!responding && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                const f = pending ?? [];
+                setPending(null);
+                void load(f, "same");
+              }}
+            >
+              Add to this project
+            </Button>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           {getAuthState().status === "signed-in"

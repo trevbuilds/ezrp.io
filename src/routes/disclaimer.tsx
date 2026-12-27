@@ -103,7 +103,7 @@ function TrustPage() {
                 ],
                 [
                   "Work while signed in",
-                  "Maps, scope, plan, tracker and benefits are saved to your account so you can reopen them. The database is hosted in Sydney, Australia.",
+                  "Maps, scope, plan, tracker and benefits are saved to your account so you can reopen them. When you answer a buyer's request, the questions, your answers and the short quotes behind them are saved too, but not the files. The database is hosted in Sydney, Australia.",
                 ],
                 [
                   "Sign-in",
@@ -123,10 +123,10 @@ function TrustPage() {
 
           <Section id="ai">
             <p>
-              To draw maps and draft scope, plans and registers, the text taken from your files and
-              your answers is sent to Claude, an AI model made by Anthropic, through its commercial
-              API. The files themselves are not sent, except for PDFs and pictures, which are sent a
-              page at a time so they can be read.
+              To draw maps, draft scope, plans and registers, and answer requests, the text taken
+              from your files and your answers is sent to Claude, an AI model made by Anthropic,
+              through its commercial API. The files themselves are not sent, except for PDFs and
+              pictures, which are sent a page at a time so they can be read.
             </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
@@ -234,10 +234,10 @@ function TrustPage() {
               <li>
                 The text of a file or page in a watched place is read only when it is assessed. You
                 press Assess, or you turn on Assess automatically for that place, which is off until
-                you do. The text then goes to the AI model the same way as an uploaded file, together
-                with a summary of your saved project. We save the assessment and the short quotes in
-                it, not the file or its text. If the same text answers one of your open questions,
-                that answer and its quote are saved for you to confirm.
+                you do. The text then goes to the AI model the same way as an uploaded file,
+                together with a summary of your saved project. We save the assessment and the short
+                quotes in it, not the file or its text. If the same text answers one of your open
+                questions, that answer and its quote are saved for you to confirm.
               </li>
               <li>Audio and video in a watched place are never opened or sent to the AI model.</li>
               <li>

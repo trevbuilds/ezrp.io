@@ -42,7 +42,9 @@ type Req = {
     | "benefits"
     | "lessons"
     | "unknowns"
-    | "impact";
+    | "impact"
+    | "rfx-read"
+    | "rfx-answer";
   files: string[];
   text: string;
   context: Intake;

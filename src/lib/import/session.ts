@@ -25,6 +25,7 @@ import {
   type ResourceLine,
   type Scenario,
 } from "./scenarios";
+import type { ResponseFiles, ResponseWork } from "./respond";
 import type { SelectionChoices } from "./selection";
 import type { FoundAnswer } from "./unknowns";
 import type { Version } from "./versions";
@@ -172,6 +173,10 @@ export type Session = {
   brief?: PlanBrief;
   /** The buyer's own choices for the selection pack. One per project, never per scenario. */
   selection?: SelectionChoices;
+  /** Answering a buyer's request. A project holds this or maps, never both. */
+  response?: ResponseWork;
+  /** The request and the responder's own material. Like workbooks, never saved to the account. */
+  responseFiles?: ResponseFiles;
   /** Answers to what the project didn't know, by unknown id, found in files or typed. */
   answers?: Record<string, FoundAnswer>;
   /** Marks of the sheets already checked for answers. */
@@ -319,7 +324,10 @@ function save() {
     } catch {
       // Too big for the tab's storage: keep everything but the raw notes.
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({ ...state, workbooks: [] }));
+        sessionStorage.setItem(
+          KEY,
+          JSON.stringify({ ...state, workbooks: [], responseFiles: undefined }),
+        );
       } catch {
         /* nothing more we can do */
       }

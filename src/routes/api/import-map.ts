@@ -20,6 +20,13 @@ import {
 import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { lessonsJsonSchema } from "@/lib/library/lessons";
 import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
+import {
+  RFX_ANSWER_TASK,
+  RFX_READ_TASK,
+  RFX_SYSTEM,
+  rfxAnswerJsonSchema,
+  rfxReadJsonSchema,
+} from "@/lib/import/respond-spec";
 
 /**
  * Reads the text of a client's notes and returns either
@@ -35,6 +42,8 @@ import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import
  *
  * - mode "gotcha-sources": a web search, limited to recognised publishers, for
  *   a page that backs each gotcha. Sent as one JSON answer after heartbeats.
+ * - mode "rfx-read": every question in a buyer's request, for someone answering it.
+ * - mode "rfx-answer": draft answers to the questions in `drawn`, from the responder's own files.
  * - mode "impact": what new material in `text` affects in the saved project, sent the same way.
  *
  * Nothing is stored: the request carries the cell text and the answers to the
@@ -84,6 +93,8 @@ const Body = z.object({
     "lessons",
     "unknowns",
     "impact",
+    "rfx-read",
+    "rfx-answer",
   ]),
   files: z.array(z.string().max(300)).max(LIMITS.files),
   text: z.string().max(LIMITS.text),
@@ -593,7 +604,8 @@ async function handle(request: Request): Promise<Response> {
   const about = describeContext(context, files);
   // What the site's own guides say about this work: a checklist, never evidence.
   const { libraryReference } = await import("@/lib/library/reference");
-  const reference = await libraryReference(mode, { process: proc, text });
+  const rfx = mode === "rfx-read" || mode === "rfx-answer";
+  const reference = rfx ? "" : await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -612,6 +624,10 @@ async function handle(request: Request): Promise<Response> {
           ? OUTLINE_TASK
           : mode === "unknowns"
             ? UNKNOWNS_TASK(drawn ?? "")
+          : mode === "rfx-read"
+            ? RFX_READ_TASK
+          : mode === "rfx-answer"
+            ? RFX_ANSWER_TASK(drawn ?? "")
           : !proc
             ? ""
             : mode === "layers"
@@ -656,6 +672,10 @@ async function handle(request: Request): Promise<Response> {
       ? outlineJsonSchema
       : mode === "unknowns"
         ? unknownsJsonSchema
+      : mode === "rfx-read"
+        ? rfxReadJsonSchema
+      : mode === "rfx-answer"
+        ? rfxAnswerJsonSchema
       : mode === "scope"
         ? scopeJsonSchema
         : mode === "gotchas"
@@ -689,7 +709,13 @@ async function handle(request: Request): Promise<Response> {
       stream: true,
       // Summarised thinking streams, so the page can show what it is working through.
       thinking: { type: "adaptive", display: "summarized" },
-      system: mode === "lessons" ? LESSONS_SYSTEM : phase ? PHASE_SYSTEM : SYSTEM,
+      system: rfx
+        ? RFX_SYSTEM
+        : mode === "lessons"
+          ? LESSONS_SYSTEM
+          : phase
+            ? PHASE_SYSTEM
+            : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
       output_config: {
         effort: mode === "outline" ? "low" : "medium",

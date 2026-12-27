@@ -41,6 +41,8 @@ export function activityLabel(kind: string): string {
     lessons: "Shared Library lessons",
     unknowns: "Checked new files for answers",
     impact: "Assessed new material",
+    "rfx-read": "Read a buyer's request",
+    "rfx-answer": "Drafted answers to a request",
   };
   return labels[kind] ?? kind;
 }

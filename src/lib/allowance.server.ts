@@ -71,7 +71,9 @@ export type GenerationKind =
   | "benefits"
   | "lessons"
   | "unknowns"
-  | "impact";
+  | "impact"
+  | "rfx-read"
+  | "rfx-answer";
 
 /**
  * Credits per call, roughly in line with what each costs us to run. One
@@ -98,6 +100,9 @@ export const COSTS: Record<GenerationKind, number> = {
   unknowns: 1,
   // One piece of new material against the saved project.
   impact: 1,
+  // A buyer's request, and each batch of answers drafted to it.
+  "rfx-read": 1,
+  "rfx-answer": 1,
 };
 
 type Tier = {

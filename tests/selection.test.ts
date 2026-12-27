@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { setOwnKey } from "@/lib/allowance";
 import { docxFiles } from "@/lib/docx-write";
 import type { PartialMap } from "@/lib/import/process-map";
-import { demoDoc, rfpDoc, selectionBook } from "@/lib/import/selection-docs";
-import { requirements, setPriority, setWeight, weightsSet } from "@/lib/import/selection";
+import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selection-docs";
+import { requirements, setPriority, setRfx, setWeight, weightsSet } from "@/lib/import/selection";
 import { getSession, resetSession, setSession } from "@/lib/import/session";
 import {
   confirmAnswer,
@@ -54,11 +54,11 @@ test("refs hold when something is left out, and must-haves follow the maps", () 
   const au = (id: string) => after.find((r) => r.id === `au:${id}`)!;
   expect(au("aba").priority).toBe("must");
   expect(au("stp").priority).toBe("out");
-  expect(JSON.stringify(rfpDoc(getSession()))).not.toContain(before[0]!.text);
+  expect(JSON.stringify(rfxDoc(getSession()))).not.toContain(before[0]!.text);
 });
 
 test("suppliers don't see the budget, the source cells or our first-pass fit", () => {
-  const rfp = JSON.stringify(rfpDoc(getSession()));
+  const rfp = JSON.stringify(rfxDoc(getSession()));
   expect(rfp).not.toContain("secret");
   expect(rfp).not.toContain("Interviews!");
   expect(rfp).not.toContain("Needs configuring");
@@ -77,11 +77,43 @@ test("the workbook only totals the panel's own scores, once weights add to 100",
   expect(sheet).toContain("SUMPRODUCT($B$5:$B$10,C5:C10)/100");
 });
 
+test("each kind of request asks for what it is for, and leaves the budget out", () => {
+  const seen = (["rfi", "rfp", "rft", "rfq"] as const).map((k) => {
+    setRfx(k);
+    const { sheets } = supplierBook(getSession());
+    return {
+      doc: JSON.stringify(rfxDoc(getSession())),
+      sheets: sheets.map((x) => x.name),
+      cells: JSON.stringify(sheets),
+    };
+  });
+  const [rfi, rfp, rft, rfq] = seen as [
+    (typeof seen)[0],
+    (typeof seen)[0],
+    (typeof seen)[0],
+    (typeof seen)[0],
+  ];
+  expect(rfi.doc).toContain("Request for information: Tallowbrook");
+  expect(rfi.doc).not.toContain("will be evaluated");
+  expect(rfi.sheets).toEqual(["Questions", "Requirements"]);
+  expect(rfp.doc).toContain("How proposals will be evaluated");
+  expect(rft.doc).toContain("Conditions of tendering");
+  expect(rft.doc).not.toContain("proposals");
+  expect(rfq.doc).not.toContain("Demonstrations");
+  expect(rfq.sheets).toEqual(["Requirements", "Ten-year cost"]);
+  for (const x of seen) {
+    expect(x.doc + x.cells).not.toContain("secret");
+    expect(x.doc + x.cells).not.toContain("Interviews!");
+  }
+});
+
 test("a partner's pack never names this site", () => {
   setPartner({ firm: "Harbour & Co" });
   const { sheets, readme } = selectionBook(getSession());
+  const reply = supplierBook(getSession());
   const text = [
-    ...docxFiles(rfpDoc(getSession())),
+    ...xlsxFiles(reply.sheets, reply.readme),
+    ...docxFiles(rfxDoc(getSession())),
     ...docxFiles(demoDoc(getSession())),
     ...xlsxFiles(sheets, readme),
   ]
@@ -129,7 +161,7 @@ test("a new file answers an unknown only when it says so, and only once confirme
   expect(waiting(getSession()).map((u) => u.id)).toEqual(["fact:bank"]);
   expect(factOf(getSession(), "bank")).toBe("");
   confirmAnswer("fact:bank", "Westpac.");
-  expect(JSON.stringify(rfpDoc(getSession()))).toContain("Westpac.");
+  expect(JSON.stringify(rfxDoc(getSession()))).toContain("Westpac.");
   // The same file again costs nothing.
   expect(await harvest([sheet(line)])).toBe(0);
   expect(sent.length).toBe(1);

@@ -38,6 +38,8 @@ export const AI_SPEND_KINDS = new Set([
   "lessons",
   "unknowns",
   "impact",
+  "rfx-read",
+  "rfx-answer",
   "harvest",
 ]);
 

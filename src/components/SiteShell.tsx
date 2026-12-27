@@ -30,7 +30,8 @@ import {
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
 import { logActivity } from "@/lib/import/activity";
-import { setSession, useSession } from "@/lib/import/session";
+import { openPath } from "@/lib/portfolio-stage";
+import { getSession, setSession, useSession } from "@/lib/import/session";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
@@ -498,8 +499,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
-  if (!hasWork) return null;
+  if (!hasWork(s)) return null;
   const title = projectTitle(s);
   const saved = !user
     ? "Not saved: sign in to keep it"
@@ -647,7 +647,7 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
     try {
       flushProject();
       await openProject(id);
-      void navigate({ to: "/map" });
+      void navigate({ to: openPath(getSession()) });
     } finally {
       setSwitching(null);
     }

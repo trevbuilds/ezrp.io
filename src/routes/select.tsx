@@ -7,7 +7,7 @@ import { ScopeTabs } from "@/components/ScopeTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { FoundAnswers, StillUnknown } from "@/components/Unknowns";
 import { Button } from "@/components/ui/button";
-import { COST_LINES, REFERENCE_QUESTIONS } from "@/content/selection";
+import { COST_LINES, REFERENCE_QUESTIONS, RFX } from "@/content/selection";
 import {
   addOwn,
   criteria,
@@ -17,7 +17,9 @@ import {
   PRIORITIES,
   priorityLabel,
   requirements,
+  rfxOf,
   setPriority,
+  setRfx,
   setWeight,
   toggleDemo,
   weightTotal,
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/select")({
 
 const fileName = (what: string) => exportStem(getSession().intake.organisation || "", what);
 
-async function word(kind: "rfpDoc" | "demoDoc", what: string) {
+async function word(kind: "rfxDoc" | "demoDoc", what: string) {
   const [docs, { downloadDocx }] = await Promise.all([
     import("@/lib/import/selection-docs"),
     import("@/lib/docx-write"),
@@ -59,13 +61,13 @@ async function word(kind: "rfpDoc" | "demoDoc", what: string) {
   downloadDocx(`${fileName(what)}.docx`, docs[kind](getSession()));
 }
 
-async function workbook() {
-  const [{ selectionBook }, { downloadXlsx }] = await Promise.all([
+async function workbook(kind: "selectionBook" | "supplierBook", what: string) {
+  const [docs, { downloadXlsx }] = await Promise.all([
     import("@/lib/import/selection-docs"),
     import("@/lib/xlsx-write"),
   ]);
-  const { sheets, readme } = selectionBook(getSession());
-  downloadXlsx(`${fileName("selection-evaluation")}.xlsx`, sheets, readme);
+  const { sheets, readme } = docs[kind](getSession());
+  downloadXlsx(`${fileName(what)}.xlsx`, sheets, readme);
 }
 
 function SelectPage() {
@@ -86,6 +88,7 @@ function Pack() {
   const demos = demoRuns(s);
   const demosOut = new Set(s.selection?.demosOut ?? []);
   const total = weightTotal(s);
+  const rfx = rfxOf(s);
   const unset = list.filter((r) => !r.priority).length;
   return (
     <div className="space-y-5">
@@ -95,12 +98,15 @@ function Pack() {
         sub="Everything you need to run an ERP selection, built from your own maps and scope. It never rates or recommends a supplier."
         actions={
           <>
+            <Button size="sm" variant="outline" onClick={() => void word("rfxDoc", rfx.file)}>
+              <FileText /> {rfx.name} (Word)
+            </Button>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => void word("rfpDoc", "request-for-proposal")}
+              onClick={() => void workbook("supplierBook", "supplier-response")}
             >
-              <FileText /> Request for proposal (Word)
+              <FileSpreadsheet /> Supplier response sheet (Excel)
             </Button>
             <Button
               size="sm"
@@ -109,7 +115,11 @@ function Pack() {
             >
               <FileText /> Demo scripts (Word)
             </Button>
-            <Button size="sm" variant="outline" onClick={() => void workbook()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void workbook("selectionBook", "selection-evaluation")}
+            >
               <FileSpreadsheet /> Evaluation workbook (Excel)
             </Button>
           </>
@@ -123,6 +133,37 @@ function Pack() {
           Australian must-haves. Make the scope first for a full list.
         </p>
       )}
+
+      <Panel title="What are you sending?">
+        <div
+          role="radiogroup"
+          aria-label="Kind of request"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {RFX.map((r) => (
+            <label
+              key={r.id}
+              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm ${
+                r.id === rfx.id ? "border-primary bg-primary/5" : "border-border"
+              }`}
+            >
+              <input
+                type="radio"
+                name="rfx"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={r.id === rfx.id}
+                onChange={() => setRfx(r.id)}
+              />
+              <span className="min-w-0">
+                <span className="block font-medium">
+                  {r.name} ({r.id.toUpperCase()})
+                </span>
+                <span className="text-xs text-muted-foreground">{r.when}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Panel>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel

@@ -1,9 +1,10 @@
 import type { Session } from "@/lib/import/session";
 
 export const STAGES = ["Map", "Scope", "Plan", "Deliver", "Benefit"] as const;
-export type PortfolioStage = (typeof STAGES)[number];
+/** A response to a buyer's request has no stages: it is a project of its own kind. */
+export type PortfolioStage = (typeof STAGES)[number] | "Response";
 
-type HomePath = "/map" | "/scope" | "/plan" | "/deliver" | "/benefit";
+type HomePath = "/respond" | "/map" | "/scope" | "/plan" | "/deliver" | "/benefit";
 
 const STAGE_PATH: Record<PortfolioStage, HomePath> = {
   Map: "/map",
@@ -11,6 +12,7 @@ const STAGE_PATH: Record<PortfolioStage, HomePath> = {
   Plan: "/plan",
   Deliver: "/deliver",
   Benefit: "/benefit",
+  Response: "/respond",
 };
 
 function phaseOn(phase: { data?: unknown; status?: string } | null | undefined): boolean {
@@ -25,6 +27,7 @@ function phaseOn(phase: { data?: unknown; status?: string } | null | undefined):
  * delivery tracker or benefits register is enough; Map is only the fallback.
  */
 export function portfolioStage(data: Partial<Session>): PortfolioStage {
+  if (data.response) return "Response";
   if (phaseOn(data.benefits) || (data.benefitTrack && Object.keys(data.benefitTrack).length > 0)) {
     return "Benefit";
   }
@@ -43,6 +46,9 @@ export function portfolioStage(data: Partial<Session>): PortfolioStage {
 export function portfolioPath(stage: PortfolioStage): HomePath {
   return STAGE_PATH[stage];
 }
+
+/** Where opening a project lands. */
+export const openPath = (data: Partial<Session>): HomePath => (data.response ? "/respond" : "/map");
 
 /** Same stage the row shows, so Continue lands on that stage. */
 export function continuePath(data: Partial<Session>): HomePath {
