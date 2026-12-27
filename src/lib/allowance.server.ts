@@ -73,7 +73,8 @@ export type GenerationKind =
   | "unknowns"
   | "impact"
   | "rfx-read"
-  | "rfx-answer";
+  | "rfx-answer"
+  | "criteria";
 
 /**
  * Credits per call, roughly in line with what each costs us to run. One
@@ -103,6 +104,8 @@ export const COSTS: Record<GenerationKind, number> = {
   // A buyer's request, and each batch of answers drafted to it.
   "rfx-read": 1,
   "rfx-answer": 1,
+  // Full wording and acceptance criteria for up to 40 requirements.
+  criteria: 1,
 };
 
 type Tier = {

@@ -20,6 +20,7 @@ import {
 import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { lessonsJsonSchema } from "@/lib/library/lessons";
 import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
+import { CRITERIA_SYSTEM, CRITERIA_TASK, criteriaJsonSchema } from "@/lib/import/criteria-spec";
 import {
   RFX_ANSWER_TASK,
   RFX_READ_TASK,
@@ -44,6 +45,7 @@ import {
  *   a page that backs each gotcha. Sent as one JSON answer after heartbeats.
  * - mode "rfx-read": every question in a buyer's request, for someone answering it.
  * - mode "rfx-answer": draft answers to the questions in `drawn`, from the responder's own files.
+ * - mode "criteria": full wording and acceptance criteria for the requirements in `text`.
  * - mode "impact": what new material in `text` affects in the saved project, sent the same way.
  *
  * Nothing is stored: the request carries the cell text and the answers to the
@@ -95,6 +97,7 @@ const Body = z.object({
     "impact",
     "rfx-read",
     "rfx-answer",
+    "criteria",
   ]),
   files: z.array(z.string().max(300)).max(LIMITS.files),
   text: z.string().max(LIMITS.text),
@@ -605,7 +608,7 @@ async function handle(request: Request): Promise<Response> {
   // What the site's own guides say about this work: a checklist, never evidence.
   const { libraryReference } = await import("@/lib/library/reference");
   const rfx = mode === "rfx-read" || mode === "rfx-answer";
-  const reference = rfx ? "" : await libraryReference(mode, { process: proc, text });
+  const reference = rfx || mode === "criteria" ? "" : await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -628,6 +631,8 @@ async function handle(request: Request): Promise<Response> {
             ? RFX_READ_TASK
           : mode === "rfx-answer"
             ? RFX_ANSWER_TASK(drawn ?? "")
+          : mode === "criteria"
+            ? CRITERIA_TASK
           : !proc
             ? ""
             : mode === "layers"
@@ -676,6 +681,8 @@ async function handle(request: Request): Promise<Response> {
         ? rfxReadJsonSchema
       : mode === "rfx-answer"
         ? rfxAnswerJsonSchema
+      : mode === "criteria"
+        ? criteriaJsonSchema
       : mode === "scope"
         ? scopeJsonSchema
         : mode === "gotchas"
@@ -711,6 +718,8 @@ async function handle(request: Request): Promise<Response> {
       thinking: { type: "adaptive", display: "summarized" },
       system: rfx
         ? RFX_SYSTEM
+        : mode === "criteria"
+          ? CRITERIA_SYSTEM
         : mode === "lessons"
           ? LESSONS_SYSTEM
           : phase

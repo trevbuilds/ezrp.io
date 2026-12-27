@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { stopMaps } from "@/lib/import/run";
 import { useSourceRun, type SourceRun } from "@/lib/import/gotcha-sources";
 import { useImpactRun, type ImpactRun } from "@/lib/import/impact-run";
+import { useCriteriaRun, type CriteriaRun } from "@/lib/import/criteria";
 import { useRespondRun, type RespondRun } from "@/lib/import/respond";
 import { useSession, type Session } from "@/lib/import/session";
 import { stopAll, type Kept } from "@/lib/import/versions";
@@ -49,6 +50,7 @@ function generating(
   sources: SourceRun,
   impact: ImpactRun,
   respond: RespondRun,
+  criteria: CriteriaRun,
 ): { what: string; phase?: Kept<unknown> } | null {
   const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
   if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
@@ -82,6 +84,15 @@ function generating(
         ...(impact.startedAt ? { startedAt: impact.startedAt } : {}),
       },
     };
+  if (criteria.working)
+    return {
+      what: criteria.text,
+      phase: {
+        data: null,
+        status: "working",
+        ...(criteria.startedAt ? { startedAt: criteria.startedAt } : {}),
+      },
+    };
   if (respond.working)
     return {
       what: respond.text,
@@ -100,7 +111,7 @@ function generating(
  */
 export function GeneratingBar() {
   const s = useSession();
-  const g = generating(s, useSourceRun(), useImpactRun(), useRespondRun());
+  const g = generating(s, useSourceRun(), useImpactRun(), useRespondRun(), useCriteriaRun());
   if (!g) return null;
   const so = tally(g.phase?.data);
   return (

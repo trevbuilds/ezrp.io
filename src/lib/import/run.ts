@@ -44,7 +44,8 @@ type Req = {
     | "unknowns"
     | "impact"
     | "rfx-read"
-    | "rfx-answer";
+    | "rfx-answer"
+    | "criteria";
   files: string[];
   text: string;
   context: Intake;

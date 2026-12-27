@@ -15,11 +15,13 @@ import {
   demoRuns,
   exampleWeights,
   included,
+  markChecked,
   originLabel,
   PRIORITIES,
   priorityLabel,
   requirements,
   rfxOf,
+  setDetail,
   setPriority,
   setRfx,
   setWeight,
@@ -30,6 +32,14 @@ import {
   type Requirement,
 } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
+import {
+  canDraft,
+  creditsFor,
+  draftCriteria,
+  draftOnOpen,
+  incomplete,
+  useCriteriaRun,
+} from "@/lib/import/criteria";
 import { harvestExisting } from "@/lib/import/unknowns";
 import { exportStem } from "@/lib/xlsx-write";
 
@@ -97,6 +107,8 @@ function Pack() {
   // Facts already sitting in the project's own files are looked up without asking.
   const auth = useAuth().status;
   useEffect(() => harvestExisting(), [auth]);
+  const scoped = s.scope.status;
+  useEffect(() => draftOnOpen(), [auth, scoped]);
   const unset = list.filter((r) => !r.priority).length;
   return (
     <div className="space-y-5">
@@ -261,6 +273,7 @@ function Pack() {
         title="Requirements"
         aside={`${included(list).length} going to suppliers${unset ? ` · ${unset} without a priority` : ""}`}
       >
+        <Complete list={list} />
         <Register list={list} />
       </Panel>
 
@@ -293,14 +306,168 @@ function Pack() {
   );
 }
 
+/** How complete the register is, and what is left to do about it. */
+function Complete({ list }: { list: Requirement[] }) {
+  const run = useCriteriaRun();
+  useAuth();
+  const missing = incomplete(list);
+  const drafts = included(list).filter((r) => r.state === "draft");
+  const credits = creditsFor(missing.length);
+  if (!missing.length && !drafts.length && !run.error) return null;
+  return (
+    <div className="mb-3 space-y-2 rounded-lg border border-border bg-[#f6f8f6] p-3 text-sm">
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span>
+            <b className="font-medium">{missing.length}</b> without acceptance criteria.
+          </span>
+          <Button
+            size="sm"
+            disabled={run.working || !canDraft()}
+            onClick={() => void draftCriteria()}
+          >
+            {run.working ? "Writing…" : `Write them (${credits} credit${credits === 1 ? "" : "s"})`}
+          </Button>
+          {!canDraft() && (
+            <span className="text-xs text-muted-foreground">
+              Sign in to have them written, or open one and type your own.
+            </span>
+          )}
+        </div>
+      )}
+      {drafts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span>
+            <b className="font-medium">{drafts.length}</b> drafted from your maps and not checked.
+            Text in [square brackets] is still to be agreed.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => markChecked(drafts)}>
+            Mark all as checked
+          </Button>
+        </div>
+      )}
+      {run.error && (
+        <p role="alert" className="text-destructive">
+          {run.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One requirement in full: wording, acceptance criteria, and where it came from. */
+function Item({ r }: { r: Requirement }) {
+  const [edit, setEdit] = useState<{ statement: string; accept: string } | null>(null);
+  const box = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
+  const accept = edit?.accept
+    .split("\n")
+    .map((a) => a.replace(/^\s*(?:\d+[.)]|[-•])\s+/, "").trim())
+    .filter(Boolean);
+  return (
+    <div className={`min-w-0 text-sm ${r.priority === "out" ? "opacity-60" : ""}`}>
+      {edit ? (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setDetail(r, { statement: edit.statement.trim() || r.text, accept: accept ?? [] });
+            setEdit(null);
+          }}
+        >
+          <label className="block">
+            <span className="text-xs text-muted-foreground">{r.ref} requirement</span>
+            <textarea
+              rows={2}
+              value={edit.statement}
+              placeholder="The system must…"
+              onChange={(e) => setEdit({ ...edit, statement: e.target.value })}
+              className={box}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs text-muted-foreground">Acceptance criteria, one per line</span>
+            <textarea
+              rows={Math.max(4, edit.accept.split("\n").length + 1)}
+              value={edit.accept}
+              placeholder="An invoice over the limit can't be paid until a second person approves it."
+              onChange={(e) => setEdit({ ...edit, accept: e.target.value })}
+              className={box}
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button size="sm" type="submit">
+              Save
+            </Button>
+            <Button size="sm" variant="outline" type="button" onClick={() => setEdit(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p>
+            <span className="mr-2 font-mono text-xs text-muted-foreground">{r.ref}</span>
+            {r.statement}
+          </p>
+          {r.accept.length > 0 ? (
+            <>
+              <p className="mt-1.5 text-xs font-medium">Accepted when</p>
+              <ol className="mt-0.5 list-decimal space-y-0.5 pl-5 text-[13px]">
+                {r.accept.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">No acceptance criteria yet.</p>
+          )}
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {r.state === "draft" && (
+              <button
+                type="button"
+                aria-label={`Mark ${r.ref} as checked`}
+                onClick={() => markChecked([r])}
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                Draft: mark as checked
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={`Edit ${r.ref}`}
+              onClick={() => setEdit({ statement: r.statement, accept: r.accept.join("\n") })}
+              className="underline underline-offset-2"
+            >
+              Edit
+            </button>
+          </div>
+        </>
+      )}
+      <span className="mt-1 block break-words text-xs text-muted-foreground">
+        {r.source ? (
+          <>
+            {r.from}.{" "}
+            <a href={r.source.url} target="_blank" rel="noreferrer" className="underline">
+              {r.source.label}
+            </a>
+          </>
+        ) : (
+          [originLabel[r.origin], r.from, r.evidence].filter(Boolean).join(" · ")
+        )}
+      </span>
+    </div>
+  );
+}
+
 function Register({ list }: { list: Requirement[] }) {
   const [own, setOwn] = useState("");
   const areas = [...new Set(list.map((r) => r.area))];
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Set what is a must before suppliers see it. Australian must-haves come from published
-        guidance and are picked by what your maps cover. Check which apply to you.
+        Check the wording, acceptance criteria and priorities before suppliers see them. Australian
+        must-haves come from published guidance and are picked by what your maps cover. Check which
+        apply to you. Their acceptance criteria are ours.
       </p>
       <div className="mt-3 space-y-2">
         {areas.map((area) => {
@@ -342,39 +509,24 @@ function Register({ list }: { list: Requirement[] }) {
                     key={r.id}
                     className="grid grid-cols-1 gap-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-start"
                   >
-                    <div className={`min-w-0 text-sm ${r.priority === "out" ? "opacity-60" : ""}`}>
-                      <span className="mr-2 font-mono text-xs text-muted-foreground">{r.ref}</span>
-                      {r.text}
-                      <span className="mt-0.5 block break-words text-xs text-muted-foreground">
-                        {r.source ? (
-                          <>
-                            {r.from}.{" "}
-                            <a
-                              href={r.source.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="underline"
-                            >
-                              {r.source.label}
-                            </a>
-                          </>
-                        ) : (
-                          [originLabel[r.origin], r.from, r.evidence].filter(Boolean).join(" · ")
-                        )}
-                      </span>
+                    <Item r={r} />
+                    <div>
+                      <select
+                        aria-label={`Priority of ${r.ref}`}
+                        value={r.priority}
+                        onChange={(e) => setPriority(r.id, e.target.value as Priority | "")}
+                        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                      >
+                        {(["", "must", "should", "could", "out"] as const).map((p) => (
+                          <option key={p} value={p}>
+                            {priorityLabel[p]}
+                          </option>
+                        ))}
+                      </select>
+                      {r.why && r.priority && (
+                        <p className="mt-1 text-xs text-muted-foreground">Suggested: {r.why}</p>
+                      )}
                     </div>
-                    <select
-                      aria-label={`Priority of ${r.ref}`}
-                      value={r.priority}
-                      onChange={(e) => setPriority(r.id, e.target.value as Priority | "")}
-                      className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-                    >
-                      {(["", "must", "should", "could", "out"] as const).map((p) => (
-                        <option key={p} value={p}>
-                          {priorityLabel[p]}
-                        </option>
-                      ))}
-                    </select>
                   </li>
                 ))}
               </ul>

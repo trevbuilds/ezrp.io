@@ -40,6 +40,7 @@ export const AI_SPEND_KINDS = new Set([
   "impact",
   "rfx-read",
   "rfx-answer",
+  "criteria",
   "harvest",
 ]);
 

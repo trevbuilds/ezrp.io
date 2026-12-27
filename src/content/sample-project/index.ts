@@ -17,6 +17,7 @@ import {
   STREAMS,
   tracker,
 } from "./programme";
+import { requirementDetails } from "./requirements";
 
 /**
  * The sample project as a working session. The homepage demo and the workspace
@@ -87,7 +88,7 @@ export function sampleSession(now = new Date()): Partial<Session> {
     benefits: made(benefits),
     benefitTrack: {},
     brief: emptyBrief(),
-    selection: { weights: { ...EXAMPLE_WEIGHTS } },
+    selection: { weights: { ...EXAMPLE_WEIGHTS }, details: { ...requirementDetails } },
     // Found in the notes and waiting for a yes, as it would be on a real project.
     answers: {
       "fact:volumes": {
