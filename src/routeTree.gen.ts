@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BenefitRouteImport } from './routes/benefit'
 import { Route as ChangesRouteImport } from './routes/changes'
+import { Route as ConsultantsRouteImport } from './routes/consultants'
 import { Route as DeliverRouteImport } from './routes/deliver'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
@@ -20,6 +21,7 @@ import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FrameworkRouteImport } from './routes/framework'
 import { Route as GotchasRouteImport } from './routes/gotchas'
+import { Route as HomeRouteImport } from './routes/home'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as IncomingRouteImport } from './routes/incoming'
 import { Route as MapRouteImport } from './routes/map'
@@ -87,6 +89,11 @@ const ChangesRoute = ChangesRouteImport.update({
   path: '/changes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsultantsRoute = ConsultantsRouteImport.update({
+  id: '/consultants',
+  path: '/consultants',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeliverRoute = DeliverRouteImport.update({
   id: '/deliver',
   path: '/deliver',
@@ -120,6 +127,11 @@ const FrameworkRoute = FrameworkRouteImport.update({
 const GotchasRoute = GotchasRouteImport.update({
   id: '/gotchas',
   path: '/gotchas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImportRoute = ImportRouteImport.update({
@@ -360,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/consultants': typeof ConsultantsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -367,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/home': typeof HomeRoute
   '/import': typeof ImportRoute
   '/incoming': typeof IncomingRoute
   '/map': typeof MapRoute
@@ -418,6 +432,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/consultants': typeof ConsultantsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -425,6 +440,7 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/home': typeof HomeRoute
   '/import': typeof ImportRoute
   '/incoming': typeof IncomingRoute
   '/map': typeof MapRoute
@@ -476,6 +492,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/benefit': typeof BenefitRoute
   '/changes': typeof ChangesRoute
+  '/consultants': typeof ConsultantsRoute
   '/deliver': typeof DeliverRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
@@ -483,6 +500,7 @@ export interface FileRoutesById {
   '/explore': typeof ExploreRoute
   '/framework': typeof FrameworkRoute
   '/gotchas': typeof GotchasRoute
+  '/home': typeof HomeRoute
   '/import': typeof ImportRoute
   '/incoming': typeof IncomingRoute
   '/map': typeof MapRoute
@@ -537,6 +555,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/benefit'
     | '/changes'
+    | '/consultants'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -544,6 +563,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/home'
     | '/import'
     | '/incoming'
     | '/map'
@@ -595,6 +615,7 @@ export interface FileRouteTypes {
     | '/'
     | '/benefit'
     | '/changes'
+    | '/consultants'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -602,6 +623,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/home'
     | '/import'
     | '/incoming'
     | '/map'
@@ -652,6 +674,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/benefit'
     | '/changes'
+    | '/consultants'
     | '/deliver'
     | '/demo'
     | '/design'
@@ -659,6 +682,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/framework'
     | '/gotchas'
+    | '/home'
     | '/import'
     | '/incoming'
     | '/map'
@@ -712,6 +736,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   BenefitRoute: typeof BenefitRoute
   ChangesRoute: typeof ChangesRoute
+  ConsultantsRoute: typeof ConsultantsRoute
   DeliverRoute: typeof DeliverRoute
   DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
@@ -719,6 +744,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   FrameworkRoute: typeof FrameworkRoute
   GotchasRoute: typeof GotchasRoute
+  HomeRoute: typeof HomeRoute
   ImportRoute: typeof ImportRoute
   IncomingRoute: typeof IncomingRoute
   MapRoute: typeof MapRoute
@@ -785,6 +811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChangesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/consultants': {
+      id: '/consultants'
+      path: '/consultants'
+      fullPath: '/consultants'
+      preLoaderRoute: typeof ConsultantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/deliver': {
       id: '/deliver'
       path: '/deliver'
@@ -832,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/gotchas'
       fullPath: '/gotchas'
       preLoaderRoute: typeof GotchasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/import': {
@@ -1216,6 +1256,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   BenefitRoute: BenefitRoute,
   ChangesRoute: ChangesRoute,
+  ConsultantsRoute: ConsultantsRoute,
   DeliverRoute: DeliverRoute,
   DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
@@ -1223,6 +1264,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   FrameworkRoute: FrameworkRoute,
   GotchasRoute: GotchasRoute,
+  HomeRoute: HomeRoute,
   ImportRoute: ImportRoute,
   IncomingRoute: IncomingRoute,
   MapRoute: MapRoute,

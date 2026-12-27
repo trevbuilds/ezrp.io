@@ -447,7 +447,7 @@ function FitWarning({ fit, ok }: { fit: ErpFit; ok: boolean }) {
                 Proceed anyway
               </Button>
               <Button size="sm" variant="outline" asChild>
-                <Link to="/">Use different files</Link>
+                <Link to="/home">Use different files</Link>
               </Button>
             </>
           )}

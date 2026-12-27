@@ -161,8 +161,7 @@ export function DropZone({
     resetOutline();
     void startOutline();
     // A file added to a mapped project may answer what it didn't know.
-    if (adding)
-      void harvest(pickedSheets(getSession()).filter((p) => names.includes(p.file)));
+    if (adding) void harvest(pickedSheets(getSession()).filter((p) => names.includes(p.file)));
     // The map page then offers to say what it changes. Nothing runs until they ask.
     if (adding) offerFiles(read);
     if (!append) void navigate({ to: "/map" });
@@ -474,10 +473,10 @@ export function DropZone({
             setOver(false);
             if (!busy) void load([...e.dataTransfer.files]);
           }}
-          className={`flex w-full cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-6 pb-7 pt-8 text-center transition ${
+          className={`flex w-full cursor-pointer flex-col items-center rounded-[6px] border border-dashed px-6 pb-7 pt-8 text-center transition ${
             over
               ? "border-[#ffb48f] bg-white/10"
-              : "border-[#f6f1ea]/55 bg-white/[0.055] hover:bg-white/[0.08]"
+              : "border-white/50 bg-white/[0.05] hover:bg-white/[0.08]"
           }`}
         >
           <span className="grid size-14 place-items-center rounded-full bg-primary text-white">

@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SiteShell } from "@/components/SiteShell";
+import { PageHead, WRAP } from "@/components/site/parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { blurbFor } from "@/content/blurbs";
 import { childrenOf, guideBySlug, guides, pillars } from "@/content/guides";
@@ -167,18 +168,13 @@ function StartPage() {
 
   return (
     <SiteShell>
-      <section className="mx-auto max-w-4xl px-5 pt-12 pb-6">
-        <p className="label-xs">Start here · map the change</p>
-        <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-          The thesis is universal. The dial-ups are not.
-        </h1>
-        <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-          What dominates for a water utility is not what dominates for a consultancy, and a listed
-          company carries obligations a family business does not. Pick a domain pack, answer a few
-          questions, then take a starting scope you can argue with — finance, HCM, PPM or beyond.
-        </p>
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+      <PageHead title="Start from your industry.">
+        What dominates for a water utility is not what dominates for a consultancy, and a listed
+        company carries obligations a family business does not. Answer a few questions, then take a
+        starting scope you can argue with.
+      </PageHead>
+      <section className={`${WRAP} pb-20 pt-10 md:pb-28 md:pt-14`}>
+        <div className="flex flex-wrap items-center gap-3">
           <p className="label-xs">Domain pack</p>
           <DomainPackSwitch
             value={packId}
@@ -186,16 +182,6 @@ function StartPage() {
           />
         </div>
         <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
-
-        <p className="panel mt-5 max-w-2xl rounded-lg border-l-2 border-primary p-4 text-sm text-muted-foreground">
-          Australian obligations split federal vs state. Pick Australia below to open the states;
-          or open{" "}
-          <Link to="/locales" className="text-primary hover:underline">
-            Locales
-          </Link>{" "}
-          for what actually changes jurisdiction by jurisdiction — without stale rates embedded in
-          the page.
-        </p>
 
         <div className="mt-8 space-y-6">
           <div>
@@ -210,9 +196,9 @@ function StartPage() {
                 <button
                   key={option}
                   onClick={() => toggleCountry(option)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition ${
+                  className={`rounded-[5px] border px-3 py-1.5 text-sm transition ${
                     countries.includes(option)
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-foreground bg-foreground text-background"
                       : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
                   }`}
                 >
@@ -238,9 +224,9 @@ function StartPage() {
                       key={code}
                       onClick={() => toggleState(code)}
                       title={jurisdictionName[code]}
-                      className={`rounded-full border px-2.5 py-1 font-mono text-xs transition ${
+                      className={`rounded-[5px] border px-2.5 py-1 font-mono text-xs transition ${
                         states.includes(code)
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-foreground bg-foreground text-background"
                           : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
                     >
@@ -328,7 +314,7 @@ function StartPage() {
                   {dial.integrations.map((item) => (
                     <span
                       key={item}
-                      className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+                      className="rounded-[5px] border border-border px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {item}
                     </span>
@@ -439,7 +425,7 @@ function StartPage() {
                   key={item}
                   to="/guides"
                   search={{ consideration: item }}
-                  className="rounded-full border border-primary px-2 py-0.5 text-xs text-primary transition hover:brightness-110"
+                  className="rounded-[5px] border border-primary px-2 py-0.5 text-xs text-primary transition hover:brightness-110"
                 >
                   {item}
                 </Link>
@@ -594,14 +580,14 @@ function AreasPicker({
               Open one to pick the parts — this drives the scope
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-full border border-border p-0.5">
+          <div className="flex items-center gap-1 rounded-[6px] border border-border p-1">
             {(["module", "stream"] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setBy(option)}
-                className={`rounded-full px-2.5 py-1 text-xs transition ${
+                className={`rounded-[4px] px-2.5 py-1 text-xs transition ${
                   by === option
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -774,9 +760,9 @@ function Row({
           <TooltipTrigger asChild>
             <button
               onClick={onSelect}
-              className={`rounded-full border px-3 py-1.5 text-left text-sm transition ${
+              className={`rounded-[5px] border px-3 py-1.5 text-left text-sm transition ${
                 selected
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-foreground bg-foreground text-background"
                   : partial
                     ? "border-primary text-primary"
                     : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
@@ -830,9 +816,9 @@ function Pill({
         <button
           onClick={onSelect}
           title={info?.what ?? undefined}
-          className={`rounded-full border px-2.5 py-1 text-xs transition ${
+          className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
             selected
-              ? "border-primary bg-primary text-primary-foreground"
+              ? "border-foreground bg-foreground text-background"
               : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
           }`}
         >
@@ -899,9 +885,9 @@ function Question({
           <button
             key={option}
             onClick={() => onPick(value === option ? undefined : option)}
-            className={`rounded-full border px-3 py-1.5 text-sm transition ${
+            className={`rounded-[5px] border px-3 py-1.5 text-sm transition ${
               value === option
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-foreground bg-foreground text-background"
                 : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
             }`}
           >

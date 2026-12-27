@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { PageHead, WRAP } from "@/components/site/parts";
 import { SiteShell } from "@/components/SiteShell";
 import { RETENTION_DAYS } from "@/lib/account";
 
@@ -36,22 +37,26 @@ const SECTIONS: { id: string; title: string }[] = [
 function Section({ id, children }: { id: string; children: ReactNode }) {
   const title = SECTIONS.find((s) => s.id === id)?.title;
   return (
-    <section id={id} className="scroll-mt-24 border-t border-border pt-8">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
+    <section id={id} className="scroll-mt-28">
+      <h2 className="text-[26px] font-medium leading-[1.15] tracking-[-0.026em] md:text-[30px]">
+        {title}
+      </h2>
+      <div className="mt-5 max-w-[760px] space-y-4 text-[16px] leading-[1.65] text-muted-foreground">
+        {children}
+      </div>
     </section>
   );
 }
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="divide-y divide-border rounded-lg border border-border bg-white">
+    <dl className="border-t border-foreground">
       {rows.map(([k, v]) => (
         <div
           key={k}
-          className="grid gap-1 p-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:gap-4"
+          className="grid gap-1 border-b border-border py-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-8"
         >
-          <dt className="font-semibold text-foreground">{k}</dt>
+          <dt className="font-medium text-foreground">{k}</dt>
           <dd>{v}</dd>
         </div>
       ))}
@@ -62,23 +67,29 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 function TrustPage() {
   return (
     <SiteShell>
-      <article className="mx-auto max-w-3xl px-5 pt-12 pb-6">
-        <p className="label-xs">Trust</p>
-        <h1 className="mt-3 text-3xl font-bold leading-tight md:text-4xl">Security and privacy</h1>
-        <p className="mt-5 text-lg text-muted-foreground">
-          What this product does with your files and your work, written so a security or procurement
-          reviewer can check it. Where something is not in place yet, this page says so.
-        </p>
-
-        <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+      <PageHead title="Security and privacy">
+        What this product does with your files and your work, written so a security or procurement
+        reviewer can check it. Where something is not in place yet, this page says so.
+      </PageHead>
+      <article
+        className={`${WRAP} grid gap-x-16 gap-y-10 pb-20 pt-10 md:pb-28 md:pt-16 lg:grid-cols-[260px_minmax(0,1fr)]`}
+      >
+        <nav
+          aria-label="On this page"
+          className="flex flex-col gap-2.5 text-[15px] lg:sticky lg:top-28 lg:self-start"
+        >
           {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} className="text-primary hover:underline">
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
               {s.title}
             </a>
           ))}
         </nav>
 
-        <div className="mt-10 space-y-8">
+        <div className="min-w-0 space-y-14 md:space-y-20">
           <Section id="data">
             <Facts
               rows={[
