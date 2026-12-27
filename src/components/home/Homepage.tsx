@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Upload } from "lucide-react";
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 
 import { DropZone } from "@/components/DropZone";
 import { OpenSample } from "@/components/sample/OpenSample";
@@ -21,7 +21,7 @@ import {
   WRAP,
 } from "@/components/site/parts";
 import { Swimlane } from "@/components/Swimlane";
-import { block, jobs, tint } from "@/content/jobs";
+import { block, jobs, tint, type JobId } from "@/content/jobs";
 import { sampleMaps } from "@/content/sample-project/maps";
 
 import { ChangePanel } from "./ChangeDemo";
@@ -244,6 +244,33 @@ function Fan({ from, to, className = "" }: { from: number[]; to: number[]; class
   );
 }
 
+/** The kinds of programme ezrp is used on, taking turns in the headline. */
+const KINDS: [string, JobId][] = [
+  ["ERP", "scope"],
+  ["finance", "map"],
+  ["payroll", "choose"],
+  ["HR", "change"],
+];
+
+function Swap() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => setN((x) => (x + 1) % KINDS.length), 2400);
+    return () => window.clearInterval(t);
+  }, []);
+  const [word, job] = KINDS[n]!;
+  return (
+    <span
+      key={word}
+      style={tint(job)}
+      className="swap-in inline-block rounded-[0.22em] px-[0.2em] pb-[0.06em]"
+    >
+      {word}
+    </span>
+  );
+}
+
 function Hero() {
   const [over, setOver] = useState(false);
   return (
@@ -263,9 +290,15 @@ function Hero() {
         <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
           <h1
             id="top"
+            aria-label="Run the ERP programme everyone signed up for."
             className="statement text-balance text-[40px] leading-[1.02] sm:text-[54px] md:text-[64px]"
           >
-            Run the ERP programme everyone signed up for.
+            <span aria-hidden className="block">
+              Run the <Swap />
+            </span>
+            <span aria-hidden className="block text-balance">
+              programme everyone signed up for.
+            </span>
           </h1>
           <p className="mx-auto mt-5 max-w-[500px] text-pretty text-[18px] leading-[1.5] text-muted-foreground md:text-[19px]">
             ezrp turns your workshops and interviews into the maps, scope and plan that client,
