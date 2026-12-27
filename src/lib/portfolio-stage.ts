@@ -48,8 +48,7 @@ export function portfolioPath(stage: PortfolioStage): HomePath {
 }
 
 /** Where opening a project lands. */
-export const openPath = (data: Partial<Session>): HomePath =>
-  data.response ? "/respond" : "/map";
+export const openPath = (data: Partial<Session>): HomePath => (data.response ? "/respond" : "/map");
 
 /** Same stage the row shows, so Continue lands on that stage. */
 export function continuePath(data: Partial<Session>): HomePath {

@@ -324,7 +324,10 @@ function save() {
     } catch {
       // Too big for the tab's storage: keep everything but the raw notes.
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({ ...state, workbooks: [], responseFiles: undefined }));
+        sessionStorage.setItem(
+          KEY,
+          JSON.stringify({ ...state, workbooks: [], responseFiles: undefined }),
+        );
       } catch {
         /* nothing more we can do */
       }
