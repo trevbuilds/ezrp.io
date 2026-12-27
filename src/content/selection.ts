@@ -17,6 +17,8 @@ export type MustHave = {
    * lines match. Absent: applies to every ERP.
    */
   when?: RegExp;
+  /** How the buyer can tell it is met. Our wording: tests to run, not extra obligations. */
+  accept: string[];
   source: { label: string; url: string };
 };
 
@@ -39,6 +41,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Report each pay to the ATO through Single Touch Payroll on or before pay day, including year-to-date qualifying earnings and super liability.",
+    accept: [
+      "A pay run can't be marked complete until its pay event has been lodged or someone has recorded why not.",
+      "The pay event carries year-to-date qualifying earnings and super liability for each employee paid.",
+      "A rejected or part-accepted event shows the employees affected and the reason, and can be corrected and sent again.",
+      "Payroll can show the ATO's receipt for any past pay.",
+    ],
     source: {
       label: "ATO: Single Touch Payroll reporting under Payday Super",
       url: `${ATO}/businesses-and-organisations/super-for-employers/paying-super-on-payday/single-touch-payroll-reporting-under-payday-super`,
@@ -49,6 +57,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Pay super so it reaches the employee's fund within 7 business days of each payday, and track rejected contributions against the same deadline.",
+    accept: [
+      "Each contribution shows its payday, its due date and the date the fund received it.",
+      "A contribution that has not been confirmed as received is flagged before its due date, to a named role.",
+      "A rejected contribution returns to payroll with the reason, and keeps its original due date.",
+      "A report lists every contribution for a pay with its status.",
+    ],
     source: {
       label: "ATO: payment deadlines for Payday Super",
       url: `${ATO}/businesses-and-organisations/super-for-employers/paying-super-on-payday/payment-deadlines-for-payday-super`,
@@ -59,6 +73,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Calculate pay from time records under the awards and enterprise agreements that apply, with dated rate and rule changes.",
+    accept: [
+      "Pay is calculated from approved time records with no figures worked out outside the system.",
+      "Each rule and rate has a start date, and a past pay recalculates on the rules of its own date.",
+      "A payslip line can be traced to the time record and the rule that produced it.",
+      "Our own worked examples, including overtime, produce the expected pay.",
+    ],
     source: FWO_RECORDS,
   },
   {
@@ -66,6 +86,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Keep employee time and pay records for seven years, readable and available to a Fair Work Inspector.",
+    accept: [
+      "Time and pay records for any employee, past or present, can be found and read for seven years.",
+      "Records can be exported in a readable form for an inspector.",
+      "A change to a record keeps the original, who changed it and when.",
+    ],
     source: FWO_RECORDS,
   },
   {
@@ -73,6 +98,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Accrue long service leave under the law of the state or territory that applies to each employee, including any portable scheme.",
+    accept: [
+      "Each employee's accrual follows the state or territory recorded for them.",
+      "A move between jurisdictions, or unpaid leave, is handled without a manual balance adjustment.",
+      "A portable scheme can be recorded, with the figures its return needs.",
+      "The balance can be shown with the service and rule behind it.",
+    ],
     source: {
       label: "Fair Work Ombudsman: long service leave",
       url: "https://www.fairwork.gov.au/tools-and-resources/fact-sheets/minimum-workplace-entitlements/long-service-leave",
@@ -83,6 +114,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Report payroll tax wages by state and territory, including grouped employers.",
+    accept: [
+      "Wages are reported by state and territory for any chosen period.",
+      "Grouped employers can be reported separately and together.",
+      "Each figure on the report opens to the employees and pay items behind it.",
+      "Whether a pay item counts as wages can be set for each jurisdiction.",
+    ],
     source: {
       label: "Australian revenue offices: harmonised payroll tax",
       url: "https://payrolltax.gov.au/node/4",
@@ -93,6 +130,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payroll and people",
     when: PAYROLL,
     text: "Produce the wage figures for each jurisdiction's workers compensation declaration, using that scheme's definition of wages.",
+    accept: [
+      "Wages can be reported for each jurisdiction and policy period.",
+      "Each pay item can be included or left out under that scheme's definition of wages.",
+      "The report reconciles to payroll for the same period, with differences listed.",
+    ],
     source: {
       label: "Safe Work Australia: comparison of workers' compensation premiums",
       url: "https://www.safeworkaustralia.gov.au/book/comparison-workers-compensation-arrangements-australia-and-new-zealand-2025-30th-edition/chapter-8-scheme-administrative-and-funding-arrangements/premiums",
@@ -103,6 +145,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payments",
     when: PAYMENTS,
     text: "Produce bank payment files in the ABA (Direct Entry) format our bank accepts, with no manual editing of the file.",
+    accept: [
+      "A file made by the system is accepted by our bank's own test with no edits.",
+      "The file goes to the bank without being saved where someone could open or change it.",
+      "The file total matches the approved payment run, and a mismatch stops it being sent.",
+      "The system records who approved and who released each file.",
+    ],
     source: {
       label: "NAB: Direct Entry file specification",
       url: "https://www.nab.com.au/content/dam/nab/documents/guides/banking/nab-connect-australian-direct-entry-payments-and-dishonour-report.pdf",
@@ -113,6 +161,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payments",
     when: PAYMENTS,
     text: "Show a supported path from ABA files to newer payment formats, as the industry intends to move away from the BECS system over time.",
+    accept: [
+      "The supplier shows which newer payment formats are live with Australian customers today, and which are only planned.",
+      "Moving a payment type from ABA to a newer format is described, with who does the work and any extra cost.",
+      "Both ways of paying can run side by side during the change.",
+    ],
     source: {
       label: "Reserve Bank of Australia: decommissioning of BECS",
       url: "https://www.rba.gov.au/payments-and-infrastructure/new-payments-platform/bulk-electronic-clearing-system/decommissioning-of-the-becs-rba-risk-assessment-03-2026/pdf/becs-decommissioning-risk-assessment-03-2026.pdf",
@@ -123,6 +176,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Payments",
     when: PAYMENTS,
     text: "Hold a change to a supplier's or employee's bank details until a second person has verified it, and keep the evidence.",
+    accept: [
+      "A new or changed bank account can't be paid until a second person has verified it.",
+      "The person who entered the change can't be the one who verifies it.",
+      "How it was verified, by whom and when is kept with the account.",
+      "A report lists every change to bank details for a chosen period.",
+    ],
     source: {
       label: "Australian Cyber Security Centre: business email compromise",
       url: "https://www.cyber.gov.au/resources-business-and-government/maintaining-devices-and-systems/system-hardening-and-administration/email-hardening/protecting-against-business-email-compromise",
@@ -133,6 +192,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: TAX,
     text: "Separate taxable, GST-free, input taxed and out-of-scope transactions, and reconcile the activity statement figures to the ledger.",
+    accept: [
+      "Every transaction line carries a tax code that separates taxable, GST-free, input taxed and out-of-scope.",
+      "Each activity statement figure opens to the transactions behind it.",
+      "The figures reconcile to the GST accounts in the ledger, with any difference shown.",
+      "A change to a period already reported is flagged and appears in a later one.",
+    ],
     source: {
       label: "ATO: Simpler BAS GST bookkeeping guide",
       url: `${ATO}/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas/goods-and-services-tax-gst/simpler-bas-gst-bookkeeping-guide`,
@@ -143,6 +208,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: SELLING,
     text: "Issue tax invoices and adjustment notes that carry everything the ATO requires.",
+    accept: [
+      "A tax invoice can't be issued with an item the ATO requires missing.",
+      "An adjustment note refers to the invoice it changes.",
+      "Copies can be found by customer, number or date, exactly as issued.",
+    ],
     source: {
       label: "ATO: what your tax invoice needs to include",
       url: `${ATO}/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices/what-your-invoice-needs-to-include`,
@@ -153,6 +223,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: PAYABLES,
     text: "Withhold from a supplier payment when no ABN is quoted and the rules require it, and report what was withheld.",
+    accept: [
+      "A supplier payment with no ABN on record is stopped for a decision before it is paid.",
+      "Where withholding applies, the amount is worked out, posted and shown on the payment.",
+      "A reason for not withholding can be recorded with its evidence.",
+      "A report lists amounts withheld for a chosen period.",
+    ],
     source: {
       label: "ATO: withholding if ABN is not provided",
       url: `${ATO}/businesses-and-organisations/hiring-and-paying-your-workers/payg-withholding/payments-you-need-to-withhold-from/withholding-from-suppliers/withholding-if-abn-not-provided`,
@@ -163,6 +239,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: PAYABLES,
     text: "Produce the taxable payments annual report for contractor payments, where we are required to lodge one.",
+    accept: [
+      "Payments to contractors in scope are identified by supplier or by line, not by hand at year end.",
+      "The report can be checked and corrected before it is lodged.",
+      "Each contractor's total opens to the payments behind it.",
+    ],
     source: {
       label: "ATO: work out if you need to lodge a TPAR",
       url: `${ATO}/Business/Reports-and-returns/Taxable-payments-annual-report/Work-out-if-you-need-to-lodge-a-TPAR/`,
@@ -173,6 +254,12 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: TAX,
     text: "Receive and send Peppol e-invoices to the Australian and New Zealand specification.",
+    accept: [
+      "An e-invoice received through Peppol creates a supplier invoice without retyping.",
+      "Invoices can be sent to a customer registered on Peppol from the normal billing process.",
+      "A rejected or undelivered e-invoice is flagged to a named role with the reason.",
+      "The supplier names the access point used and what it costs.",
+    ],
     source: {
       label: "ATO: about Peppol eInvoicing",
       url: `${ATO}/businesses-and-organisations/einvoicing/about-peppol`,
@@ -183,6 +270,11 @@ export const MUST_HAVES: MustHave[] = [
     area: "Tax and invoicing",
     when: PAYABLES,
     text: "Report supplier payment times for the Payment Times Reporting Scheme, if we meet its threshold.",
+    accept: [
+      "The figures the scheme asks for can be produced for a reporting period without a separate spreadsheet.",
+      "Small business suppliers can be identified and the list refreshed.",
+      "Each figure opens to the invoices and payments behind it.",
+    ],
     source: {
       label: "Treasury: Payment Times Reporting Scheme",
       url: "https://treasury.gov.au/small-business/PTRS",
@@ -192,6 +284,12 @@ export const MUST_HAVES: MustHave[] = [
     id: "privacy",
     area: "Records and privacy",
     text: "Protect personal information as the Australian Privacy Principles require: access removed on move or exit, and audit logs of access and changes.",
+    accept: [
+      "Access is removed when a person's move or exit takes effect, with no separate request.",
+      "Access to personal information, and each change to it, is logged with who and when.",
+      "Access is given by role, and a report shows who can see payroll and bank details.",
+      "Logs can't be edited by the people they record.",
+    ],
     source: {
       label: "OAIC: guide to securing personal information",
       url: "https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/handling-personal-information/guide-to-securing-personal-information",
@@ -201,6 +299,11 @@ export const MUST_HAVES: MustHave[] = [
     id: "tax-records",
     area: "Records and privacy",
     text: "Keep tax records for at least five years, and company financial records for seven, readable through upgrades and after we leave the product.",
+    accept: [
+      "Records can be read and exported for the whole period we have to keep them.",
+      "An upgrade does not change or drop past records.",
+      "At exit, all records are returned in a documented format we can read without the product.",
+    ],
     source: {
       label: "ATO: record-keeping rules for business",
       url: `${ATO}/businesses-and-organisations/preparing-lodging-and-paying/record-keeping-for-business/overview-of-record-keeping-rules-for-business`,

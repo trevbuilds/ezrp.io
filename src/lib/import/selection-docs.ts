@@ -43,6 +43,15 @@ const byArea = (list: Requirement[]) => {
   return [...m];
 };
 
+/** A requirement with its acceptance criteria under it, for one table cell. */
+const inFull = (r: Requirement) =>
+  r.accept.length
+    ? [r.statement, "Accepted when:", ...r.accept.map((a, i) => `${i + 1}. ${a}`)].join("\n")
+    : `${r.statement}\nAcceptance criteria: to be agreed`;
+
+const criteriaCell = (r: Requirement) =>
+  r.accept.length ? r.accept.map((a, i) => `${i + 1}. ${a}`).join("\n") : "To be agreed";
+
 const weightText = (w: number | null) => (w === null ? "To be set" : `${w}%`);
 
 export function rfxDoc(s: Session, asOf = new Date()): Doc {
@@ -166,7 +175,7 @@ function rfiBlocks(list: Requirement[]): Block[] {
             kind: "table",
             head: ["Ref", "Requirement"],
             widths: [0.9, 7.1],
-            rows: au.map((r) => [r.ref, r.text]),
+            rows: au.map((r) => [r.ref, r.statement]),
           },
         ] satisfies Block[])
       : []),
@@ -190,7 +199,7 @@ function answerBlocks(s: Session, list: Requirement[], Reply: string): Block[] {
     { kind: "h1", text: "How to respond to the requirements" },
     {
       kind: "p",
-      text: `For every requirement, answer with one of: ${RESPONSES}. Name the other product or describe the build where one is needed. Anything not answered is treated as not offered. We intend to make the answers part of the contract.`,
+      text: `For every requirement, answer with one of: ${RESPONSES}. Name the other product or describe the build where one is needed. Say which acceptance criteria you don\u2019t meet. Anything not answered is treated as not offered. Text in [square brackets] is still to be agreed. We intend to make the answers part of the contract.`,
     },
     { kind: "h1", text: "Requirements" },
   ];
@@ -199,11 +208,11 @@ function answerBlocks(s: Session, list: Requirement[], Reply: string): Block[] {
     blocks.push({ kind: "h2", text: area });
     blocks.push({
       kind: "table",
-      head: ["Ref", "Requirement", "Priority", "Response"],
+      head: ["Ref", "Requirement and acceptance criteria", "Priority", "Response"],
       widths: [0.9, 4.6, 1, 1.5],
       rows: mine.map((r) => [
         r.ref,
-        r.text,
+        inFull(r),
         r.priority ? priorityLabel[r.priority] : "To be set",
         "",
       ]),
@@ -294,22 +303,26 @@ export function supplierBook(
   const reqs: SheetOut = {
     name: "Requirements",
     about: `Your response is one of: ${RESPONSES}.`,
-    widths: [8, 60, 22, 10, 18, 34, 60],
+    widths: [8, 48, 64, 20, 10, 18, 24, 34, 50],
     rows: [
       [
         "Ref",
         "Requirement",
+        "Acceptance criteria",
         "Area",
         "Priority",
         "Your response",
+        "Criteria you don't meet",
         "Other product or build needed",
         "How you meet it",
       ],
       ...lines.map((r) => [
         r.ref,
-        r.text,
+        r.statement,
+        criteriaCell(r),
         r.area,
         r.priority ? priorityLabel[r.priority] : "To be set",
+        "",
         "",
         "",
         "",
@@ -349,6 +362,8 @@ export function supplierBook(
       howTo: [
         ...(rfx.id === "rfi" ? ["Answer every question on the Questions sheet."] : []),
         `Answer every requirement with one of: ${RESPONSES}.`,
+        "Answer Standard or Configured only if every acceptance criterion is met that way. List by number any you don't meet.",
+        "Text in [square brackets] is still to be agreed. Say what you assumed.",
         ...(rfx.id === "rfi"
           ? []
           : [
@@ -444,13 +459,15 @@ export function selectionBook(
     {
       name: "Requirements",
       about: "The register, traced to your maps and files. Keep the trace columns to yourselves.",
-      widths: [8, 60, 22, 10, 18, 34, 24, 18, 44, 16, 16, 16, 16],
+      widths: [8, 48, 64, 22, 10, 14, 18, 34, 24, 18, 44, 16, 16, 16, 16],
       rows: [
         [
           "Ref",
           "Requirement",
+          "Acceptance criteria",
           "Area",
           "Priority",
+          "Wording",
           "Where it came from",
           "Process and steps",
           "Cells in your files",
@@ -460,9 +477,11 @@ export function selectionBook(
         ],
         ...list.map((r) => [
           r.ref,
-          r.text,
+          r.statement,
+          criteriaCell(r),
           r.area,
           priorityLabel[r.priority],
+          { missing: "Not written", draft: "Draft", ready: "Ready" }[r.state],
           originLabel[r.origin],
           r.from,
           r.evidence,
@@ -532,6 +551,8 @@ export function selectionBook(
       stats: [
         ["Requirements", list.length],
         ["Must haves", list.filter((r) => r.priority === "must").length],
+        ["Drafts to check", list.filter((r) => r.state === "draft").length],
+        ["Without acceptance criteria", list.filter((r) => r.state === "missing").length],
         ["Priority not set", list.filter((r) => !r.priority).length],
         ["Evaluation panel", factOf(s, "panel") || "To be confirmed"],
         ["Criteria weights", weightsSet(s) ? "Set, total 100%" : "Not yet set to 100%"],

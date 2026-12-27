@@ -43,6 +43,7 @@ export function activityLabel(kind: string): string {
     impact: "Assessed new material",
     "rfx-read": "Read a buyer's request",
     "rfx-answer": "Drafted answers to a request",
+    criteria: "Wrote acceptance criteria",
   };
   return labels[kind] ?? kind;
 }

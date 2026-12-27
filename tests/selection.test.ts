@@ -8,7 +8,9 @@ import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selec
 import {
   criteria,
   exampleWeights,
+  markChecked,
   requirements,
+  setDetail,
   setPriority,
   setRfx,
   setWeight,
@@ -30,6 +32,7 @@ import {
   unknowns,
   waiting,
 } from "@/lib/import/unknowns";
+import { draftCriteria, draftOnOpen, flagFigures, incomplete } from "@/lib/import/criteria";
 import { setPartner } from "@/lib/partner";
 import { xlsxFiles } from "@/lib/xlsx-write";
 import { copy, fakeAi, tallowbrook, type Sent } from "./ai";
@@ -290,4 +293,66 @@ test("files already in the project are checked once, and the sample never is", a
   harvestExisting();
   await harvest([]);
   expect(sent.length).toBe(1);
+});
+
+test("the sample's register is complete: wording, criteria and priority on every line", () => {
+  setSession(sampleSession());
+  const list = requirements(getSession());
+  for (const r of list.filter((x) => x.priority !== "out")) {
+    expect(r.accept.length).toBeGreaterThanOrEqual(2);
+    expect(r.state).toBe("ready");
+    expect(r.priority).not.toBe("");
+  }
+  // Its figures are the ones its own notes give.
+  const notes = JSON.stringify(getSession().workbooks) + " day one, last three statements";
+  for (const r of list.filter((x) => x.origin === "scope"))
+    for (const x of [r.statement, ...r.accept])
+      expect(flagFigures(x, `${notes} ${r.work.join(" ")}`)).toBe(x);
+  const { sheets } = supplierBook(getSession());
+  expect(sheets[0]!.rows[0]).toContain("Acceptance criteria");
+  expect(JSON.stringify(sheets)).not.toContain("To be set");
+  expect(JSON.stringify(sheets)).not.toContain("To be agreed");
+  expect(JSON.stringify(rfxDoc(getSession()))).toContain("Accepted when:");
+});
+
+test("criteria are drafted from the steps, marked as drafts, and invent no figures", async () => {
+  setOwnKey("sk-ant-0123456789abcdefghijklmnop");
+  const sent = fakeAi({
+    criteria: (req: Sent) => ({
+      items: [...req.text.matchAll(/^(Q\d+) /gm)].map(([, id]) => ({
+        id,
+        statement: `The system must do ${id === "Q1" ? "this" : "that"}.`,
+        accept: ["It is done within 97 hours.", "A record is kept."],
+        priority: "should",
+        why: "Removes a problem",
+      })),
+    }),
+  });
+  const before = incomplete(requirements(getSession()));
+  expect(before.length).toBeGreaterThan(40);
+  // More than one credit's worth waits for a person.
+  draftOnOpen();
+  expect(sent.length).toBe(0);
+  const mine = before[0]!;
+  setDetail(mine, { statement: "Mine.", accept: ["Mine too."] });
+  await draftCriteria();
+  expect(sent.length).toBe(Math.ceil((before.length - 1) / 40));
+  expect(JSON.stringify(sent)).not.toContain("secret");
+  expect(sent[0]!.text).toContain("Problem today");
+  const after = requirements(getSession());
+  expect(incomplete(after)).toEqual([]);
+  expect(after.find((r) => r.id === mine.id)).toMatchObject({ statement: "Mine.", state: "ready" });
+  const one = after.find((r) => r.id === before[1]!.id)!;
+  expect(one).toMatchObject({ state: "draft", priority: "should" });
+  expect(one.accept[0]).toBe("It is done within [97, to agree] hours.");
+  setPriority(one.id, "could");
+  markChecked([one]);
+  expect(requirements(getSession()).find((r) => r.id === one.id)).toMatchObject({
+    state: "ready",
+    priority: "could",
+    accept: one.accept,
+  });
+  expect(flagFigures("Over $10,000 in four or 4 days [5 to 6]", "over 10000, four days")).toBe(
+    "Over $10,000 in four or 4 days [5 to 6]",
+  );
 });

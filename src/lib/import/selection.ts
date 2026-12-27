@@ -31,7 +31,25 @@ export const priorityLabel: Record<Priority | "", string> = {
 
 export type OwnRequirement = { id: string; text: string };
 
+/** What completes a requirement beyond its short line. */
+export type Detail = {
+  /** The requirement in full. */
+  statement: string;
+  /** Acceptance criteria: how to tell it is met. */
+  accept: string[];
+  /** A suggestion, used until the buyer picks one. */
+  priority?: Exclude<Priority, "out">;
+  /** Why that priority. */
+  why?: string;
+  /** Written by the AI and not checked by a person yet. */
+  draft?: boolean;
+};
+
 export type SelectionChoices = {
+  /** By detailKey, so a requirement that is reworded starts again. */
+  details?: Record<string, Detail>;
+  /** Someone pressed Stop while criteria were being written. */
+  draftStopped?: boolean;
   /** By requirement id. Unset keeps the default. */
   priority?: Record<string, Priority | "">;
   /** Criterion weights in percent. */
@@ -48,7 +66,17 @@ export type Requirement = {
   id: string;
   /** Stays the same whatever is left out, so supplier answers line up. */
   ref: string;
+  /** The short line it started as. */
   text: string;
+  /** In full, or the short line until that is written. */
+  statement: string;
+  accept: string[];
+  /** missing: no acceptance criteria. draft: written by the AI, not checked. ready: checked, or ours. */
+  state: "missing" | "draft" | "ready";
+  /** Why the suggested priority, while the buyer hasn't picked one. */
+  why: string;
+  /** How the work happens today, a line for each step. Internal. */
+  work: string[];
   area: string;
   origin: "scope" | "notes" | "au" | "own";
   priority: Priority | "";
@@ -69,15 +97,26 @@ export const originLabel: Record<Requirement["origin"], string> = {
 
 const doneRuns = (s: Session) => s.runs.filter((r) => r.status === "done");
 
+/** One step in a line, for whoever completes the requirement. */
+const workOf = (st: { kind?: string; title: string; detail?: string; pain?: string }) =>
+  st.kind === "gap"
+    ? `Not settled: ${st.title}`
+    : [[st.title, st.detail].filter(Boolean).join(": "), st.pain && `Problem today: ${st.pain}`]
+        .filter(Boolean)
+        .join(". ");
+
 /** Step numbers and source cells for one map. */
 function trace(s: Session) {
   return new Map(
     doneRuns(s).map((r) => {
       const { steps, flows } = drawable(r.map);
       const nums = numberSteps(flowOrder(steps, flows).order);
-      const byNum = new Map(steps.map((st) => [nums.get(st.id) ?? "", st.sources ?? []]));
+      const byNum = new Map(steps.map((st) => [nums.get(st.id) ?? "", st]));
       const byId = new Map(
-        steps.map((st) => [st.id, { num: nums.get(st.id) ?? "", sources: st.sources ?? [] }]),
+        steps.map((st) => [
+          st.id,
+          { num: nums.get(st.id) ?? "", sources: st.sources ?? [], work: workOf(st) },
+        ]),
       );
       return [r.id, { name: r.map.name ?? r.name, byNum, byId }] as const;
     }),
@@ -104,8 +143,25 @@ export function requirements(s: Session): Requirement[] {
   const maps = trace(s);
   const out = new Set(s.modulesOut ?? []);
   const all: Omit<Requirement, "ref">[] = [];
-  const add = (r: Omit<Requirement, "ref" | "priority">, byDefault: Priority | "" = "") =>
-    all.push({ ...r, priority: chosen[r.id] ?? byDefault });
+  const details = s.selection?.details ?? {};
+  type Made = "ref" | "priority" | "statement" | "accept" | "state" | "why" | "work";
+  const add = (
+    r: Omit<Requirement, Made> & { work?: string[] },
+    byDefault: Priority | "" = "",
+    ours: string[] = [],
+  ) => {
+    const d = details[detailKey(r)];
+    const picked = chosen[r.id];
+    all.push({
+      ...r,
+      work: r.work ?? [],
+      statement: d?.statement ?? r.text,
+      accept: d?.accept ?? ours,
+      state: d?.draft ? "draft" : (d?.accept ?? ours).length ? "ready" : "missing",
+      priority: picked ?? (byDefault || (d?.priority ?? "")),
+      why: picked === undefined && !byDefault ? (d?.why ?? "") : "",
+    });
+  };
 
   const modules = new Map((s.scope.data?.modules ?? []).map((m) => [m.id, m.name]));
   for (const l of s.scope.data?.lines ?? []) {
@@ -118,7 +174,11 @@ export function requirements(s: Session): Requirement[] {
       area: modules.get(l.module) ?? l.module,
       origin: "scope",
       from: [m?.name ?? l.map, stepList(steps)].filter(Boolean).join(", "),
-      evidence: [...new Set(steps.flatMap((n) => m?.byNum.get(n) ?? []))].join("; "),
+      work: steps.flatMap((n) => {
+        const st = m?.byNum.get(n);
+        return st ? [workOf(st)] : [];
+      }),
+      evidence: [...new Set(steps.flatMap((n) => m?.byNum.get(n)?.sources ?? []))].join("; "),
     });
   }
 
@@ -132,6 +192,7 @@ export function requirements(s: Session): Requirement[] {
         area: m.name,
         origin: "notes",
         from: [m.name, step?.num ? stepList([step.num]) : ""].filter(Boolean).join(", "),
+        work: step ? [step.work] : [],
         evidence: [...new Set(q.sources?.length ? q.sources : (step?.sources ?? []))].join("; "),
       });
     }
@@ -151,6 +212,7 @@ export function requirements(s: Session): Requirement[] {
         source: h.source,
       },
       applies ? "must" : "out",
+      h.accept,
     );
   }
 
@@ -159,6 +221,8 @@ export function requirements(s: Session): Requirement[] {
 
   return all.map((r, i) => ({ ...r, ref: `R-${String(i + 1).padStart(3, "0")}` }));
 }
+
+export const detailKey = (r: { id: string; text: string }) => `${r.id}|${r.text}`;
 
 /** What goes to suppliers. */
 export const included = (list: Requirement[]) => list.filter((r) => r.priority !== "out");
@@ -224,6 +288,19 @@ export const setPriority = (ids: string | string[], p: Priority | "") =>
     ...c,
     priority: { ...c.priority, ...Object.fromEntries([ids].flat().map((id) => [id, p])) },
   }));
+
+/** A person's own wording, or their word that the draft is right. */
+export const setDetail = (r: Requirement, patch: Partial<Pick<Detail, "statement" | "accept">>) =>
+  choose((c) => {
+    const { draft: _checked, ...was } = c.details?.[detailKey(r)] ?? {
+      statement: r.statement,
+      accept: r.accept,
+    };
+    return { ...c, details: { ...c.details, [detailKey(r)]: { ...was, ...patch } } };
+  });
+
+export const markChecked = (list: Requirement[]) =>
+  list.filter((r) => r.state === "draft").forEach((r) => setDetail(r, {}));
 
 export const setWeight = (id: string, n: number | null) =>
   choose((c) => {
