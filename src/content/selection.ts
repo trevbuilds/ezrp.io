@@ -389,3 +389,65 @@ export const PACK_FACTS: PackFact[] = [
     toSuppliers: false,
   },
 ];
+
+/** What a buyer can send suppliers. Which one fits depends on how settled the need is. */
+export type RfxKind = "rfi" | "rfp" | "rft" | "rfq";
+
+export type Rfx = {
+  id: RfxKind;
+  name: string;
+  /** File name part. */
+  file: string;
+  when: string;
+  /** What a supplier sends back, in the wording this kind uses. */
+  reply: string;
+  replies: string;
+};
+
+export const RFX: Rfx[] = [
+  {
+    id: "rfi",
+    name: "Request for information",
+    file: "request-for-information",
+    when: "Early on, to learn what the market offers and shape a shortlist. No scoring and no firm prices.",
+    reply: "response",
+    replies: "responses",
+  },
+  {
+    id: "rfp",
+    name: "Request for proposal",
+    file: "request-for-proposal",
+    when: "You know what you need and want suppliers to propose how. The usual choice for an ERP.",
+    reply: "proposal",
+    replies: "proposals",
+  },
+  {
+    id: "rft",
+    name: "Request for tender",
+    file: "request-for-tender",
+    when: "A formal tender with conditions and a draft contract, as many public bodies need.",
+    reply: "tender",
+    replies: "tenders",
+  },
+  {
+    id: "rfq",
+    name: "Request for quotation",
+    file: "request-for-quotation",
+    when: "The scope and requirements are settled and price is what is left to compare.",
+    reply: "quotation",
+    replies: "quotations",
+  },
+];
+
+/** Asked in a request for information, where line-by-line answers come too early. */
+export const RFI_QUESTIONS = [
+  "Which product and edition would you suggest for this scope, and what does it not cover?",
+  "Which of the processes listed usually need configuration, a build or another product?",
+  "How does the product meet each Australian requirement listed, and what is left to the customer?",
+  "Who implements and supports it in Australia, and how do you choose that partner?",
+  "Which live customers of similar size and sector in Australia could we speak to later?",
+  "How long does work like this usually take, and what do the customer's own people do?",
+  "Where is data held, who can reach it, and which independent security certifications apply?",
+  "What price range is typical, and what moves it up or down?",
+  "What should we settle or clean up before we go to market?",
+];

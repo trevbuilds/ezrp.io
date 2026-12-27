@@ -4,7 +4,14 @@
  * The buyer sets every weight and gives every score.
  */
 
-import { CRITERIA, MUST_HAVES, type Criterion } from "@/content/selection";
+import {
+  CRITERIA,
+  MUST_HAVES,
+  RFX,
+  type Criterion,
+  type Rfx,
+  type RfxKind,
+} from "@/content/selection";
 
 import { valueStreams } from "./phase2";
 import { drawable, asRequirements, numberSteps } from "./process-map";
@@ -32,6 +39,8 @@ export type SelectionChoices = {
   own?: OwnRequirement[];
   /** Map ids left out of the demonstration scripts. */
   demosOut?: string[];
+  /** What is being sent to suppliers. Unset: a request for proposal. */
+  rfx?: RfxKind;
 };
 
 export type Requirement = {
@@ -181,6 +190,12 @@ export const chosenDemos = (s: Session) => {
 
 const choose = (patch: (c: SelectionChoices) => SelectionChoices) =>
   setSession((s) => ({ selection: patch(s.selection ?? {}) }));
+
+/** The kind of request the buyer is sending. */
+export const rfxOf = (s: Session): Rfx =>
+  RFX.find((r) => r.id === (s.selection?.rfx ?? "rfp")) ?? RFX[1]!;
+
+export const setRfx = (rfx: RfxKind) => choose((c) => ({ ...c, rfx }));
 
 export const setPriority = (ids: string | string[], p: Priority | "") =>
   choose((c) => ({

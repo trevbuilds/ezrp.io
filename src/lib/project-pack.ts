@@ -22,7 +22,8 @@ import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
 import { drawable, numberSteps } from "@/lib/import/process-map";
 import { scopeDoc } from "@/lib/import/scope-doc";
-import { demoDoc, rfpDoc, selectionBook } from "@/lib/import/selection-docs";
+import { rfxOf } from "@/lib/import/selection";
+import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selection-docs";
 import type { Session } from "@/lib/import/session";
 import { flowOrder } from "@/lib/import/swimlane-layout";
 import { tasksCsv } from "@/lib/import/task-csv";
@@ -123,14 +124,22 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
 
   if (s.scope.data) {
     const book = selectionBook(s, asOf);
+    const reply = supplierBook(s, asOf);
     out.push(
       {
-        path: `2 Scope/Selection pack/${stem("request-for-proposal")}.docx`,
+        path: `2 Scope/Selection pack/${stem(rfxOf(s).file)}.docx`,
         step: "Scope",
         about:
-          "The request for proposal: scope, requirements to answer line by line, criteria and what a proposal must include. Fill in what is still marked to be confirmed.",
+          `The ${rfxOf(s).name.toLowerCase()}, built from your scope and requirements. Fill in what is still marked to be confirmed.`,
         forWho: "Suppliers, once the panel has approved it",
-        data: await bytes(docxBlob(rfpDoc(s, asOf))),
+        data: await bytes(docxBlob(rfxDoc(s, asOf))),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("supplier-response")}.xlsx`,
+        step: "Scope",
+        about: "The sheet suppliers fill in, so every answer comes back against the same reference.",
+        forWho: "Suppliers, with the request",
+        data: await bytes(xlsxBlob(reply.sheets, reply.readme)),
       },
       {
         path: `2 Scope/Selection pack/${stem("demo-scripts")}.docx`,

@@ -7,6 +7,7 @@ import { DropZone } from "@/components/DropZone";
 import { getSession } from "@/lib/import/session";
 import {
   continuePath,
+  openPath,
   portfolioPath,
   portfolioStage,
   STAGES,
@@ -26,17 +27,18 @@ const formatDate = (iso: string) =>
   );
 
 function StageMark({ stage }: { stage: PortfolioStage }) {
-  const at = STAGES.indexOf(stage);
+  const at = stage === "Response" ? -1 : STAGES.indexOf(stage);
   return (
     <span className="inline-flex items-center gap-2.5">
       <span className="text-[13px] font-medium text-[#1d1d1f]">{stage}</span>
       <span className="inline-flex items-center gap-[3px]" aria-hidden>
-        {STAGES.map((name, i) => (
-          <i
-            key={name}
-            className={`size-[5px] rounded-full ${i <= at ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]"}`}
-          />
-        ))}
+        {at >= 0 &&
+          STAGES.map((name, i) => (
+            <i
+              key={name}
+              className={`size-[5px] rounded-full ${i <= at ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]"}`}
+            />
+          ))}
       </span>
     </span>
   );
@@ -81,7 +83,8 @@ export function LoggedInHome({
 
   const open = async (project: SavedProject, dest: "continue" | "open") => {
     if (previewProjects) {
-      const to = dest === "open" ? "/map" : portfolioPath(portfolioStage(project.data));
+      const to =
+        dest === "open" ? openPath(project.data) : portfolioPath(portfolioStage(project.data));
       void navigate({ to });
       return;
     }
@@ -90,7 +93,7 @@ export function LoggedInHome({
     setError(null);
     try {
       await openProject(project.id);
-      const to = dest === "open" ? "/map" : continuePath(getSession());
+      const to = dest === "open" ? openPath(getSession()) : continuePath(getSession());
       void navigate({ to });
     } catch (err) {
       console.error(err);
@@ -162,6 +165,12 @@ export function LoggedInHome({
                 My work
               </Link>
             )}
+            <Link
+              to="/respond"
+              className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
+            >
+              Answer a request
+            </Link>
             <button
               type="button"
               onClick={startNew}

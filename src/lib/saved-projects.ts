@@ -63,6 +63,7 @@ const LIST_COLUMNS = [
   "benefit_track:data->benefitTrack",
   "tracker_tasks:data->tracker->tasks",
   "tracker_risks:data->tracker->risks",
+  "response_about:data->response->about",
 ].join(",");
 
 function nonEmptyRecord(value: unknown): Record<string, unknown> | null {
@@ -106,6 +107,8 @@ function sessionFromListSignals(value: Record<string, unknown>): Partial<Session
       risks: (risks ?? {}) as Session["tracker"]["risks"],
     };
   }
+  const about = nonEmptyRecord(value["response_about"]);
+  if (about) data.response = { about } as unknown as NonNullable<Session["response"]>;
   return data;
 }
 
@@ -229,6 +232,10 @@ export function projectTitle(data: Partial<Session>): string {
   const clip = (t: string) => (t.length > 160 ? `${t.slice(0, 157)}…` : t);
   const own = data.project?.name?.trim();
   if (own) return clip(own);
+  if (data.response) {
+    const { title, buyer } = data.response.about;
+    return clip(`Response: ${[buyer, title].filter(Boolean).join(", ") || "untitled request"}`);
+  }
   const org = data.intake?.organisation?.trim();
   const named = data.plan?.data?.name?.trim() || data.scope?.data?.title?.trim();
   if (named)
@@ -248,7 +255,7 @@ export function projectTitle(data: Partial<Session>): string {
 // ---------------------------------------------------------------- what gets saved
 
 export const hasWork = (s: Session) =>
-  s.outline !== null || s.runs.some((r) => r.status === "done");
+  s.outline !== null || s.runs.some((r) => r.status === "done") || !!s.response?.asks.length;
 
 /** Something is still streaming in: wait for it to land rather than save half of it. */
 const busy = (s: Session) =>
@@ -263,7 +270,7 @@ const busy = (s: Session) =>
 
 /** The session minus the person's own files, which never leave the browser. */
 export function snapshot(s: Session): Partial<Session> {
-  const { workbooks: _files, excluded: _excluded, ...rest } = s;
+  const { workbooks: _files, excluded: _excluded, responseFiles: _response, ...rest } = s;
   return rest;
 }
 
