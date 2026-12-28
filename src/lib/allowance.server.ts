@@ -67,6 +67,7 @@ export type GenerationKind =
   | "gotcha-sources"
   | "plan"
   | "connects"
+  | "registers"
   | "blueprint"
   | "benefits"
   | "lessons"
@@ -79,7 +80,7 @@ export type GenerationKind =
 /**
  * Credits per call, roughly in line with what each costs us to run. One
  * process end to end (outline, map, scope, gotchas, their source check, plan,
- * integrations, blueprint, benefits, lessons) is 14, plus 1 for each PDF or picture read.
+ * integrations, data and report registers, blueprint, benefits, lessons) is 15, plus 1 for each PDF or picture read.
  */
 export const COSTS: Record<GenerationKind, number> = {
   org: 0,
@@ -95,6 +96,8 @@ export const COSTS: Record<GenerationKind, number> = {
   "gotcha-sources": 1,
   plan: 3,
   connects: 1,
+  // The data migration register and the report list, in one call.
+  registers: 1,
   blueprint: 1,
   benefits: 1,
   lessons: 1,

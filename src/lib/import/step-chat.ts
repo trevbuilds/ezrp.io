@@ -24,10 +24,12 @@ import {
   setTask,
   startBlueprint,
   startConnects,
+  startRegisters,
   startGotchas,
   startPlan,
   startScope,
   type Connects,
+  type Registers,
   type Constraints,
   type Plan,
   type PlanRisk,
@@ -108,7 +110,7 @@ export function stepContext(step: Step, s: Session): { text: string; ids: string
               .map((d) => cut(d?.question, 80))
               .join("; ")}`,
         );
-      body = `# Systems (id | name | role | disposition | note)\n${lines(c?.systems, (x) => (x?.id ? `- ${id("system", x.id)} | ${x.name} | ${cut(x.role, 60)} | ${x.disposition} | ${cut(x.note, 100)}` : null))}\n# Integrations (id | from -> to | what | disposition | decision)\n${lines(c?.integrations, (i) => (i?.id ? `- ${id("integration", i.id)} | ${i.from} -> ${i.to} | ${cut(i.what, 100)} | ${i.disposition} | ${cut(i.decision, 100)}` : null))}\n# Future-state blueprints, by value stream\n${bps.length ? bps.join("\n") : "(none yet)"}`;
+      body = `# Systems (id | name | role | disposition | note)\n${lines(c?.systems, (x) => (x?.id ? `- ${id("system", x.id)} | ${x.name} | ${cut(x.role, 60)} | ${x.disposition} | ${cut(x.note, 100)}` : null))}\n# Integrations (id | from -> to | what | disposition | decision | frequency | volume | owner | on failure)\n${lines(c?.integrations, (i) => (i?.id ? `- ${id("integration", i.id)} | ${i.from} -> ${i.to} | ${cut(i.what, 100)} | ${i.disposition} | ${cut(i.decision, 100)} | ${cut(i.frequency, 40)} | ${cut(i.volume, 40)} | ${cut(i.owner, 40)} | ${cut(i.failure, 100)}` : null))}\n# Data to move (id | name | source | treatment | history | owner)\n${lines(s.registers.data?.objects, (o) => (o?.id ? `- ${id("data_object", o.id)} | ${cut(o.name, 80)} | ${cut(o.source, 60)} | ${o.treatment} | ${cut(o.history, 100)} | ${cut(o.owner, 40)}` : null))}\n# Reports (id | name | audience | action | delivery | owner)\n${lines(s.registers.data?.reports, (r) => (r?.id ? `- ${id("report", r.id)} | ${cut(r.name, 80)} | ${cut(r.audience, 40)} | ${r.action} | ${cut(r.delivery, 40)} | ${cut(r.owner, 40)}` : null))}\n# Future-state blueprints, by value stream\n${bps.length ? bps.join("\n") : "(none yet)"}`;
       break;
     }
     case "plan":
@@ -234,6 +236,10 @@ function nameOf(kind: string, id: string, s: Session): string {
       return find(s.connects.data?.systems, (x) => x.name);
     case "integration":
       return find(s.connects.data?.integrations, (i) => i.what);
+    case "data_object":
+      return find(s.registers.data?.objects, (o) => o.name);
+    case "report":
+      return find(s.registers.data?.reports, (r) => r.name);
     case "task":
       return find(cleanPlan(s.plan.data)?.tasks, (t) => t.title);
     case "risk":
@@ -375,7 +381,7 @@ function applyGotchas(edits: Edit[]) {
 
 function applyDesign(edits: Edit[], summary: string) {
   const p = getSession().connects;
-  if (!p.data) return;
+  if (!p.data || !edits.some((e) => e.kind === "system" || e.kind === "integration")) return;
   let d: Connects = { ...p.data };
   for (const e of edits) {
     if (e.kind === "system")
@@ -384,6 +390,31 @@ function applyDesign(edits: Edit[], summary: string) {
       d = { ...d, integrations: d.integrations.map((x) => (x.id === e.id ? patch(x, e) : x)) };
   }
   setSession({ connects: edited(p, d, summary) });
+}
+
+function applyRegisters(edits: Edit[], summary: string) {
+  const p = getSession().registers;
+  if (!p.data || !edits.some((e) => e.kind === "data_object" || e.kind === "report")) return;
+  let d: Registers = { ...p.data };
+  for (const e of edits) {
+    if (e.kind === "data_object")
+      d = {
+        ...d,
+        objects:
+          e.op === "remove"
+            ? d.objects.filter((x) => x.id !== e.id)
+            : d.objects.map((x) => (x.id === e.id ? patch(x, e) : x)),
+      };
+    if (e.kind === "report")
+      d = {
+        ...d,
+        reports:
+          e.op === "remove"
+            ? d.reports.filter((x) => x.id !== e.id)
+            : d.reports.map((x) => (x.id === e.id ? patch(x, e) : x)),
+      };
+  }
+  setSession({ registers: edited(p, d, summary) });
 }
 
 const TRACK_TASK = ["status", "who", "due"];
@@ -564,7 +595,10 @@ function applyAll(step: Step, edits: Edit[]) {
   if (!rest.length) return;
   if (step === "scope") applyScope(rest, summary);
   else if (step === "gotchas") applyGotchas(rest);
-  else if (step === "design") applyDesign(rest, summary);
+  else if (step === "design") {
+    applyDesign(rest, summary);
+    applyRegisters(rest, summary);
+  }
   else if (step === "plan" || step === "deliver") applyPlan(rest, summary);
   else if (step === "benefit") applyBenefits(rest, summary);
 }
@@ -599,7 +633,10 @@ function regenerate(step: Step, stream: string): string {
         return `Redesigning the ${stream} blueprint with that.`;
       }
       void startConnects();
-      return "Working out the systems and integrations again with that.";
+      if (s.registers.data) void startRegisters();
+      return s.registers.data
+        ? "Working out the integrations, data and reports again with that."
+        : "Working out the systems and integrations again with that.";
     }
     case "plan":
     case "deliver":

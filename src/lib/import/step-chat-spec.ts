@@ -4,7 +4,15 @@
  * proposal only names things the step has, with values it allows).
  */
 import { BENEFIT_STATUSES } from "./benefits";
-import { DISPOSITIONS, FITS, ROLES, TASK_STATUSES, WORKSTREAMS } from "./phase2";
+import {
+  DATA_TREATMENTS,
+  DISPOSITIONS,
+  FITS,
+  REPORT_ACTIONS,
+  ROLES,
+  TASK_STATUSES,
+  WORKSTREAMS,
+} from "./phase2";
 
 export const STEPS = [
   "map",
@@ -110,7 +118,47 @@ export const KINDS: Record<string, KindSpec> = {
   integration: {
     label: "Integration",
     steps: ["design"],
-    fields: { disposition: DISPOSITIONS, dispositionNote: "text", decision: "text" },
+    fields: {
+      disposition: DISPOSITIONS,
+      dispositionNote: "text",
+      decision: "text",
+      frequency: "text",
+      volume: "text",
+      owner: "text",
+      failure: "text",
+    },
+  },
+  data_object: {
+    label: "Data to move",
+    steps: ["design"],
+    fields: {
+      name: "text",
+      source: "text",
+      treatment: DATA_TREATMENTS,
+      history: "text",
+      volume: "text",
+      owner: "text",
+      cleansing: "text",
+      check: "text",
+      decision: "text",
+    },
+    remove: true,
+  },
+  report: {
+    label: "Report",
+    steps: ["design"],
+    fields: {
+      name: "text",
+      audience: "text",
+      frequency: "text",
+      today: "text",
+      data: "text",
+      action: REPORT_ACTIONS,
+      delivery: "text",
+      owner: "text",
+      decision: "text",
+    },
+    remove: true,
   },
   task: {
     label: "Task",

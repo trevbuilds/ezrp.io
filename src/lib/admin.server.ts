@@ -36,6 +36,7 @@ export function activityLabel(kind: string): string {
     "gotcha-sources": "Checked gotcha sources",
     plan: "Drafted a plan",
     connects: "Mapped integrations",
+    registers: "Listed data and reports",
     blueprint: "Built a blueprint",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",

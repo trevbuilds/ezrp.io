@@ -19,6 +19,9 @@ import {
   gateDates,
   gotchaLabel,
   integrationOpen,
+  dataKindLabel,
+  reportActionLabel,
+  treatmentLabel,
   isRiskOpen,
   statusOf,
   toIso,
@@ -357,7 +360,14 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const blueprints = Object.entries(s.blueprints)
     .filter(([, p]) => p.status === "done" && p.data)
     .map(([v, p]) => ({ v, b: p.data! }));
-  if (!blueprints.length && !systems.length && !ints.length) return null;
+  const objects = (s.registers?.data?.objects ?? []).filter(
+    (o) => o?.id && o.name && areas.inLens(o.map),
+  );
+  const reports = (s.registers?.data?.reports ?? []).filter(
+    (r) => r?.id && r.name && areas.inLens(r.map),
+  );
+  if (!blueprints.length && !systems.length && !ints.length && !objects.length && !reports.length)
+    return null;
   const org = s.intake.organisation || "";
   const lens = areas;
   const sheets: SheetOut[] = [
@@ -395,8 +405,11 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
         ["Pattern", "The suggested integration pattern for the future state."],
         ["Agreed", "Yes once the design authority has agreed it; To decide until then."],
         ["Decision needed", "The open question that blocks the integration design."],
+        ["Volume", "Only a number your notes state. Nothing is estimated."],
+        ["Owner", "The role that answers for the integration working."],
+        ["On failure", "How a failed or repeated message is noticed, and who fixes it."],
       ],
-      widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
+      widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50, 18, 22, 24, 50],
       rows: [
         [
           "ID",
@@ -411,6 +424,10 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           "Comes from (map)",
           "Steps",
           "Decision needed",
+          "Frequency",
+          "Volume",
+          "Owner",
+          "On failure",
         ],
         ...ints.map((i) => [
           i.id,
@@ -425,6 +442,94 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           mapName.get(i.map) ?? i.map,
           (i.steps ?? []).join(", "),
           i.decision,
+          i.frequency ?? "",
+          i.volume ?? "",
+          i.owner ?? "",
+          i.failure ?? "",
+        ]),
+      ],
+    },
+    {
+      name: "Data migration",
+      about: "Each kind of record to move, archive or leave behind, and how to prove it arrived",
+      columns: [
+        ["Treatment", "Move, archive, leave behind, or still to decide."],
+        ["History", "The suggested range to take. Yours to confirm."],
+        ["Volume", "Only a number your notes state. Nothing is estimated."],
+        ["Owner", "The business role that answers for quality and cleansing."],
+        ["Check", "How to prove the load is right."],
+      ],
+      widths: [7, 28, 18, 26, 14, 44, 20, 24, 40, 44, 44, 30, 12],
+      rows: [
+        [
+          "ID",
+          "Data",
+          "Type",
+          "Where it is now",
+          "Treatment",
+          "History",
+          "Volume",
+          "Owner",
+          "Cleansing",
+          "Check",
+          "Decision needed",
+          "Comes from (map)",
+          "Steps",
+        ],
+        ...objects.map((o) => [
+          o.id,
+          o.name,
+          dataKindLabel[o.kind] ?? o.kind,
+          o.source,
+          treatmentLabel[o.treatment] ?? o.treatment,
+          o.history,
+          o.volume,
+          o.owner,
+          o.cleansing,
+          o.check,
+          o.decision,
+          mapName.get(o.map) ?? o.map,
+          (o.steps ?? []).join(", "),
+        ]),
+      ],
+    },
+    {
+      name: "Reports",
+      about: "Each report people rely on, and whether to keep, rebuild or retire it",
+      columns: [
+        ["Action", "Keep, rebuild, retire, new, or still to decide."],
+        ["From", "Where the report should come from after go-live."],
+        ["Today", "How it is produced now, from your maps."],
+      ],
+      widths: [7, 30, 22, 16, 36, 34, 12, 26, 22, 44, 30, 12],
+      rows: [
+        [
+          "ID",
+          "Report",
+          "Who reads it",
+          "Frequency",
+          "Today",
+          "Data it needs",
+          "Action",
+          "From",
+          "Owner",
+          "Decision needed",
+          "Comes from (map)",
+          "Steps",
+        ],
+        ...reports.map((r) => [
+          r.id,
+          r.name,
+          r.audience,
+          r.frequency,
+          r.today,
+          r.data,
+          reportActionLabel[r.action] ?? r.action,
+          r.delivery,
+          r.owner,
+          r.decision,
+          mapName.get(r.map) ?? r.map,
+          (r.steps ?? []).join(", "),
         ]),
       ],
     },
@@ -433,18 +538,21 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
     title: "Service design pack",
     project: org,
     control: docControl(s),
-    summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+    summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP, the integration register, the data migration register and the report list. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Blueprints", blueprints.length],
       ["Systems", systems.length],
       ["Integrations", ints.length],
       ["Integration decisions open", open],
+      ["Data to move", objects.length],
+      ["Reports", reports.length],
     ],
     howTo: [
       "Open a Blueprint sheet. Read across a stage from the customer's touchpoint down to the system that records it.",
       'Compare the generic rows with "Today, from the maps" to see where the biggest change is.',
       'Work through "Decide your future state" with the people named, then settle each design decision. Our recommendation and confidence are a starting point.',
       "Use Systems and Integrations to agree what is retired, retained or integrated. Close each open decision before build starts.",
+      "Give each row on Data migration and Reports a named owner, and confirm the history and actions with them before build starts.",
     ],
     notes: [
       "Future-state rows are best practice, not designed from today's process, on purpose: copying today's process into a new system keeps today's problems.",

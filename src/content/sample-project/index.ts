@@ -13,6 +13,7 @@ import {
   constraints,
   gotchas,
   plan,
+  registers,
   scope,
   STREAMS,
   tracker,
@@ -80,6 +81,7 @@ export function sampleSession(now = new Date()): Partial<Session> {
     plan: made(plan),
     tracker,
     connects: made(connects),
+    registers: made(registers),
     blueprints: {
       [STREAMS.P2P]: made(blueprint),
       [STREAMS.R2R]: notDrawn,

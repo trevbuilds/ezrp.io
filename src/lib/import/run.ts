@@ -38,6 +38,7 @@ type Req = {
     | "gotcha-sources"
     | "plan"
     | "connects"
+    | "registers"
     | "blueprint"
     | "benefits"
     | "lessons"

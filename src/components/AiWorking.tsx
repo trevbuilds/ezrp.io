@@ -58,6 +58,7 @@ function generating(
     [s.scope, "Working out the scope"],
     [s.gotchas, "Checking for gotchas"],
     [s.connects, "Finding systems and integrations"],
+    [s.registers, "Listing data and reports"],
     [s.plan, "Building your plan"],
     [s.benefits, "Tracing benefits"],
     [s.lessons, "Looking for lessons"],

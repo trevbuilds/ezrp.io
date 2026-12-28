@@ -9,7 +9,16 @@ import { useSession } from "@/lib/import/session";
  * The Scope step's tabs: fit and gap, gotchas, then the three service-design
  * views, which share one page and are reached by anchor.
  */
-export type ScopeTab = "statement" | "fit" | "gotchas" | "bp" | "ctx" | "ig" | "select";
+export type ScopeTab =
+  | "statement"
+  | "fit"
+  | "gotchas"
+  | "bp"
+  | "ctx"
+  | "ig"
+  | "dm"
+  | "rp"
+  | "select";
 
 /** One line on what the open tab is for, so the page above the bar can stay short. */
 const ABOUT: Record<ScopeTab, string> = {
@@ -22,7 +31,9 @@ const ABOUT: Record<ScopeTab, string> = {
   ctx: "The new ERP in the middle and every system it touches, with what happens to each one.",
   select:
     "What to send suppliers and how to judge them, built from your maps and scope. You set every weight and give every score.",
-  ig: "One row per hand-off between systems: what moves, how it works today, the pattern and the decision it needs.",
+  ig: "One row per hand-off between systems: what moves, how often, who owns it, what happens when it fails and the decision it needs.",
+  dm: "One row per kind of record: where it is now, what to take, who cleanses it and how to check it arrived.",
+  rp: "Every report people rely on: who reads it, how it is made today and whether to keep, rebuild or retire it.",
 };
 
 /**
@@ -40,6 +51,12 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
   const streams = lens.shown.length;
   const ints = (s.connects.data?.integrations ?? []).filter(
     (i) => i?.id && lens.inLens(i.map),
+  ).length;
+  const objects = (s.registers.data?.objects ?? []).filter(
+    (o) => o?.id && lens.inLens(o.map),
+  ).length;
+  const reports = (s.registers.data?.reports ?? []).filter(
+    (r) => r?.id && lens.inLens(r.map),
   ).length;
   const top = useHeaderHeight();
 
@@ -113,6 +130,8 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         {tab("bp", "Service blueprints", streams, true)}
         {tab("ctx", "How it connects", 0, true)}
         {tab("ig", "Integrations", ints, true)}
+        {tab("dm", "Data migration", objects, true)}
+        {tab("rp", "Reports", reports, true)}
         {tab("select", "Selection pack", 0, true)}
       </nav>
       {on !== "select" && lens.streams.length > 1 && (

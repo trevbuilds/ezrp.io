@@ -11,7 +11,9 @@ import {
   cleanPlan,
   dueDates,
   gateDates,
+  inputText,
   integrationOpen,
+  startRegisters,
   planSheets,
   setTask,
   startBlueprint,
@@ -22,6 +24,7 @@ import {
 import { startMaps, startOutline } from "@/lib/import/run";
 import { getSession, setSession } from "@/lib/import/session";
 import { setOwnKey } from "@/lib/allowance";
+import { designBook } from "@/lib/import/books";
 import { fakeAi, files, tallowbrook } from "./ai";
 
 test("notes become maps, scope, a plan and benefits that all trace back", async () => {
@@ -65,6 +68,19 @@ test("notes become maps, scope, a plan and benefits that all trace back", async 
   await startBlueprint(stream);
   expect(getSession().blueprints[stream]?.status).toBe("done");
   expect(s.connects.data!.integrations.some(integrationOpen)).toBe(true);
+
+  // Data and reports: made only when asked for, then kept and carried into the next plan.
+  expect(sent.some((r) => r.mode === "registers")).toBe(false);
+  await startRegisters();
+  expect(getSession().registers.data!.objects[0]!.name).toBe("Suppliers");
+  expect(inputText.plan(getSession())).toContain("[D-01] Suppliers");
+  expect(inputText.plan(getSession())).toContain("[R-01] Aged payables");
+  const book = designBook(getSession())!;
+  expect(book.sheets.map((x) => x.name)).toEqual(
+    expect.arrayContaining(["Integrations", "Data migration", "Reports"]),
+  );
+  for (const sheet of book.sheets.filter((x) => x.widths && !x.labelCol))
+    expect(sheet.widths).toHaveLength(sheet.rows[0]!.length);
 
   // Deliver: the go-live the notes state sets the gates, and what is tracked is exported.
   expect(s.constraints?.date).toBe("2027-10-31");

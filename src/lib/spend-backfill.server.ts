@@ -33,6 +33,7 @@ export const AI_SPEND_KINDS = new Set([
   "gotcha-sources",
   "plan",
   "connects",
+  "registers",
   "blueprint",
   "benefits",
   "lessons",
