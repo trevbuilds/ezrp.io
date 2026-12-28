@@ -130,7 +130,7 @@ export const MENUS: NavMenu[] = [
     card: {
       job: "map",
       title: "See it work",
-      note: "Watch one set of workshop notes become a map, a scope and a plan.",
+      note: "One set of workshop notes. A map, a scope and a plan.",
       to: "/demo",
       go: "How it works",
     },
@@ -232,7 +232,7 @@ export const MENUS: NavMenu[] = [
     card: {
       job: "plan",
       title: "For consultants",
-      note: "Hand over maps, a scope and a plan under your own firm's name.",
+      note: "Maps, a scope and a plan. Under your own firm's name.",
       to: "/consultants",
       go: "For consultants and partners",
     },

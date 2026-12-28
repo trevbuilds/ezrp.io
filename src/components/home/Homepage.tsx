@@ -720,15 +720,15 @@ const FACTS: [string, string][] = [
 const QUESTIONS: [string, ReactNode][] = [
   [
     "What does it cost to try?",
-    "Your first map is free and needs no account. A free account carries it through scope, plan and benefits within a weekly allowance.",
+    "Nothing. Your first map is free, no account needed. A free account carries it through scope, plan and benefits, within a weekly allowance.",
   ],
   [
     "What can I drop in?",
-    "Excel and CSV files, Word and PowerPoint, PDFs, meeting transcripts, Visio, draw.io and BPMN maps, and pictures, including a photo of a whiteboard.",
+    "Excel and CSV. Word and PowerPoint. PDFs. Meeting transcripts. Visio, draw.io and BPMN maps. Pictures too, even a photo of a whiteboard.",
   ],
   [
     "Does it replace my consultant?",
-    "No. It does the typing up and keeps the trail. Someone still has to run the workshop, test the draft with the people who do the work and make the calls.",
+    "No. It does the typing up and keeps the trail. Someone still runs the workshop, tests the draft with the people who do the work, and makes the calls.",
   ],
   [
     "Will it recommend an ERP?",
@@ -746,7 +746,7 @@ const QUESTIONS: [string, ReactNode][] = [
   ],
   [
     "How do I know it hasn’t made something up?",
-    "Every map step shows the sentence it came from, and anything the notes don’t cover is drawn as a gap. The rest is a draft for you to check and edit.",
+    "Every map step shows the sentence it came from. Anything the notes don’t cover is drawn as a gap. The rest is a draft, yours to check and edit.",
   ],
 ];
 

@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { Glyph } from "@/components/site/glyph";
+import { type JobId } from "@/content/jobs";
 import { SiteShell } from "@/components/SiteShell";
 import { SCENES } from "@/components/sample/film";
 import { OpenSample } from "@/components/sample/OpenSample";
@@ -38,6 +40,13 @@ export const Route = createFileRoute("/demo")({
 });
 
 /** What someone can take away from each step, all of it real in the workspace. */
+const TAKE_JOB: Record<string, JobId> = {
+  Map: "map",
+  Scope: "scope",
+  Plan: "plan",
+  Deliver: "change",
+  Benefit: "benefits",
+};
 const TAKE: { step: string; what: string; as: string }[] = [
   {
     step: "Map",
@@ -103,9 +112,12 @@ function Demo() {
             {TAKE.map((x) => (
               <div
                 key={x.step}
-                className="grid gap-x-8 gap-y-1 border-b border-border py-5 md:grid-cols-[170px_minmax(0,1fr)_auto] md:items-baseline"
+                className="grid gap-x-8 gap-y-1 border-b border-border py-5 md:grid-cols-[170px_minmax(0,1fr)_auto] md:items-center"
               >
-                <dt className="text-[19px] font-medium tracking-[-0.018em]">{x.step}</dt>
+                <dt className="flex items-center gap-3 text-[19px] font-medium tracking-[-0.018em]">
+                  <Glyph job={TAKE_JOB[x.step] ?? "map"} size="sm" />
+                  {x.step}
+                </dt>
                 <dd className="text-[16px]">{x.what}</dd>
                 <dd className="text-[15px] text-muted-foreground">{x.as}</dd>
               </div>

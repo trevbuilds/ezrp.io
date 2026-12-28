@@ -83,7 +83,7 @@ function Explore() {
           </Link>
         }
       >
-        Pick one part of the business and see what it is tied to: the modules, the processes and the
+        Pick one part of the business. See what it is tied to: the modules, the processes and the
         Australian obligations that move when it does.
       </PageHead>
 
@@ -95,7 +95,7 @@ function Explore() {
 
       <div className={`${WRAP} space-y-24 pb-20 pt-20 md:space-y-32 md:pb-28 md:pt-28`}>
         <section aria-labelledby="finder">
-          <SectionHead id="finder" title="Tell us three things, we’ll scope it.">
+          <SectionHead id="finder" title="Tell us three things. We’ll scope it.">
             The scoping tool opens with your answers filled in and shows what that area drags in.
           </SectionHead>
           <div className="mt-10 md:mt-14">

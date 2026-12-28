@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 
+import { PackageCheck, Upload, UserCheck, type LucideIcon } from "lucide-react";
 import { Glyph } from "@/components/site/glyph";
 import { ChangePanel } from "@/components/home/ChangeDemo";
 import { DocSheet } from "@/components/home/Deliverables";
@@ -18,7 +19,7 @@ import {
 } from "@/components/site/parts";
 import { Questions } from "@/components/site/Questions";
 import { guideBySlug } from "@/content/guides";
-import { jobBySlug, tint, type Job } from "@/content/jobs";
+import { jobBySlug, tint, type Job, type JobId } from "@/content/jobs";
 
 export const Route = createFileRoute("/use-cases/$job")({
   loader: ({ params }) => {
@@ -55,9 +56,20 @@ function Working({ job }: { job: Job }) {
   return <DocSheet id={doc} wide />;
 }
 
-function List({ title, items }: { title: string; items: string[] }) {
+function List({
+  title,
+  items,
+  icon,
+  job,
+}: {
+  title: string;
+  items: string[];
+  icon: LucideIcon;
+  job: JobId;
+}) {
   return (
     <div className={`${CARD} p-7`}>
+      <Glyph icon={icon} job={job} size="lg" className="mb-5" />
       <h3 className="text-[22px] tracking-[-0.018em]">{title}</h3>
       <ul className="mt-3">
         {items.map((i) => (
@@ -113,9 +125,9 @@ function UseCase() {
       <div className={`${WRAP} space-y-28 pt-28 md:space-y-44 md:pt-44`}>
         <section aria-label="What goes in and what comes out">
           <div className="grid gap-3 md:grid-cols-3">
-            <List title="What you bring" items={job.bring} />
-            <List title="What you get" items={job.get} />
-            <List title="What stays with you" items={job.yours} />
+            <List title="What you bring" items={job.bring} icon={Upload} job={job.id} />
+            <List title="What you get" items={job.get} icon={PackageCheck} job={job.id} />
+            <List title="What stays with you" items={job.yours} icon={UserCheck} job={job.id} />
           </div>
         </section>
 
