@@ -84,11 +84,7 @@ export function NotificationsBell({ dark = false }: { dark?: boolean }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={
-          unread > 0
-            ? `Notifications, ${unread} unread`
-            : "Notifications"
-        }
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         className={`relative inline-flex size-8 items-center justify-center rounded-full transition ${
           dark
             ? "text-[#f2f6f3]/85 hover:bg-white/10 hover:text-[#f2f6f3]"
@@ -105,7 +101,7 @@ export function NotificationsBell({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border bg-white text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto overflow-hidden rounded-xl border border-border bg-white text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
             <p className="text-[13px] font-semibold">Notifications</p>
@@ -168,7 +164,9 @@ function NotificationItem({
         )}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <b className={`text-[13.5px] font-semibold ${unread ? "" : "font-medium text-foreground/85"}`}>
+            <b
+              className={`text-[13.5px] font-semibold ${unread ? "" : "font-medium text-foreground/85"}`}
+            >
               {row.title}
             </b>
             {admin && (

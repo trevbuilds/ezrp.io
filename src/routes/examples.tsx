@@ -121,11 +121,11 @@ function Examples() {
   return (
     <SiteShell>
       <PageHead
-        title="Open a finished one and take it apart."
+        title="Open one. Take it apart."
         aside={<OpenSample className={PRIMARY}>Open the whole project</OpenSample>}
       >
-        One made-up water utility, from interview notes to benefits. Everything opens in the real
-        app and you can edit it, no sign-in.
+        One made-up water utility, from interview notes to benefits. It all opens in the real app.
+        Edit anything. No sign-in.
       </PageHead>
 
       <div className={`${WRAP} pt-8`}>
@@ -239,7 +239,7 @@ function Examples() {
         </div>
       </div>
 
-      <StartBand title="Now try it with yours.">
+      <StartBand title="Now yours.">
         A spreadsheet, a transcript or a page of typing is enough. Your first map needs no account.
       </StartBand>
     </SiteShell>

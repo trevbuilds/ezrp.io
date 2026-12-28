@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { allIndustries, allSizes } from "@/content/context";
+import { allCountries, allIndustries, allOrgTypes, allSizes } from "@/content/context";
 
 import { VENDORS } from "./guesses";
 import { GOLIVE, ROLES } from "./intake-options";
@@ -28,6 +28,12 @@ export const CompanySchema = z.object({
   size: z.string(),
   vendor: z.string(),
   golive: z.string(),
+  /** Private, listed, government and so on, when the sources say. */
+  orgType: z.string().optional(),
+  /** The country they operate in, when the sources say. */
+  country: z.string().optional(),
+  /** Why the programme is happening now, in the sources' words. */
+  whyNow: z.string().optional(),
   /** Systems and tools the sources name as in use today. */
   systems: z.array(z.string()).optional(),
   /** Of those, the ones the sources say the new ERP replaces. */
@@ -386,6 +392,9 @@ export const outlineJsonSchema = obj({
     size: en([...allSizes, ""]),
     vendor: en([...VENDORS, "Another system", ""]),
     golive: en([...GOLIVE.filter((g) => g !== "Not set yet"), ""]),
+    orgType: en([...allOrgTypes, ""]),
+    country: en([...allCountries, ""]),
+    whyNow: str,
     systems: arr(str),
     replacing: arr(str),
     constraints: arr(str),

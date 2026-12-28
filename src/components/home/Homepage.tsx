@@ -1,5 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { Upload } from "lucide-react";
+import { Glyph as Tile } from "@/components/site/glyph";
+import {
+  CalendarCheck,
+  Check,
+  ClipboardCheck,
+  FileText,
+  Flag,
+  MessagesSquare,
+  Puzzle,
+  ScanLine,
+  SlidersHorizontal,
+  TrendingUp,
+  TriangleAlert,
+  Upload,
+  Workflow,
+  type LucideIcon,
+  DatabaseZap,
+  Download,
+  MonitorSmartphone,
+  ScanText,
+} from "lucide-react";
 import {
   createContext,
   useContext,
@@ -15,8 +35,10 @@ import { THREADS } from "@/components/sample/threads";
 import { SiteShell } from "@/components/SiteShell";
 import { LOGOS, type LogoId } from "@/components/site/logos";
 import { Questions } from "@/components/site/Questions";
+import { Drift, Lit } from "@/components/site/scroll";
 import {
   Arrow,
+  Aurora,
   CARD,
   GO,
   LEAD,
@@ -27,14 +49,11 @@ import {
   TEXT_LINK,
   WRAP,
 } from "@/components/site/parts";
-import { Swimlane } from "@/components/Swimlane";
-import { block, jobs, tint, type JobId } from "@/content/jobs";
-import { sampleMaps } from "@/content/sample-project/maps";
+import { jobs, tint, type JobId } from "@/content/jobs";
 import { benefits, plan, scope } from "@/content/sample-project/programme";
 
-import { ChangePanel } from "./ChangeDemo";
-import { DocSheet } from "./Deliverables";
 import { FirmCover } from "./FirmCover";
+import { Face, Journey } from "./Journey";
 import { LibraryWall } from "./LibraryWall";
 import { ProcessEvidence } from "./ProcessEvidence";
 import { TraceTable } from "./TraceTable";
@@ -103,8 +122,8 @@ function Piece({
   const { beat } = useContext(Story);
   return (
     <div
-      className={`transition-[opacity,transform] duration-500 ease-out ${
-        beat >= at ? "" : "translate-y-1.5 opacity-0"
+      className={`transition-[opacity,transform,filter] duration-500 ease-out ${
+        beat >= at ? "" : "translate-y-1 opacity-25 saturate-0"
       } ${className}`}
     >
       {children}
@@ -116,21 +135,22 @@ function Piece({
 const SCRAP =
   "rounded-[12px] bg-[var(--panel)] text-left shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_28px_-12px_rgba(0,0,0,.16)]";
 const TAB = "rounded-t-[12px] px-3.5 py-2 text-[12px] font-medium";
-const LINE = "grid grid-cols-[38px_minmax(0,1fr)] gap-2 px-3.5 py-2.5 text-[13px] leading-[1.4]";
+const LINE =
+  "grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2.5 px-3.5 py-2.5 text-[13px] leading-[1.4]";
 
-function Tag({ job, children }: { job: Parameters<typeof tint>[0]; children: ReactNode }) {
+/** What a line is, as a small glyph on its job's colour, so a scrap reads at a glance. */
+function Glyph({ icon: Icon, job }: { icon: LucideIcon; job: JobId }) {
   return (
-    <span
-      style={tint(job)}
-      className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
-    >
-      {children}
+    <span aria-hidden style={tint(job)} className="grid size-7 place-items-center rounded-[8px]">
+      <Icon className="size-4" strokeWidth={2.1} />
     </span>
   );
 }
+const REF = "block text-[11px] tabular-nums text-muted-foreground";
 
 function MapScrap() {
-  const box = "rounded-[7px] border px-2.5 py-2 text-[12px] leading-[1.3]";
+  const box =
+    "flex items-center gap-2 rounded-[8px] border px-2.5 py-2 text-left text-[12px] leading-[1.3]";
   return (
     <div className={SCRAP}>
       <p className={TAB} style={tint("map")}>
@@ -138,30 +158,35 @@ function MapScrap() {
       </p>
       <div className="p-3.5">
         <Piece at={1}>
-          <p
-            style={tint("map")}
-            className="rounded-[6px] px-2.5 py-1.5 text-center text-[12px] font-medium"
-          >
+          <p className="flex items-center gap-2 text-[12px] font-medium">
+            <Face hue="choose" className="size-6" />
             Accounts payable
           </p>
         </Piece>
-        <div className="mt-3 grid justify-items-center gap-1">
-          <Piece at={1} className="w-[78%]">
-            <p className={`${box} border-foreground/25 text-center`}>2. Read the invoice in</p>
+        <div className="mt-2.5 grid gap-1 pl-3">
+          <Piece at={1}>
+            <p className={`${box} border-foreground/20`}>
+              <ScanLine aria-hidden className="size-4 shrink-0" strokeWidth={2} />
+              2. Read the invoice in
+            </p>
           </Piece>
-          <Piece at={2} className="grid w-[78%] justify-items-center gap-1">
-            <span aria-hidden className="h-3.5 w-px bg-foreground/50" />
+          <Piece at={2} className="grid gap-1">
+            <span aria-hidden className="ml-4 h-3 w-px bg-foreground/50" />
             <p
-              className={`${box} w-full border-transparent bg-[var(--job-change)] text-center text-[var(--job-change-ink)]`}
+              className={`${box} border-transparent bg-[var(--job-change)] text-[var(--job-change-ink)]`}
             >
-              <span className="font-medium">3. Check and fix the scan</span>
-              <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
+              <TriangleAlert aria-hidden className="size-4 shrink-0" strokeWidth={2} />
+              <span>
+                <span className="font-medium">3. Check and fix the scan</span>
+                <span className="block text-[11px]">About 1 in 5 fixed by hand</span>
+              </span>
             </p>
           </Piece>
         </div>
         <Piece at={3}>
-          <p className="mt-3 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
-            {scans.says.map.ref}, pain point <Tag job="choose">AP officer</Tag>
+          <p className="mt-3 flex items-center gap-2 rounded-[8px] bg-[var(--marker)] px-2.5 py-2 text-[12px] leading-[1.3] text-[#0f2a20]">
+            <Face hue="choose" className="size-5" />
+            {scans.says.notes.text}
           </p>
         </Piece>
       </div>
@@ -177,23 +202,28 @@ function LineScrap() {
       </p>
       <Piece at={3}>
         <p className={`${LINE} border-b border-border`}>
-          <span className="tabular-nums text-muted-foreground">{scans.says.scope.ref}</span>
+          <Glyph icon={ClipboardCheck} job="scope" />
           <span>
-            {scans.says.scope.text} <Tag job="scope">Needs configuring</Tag>
+            <span className={REF}>Scope {scans.says.scope.ref}</span>
+            {scans.says.scope.text}
           </span>
         </p>
       </Piece>
       <Piece at={4}>
         <p className={`${LINE} border-b border-border`}>
-          <span className="tabular-nums text-muted-foreground">{scans.says.plan.ref}</span>
-          <span>{scans.says.plan.text}</span>
+          <Glyph icon={Flag} job="plan" />
+          <span>
+            <span className={REF}>Plan {scans.says.plan.ref}</span>
+            {scans.says.plan.text}
+          </span>
         </p>
       </Piece>
       <Piece at={5}>
         <p className={LINE}>
-          <span className="tabular-nums text-muted-foreground">{scans.says.benefit.ref}</span>
+          <Glyph icon={TrendingUp} job="benefits" />
           <span>
-            {scans.says.benefit.text} <Tag job="benefits">Benefit</Tag>
+            <span className={REF}>Benefit {scans.says.benefit.ref}</span>
+            {scans.says.benefit.text}
           </span>
         </p>
       </Piece>
@@ -215,12 +245,18 @@ function ScopeScrap() {
       {pick(scope.lines, ["S-02", "S-03", "S-05"]).map((l, n) => (
         <Piece key={l.id} at={n + 1}>
           <p className={`${LINE} ${n < 2 ? "border-b border-border" : ""}`}>
-            <span className="tabular-nums text-muted-foreground">{l.id}</span>
+            {l.fit === "standard" ? (
+              <Glyph icon={Check} job="map" />
+            ) : l.fit === "configure" ? (
+              <Glyph icon={SlidersHorizontal} job="scope" />
+            ) : (
+              <Glyph icon={Puzzle} job="change" />
+            )}
             <span>
-              {l.text}{" "}
-              <Tag job={l.fit === "standard" ? "map" : "scope"}>
-                {FIT[l.fit as keyof typeof FIT] ?? "Gap"}
-              </Tag>
+              <span className={REF}>
+                {l.id} · {FIT[l.fit as keyof typeof FIT] ?? "Gap"}
+              </span>
+              {l.text}
             </span>
           </p>
         </Piece>
@@ -267,9 +303,12 @@ function PlanScrap() {
       {pick(plan.tasks, ["T-01", "T-05", "T-12"]).map((t, n) => (
         <Piece key={t.id} at={n + 1}>
           <p className={`${LINE} ${n < 2 ? "border-b border-border" : ""}`}>
-            <span className="tabular-nums text-muted-foreground">{t.id}</span>
+            <Glyph icon={CalendarCheck} job="plan" />
             <span>
-              {t.title} <Tag job="plan">Gate {t.gate}</Tag>
+              <span className={REF}>
+                {t.id} · Gate {t.gate}
+              </span>
+              {t.title}
             </span>
           </p>
         </Piece>
@@ -287,16 +326,20 @@ function BenefitScrap() {
       </p>
       {pick(benefits.benefits, ["B-01", "B-03"]).map((b, n) => (
         <Piece key={b.id} at={n + 4}>
-          <div
-            className={`px-3.5 py-2.5 text-[13px] leading-[1.4] ${n ? "" : "border-b border-border"}`}
-          >
-            <p>{b.title}</p>
-            <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <span className="tabular-nums">{b.baseline}</span>
-              <Arrow />
-              <span className="tabular-nums font-medium text-foreground">{b.target}</span>
-              <span className="ml-auto truncate">{b.owner}</span>
-            </p>
+          <div className={`${LINE} ${n ? "" : "border-b border-border"}`}>
+            <Glyph icon={TrendingUp} job="benefits" />
+            <div className="min-w-0">
+              <p>{b.title}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                <span className="tabular-nums">{b.baseline}</span>
+                <Arrow />
+                <span className="tabular-nums font-medium text-foreground">{b.target}</span>
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                <Face hue={n ? "plan" : "choose"} className="size-[18px]" />
+                <span className="truncate">{b.owner}</span>
+              </p>
+            </div>
           </div>
         </Piece>
       ))}
@@ -334,10 +377,56 @@ function Tool({ id, note }: { id: LogoId; note?: string }) {
   );
 }
 
-/** Publishers and vendors with no mark we may use: named in words. */
-function Named({ children }: { children: ReactNode }) {
-  return <span className={`${PILL} pl-4`}>{children}</span>;
+/**
+ * A vendor or publisher by its own mark, kept as a small picture in
+ * public/logos. Government bodies have no `logo`: their mark carries the
+ * Commonwealth Coat of Arms, which is not ours to show, so they are named in
+ * words.
+ */
+function Named({ name, logo }: { name: string; logo?: string }) {
+  if (!logo) return <span className={`${PILL} pl-4`}>{name}</span>;
+  return (
+    <span className={PILL}>
+      <img
+        src={`/logos/${logo}.png`}
+        alt=""
+        width={20}
+        height={20}
+        loading="lazy"
+        className="size-5 shrink-0 rounded-[5px]"
+      />
+      {name}
+    </span>
+  );
 }
+
+/** Who or what each kind of input is, drawn rather than named: people for sessions, pages for records, a flow for maps. */
+const SHEET = "grid size-8 place-items-center rounded-[9px]";
+const KIND: Record<string, ReactNode> = {
+  "Workshops and interviews": (
+    <>
+      <Face hue="choose" className="size-8" />
+      <Face hue="benefits" className="-ml-2.5 size-8" />
+      <Face hue="plan" className="-ml-2.5 size-8" />
+      <MessagesSquare aria-hidden className="ml-2 size-5 text-[#5b616b]" strokeWidth={1.9} />
+    </>
+  ),
+  "Procedures, policies and reports": (
+    <>
+      <span aria-hidden style={tint("scope")} className={SHEET}>
+        <FileText className="size-[18px]" strokeWidth={2} />
+      </span>
+      <span aria-hidden style={tint("change")} className={`${SHEET} -ml-2 ring-2 ring-white`}>
+        <FileText className="size-[18px]" strokeWidth={2} />
+      </span>
+    </>
+  ),
+  "Process maps you already have": (
+    <span aria-hidden style={tint("map")} className={SHEET}>
+      <Workflow className="size-[18px]" strokeWidth={2} />
+    </span>
+  ),
+};
 
 /** What the drop box reads, named for the session or record it came from, not its file type. */
 const READS: [string, LogoId[]][] = [
@@ -362,13 +451,16 @@ function Group({
   return (
     <div
       className={`rounded-[14px] bg-white text-left text-[#16181a] shadow-[0_1px_2px_rgba(0,0,0,.08),0_6px_20px_-10px_rgba(0,0,0,.25)] outline outline-2 transition-[outline-color] duration-500 ${
-        lit ? "outline-[#5b54e6]" : "outline-transparent"
+        lit ? "outline-[#0923ae]" : "outline-transparent"
       } ${small ? "px-2.5 py-2.5 sm:px-3.5 sm:py-3" : "px-4 py-3.5"}`}
     >
-      <div className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2.5"}`}>
-        {ids.map((id) => (
-          <Mark key={id} id={id} className={small ? "size-[18px] sm:size-5" : "size-6"} />
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center">{small ? null : KIND[label]}</span>
+        <span className={`flex ${small ? "gap-1.5 sm:gap-2" : "gap-2"}`}>
+          {ids.map((id) => (
+            <Mark key={id} id={id} className={small ? "size-[18px] sm:size-5" : "size-[22px]"} />
+          ))}
+        </span>
       </div>
       <p
         className={`font-medium ${small ? "mt-2 text-[11.5px] leading-[1.25] sm:text-[13px]" : "mt-2.5 text-[14px] leading-[1.3]"}`}
@@ -395,7 +487,7 @@ function Thread({
   return (
     <div
       aria-hidden
-      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#5b54e6] min-[1200px]:block ${
+      className={`thread-in pointer-events-none absolute inset-y-0 hidden text-[#0923ae] min-[1200px]:block ${
         side === "left"
           ? "left-[calc(2.5%+264px)] right-[calc(50%+226px)]"
           : "left-[calc(50%+226px)] right-[calc(2.5%+264px)]"
@@ -433,7 +525,7 @@ function Fan({
       aria-hidden
       viewBox="0 0 300 44"
       preserveAspectRatio="none"
-      className={`h-11 w-full text-[#5b54e6] ${className}`}
+      className={`h-11 w-full text-[#0923ae] ${className}`}
     >
       {from.map((a, n) => (
         <path
@@ -498,8 +590,9 @@ function Hero() {
             setOver(false);
             dropOnHero(e);
           }}
-          className="dot-grid relative overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
+          className="dot-grid relative isolate overflow-hidden rounded-[28px] bg-[var(--panel)] shadow-[0_1px_24px_rgba(0,0,0,.03)] min-[1200px]:h-[720px]"
         >
+          <Aurora quiet />
           <div className="mx-auto max-w-[660px] px-5 pb-10 pt-16 text-center md:pt-20 min-[1200px]:pt-[84px]">
             <h1
               id="top"
@@ -613,6 +706,7 @@ function Hero() {
   );
 }
 
+const FACT_ICONS = [MonitorSmartphone, ScanText, DatabaseZap, Download];
 const FACTS: [string, string][] = [
   ["Your files", "Read in your browser. The originals are never uploaded to storage or saved."],
   [
@@ -656,90 +750,6 @@ const QUESTIONS: [string, ReactNode][] = [
   ],
 ];
 
-const first = sampleMaps[0]!;
-const DOC = { scope: "scope", choose: "register", plan: "plan", benefits: "benefits" } as const;
-
-/** The six jobs in one bar: pick one and see what it makes, on the sample project. */
-function JobTabs() {
-  const [at, setAt] = useState(jobs[0]!.id);
-  const job = jobs.find((j) => j.id === at)!;
-  return (
-    <section aria-labelledby="jobs">
-      <SectionHead id="jobs" title="What do you need to get done?">
-        Start at any of these. They share one project, so what you agree in one is already there in
-        the next.
-      </SectionHead>
-      <div
-        role="tablist"
-        aria-label="Jobs"
-        className={`${CARD} mx-auto mt-10 grid max-w-full grid-cols-2 gap-1 p-1.5 sm:grid-cols-3 md:mt-12 lg:flex lg:w-fit`}
-      >
-        {jobs.map((j) => (
-          <button
-            key={j.id}
-            type="button"
-            role="tab"
-            aria-selected={j.id === at}
-            onClick={() => setAt(j.id)}
-            style={j.id === at ? tint(j.id) : undefined}
-            className={`rounded-[9px] px-3 py-2 text-[14px] leading-[1.25] lg:whitespace-nowrap lg:px-4 font-medium transition-colors ${
-              j.id === at ? "" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {j.name}
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        className="mt-10 grid items-center gap-x-14 gap-y-8 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]"
-      >
-        <div>
-          <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
-            {job.title}
-          </h3>
-          <ul className="mt-5 space-y-2.5 text-[16px] leading-[1.5] text-muted-foreground">
-            {job.get.slice(0, 3).map((g) => (
-              <li key={g} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2.5">
-                <span aria-hidden className="mt-[9px] size-1.5 rounded-full" style={tint(job.id)} />
-                {g}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <OpenSample to={job.open} className={PRIMARY}>
-              {job.openLabel}
-            </OpenSample>
-            <Link to="/use-cases/$job" params={{ job: job.slug }} className={GO}>
-              How it works <Arrow />
-            </Link>
-          </div>
-        </div>
-        <div
-          style={block(job.id)}
-          className="order-first max-h-[420px] overflow-hidden rounded-[20px] p-4 sm:p-10 lg:order-none lg:max-h-[580px]"
-        >
-          {job.id === "map" ? (
-            <div className="w-max rounded-[10px] bg-white p-3 shadow-[0_1px_12px_rgba(0,0,0,.06)] [zoom:.7]">
-              <Swimlane
-                lanes={first.lanes}
-                steps={first.steps}
-                flows={first.steps.flatMap((s) =>
-                  (s.next ?? []).map((n) => ({ from: s.id, ...n })),
-                )}
-              />
-            </div>
-          ) : job.id === "change" ? (
-            <ChangePanel />
-          ) : (
-            <DocSheet id={DOC[job.id]} />
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const SENDS: [LogoId, string, string][] = [
   ["jira", "Jira", "The plan’s tasks, as issues"],
   ["confluence", "Confluence", "The scope statement, as a page"],
@@ -748,34 +758,47 @@ const SENDS: [LogoId, string, string][] = [
   ["word", "Word, Excel and PowerPoint", "Every document as an ordinary file"],
 ];
 const VENDOR_DOCS: LogoId[] = ["microsoft", "oracle", "sap"];
-const VENDORS_NAMED = ["Workday", "NetSuite", "Infor", "TechnologyOne"];
-const PUBLISHERS = ["ATO", "Fair Work", "AASB", "APQC", "ISO", "IFRS", "COSO", "PMI"];
+const NAMED: [string, string?][] = [
+  ["Workday", "workday"],
+  ["NetSuite", "netsuite"],
+  ["Infor", "infor"],
+  ["TechnologyOne", "technologyone"],
+  ["APQC", "apqc"],
+  ["ISO", "iso"],
+  ["IFRS", "ifrs"],
+  ["COSO", "coso"],
+  ["PMI", "pmi"],
+  ["ATO"],
+  ["Fair Work"],
+  ["AASB"],
+];
 
 /** Where ezrp sits among the tools a programme already uses. */
 function Connections() {
   const head = "text-[14px] font-medium";
   return (
     <section aria-labelledby="connections">
-      <SectionHead id="connections" title="It works with what you already use.">
-        Workshops, interviews and procedures come in from the tools they were captured in. Finished
-        work goes back out to the tools your team runs on.
+      <SectionHead id="connections" title="Works with what you already use.">
+        In from the tools your sessions were captured in. Out to the tools your team runs on.
       </SectionHead>
       <div className="mt-10 grid gap-3 md:mt-14 lg:grid-cols-3">
-        <div className="rounded-[20px] p-7 md:p-8" style={tint("scope")}>
-          <h3 className={head}>Reads from</h3>
-          <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
-            Your workshops, interviews and records
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {(
-              ["excel", "word", "powerpoint", "teams", "zoom", "visio", "drawio", "pdf"] as const
-            ).map((id) => (
-              <Tool key={id} id={id} />
-            ))}
-            <Tool id="sharepoint" note="SharePoint" />
-            <Tool id="onedrive" />
+        <Drift speed={0.07} wide>
+          <div className="h-full rounded-[20px] p-7 md:p-8" style={tint("scope")}>
+            <h3 className={head}>Reads from</h3>
+            <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
+              Your workshops, interviews and records
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {(
+                ["excel", "word", "powerpoint", "teams", "zoom", "visio", "drawio", "pdf"] as const
+              ).map((id) => (
+                <Tool key={id} id={id} />
+              ))}
+              <Tool id="sharepoint" note="SharePoint" />
+              <Tool id="onedrive" />
+            </div>
           </div>
-        </div>
+        </Drift>
         <div className="rounded-[20px] p-7 md:p-8" style={tint("choose")}>
           <h3 className={head}>Sends to</h3>
           <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
@@ -796,27 +819,26 @@ function Connections() {
             ))}
           </ul>
         </div>
-        <div className="rounded-[20px] p-7 md:p-8" style={tint("map")}>
-          <h3 className={head}>Checks against</h3>
-          <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
-            Published sources, not guesswork
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {VENDOR_DOCS.map((id) => (
-              <Tool key={id} id={id} />
-            ))}
-            {VENDORS_NAMED.map((v) => (
-              <Named key={v}>{v}</Named>
-            ))}
-            {PUBLISHERS.map((v) => (
-              <Named key={v}>{v}</Named>
-            ))}
+        <Drift speed={-0.07} wide>
+          <div className="h-full rounded-[20px] p-7 md:p-8" style={tint("map")}>
+            <h3 className={head}>Checks against</h3>
+            <p className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]">
+              Published sources, not guesswork
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {VENDOR_DOCS.map((id) => (
+                <Tool key={id} id={id} />
+              ))}
+              {NAMED.map(([name, logo]) => (
+                <Named key={name} name={name} {...(logo ? { logo } : {})} />
+              ))}
+            </div>
+            <p className="mt-5 text-[13.5px] leading-[1.5] opacity-80">
+              Known problems are searched only on recognised publishers and the vendors’ own
+              documentation.
+            </p>
           </div>
-          <p className="mt-5 text-[13.5px] leading-[1.5] opacity-80">
-            Known problems are searched only on recognised publishers and the vendors’ own
-            documentation.
-          </p>
-        </div>
+        </Drift>
       </div>
       <p className="mx-auto mt-6 max-w-[720px] text-center text-[13.5px] leading-[1.55] text-muted-foreground">
         Files work today. The Jira, Confluence and Microsoft 365 connections are being switched on.
@@ -829,16 +851,17 @@ function Connections() {
 function Security() {
   return (
     <section aria-labelledby="security">
-      <SectionHead id="security" title="Straight answers for your security reviewer.">
+      <SectionHead id="security" title="Careful by design.">
         The full page names the suppliers that handle your data, and lists what isn’t in place yet.
       </SectionHead>
       <dl className="mt-10 grid gap-3 sm:grid-cols-2 md:mt-14 lg:grid-cols-4">
         {FACTS.map(([k, v], i) => (
           <div key={k} className={`${CARD} p-6`}>
-            <span
-              aria-hidden
-              className="mb-5 block size-9 rounded-[9px]"
-              style={tint(jobs[(i + 1) % jobs.length]!.id)}
+            <Tile
+              icon={FACT_ICONS[i]}
+              job={jobs[(i + 1) % jobs.length]!.id}
+              size="lg"
+              className="mb-5"
             />
             <dt className="text-[19px] tracking-[-0.012em]">{k}</dt>
             <dd className="mt-2 text-[15px] leading-[1.55] text-muted-foreground">{v}</dd>
@@ -860,17 +883,20 @@ export function Homepage() {
     <SiteShell>
       <Hero />
       <div className={`${WRAP} ${SECTIONS}`}>
+        <Journey />
         <section aria-labelledby="evidence">
-          <SectionHead id="evidence" title="Every step shows the sentence it came from.">
-            Click a step on the sample map. The words behind it are on the right, with what they
-            became in scope, plan and benefits.
+          <SectionHead id="evidence" title="Every step. Backed by a sentence.">
+            Click a step on the sample map. See the words behind it, and what they became in scope,
+            plan and benefits.
           </SectionHead>
           <div className="mt-10 md:mt-14">
             <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
+        <Lit id="once" backdrop={<Aurora />}>
+          Your sessions go in once. Maps, scope, plan and benefits all come out of the same project.
+        </Lit>
         <Connections />
-        <JobTabs />
         <TraceTable />
         <LibraryWall />
         <Row
@@ -890,7 +916,8 @@ export function Homepage() {
         <Questions title="Before you start." items={QUESTIONS} />
       </div>
       <section id="start" aria-labelledby="start-title" className="scroll-mt-24 px-2 md:px-3">
-        <div className="dark rounded-[28px] bg-[#0b3d2a] text-white">
+        <div className="dark relative isolate rounded-[28px] bg-[var(--hue-navy)] text-white">
+          <Aurora />
           <div
             className={`${WRAP} grid items-center gap-x-16 gap-y-10 py-20 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
           >
@@ -901,7 +928,7 @@ export function Homepage() {
               >
                 Start from your own notes.
               </h2>
-              <p className={`${LEAD} mt-5 max-w-[440px] text-[#bfd3c8]`}>
+              <p className={`${LEAD} mt-5 max-w-[440px] text-white/85`}>
                 A workshop spreadsheet, a transcript or a page of typed notes is enough. Your first
                 map needs no account.
               </p>

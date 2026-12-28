@@ -55,3 +55,28 @@ test("systems being replaced come from the files, then the design", () => {
     from: "the How it connects page",
   });
 });
+
+test("what the files state fills the empty basics and never overwrites an answer", async () => {
+  const { fillFromFiles } = await import("../src/lib/import/run");
+  const company = {
+    organisation: "Northbank Water",
+    role: "Business analyst",
+    industry: "Utilities & Water",
+    size: "200–2,000",
+    vendor: "Microsoft Dynamics 365",
+    golive: "6 to 12 months",
+    orgType: "Government",
+    country: "Australia",
+    whyNow: "Ledgerline support ends on 30 June 2028",
+    replacing: ["Ledgerline"],
+    evidence: "rows 2 to 4",
+  };
+  const filled = fillFromFiles({ ...emptyIntake }, company);
+  expect(filled.organisation).toBe("Northbank Water");
+  expect(filled.more["Organisation type"]).toBe("Government");
+  expect(filled.more["Country"]).toBe("Australia");
+  expect(filled.more["Why now"]).toBe("Ledgerline support ends on 30 June 2028");
+  expect(filled.more["Systems being replaced"]).toBe("Ledgerline");
+  const kept = fillFromFiles({ ...emptyIntake, more: { Country: "New Zealand" } }, company);
+  expect(kept.more["Country"]).toBe("New Zealand");
+});

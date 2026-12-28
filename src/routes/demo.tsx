@@ -65,7 +65,7 @@ function Demo() {
 
   return (
     <SiteShell>
-      <PageHead title="Watch one project go from notes to results.">
+      <PageHead title="One project. Notes to results.">
         Northbank Water is made up. The maps, scope, plan and numbers are what ezrp makes from a
         workshop spreadsheet like theirs.
       </PageHead>
@@ -96,7 +96,7 @@ function Demo() {
         <WhatIf />
 
         <section aria-labelledby="take">
-          <SectionHead id="take" title="Everything it makes is yours to take.">
+          <SectionHead id="take" title="Everything it makes. Yours to take.">
             Ordinary files, in the formats your team already opens.
           </SectionHead>
           <dl className="mt-10 border-t border-foreground md:mt-14">
@@ -114,7 +114,7 @@ function Demo() {
         </section>
       </div>
 
-      <StartBand title="Now do it with your own notes.">
+      <StartBand title="Now yours.">
         A workshop spreadsheet, a slide deck or a page of typed notes is enough to start.
       </StartBand>
     </SiteShell>

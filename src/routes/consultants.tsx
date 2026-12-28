@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { Glyph } from "@/components/site/glyph";
 import { FirmCover } from "@/components/home/FirmCover";
 import { OpenSample } from "@/components/sample/OpenSample";
 import { SiteShell } from "@/components/SiteShell";
@@ -34,6 +35,7 @@ export const Route = createFileRoute("/consultants")({
   component: Consultants,
 });
 
+const STEP_JOBS = ["map", "map", "scope", "choose", "plan"] as const;
 const ENGAGEMENT: { when: string; you: string; get: string }[] = [
   {
     when: "After the first workshop",
@@ -81,26 +83,29 @@ function Consultants() {
   return (
     <SiteShell>
       <PageHead
-        title="Walk into the second workshop with the maps already drawn."
+        title="Second workshop. Maps already drawn."
         aside={<OpenSample className={PRIMARY}>Open the sample project</OpenSample>}
       >
-        For independent ERP consultants and small implementation partners. Your notes go in. Maps, a
-        scope and a plan come out, with your name on them.
+        For independent ERP consultants and small implementation partners. Notes in. Maps, a scope
+        and a plan out. Your name on them.
       </PageHead>
 
       <div className={`${WRAP} space-y-24 pt-20 md:space-y-32 md:pt-28`}>
         <section aria-labelledby="engagement">
-          <SectionHead id="engagement" title="One engagement, start to finish.">
-            You bring the questions and the judgement. ezrp does the typing up, and keeps each
-            answer attached to the place it came from.
+          <SectionHead id="engagement" title="One engagement. Start to finish.">
+            You bring the questions and the judgement. ezrp does the typing up, and keeps every
+            answer attached to where it came from.
           </SectionHead>
           <ol className="mt-10 border-t border-foreground md:mt-14">
-            {ENGAGEMENT.map((e) => (
+            {ENGAGEMENT.map((e, i) => (
               <li
                 key={e.when}
                 className="grid gap-x-10 gap-y-3 border-b border-border py-6 md:grid-cols-[minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]"
               >
-                <h3 className="text-[20px] font-medium tracking-[-0.018em]">{e.when}</h3>
+                <h3 className="flex items-center gap-3.5 text-[20px] font-medium tracking-[-0.018em]">
+                  <Glyph job={STEP_JOBS[i] ?? "map"} />
+                  {e.when}
+                </h3>
                 <p className="text-[16px] leading-[1.6] text-muted-foreground">{e.you}</p>
                 <p className="text-[16px] leading-[1.6]">{e.get}</p>
               </li>
@@ -109,7 +114,7 @@ function Consultants() {
         </section>
 
         <section aria-labelledby="name">
-          <SectionHead id="name" title="Your firm on the cover, not ours.">
+          <SectionHead id="name" title="Your firm on the cover. Not ours.">
             Files made in this mode leave our name and logo out, in the header, the footer and the
             file properties.
           </SectionHead>

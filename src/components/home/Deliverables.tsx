@@ -231,9 +231,9 @@ export function Deliverables() {
   const [open, setOpen] = useState(DOCS[0]!.id);
   return (
     <section aria-labelledby="documents">
-      <SectionHead id="documents" title="The documents a steering committee asks for.">
-        Each one is built from the same maps and carries its own status, version and sponsor. Take
-        them one at a time, or download the whole project as a zip.
+      <SectionHead id="documents" title="Ready for the steering committee.">
+        Built from the same maps. Each with its own status, version and sponsor. Take one, or take
+        the whole project as a zip.
       </SectionHead>
 
       <div className="mt-10 grid gap-x-10 gap-y-6 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">

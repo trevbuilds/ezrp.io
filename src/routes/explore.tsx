@@ -4,7 +4,7 @@ import { SemanticBrain } from "@/components/SemanticBrain";
 import { SiteShell } from "@/components/SiteShell";
 import { PageHead, SECONDARY, SectionHead, TEXT_LINK, WRAP } from "@/components/site/parts";
 import { SolutionFinder } from "@/components/SolutionFinder";
-import { guideBySlug, guides } from "@/content/guides";
+import { guideBySlug } from "@/content/guides";
 
 export const Route = createFileRoute("/explore")({
   head: () => ({
@@ -137,7 +137,7 @@ function Explore() {
             ))}
           </ol>
           <Link to="/guides" className={`${SECONDARY} mt-8`}>
-            Search all {guides.length} guides
+            Search every guide
           </Link>
         </section>
       </div>

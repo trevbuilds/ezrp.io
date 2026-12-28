@@ -71,7 +71,7 @@ function Panel({ menu }: { menu: NavMenu }) {
         <Link
           to={menu.card.to}
           {...(menu.card.hash ? { hash: menu.card.hash } : {})}
-          className="group/go flex min-h-[250px] flex-col rounded-[14px] p-5"
+          className="sheen group/go flex min-h-[250px] flex-col rounded-[14px] p-5"
           style={tint(menu.card.job)}
         >
           <span className="text-[21px] font-semibold leading-[1.15] tracking-[-0.02em]">

@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+
+import { Drift, useDrift } from "./scroll";
 
 /**
  * The few pieces every public page is built from, so the homepage, the method,
@@ -32,6 +34,20 @@ export function Arrow() {
     >
       <path d="M3 8h10M9 4l4 4-4 4" />
     </svg>
+  );
+}
+
+/** Soft drifting light behind a panel. The panel needs `relative isolate`. */
+export function Aurora({ quiet = false }: { quiet?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // The light hangs back as the panel scrolls past, so it reads as behind it.
+  useDrift(ref, 0.22);
+  return (
+    <div ref={ref} aria-hidden className={`aurora ${quiet ? "quiet" : ""}`}>
+      <i />
+      <i />
+      <i />
+    </div>
   );
 }
 
@@ -118,7 +134,9 @@ export function Row({
         <p className={`${LEAD} mt-4`}>{children}</p>
         {action && <p className="mt-6">{action}</p>}
       </div>
-      <div className="min-w-0">{picture}</div>
+      <Drift speed={-0.06} wide className="min-w-0">
+        {picture}
+      </Drift>
     </section>
   );
 }
@@ -127,7 +145,8 @@ export function Row({
 export function StartBand({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-28 px-2 print:hidden md:mt-44 md:px-3">
-      <div className="dot-grid rounded-[28px] bg-[var(--panel)] px-6 py-20 text-center shadow-[0_1px_24px_rgba(0,0,0,.03)] md:py-28">
+      <div className="dot-grid relative isolate rounded-[28px] bg-[var(--panel)] px-6 py-20 text-center shadow-[0_1px_24px_rgba(0,0,0,.03)] md:py-28">
+        <Aurora />
         <h2 className="statement mx-auto max-w-[720px] text-balance text-[34px] leading-[1.1] md:text-[48px]">
           {title}
         </h2>
