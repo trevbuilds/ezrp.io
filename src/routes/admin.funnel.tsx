@@ -160,8 +160,8 @@ function FunnelPage() {
       <p className="max-w-3xl text-sm text-muted-foreground">
         People, not clicks. Activated means signed in with a map and a scope of their own within{" "}
         {ACTIVE_WITHIN_DAYS} days of their first visit. Your own browsers are left out once you have
-        signed in on them, and so is anyone whose browser asks not to be tracked. Percentages appear
-        from 20 visitors.
+        signed in on them. Everyone else counts, including browsers that ask not to be tracked
+        (those show blank details below). Percentages appear from 20 visitors.
       </p>
       {q.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
       {q.isError && <p className="text-sm text-destructive">Couldn’t load the funnel.</p>}

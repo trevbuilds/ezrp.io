@@ -10,8 +10,11 @@
  * or anything typed. The privacy page (src/routes/disclaimer.tsx) describes
  * this: change both together.
  *
- * Browsers that ask not to be tracked are left out, and so is every address
- * other than the live site.
+ * Browsers that ask not to be tracked (Do Not Track, Global Privacy Control)
+ * are still counted, so the totals are everyone, but nothing about them beyond
+ * the step, the source and a random id is kept: the server drops the address,
+ * browser string and country for those requests. Every address other than the
+ * live site is left out.
  */
 
 export const FUNNEL_STEPS = [
@@ -36,9 +39,13 @@ const VISITED = "ezrp-visited";
 
 function allowed(): boolean {
   if (import.meta.env.SSR || typeof window === "undefined") return false;
-  if (!isLiveHost(window.location.hostname)) return false;
+  return isLiveHost(window.location.hostname);
+}
+
+/** Do Not Track or Global Privacy Control is on. The server checks the headers too. */
+function asksNotToBeTracked(): boolean {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  return nav.globalPrivacyControl !== true && nav.doNotTrack !== "1";
+  return nav.globalPrivacyControl === true || nav.doNotTrack === "1";
 }
 
 function visitorId(): string {
@@ -94,6 +101,7 @@ function visitContext(): VisitContext {
   } catch {
     // Unknown.
   }
+  if (asksNotToBeTracked()) return { landing: "", referrer: "", lang: "", tz: "", screen: "" };
   return {
     landing: window.location.pathname.slice(0, 120),
     referrer,

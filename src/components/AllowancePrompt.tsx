@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { OwnKeyForm } from "@/components/OwnKeyForm";
 import { RequestMoreUsage } from "@/components/RequestMoreUsage";
 import { SignInButton } from "@/components/SignInButton";
@@ -23,6 +25,8 @@ const TITLES = {
   guest_daily_share: "Today's free share is used",
 } as const;
 
+const FORCED = new Set(["sign_in_required", "guest_map_limit", "guest_week_limit"]);
+
 /**
  * Mounted once, at the root. When the server turns a generation away, this
  * says why and, for a visitor, offers sign-in right there. Whatever they made
@@ -37,9 +41,16 @@ export function AllowancePrompt() {
     !!found &&
     !(signedIn && (found.code === "sign_in_required" || found.code.startsWith("guest_")));
 
+  // The point where a visitor has to sign in to go on: their one free map is drawn, or the
+  // free guest credits are used. It can't be closed; they sign in or go back to their map.
+  const forced = !signedIn && !!found && FORCED.has(found.code);
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && dismissAllowancePrompt()}>
-      <DialogContent className="max-w-[26rem]">
+    <Dialog open={open} onOpenChange={(next) => !next && !forced && dismissAllowancePrompt()}>
+      <DialogContent
+        className={`max-w-[26rem] ${forced ? "[&>button]:hidden" : ""}`}
+        onInteractOutside={(e) => forced && e.preventDefault()}
+        onEscapeKeyDown={(e) => forced && e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="font-display text-xl">
             {found ? TITLES[found.code] : ""}
@@ -55,6 +66,15 @@ export function AllowancePrompt() {
             <SignInButton className="w-full rounded-[7px] bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground hover:brightness-110">
               Sign in or create a free account
             </SignInButton>
+            {forced && (
+              <Link
+                to="/app/map"
+                onClick={dismissAllowancePrompt}
+                className="block text-center text-sm text-muted-foreground underline underline-offset-2"
+              >
+                Back to my map
+              </Link>
+            )}
           </div>
         )}
         {signedIn && found && found.code !== "sign_in_required" && <RequestMoreUsage />}

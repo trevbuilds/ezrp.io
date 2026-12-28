@@ -81,11 +81,15 @@ export async function takeEvent(request: Request): Promise<Response> {
   const { id, step, detail, ctx } = parsed;
   const subject = `f:${id}`;
   const meta: Record<string, string> = detail ? { detail } : {};
-  if (ctx) for (const [k, v] of Object.entries(ctx)) if (v) meta[k] = v;
-  if (address !== "unknown") meta["ip"] = address.slice(0, 64);
-  meta["ua"] = (request.headers.get("user-agent") ?? "").slice(0, 300);
-  const country = request.headers.get("cf-ipcountry");
-  if (country && country !== "XX") meta["country"] = country.slice(0, 2);
+  // Counted, but nothing about the visitor is kept when the browser asks not to be tracked.
+  const private_ = request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1";
+  if (!private_) {
+    if (ctx) for (const [k, v] of Object.entries(ctx)) if (v) meta[k] = v;
+    if (address !== "unknown") meta["ip"] = address.slice(0, 64);
+    meta["ua"] = (request.headers.get("user-agent") ?? "").slice(0, 300);
+    const country = request.headers.get("cf-ipcountry");
+    if (country && country !== "XX") meta["country"] = country.slice(0, 2);
+  } else meta["private"] = "1";
   try {
     if (step === "signin") {
       const { userFrom } = await import("@/lib/allowance.server");

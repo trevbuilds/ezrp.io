@@ -115,7 +115,7 @@ function TrustPage() {
                 ],
                 [
                   "How far visitors get",
-                  "A random id in your browser records the steps reached (visit, sample, notes added, map, sign-in, scope, plan, download, limits hit), when, which site or campaign link you came from and the page you landed on, your browser language, time zone and screen size, and, from the request itself, your internet address, browser type and country. It never holds file names or anything you type. When you sign in it is linked to your account. It is due to be deleted after 13 months. Turn on Do Not Track or Global Privacy Control in your browser and it is not recorded.",
+                  "A random id in your browser records the steps reached (visit, sample, notes added, map, sign-in, scope, plan, download, limits hit), when, which site or campaign link you came from and the page you landed on, your browser language, time zone and screen size, and, from the request itself, your internet address, browser type and country. It never holds file names or anything you type. When you sign in it is linked to your account. It is due to be deleted after 13 months. Turn on Do Not Track or Global Privacy Control in your browser and the steps are still counted, so our totals are complete, but we keep none of those details: no internet address, browser type, country, language, time zone, screen size or landing page, only the random id, the step and which site you came from.",
                 ],
               ]}
             />
