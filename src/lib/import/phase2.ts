@@ -659,6 +659,72 @@ export const registersJsonSchema = obj({
   ),
 });
 
+export const TEST_KINDS = [
+  "end-to-end",
+  "exception",
+  "integration",
+  "data",
+  "access",
+  "report",
+  "parallel",
+] as const;
+export type TestKind = (typeof TEST_KINDS)[number];
+export const testKindLabel: Record<TestKind, string> = {
+  "end-to-end": "End to end",
+  exception: "Exception",
+  integration: "Integration",
+  data: "Data",
+  access: "Access and approval",
+  report: "Report",
+  parallel: "Parallel run",
+};
+export const TEST_PRIORITIES = ["high", "medium", "low"] as const;
+export type TestPriority = (typeof TEST_PRIORITIES)[number];
+
+export type TestScenario = {
+  id: string;
+  title: string;
+  kind: TestKind;
+  priority: TestPriority;
+  given: string;
+  actions: string[];
+  expected: string;
+  data: string;
+  tester: string;
+  requirements: string[];
+  map: string;
+  steps: string[];
+};
+export type TestPack = { scenarios: TestScenario[] };
+
+export const testsJsonSchema = obj({
+  scenarios: arr(
+    obj({
+      id: str,
+      title: str,
+      kind: en(TEST_KINDS),
+      priority: en(TEST_PRIORITIES),
+      given: str,
+      actions: strs,
+      expected: str,
+      data: str,
+      tester: str,
+      requirements: strs,
+      map: str,
+      steps: strs,
+    }),
+  ),
+});
+
+/** The requirements on the maps, with the ids a scenario quotes to trace back. */
+export function mapRequirements(runs: MapRun[]): { id: string; map: string; text: string }[] {
+  return runs
+    .filter((r) => r.status === "done")
+    .flatMap((r) =>
+      asRequirements(r.map).map((q) => ({ id: `${r.id}/${q.id}`, map: r.id, text: q.text })),
+    );
+}
+
 // ---------------------------------------------------------------- digests for the model
 
 /** Step numbers as the maps show them ("4", "G1"), by step id, for one map. */
@@ -865,7 +931,7 @@ function digestGotchas(
 
 // ---------------------------------------------------------------- runners
 
-type PhaseKey = "scope" | "gotchas" | "plan" | "connects" | "registers";
+type PhaseKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests";
 
 /** Marks what a person added themselves, so making the step again keeps it. */
 export const ADDED_IN_CHAT = "Added in chat";
@@ -975,6 +1041,16 @@ export const inputText = {
         .map((x) => `- ${x.name} (${x.role}): ${dispositionLabel[x.disposition] ?? x.disposition}`)
         .join("\n") || "(not worked out yet)"
     }`,
+  tests: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Requirements (id: text)\n${
+      mapRequirements(s.runs)
+        .map((q) => `- ${q.id}: ${q.text}`)
+        .join("\n") || "(none on the maps)"
+    }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
+      s.registers?.data
+        ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
+        : ""
+    }`,
   plan: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(
@@ -1008,7 +1084,7 @@ export const inputText = {
 
 /** The fingerprint a step would have if it were made now, to compare with what it was made from. */
 export function inputsNow(
-  mode: "scope" | "gotchas" | "plan" | "connects" | "registers" | "blueprint",
+  mode: "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "blueprint",
   stream = "",
 ): string {
   const s = getSession();
@@ -1181,6 +1257,21 @@ export function startRegisters() {
           reports: reports(raw.reports ?? []).items,
         })
       : undefined,
+  );
+}
+
+/** Test scenarios traced back to the maps and their requirements. */
+export function startTests() {
+  const s = getSession();
+  const prev = s.tests.data;
+  const ids = steadyIds(
+    prev?.scenarios ?? [],
+    idsIn(s.tests, (d) => d.scenarios ?? []),
+    (t) => t.title ?? "",
+  );
+  return runPhase<TestPack>(
+    "tests",
+    prev ? (raw) => ({ scenarios: ids(raw.scenarios ?? []).items }) : undefined,
   );
 }
 
@@ -1629,7 +1720,7 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 
 // ---------------------------------------------------------------- versions
 
-type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "benefits" | "lessons";
+type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "benefits" | "lessons";
 
 export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
 

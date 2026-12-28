@@ -17,6 +17,7 @@ import {
   packContents,
   scopeBook,
   statusModel,
+  testBook,
 } from "@/lib/import/books";
 import { registerSheets } from "@/lib/import/change";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
@@ -131,6 +132,16 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       about: "What this programme has to produce, with why, who owns it and when it is due.",
       forWho: "The sponsor and programme manager, before the plan is baselined",
       data: await bytes(xlsxBlob(list.sheets, list.readme)),
+    });
+
+  const tests = testBook(s);
+  if (tests)
+    out.push({
+      path: `3 Plan/${stem("test-scenarios")}.xlsx`,
+      step: "Plan",
+      about: "Business acceptance scenarios from the maps and requirements, with a result column.",
+      forWho: "The test lead and business testers",
+      data: await bytes(xlsxBlob(tests.sheets, tests.readme)),
     });
 
   if (s.scope.data) {

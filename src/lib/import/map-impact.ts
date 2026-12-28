@@ -4,6 +4,7 @@ import {
   startBlueprint,
   startConnects,
   startRegisters,
+  startTests,
   startGotchas,
   startPlan,
   startScope,
@@ -19,7 +20,7 @@ import { isStale, type Kept } from "./versions";
  */
 
 export type ImpactArea = {
-  key: "scope" | "gotchas" | "plan" | "connects" | "registers" | "blueprint" | "benefits";
+  key: "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "blueprint" | "benefits";
   label: string;
   stream?: string;
   /** Already out of date vs the edited maps (or never fingerprinted). */
@@ -128,6 +129,22 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         stale,
         citations: rows.slice(0, 6).map((x) => x.name),
         regenerate: () => void startRegisters(),
+      });
+    }
+  }
+
+  if (s.tests.data && s.tests.status === "done") {
+    const rows = (s.tests.data.scenarios ?? []).filter((x) =>
+      citesSteps(x.steps, labels, runId, x.map),
+    );
+    const stale = needsReview(s.tests, inputsNow("tests"));
+    if (stale || rows.length) {
+      out.push({
+        key: "tests",
+        label: "Test scenarios",
+        stale,
+        citations: rows.slice(0, 6).map((x) => x.title),
+        regenerate: () => void startTests(),
       });
     }
   }

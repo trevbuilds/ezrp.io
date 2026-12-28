@@ -14,6 +14,7 @@ import {
   blueprintJsonSchema,
   connectsJsonSchema,
   registersJsonSchema,
+  testsJsonSchema,
   gotchasJsonSchema,
   planJsonSchema,
   scopeJsonSchema,
@@ -92,6 +93,7 @@ const Body = z.object({
     "plan",
     "connects",
     "registers",
+    "tests",
     "blueprint",
     "benefits",
     "lessons",
@@ -329,6 +331,24 @@ const REGISTERS_TASK = `List the data the new ERP has to be given, and the repor
 
 - objects: one per kind of record the move has to deal with: master records (suppliers, customers, employees, chart of accounts, assets), open items (unpaid invoices, open orders, leave balances), balances, history, and settings or code lists. Cover everything the maps and scope touch. id "D-01", "D-02" and so on. name: plain words, the organisation's own where they have one. kind: master, open, balance, history or reference. source: where it lives today, naming the system or spreadsheet on the maps, or "Not in the notes". treatment: your first-pass call: "migrate" (load into the new ERP), "archive" (keep readable outside it), "leave" (don't take it) or "decide". history: what range to take, in at most 12 words ("Active suppliers and anyone paid in two years"), as a suggestion from general practice. volume: only a number the notes state, with its unit; otherwise "Not in the notes". Never estimate one. owner: the business role that answers for its quality and cleansing, never a person's name. cleansing: the quality problem the maps show, in one short line, or "Not in the notes". check: how to prove it arrived right, at most 15 words ("Count and total open amount agree to the old ledger"). decision: the question to settle, or "". map and steps: where it shows on the maps. Usually 8 to 18.
 - reports: every report, extract, dashboard, statutory return or reporting spreadsheet the maps name, then any that the scope plainly needs. id "R-01", "R-02" and so on. name: the organisation's own name for it where it has one. audience: the role that reads or receives it. frequency: as the notes state it, or the usual one. today: how it is produced now, from the maps, in one short line, or "Not in the notes" (say so for one the maps don't show). data: the records it draws on, at most 10 words. action: "keep" (stays as it is, outside the ERP), "rebuild" (same need, produced by the new set-up), "retire" (no longer needed, and why is in decision), "new" (not produced today) or "decide". delivery: where it should come from, one of "ERP standard report", "ERP built report", "Reporting tool or warehouse", "Spreadsheet" or "Decide". owner: the role that answers for its definition. decision: the question to settle, or "". map and steps: where it shows on the maps, or "" and [] when it doesn't. Usually 8 to 20.`;
+
+const TESTS_TASK = `Write the test scenarios a test lead would start this programme with, so the business can prove the new ERP does its real work before go-live.
+
+A scenario is one piece of work with a result someone can check, run by the people who do that work. Draw them from the maps: the normal path of each process end to end, then the exceptions, gaps and pain points the maps show, the hand-offs between systems, the data that has to arrive right, who may and may not do or approve something, the reports people rely on, and, where pay is in scope, a parallel pay run. Do not invent systems, thresholds, amounts or names the notes don't give; write "[to agree]" where a figure is needed and not stated.
+
+- id: "T-01", "T-02" and so on.
+- title: what is proved, at most 12 words.
+- kind: "end-to-end", "exception", "integration", "data", "access", "report" or "parallel".
+- priority: "high" when failure would stop pay, payments, billing, safety or a statutory return, or the maps show it failing today; "medium" for everyday work; "low" for the rest.
+- given: the starting state, at most 25 words.
+- actions: 2 to 6 short steps a tester follows, each starting with a verb.
+- expected: the observable result, at most 30 words, something two people could not read differently.
+- data: the test data needed, at most 15 words.
+- tester: the business role that runs it, from the maps where they fit. Never a person's name.
+- requirements: ids copied exactly from the requirements list that this scenario proves, or [].
+- map and steps: the map id and the step numbers or gap ids it comes from, or "" and [] when it comes from the scope alone.
+
+Cover every map. Usually 15 to 40 scenarios.`;
 
 const BLUEPRINT_TASK = (
   stream: string,
@@ -653,6 +673,7 @@ async function handle(request: Request): Promise<Response> {
     mode === "plan" ||
     mode === "connects" ||
     mode === "registers" ||
+    mode === "tests" ||
     mode === "blueprint" ||
     mode === "benefits" ||
     mode === "lessons";
@@ -673,6 +694,8 @@ async function handle(request: Request): Promise<Response> {
               ? CONNECTS_TASK
               : mode === "registers"
                 ? REGISTERS_TASK
+              : mode === "tests"
+                ? TESTS_TASK
               : mode === "blueprint"
                 ? BLUEPRINT_TASK(stream ?? "the main value stream")
                 : mode === "benefits"
@@ -703,6 +726,8 @@ async function handle(request: Request): Promise<Response> {
               ? connectsJsonSchema
               : mode === "registers"
                 ? registersJsonSchema
+              : mode === "tests"
+                ? testsJsonSchema
               : mode === "blueprint"
                 ? blueprintJsonSchema
                 : mode === "benefits"

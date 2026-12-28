@@ -17,6 +17,7 @@ const KINDS = [
   { id: "org", label: "Org" },
   { id: "connects", label: "Connects" },
   { id: "registers", label: "Data and reports" },
+  { id: "tests", label: "Test scenarios" },
   { id: "blueprint", label: "Blueprint" },
   { id: "benefits", label: "Benefits" },
 ] as const;

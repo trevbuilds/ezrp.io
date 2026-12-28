@@ -249,6 +249,9 @@ function PlanPage() {
           }
           actions={
             <>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/app/tests">Test scenarios</Link>
+              </Button>
               {scenarioCount > 1 && (
                 <Button
                   size="sm"

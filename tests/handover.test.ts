@@ -178,7 +178,7 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     packContents(getSession())
       .filter((c) => !c.ready)
       .map((c) => c.what),
-  ).toEqual(["Benefits register", "Change register"]);
+  ).toEqual(["Test scenarios", "Benefits register", "Change register"]);
 });
 
 test("the pack's README lists maps once each and says what is still to make", () => {

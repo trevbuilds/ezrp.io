@@ -214,6 +214,7 @@ export type Made =
   | "migration"
   | "reports"
   | "plan"
+  | "tests"
   | "cutover"
   | "budget"
   | "changes"
@@ -379,7 +380,7 @@ const PROGRAMME: Entry[] = [
 
   ...authored(G.test, "Build and test", [
     ["Test strategy and defect severity rules", "Test lead", "testing"],
-    ["Test scenarios traced to requirements", "Test lead", "testing"],
+    ["Test scenarios traced to requirements", "Test lead", "testing", "tests"],
     ["Business acceptance testing plan and sign-off", "Process owners", "testing"],
     [
       "Performance test at peak volumes",

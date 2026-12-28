@@ -56,3 +56,11 @@ test("the areas filter narrows what the project's words switch on", () => {
   const s = sample();
   expect(findSignals(s, (map) => map !== "pay-crew").field).toBeUndefined();
 });
+
+test("a passing mention is only suggested", () => {
+  const d = deliverables(sample()).find(
+    (x) => x.name === "Cost capture design: labour, plant, materials, overhead",
+  )!;
+  expect(d.state).toBe("suggested");
+  expect(d.why).toContain("in passing");
+});

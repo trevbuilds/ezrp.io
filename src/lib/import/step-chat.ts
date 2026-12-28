@@ -27,6 +27,7 @@ import {
   startRegisters,
   startGotchas,
   startPlan,
+  startTests,
   startScope,
   type Connects,
   type Registers,
@@ -111,6 +112,10 @@ export function stepContext(step: Step, s: Session): { text: string; ids: string
               .join("; ")}`,
         );
       body = `# Systems (id | name | role | disposition | note)\n${lines(c?.systems, (x) => (x?.id ? `- ${id("system", x.id)} | ${x.name} | ${cut(x.role, 60)} | ${x.disposition} | ${cut(x.note, 100)}` : null))}\n# Integrations (id | from -> to | what | disposition | decision | frequency | volume | owner | on failure)\n${lines(c?.integrations, (i) => (i?.id ? `- ${id("integration", i.id)} | ${i.from} -> ${i.to} | ${cut(i.what, 100)} | ${i.disposition} | ${cut(i.decision, 100)} | ${cut(i.frequency, 40)} | ${cut(i.volume, 40)} | ${cut(i.owner, 40)} | ${cut(i.failure, 100)}` : null))}\n# Data to move (id | name | source | treatment | history | owner)\n${lines(s.registers.data?.objects, (o) => (o?.id ? `- ${id("data_object", o.id)} | ${cut(o.name, 80)} | ${cut(o.source, 60)} | ${o.treatment} | ${cut(o.history, 100)} | ${cut(o.owner, 40)}` : null))}\n# Reports (id | name | audience | action | delivery | owner)\n${lines(s.registers.data?.reports, (r) => (r?.id ? `- ${id("report", r.id)} | ${cut(r.name, 80)} | ${cut(r.audience, 40)} | ${r.action} | ${cut(r.delivery, 40)} | ${cut(r.owner, 40)}` : null))}\n# Future-state blueprints, by value stream\n${bps.length ? bps.join("\n") : "(none yet)"}`;
+      break;
+    }
+    case "tests": {
+      body = `# Test scenarios (id | priority | kind | tester | title | expected)\n${lines(s.tests.data?.scenarios, (t) => (t?.id ? `- ${id("test_scenario", t.id)} | ${t.priority} | ${t.kind} | ${cut(t.tester, 40)} | ${cut(t.title, 100)} | ${cut(t.expected, 120)}` : null))}`;
       break;
     }
     case "plan":
@@ -234,6 +239,8 @@ function nameOf(kind: string, id: string, s: Session): string {
       return find(s.gotchas.data?.gotchas, (g) => g.title);
     case "system":
       return find(s.connects.data?.systems, (x) => x.name);
+    case "test_scenario":
+      return find(s.tests.data?.scenarios, (t) => t.title);
     case "integration":
       return find(s.connects.data?.integrations, (i) => i.what);
     case "data_object":
@@ -417,6 +424,19 @@ function applyRegisters(edits: Edit[], summary: string) {
   setSession({ registers: edited(p, d, summary) });
 }
 
+function applyTests(edits: Edit[], summary: string) {
+  const p = getSession().tests;
+  if (!p.data) return;
+  let scenarios = p.data.scenarios;
+  for (const e of edits)
+    if (e.kind === "test_scenario")
+      scenarios =
+        e.op === "remove"
+          ? scenarios.filter((x) => x.id !== e.id)
+          : scenarios.map((x) => (x.id === e.id ? patch(x, e) : x));
+  setSession({ tests: edited(p, { scenarios }, summary) });
+}
+
 const TRACK_TASK = ["status", "who", "due"];
 const TRACK_RISK = ["who", "closed"];
 
@@ -563,6 +583,7 @@ const LOG_AREA: Partial<Record<Step, ActivityArea>> = {
   scope: "Scope",
   gotchas: "Scope",
   design: "Scope",
+  tests: "Plan",
   plan: "Plan",
   deliver: "Deliver",
   benefit: "Benefit",
@@ -599,6 +620,7 @@ function applyAll(step: Step, edits: Edit[]) {
     applyDesign(rest, summary);
     applyRegisters(rest, summary);
   }
+  else if (step === "tests") applyTests(rest, summary);
   else if (step === "plan" || step === "deliver") applyPlan(rest, summary);
   else if (step === "benefit") applyBenefits(rest, summary);
 }
@@ -638,6 +660,9 @@ function regenerate(step: Step, stream: string): string {
         ? "Working out the integrations, data and reports again with that."
         : "Working out the systems and integrations again with that.";
     }
+    case "tests":
+      void startTests();
+      return "Writing the test scenarios again with that.";
     case "plan":
     case "deliver":
       void startPlan();
