@@ -28,16 +28,18 @@ const Num = ({ n }: { n: number }) => (
 );
 
 export function ArticleBody({ article }: { article: Article }) {
+  // The picture at the top of a guide links to these steps.
+  const firstSteps = article.blocks.findIndex((b) => b.kind === "steps");
   return (
     <div className="mt-10">
       {article.blocks.map((block, i) => (
-        <Block key={i} block={block} />
+        <Block key={i} block={block} linked={i === firstSteps} />
       ))}
     </div>
   );
 }
 
-function Block({ block }: { block: ArticleBlock }) {
+function Block({ block, linked }: { block: ArticleBlock; linked: boolean }) {
   switch (block.kind) {
     case "h":
       return (
@@ -84,7 +86,11 @@ function Block({ block }: { block: ArticleBlock }) {
       return (
         <ol className="mt-4 space-y-3">
           {block.items.map((item, n) => (
-            <li key={item.title} className="panel flex gap-3 rounded-lg p-4">
+            <li
+              key={item.title}
+              id={linked ? `step-${n + 1}` : undefined}
+              className="panel flex scroll-mt-28 gap-3 rounded-lg p-4 target:border-primary"
+            >
               <Num n={n} />
               <div className="min-w-0">
                 <p className="font-display text-[0.9375rem] font-semibold">
