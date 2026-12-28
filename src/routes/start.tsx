@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -44,6 +44,8 @@ import {
 } from "@/content/packs";
 import { parsePicks, serialisePicks } from "@/content/scope";
 import { useDomainPackSync } from "@/hooks/use-domain-pack";
+import { useSession } from "@/lib/import/session";
+import { hasWork } from "@/lib/saved-projects";
 
 type StartSearch = {
   /** Modules the client actually plans to change, as slugs. */
@@ -111,6 +113,44 @@ function StartPage() {
   useDomainPackSync(search.pack, (pack) => set({ pack }));
   const packId: DomainPackId = isDomainPackId(search.pack) ? search.pack : "finance";
   const pack = resolvePack(packId);
+
+  // Someone with a project open should not have to retype what it already says.
+  // Fill the empty page once from the project's own answers; anything already in
+  // the address (a shared link, a pick) wins, and nothing is filled again after.
+  const session = useSession();
+  const [fromProject, setFromProject] = useState(false);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (filled.current || !hasWork(session)) return;
+    filled.current = true;
+    if (search.industry || search.size || search.orgType || search.country || search.state) return;
+    const { intake } = session;
+    const pickOne = <T extends string>(options: readonly T[], v: string | undefined) =>
+      options.find((o) => o.toLowerCase() === (v ?? "").trim().toLowerCase());
+    const list = (v: string | undefined) =>
+      (v ?? "")
+        .split(/,|;/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    const countries = list(intake.more["Country"])
+      .map((c) => pickOne(allCountries, c))
+      .filter((c): c is Country => !!c);
+    const states = countries.includes("Australia")
+      ? list(intake.more["States and territories"]).map((c) => c.toUpperCase())
+      : [];
+    const patch: Partial<StartSearch> = {
+      industry: pickOne(allIndustries, intake.industry),
+      size: pickOne(allSizes, intake.size),
+      orgType: pickOne(allOrgTypes, intake.more["Organisation type"]),
+      country: countries.length ? serialisePicks(countries) : undefined,
+      state: states.length ? serialisePicks(states) : undefined,
+    };
+    if (Object.values(patch).some(Boolean)) {
+      setFromProject(true);
+      set(patch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
 
   const industry = search.industry as Industry | undefined;
   const dial = industry ? dialUpFor(industry) : undefined;
@@ -181,6 +221,12 @@ function StartPage() {
           />
         </div>
         <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
+
+        {fromProject && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            Filled in from your project. Change any of it here; your project stays as it is.
+          </p>
+        )}
 
         <div className="mt-8 space-y-6">
           <div>
