@@ -52,6 +52,7 @@ export function stepOf(pathname: string): Step {
         scope: "scope",
         gotchas: "gotchas",
         design: "design",
+        deliverables: "scope",
         plan: "plan",
         deliver: "deliver",
         benefit: "benefit",

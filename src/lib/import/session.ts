@@ -1,3 +1,4 @@
+import type { DeliverableChoices } from "./deliverables";
 import { useSyncExternalStore } from "react";
 
 import type { ActivityEntry } from "./activity";
@@ -133,6 +134,8 @@ export type Session = {
   constraints?: Constraints;
   /** Name, description and other details the person gives their project. */
   project?: ProjectMeta;
+  /** The person's own calls on the deliverables list, by entry id. One per project. */
+  deliverables?: DeliverableChoices;
   plan: Phase<Plan>;
   tracker: Tracker;
   /**

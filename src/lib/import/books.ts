@@ -3,6 +3,15 @@
  * and the whole-project pack download the same file.
  */
 import type { ActivityEntry } from "./activity";
+import {
+  deliverables,
+  MADE,
+  NEED_STATES,
+  needLabel,
+  tally,
+  type InArea,
+  type NeedState,
+} from "./deliverables";
 import { docControl } from "./doc-control";
 import type { Assessment, ImpactState } from "./impact";
 import { sourceCheckOf, type SourceCheck } from "./gotcha-sources";
@@ -827,6 +836,69 @@ export function impactBook(s: Session): Book | null {
 }
 
 /** What the pack would hold right now, without building any file: for showing what's ready. */
+/** The deliverables list as this project stands: what is needed, why, and who owns it. */
+export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
+  if (!s.runs.some((r) => r.status === "done")) return null;
+  const list = deliverables(s, inArea);
+  const counts = tally(list);
+  const rows = (state: NeedState): SheetOut => ({
+    name: needLabel[state],
+    about: {
+      needed: "What this project has to produce",
+      suggested: "Worth a decision: include it or rule it out",
+      no: "Left out, with the reason, so nobody has to ask",
+    }[state],
+    columns: [
+      ["Area", "The part of the programme it belongs to."],
+      ["Deliverable", "The thing that has to exist, not the activity."],
+      ["Owner", "A named owner where you gave one, otherwise the usual role."],
+      ["Due", "The stage it is needed by."],
+      ["In ezrp", "Where ezrp makes it, and whether this project has it yet."],
+      ["Why", "The rule or the words in your own material that put it here."],
+    ],
+    widths: [30, 62, 26, 16, 30, 70],
+    rows: [
+      ["Area", "Deliverable", "Owner", "Due", "In ezrp", "Why"],
+      ...list
+        .filter((d) => d.state === state)
+        .map((d) => [
+          d.group,
+          d.name,
+          d.ownerName || d.owner,
+          d.stage,
+          d.made
+            ? `${MADE[d.made].label}: ${MADE[d.made].ready(s) ? "made" : "not made yet"}`
+            : d.draft
+              ? "Starting draft in Build"
+              : "",
+          d.state === d.suggestedState
+            ? d.why
+            : `You set this. The rules said ${needLabel[d.suggestedState].toLowerCase()}.`,
+        ]),
+    ],
+  });
+  return {
+    sheets: NEED_STATES.map(rows),
+    readme: {
+      title: "Deliverables",
+      project: s.intake.organisation || "",
+      control: docControl(s, "scope"),
+      summary:
+        "Everything an ERP programme normally produces, sorted by what this project needs. Agree it, name the owners, and put the needed ones on the plan.",
+      stats: [
+        ["Needed", counts.needed],
+        ["Suggested", counts.suggested],
+        ["Not needed", counts.no],
+      ],
+      howTo: [
+        "Start with Needed: name an owner for each and agree the stage it is due.",
+        "Settle every line under Suggested as in or out.",
+        "Check Not needed once; the reason beside each says what was missing from your material.",
+      ],
+    },
+  };
+}
+
 export function packContents(s: Session) {
   const maps = s.runs.filter((r) => r.status === "done").length;
   const plan = cleanPlan(s.plan.data);
@@ -841,6 +913,7 @@ export function packContents(s: Session) {
       count: 0,
     },
     { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
+    { step: "Scope", what: "Deliverables list", ready: maps > 0, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {

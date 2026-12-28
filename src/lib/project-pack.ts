@@ -11,6 +11,7 @@ import { Swimlane } from "@/components/Swimlane";
 import { benefitReadme, benefitSheets } from "@/lib/import/benefits";
 import {
   activityBook,
+  deliverablesBook,
   designBook,
   impactBook,
   packContents,
@@ -120,6 +121,16 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
         "Future-state service blueprints, the systems around the ERP and the integration register.",
       forWho: "Solution architect and future-state design workshops",
       data: await bytes(xlsxBlob(design.sheets, design.readme)),
+    });
+
+  const list = deliverablesBook(s);
+  if (list)
+    out.push({
+      path: `2 Scope/${stem("deliverables")}.xlsx`,
+      step: "Scope",
+      about: "What this programme has to produce, with why, who owns it and when it is due.",
+      forWho: "The sponsor and programme manager, before the plan is baselined",
+      data: await bytes(xlsxBlob(list.sheets, list.readme)),
     });
 
   if (s.scope.data) {
