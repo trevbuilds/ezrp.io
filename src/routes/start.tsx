@@ -169,9 +169,8 @@ function StartPage() {
   return (
     <SiteShell>
       <PageHead title="Start from your industry.">
-        What dominates for a water utility is not what dominates for a consultancy, and a listed
-        company carries obligations a family business does not. Answer a few questions, then take a
-        starting scope you can argue with.
+        A water utility is not a consultancy. A listed company carries obligations a family business
+        does not. Answer a few questions. Take a starting scope you can argue with.
       </PageHead>
       <section className={`${WRAP} pb-20 pt-10 md:pb-28 md:pt-14`}>
         <div className="flex flex-wrap items-center gap-3">
