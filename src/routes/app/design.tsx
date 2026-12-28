@@ -36,6 +36,16 @@ import {
   stampPhase,
   startBlueprint,
   startConnects,
+  startRegisters,
+  dataKindLabel,
+  treatmentLabel,
+  reportActionLabel,
+  DATA_TREATMENTS,
+  REPORT_ACTIONS,
+  type DataObject,
+  type DataTreatment,
+  type ReportItem,
+  type ReportAction,
   valueStreams,
   type Blueprint,
   type BlueprintStage,
@@ -95,7 +105,7 @@ export const Route = createFileRoute("/app/design")({
       {
         name: "description",
         content:
-          "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
+          "Future-state service blueprints, the integration register, the data migration register and the report list, all from your maps.",
       },
       { property: "og:title", content: "Service blueprints and integrations — EZRP" },
       {
@@ -130,6 +140,21 @@ const FILL: Record<Disposition, string> = {
 };
 
 type ConnectView = "visual" | "detail";
+
+/** The register's chips share the disposition colours. */
+const TREATMENT_TONE: Record<DataTreatment, Disposition> = {
+  migrate: "adopt",
+  archive: "retain",
+  leave: "retire",
+  decide: "decide",
+};
+const ACTION_TONE: Record<ReportAction, Disposition> = {
+  keep: "retain",
+  rebuild: "integrate",
+  retire: "retire",
+  new: "adopt",
+  decide: "decide",
+};
 
 function DesignPage() {
   const s = useSession();
@@ -216,6 +241,22 @@ function DesignPage() {
     (x) => x?.id && x.name && (lens.all || touched.has(x.id)),
   );
   const open = ints.filter(integrationOpen).length;
+  const objects = (s.registers.data?.objects ?? []).filter(
+    (o) => o?.id && o.name && lens.inLens(o.map),
+  );
+  const reports = (s.registers.data?.reports ?? []).filter(
+    (r) => r?.id && r.name && lens.inLens(r.map),
+  );
+
+  // Data and reports are only worked out when one of their tabs is opened, and
+  // after the systems view, whose system names they use.
+  useEffect(() => {
+    if (!done.length || (on !== "dm" && on !== "rp")) return;
+    const { status, stopped } = s.connects;
+    if (status === "working" || (status === "idle" && !stopped)) return;
+    if (s.registers.status === "idle" && !s.registers.stopped) void startRegisters();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, s.connects.status]);
 
   const exportAll = () => {
     const book = designBook(s, lens);
@@ -249,7 +290,7 @@ function DesignPage() {
                     size="sm"
                     variant="outline"
                     onClick={exportAll}
-                    disabled={!ints.length && !bp?.data}
+                    disabled={!ints.length && !objects.length && !reports.length && !bp?.data}
                   >
                     <Download /> Excel
                   </Button>
@@ -447,12 +488,72 @@ function DesignPage() {
                     becomes a design and test task in your plan
                   </span>
                 </div>
+                {ints.length > 0 && !ints.some((i) => i.frequency || i.owner) && (
+                  <p className="mb-2 text-[13px] text-muted-foreground">
+                    Made before frequency, volume, owner and failure handling were added.
+                    Regenerate on How it connects to fill them, or type them in.
+                  </p>
+                )}
                 {ints.length > 0 && <IntegrationTable ints={ints} systems={systems} info={info} />}
                 {connects?.blocking && s.connects.status === "done" && (
                   <div className="callout">
                     <b>Decisions that block design:</b> {connects.blocking}
                   </div>
                 )}
+              </>
+            )}
+
+            {/* ------------------------------------------- data migration and reports */}
+            {(on === "dm" || on === "rp") && (
+              <>
+                <div className="sech" id={on}>
+                  <h2>{on === "dm" ? "Data migration" : "Reports"}</h2>
+                  <span>
+                    {on === "dm"
+                      ? `${objects.length} kinds of record · ${objects.filter((o) => o.treatment === "decide").length} to decide · click a cell to change it`
+                      : `${reports.length} reports · ${reports.filter((r) => r.action === "decide").length} to decide · click a cell to change it`}
+                  </span>
+                  {s.registers.status === "done" && (
+                    <Versions
+                      what="the data and report registers"
+                      madeAt={s.registers.madeAt}
+                      history={s.registers.history}
+                      data={s.registers.data}
+                      basis={s.registers.basis}
+                      inputs={s.registers.inputs}
+                      now={inputsNow("registers")}
+                      error={s.registers.error}
+                      cut={s.registers.cut}
+                      onRegenerate={() => void startRegisters()}
+                      onRestore={(i) => restorePhase("registers", i)}
+                      onStamp={(n) => stampPhase("registers", n)}
+                    />
+                  )}
+                </div>
+                {s.registers.status === "error" && (
+                  <ErrorNote
+                    text={s.registers.error ?? "Couldn't list the data and reports."}
+                    onRetry={() => void startRegisters()}
+                  />
+                )}
+                {s.registers.status === "working" && (
+                  <AiWorking
+                    text="Listing the data to move and the reports people rely on…"
+                    phase={s.registers}
+                    onStop={() => stopGenerating("registers")}
+                    reads={`${done.length} maps, the scope and the systems`}
+                  />
+                )}
+                {s.registers.status === "idle" && s.registers.stopped && (
+                  <GenerateCard
+                    what="the data and report registers"
+                    onGenerate={() => void startRegisters()}
+                  />
+                )}
+                {on === "dm" && objects.length > 0 && (
+                  <DataTable rows={objects} info={info} />
+                )}
+                {on === "rp" && reports.length > 0 && <ReportTable rows={reports} info={info} />}
               </>
             )}
 
@@ -1156,6 +1257,203 @@ function ContextDiagram({
   );
 }
 
+// ------------------------------------------------- data migration and reports
+
+/** One editable cell: saved when you leave it. Empty ones say what goes there. */
+function TextCell({
+  label,
+  value,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  onSave: (v: string) => void;
+}) {
+  return (
+    <span
+      key={value}
+      role="textbox"
+      aria-label={label}
+      tabIndex={0}
+      contentEditable
+      suppressContentEditableWarning
+      data-empty="Add"
+      className="block min-h-[1.3em] rounded-sm outline-none focus:ring-1 focus:ring-primary/50 empty:before:text-muted-foreground/60 empty:before:content-[attr(data-empty)]"
+      onBlur={(e) => {
+        const v = (e.currentTarget.textContent ?? "").trim();
+        if (v !== value) onSave(v);
+      }}
+    >
+      {value}
+    </span>
+  );
+}
+
+function setRegisterRow(list: "objects" | "reports", id: string, field: string, value: string) {
+  setSession((cur) =>
+    cur.registers.data
+      ? {
+          registers: {
+            ...cur.registers,
+            data: {
+              ...cur.registers.data,
+              [list]: cur.registers.data[list].map((x) =>
+                x.id === id ? { ...x, [field]: value } : x,
+              ),
+            },
+          },
+        }
+      : {},
+  );
+}
+
+function DataTable({ rows, info }: { rows: DataObject[]; info: ReturnType<typeof stepIndex> }) {
+  const cell = (o: DataObject, field: keyof DataObject & string, label: string) => (
+    <TextCell
+      label={`${label} for ${o.name}`}
+      value={String(o[field] ?? "")}
+      onSave={(v) => setRegisterRow("objects", o.id, field, v)}
+    />
+  );
+  return (
+    <div className="igwrap">
+      <table className="ig wide">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Data</th>
+            <th>Where it is now</th>
+            <th>Treatment</th>
+            <th>History to take</th>
+            <th>Volume</th>
+            <th>Owner</th>
+            <th>Cleansing</th>
+            <th>How to check it</th>
+            <th>Comes from</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((o) => (
+            <tr key={o.id}>
+              <td className="id">{o.id}</td>
+              <td>
+                <Commentable kind="data_object" id={o.id} label={o.name} className="pr-8">
+                  <b>{o.name}</b>
+                  <span className="block text-[12px] text-muted-foreground">
+                    {dataKindLabel[o.kind] ?? o.kind}
+                  </span>
+                  {o.decision && (
+                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_5)]">
+                      Ask: {o.decision}
+                    </span>
+                  )}
+                </Commentable>
+              </td>
+              <td className="note">{cell(o, "source", "Where it is now")}</td>
+              <td>
+                <select
+                  value={o.treatment}
+                  onChange={(e) => setRegisterRow("objects", o.id, "treatment", e.target.value)}
+                  className={`d ${TREATMENT_TONE[o.treatment] ?? "retain"} cursor-pointer border-0`}
+                  aria-label={`Treatment for ${o.name}`}
+                >
+                  {DATA_TREATMENTS.map((t) => (
+                    <option key={t} value={t}>
+                      {treatmentLabel[t]}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>{cell(o, "history", "History to take")}</td>
+              <td>{cell(o, "volume", "Volume")}</td>
+              <td>{cell(o, "owner", "Owner")}</td>
+              <td className="note">{cell(o, "cleansing", "Cleansing")}</td>
+              <td>{cell(o, "check", "How to check it")}</td>
+              <td>
+                <StepChips steps={o.steps ?? []} info={info.get(o.map)} mapId={o.map || undefined} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ReportTable({ rows, info }: { rows: ReportItem[]; info: ReturnType<typeof stepIndex> }) {
+  const cell = (r: ReportItem, field: keyof ReportItem & string, label: string) => (
+    <TextCell
+      label={`${label} for ${r.name}`}
+      value={String(r[field] ?? "")}
+      onSave={(v) => setRegisterRow("reports", r.id, field, v)}
+    />
+  );
+  return (
+    <div className="igwrap">
+      <table className="ig wide">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Report</th>
+            <th>Who reads it</th>
+            <th>Frequency</th>
+            <th>Today</th>
+            <th>Data it needs</th>
+            <th>Action</th>
+            <th>Comes out of</th>
+            <th>Owner</th>
+            <th>Comes from</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="id">{r.id}</td>
+              <td>
+                <Commentable kind="report" id={r.id} label={r.name} className="pr-8">
+                  <b>{r.name}</b>
+                  {r.decision && (
+                    <span className="mt-1 block text-[12.5px] text-[oklch(0.42_0.1_5)]">
+                      Ask: {r.decision}
+                    </span>
+                  )}
+                </Commentable>
+              </td>
+              <td>{cell(r, "audience", "Who reads it")}</td>
+              <td>{cell(r, "frequency", "Frequency")}</td>
+              <td className="note">{cell(r, "today", "Today")}</td>
+              <td>{cell(r, "data", "Data it needs")}</td>
+              <td>
+                <select
+                  value={r.action}
+                  onChange={(e) => setRegisterRow("reports", r.id, "action", e.target.value)}
+                  className={`d ${ACTION_TONE[r.action] ?? "retain"} cursor-pointer border-0`}
+                  aria-label={`Action for ${r.name}`}
+                >
+                  {REPORT_ACTIONS.map((a) => (
+                    <option key={a} value={a}>
+                      {reportActionLabel[a]}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>{cell(r, "delivery", "Where it comes out of")}</td>
+              <td>{cell(r, "owner", "Owner")}</td>
+              <td>
+                {r.map ? (
+                  <StepChips steps={r.steps ?? []} info={info.get(r.map)} mapId={r.map} />
+                ) : (
+                  <span className="text-[12px] text-muted-foreground">Scope</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- integration register
 
 function IntegrationTable({
@@ -1190,9 +1488,29 @@ function IntegrationTable({
           }
         : {},
     );
+  const setIntegration = (
+    id: string,
+    field: "frequency" | "volume" | "owner" | "failure",
+    value: string,
+  ) =>
+    setSession((cur) =>
+      cur.connects.data
+        ? {
+            connects: {
+              ...cur.connects,
+              data: {
+                ...cur.connects.data,
+                integrations: cur.connects.data.integrations.map((i) =>
+                  i.id === id ? { ...i, [field]: value } : i,
+                ),
+              } satisfies Connects,
+            },
+          }
+        : {},
+    );
   return (
     <div className="igwrap">
-      <table className="ig">
+      <table className="ig wide">
         <thead>
           <tr>
             <th>ID</th>
@@ -1200,6 +1518,10 @@ function IntegrationTable({
             <th>What moves</th>
             <th>How it works today</th>
             <th>Pattern</th>
+            <th>Frequency</th>
+            <th>Volume</th>
+            <th>Owner</th>
+            <th>On failure</th>
             <th>Disposition</th>
             <th>Comes from</th>
           </tr>
@@ -1223,6 +1545,15 @@ function IntegrationTable({
               </td>
               <td className="note">{i.today}</td>
               <td>{i.pattern}</td>
+              {(["frequency", "volume", "owner", "failure"] as const).map((f) => (
+                <td key={f}>
+                  <TextCell
+                    label={`${f === "failure" ? "What happens on failure" : f} for ${i.what}`}
+                    value={i[f] ?? ""}
+                    onSave={(v) => setIntegration(i.id, f, v)}
+                  />
+                </td>
+              ))}
               <td>
                 <select
                   value={i.disposition}

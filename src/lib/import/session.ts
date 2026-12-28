@@ -8,6 +8,7 @@ import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
   Connects,
+  Registers,
   Constraints,
   Gotchas,
   Phase,
@@ -141,6 +142,8 @@ export type Session = {
   scopeNotes?: ScopeNoteEntry[];
   /** Systems, their disposition and the integrations between them. */
   connects: Phase<Connects>;
+  /** The data to move and the reports, drawn from the maps. */
+  registers: Phase<Registers>;
   /** Future-state service blueprints, by value stream. */
   blueprints: Record<string, Phase<Blueprint>>;
   /** The benefits register, and what has been measured against it. */
@@ -215,6 +218,7 @@ const initial: Session = {
   plan: { data: null, status: "idle" },
   tracker: { tasks: {}, risks: {} },
   connects: { data: null, status: "idle" },
+  registers: { data: null, status: "idle" },
   blueprints: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
@@ -273,6 +277,7 @@ export function settle(saved: Session): Session {
     gotchas: phase(saved.gotchas),
     plan: phase(saved.plan),
     connects: phase(saved.connects),
+    registers: phase(saved.registers ?? { data: null, status: "idle" }),
     benefits: phase(saved.benefits),
     ...(saved.lessons ? { lessons: phase(saved.lessons) } : {}),
     blueprints: Object.fromEntries(
@@ -287,6 +292,7 @@ export function settle(saved: Session): Session {
       gotchas: phase(sc.gotchas),
       plan: phase(sc.plan),
       connects: phase(sc.connects),
+      registers: phase(sc.registers ?? { data: null, status: "idle" }),
       benefits: phase(sc.benefits),
       blueprints: Object.fromEntries(
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),

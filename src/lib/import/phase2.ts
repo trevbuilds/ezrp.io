@@ -455,6 +455,11 @@ export type Integration = {
   map: string;
   steps: string[];
   decision: string;
+  /** Missing on versions made before these were added. */
+  frequency?: string;
+  volume?: string;
+  owner?: string;
+  failure?: string;
 };
 export const EXT_KINDS = ["addon", "partner", "custom", "decide"] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
@@ -547,11 +552,111 @@ export const connectsJsonSchema = obj({
       map: str,
       steps: strs,
       decision: str,
+      frequency: str,
+      volume: str,
+      owner: str,
+      failure: str,
     }),
   ),
   blocking: str,
   extensions: arr(obj({ id: str, name: str, kind: en(EXT_KINDS), why: str })),
   layers: arr(obj({ id: str, name: str, what: str, parts: strs, note: str })),
+});
+
+// ---------------------------------------------------------------- data to move and reports
+
+export const DATA_KINDS = ["master", "open", "balance", "history", "reference"] as const;
+export type DataKind = (typeof DATA_KINDS)[number];
+export const dataKindLabel: Record<DataKind, string> = {
+  master: "Master records",
+  open: "Open items",
+  balance: "Balances",
+  history: "History",
+  reference: "Settings and codes",
+};
+export const DATA_TREATMENTS = ["migrate", "archive", "leave", "decide"] as const;
+export type DataTreatment = (typeof DATA_TREATMENTS)[number];
+export const treatmentLabel: Record<DataTreatment, string> = {
+  migrate: "Move",
+  archive: "Archive",
+  leave: "Leave behind",
+  decide: "Decide",
+};
+export const REPORT_ACTIONS = ["keep", "rebuild", "retire", "new", "decide"] as const;
+export type ReportAction = (typeof REPORT_ACTIONS)[number];
+export const reportActionLabel: Record<ReportAction, string> = {
+  keep: "Keep",
+  rebuild: "Rebuild",
+  retire: "Retire",
+  new: "New",
+  decide: "Decide",
+};
+
+export type DataObject = {
+  id: string;
+  name: string;
+  kind: DataKind;
+  source: string;
+  treatment: DataTreatment;
+  history: string;
+  volume: string;
+  owner: string;
+  cleansing: string;
+  check: string;
+  decision: string;
+  map: string;
+  steps: string[];
+};
+export type ReportItem = {
+  id: string;
+  name: string;
+  audience: string;
+  frequency: string;
+  today: string;
+  data: string;
+  action: ReportAction;
+  delivery: string;
+  owner: string;
+  decision: string;
+  map: string;
+  steps: string[];
+};
+export type Registers = { objects: DataObject[]; reports: ReportItem[] };
+
+export const registersJsonSchema = obj({
+  objects: arr(
+    obj({
+      id: str,
+      name: str,
+      kind: en(DATA_KINDS),
+      source: str,
+      treatment: en(DATA_TREATMENTS),
+      history: str,
+      volume: str,
+      owner: str,
+      cleansing: str,
+      check: str,
+      decision: str,
+      map: str,
+      steps: strs,
+    }),
+  ),
+  reports: arr(
+    obj({
+      id: str,
+      name: str,
+      audience: str,
+      frequency: str,
+      today: str,
+      data: str,
+      action: en(REPORT_ACTIONS),
+      delivery: str,
+      owner: str,
+      decision: str,
+      map: str,
+      steps: strs,
+    }),
+  ),
 });
 
 // ---------------------------------------------------------------- digests for the model
@@ -760,7 +865,7 @@ function digestGotchas(
 
 // ---------------------------------------------------------------- runners
 
-type PhaseKey = "scope" | "gotchas" | "plan" | "connects";
+type PhaseKey = "scope" | "gotchas" | "plan" | "connects" | "registers";
 
 /** Marks what a person added themselves, so making the step again keeps it. */
 export const ADDED_IN_CHAT = "Added in chat";
@@ -863,6 +968,13 @@ export const inputText = {
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   connects: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
+  registers: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Systems around the ERP\n${
+      (s.connects.data?.systems ?? [])
+        .filter((x) => x?.name)
+        .map((x) => `- ${x.name} (${x.role}): ${dispositionLabel[x.disposition] ?? x.disposition}`)
+        .join("\n") || "(not worked out yet)"
+    }`,
   plan: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(
@@ -873,6 +985,10 @@ export const inputText = {
         maps === digestMaps ? undefined : (g) => sourceLine(sourceCheckOf(s, g)),
       ) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
+      s.registers?.data
+        ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
+        : ""
+    }${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
     }${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
   blueprint: (s: Session, stream: string, maps = digestMaps) => {
@@ -892,7 +1008,7 @@ export const inputText = {
 
 /** The fingerprint a step would have if it were made now, to compare with what it was made from. */
 export function inputsNow(
-  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint",
+  mode: "scope" | "gotchas" | "plan" | "connects" | "registers" | "blueprint",
   stream = "",
 ): string {
   const s = getSession();
@@ -985,6 +1101,8 @@ function digestConnects(c: Connects | null): string {
       (i) =>
         `- [${i.id}] ${nm(i.from)} -> ${nm(i.to)}: ${i.what}; ${dispositionLabel[i.disposition] ?? i.disposition}${
           i.decision ? `; DECISION: ${i.decision}` : ""
+        }${i.frequency ? `; ${i.frequency}` : ""}${i.owner ? `; owner ${i.owner}` : ""}${
+          i.failure ? `; on failure: ${i.failure}` : ""
         }; map "${i.map}" ${(i.steps ?? []).join(", ")}`,
     )
     .join("\n");
@@ -1000,6 +1118,24 @@ function digestConnects(c: Connects | null): string {
     )
     .join("\n");
   return `${systems}\n${ints}${exts ? `\n${exts}` : ""}${layers ? `\n${layers}` : ""}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
+}
+
+function digestRegisters(r: Registers): string {
+  const objects = (r.objects ?? [])
+    .filter((o) => o?.id && o.name)
+    .map(
+      (o) =>
+        `- [${o.id}] ${o.name} (${dataKindLabel[o.kind] ?? o.kind}) from ${o.source}: ${treatmentLabel[o.treatment] ?? o.treatment}; history: ${o.history}; owner ${o.owner}${o.decision ? `; DECISION: ${o.decision}` : ""}`,
+    )
+    .join("\n");
+  const reports = (r.reports ?? [])
+    .filter((x) => x?.id && x.name)
+    .map(
+      (x) =>
+        `- [${x.id}] ${x.name} for ${x.audience}: ${reportActionLabel[x.action] ?? x.action}; ${x.delivery}; owner ${x.owner}${x.decision ? `; DECISION: ${x.decision}` : ""}`,
+    )
+    .join("\n");
+  return [objects, reports].filter(Boolean).join("\n");
 }
 
 /** The finished maps in one value stream. */
@@ -1020,6 +1156,32 @@ export function valueStreams(runs: MapRun[]): string[] {
 /** Every system on the maps, how each is likely to be treated, and the hand-offs between them. */
 export function startConnects() {
   return runPhase<Connects>("connects");
+}
+
+/** The data the old system hands over, and the reports people rely on. */
+export function startRegisters() {
+  const s = getSession();
+  const prev = s.registers.data;
+  // Rows keep their ids across versions, so comments stay with the right one.
+  const objects = steadyIds(
+    prev?.objects ?? [],
+    idsIn(s.registers, (d) => d.objects ?? []),
+    (o) => o.name ?? "",
+  );
+  const reports = steadyIds(
+    prev?.reports ?? [],
+    idsIn(s.registers, (d) => d.reports ?? []),
+    (r) => r.name ?? "",
+  );
+  return runPhase<Registers>(
+    "registers",
+    prev
+      ? (raw) => ({
+          objects: objects(raw.objects ?? []).items,
+          reports: reports(raw.reports ?? []).items,
+        })
+      : undefined,
+  );
 }
 
 /** The future-state service blueprint for one value stream. */
@@ -1467,7 +1629,7 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 
 // ---------------------------------------------------------------- versions
 
-type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons";
+type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "benefits" | "lessons";
 
 export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
 

@@ -16,6 +16,7 @@ const KINDS = [
   { id: "read-file", label: "Files" },
   { id: "org", label: "Org" },
   { id: "connects", label: "Connects" },
+  { id: "registers", label: "Data and reports" },
   { id: "blueprint", label: "Blueprint" },
   { id: "benefits", label: "Benefits" },
 ] as const;

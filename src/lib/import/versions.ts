@@ -200,13 +200,22 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
   };
 }
 
-type Mode = "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+type Mode =
+  | "scope"
+  | "gotchas"
+  | "plan"
+  | "connects"
+  | "registers"
+  | "blueprint"
+  | "benefits"
+  | "lessons";
 
 /** What each output is called in the activity log, and the step it belongs to. */
 const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
   scope: { area: "Scope", what: "the scope" },
   gotchas: { area: "Scope", what: "the vendor gotchas" },
   connects: { area: "Scope", what: "the systems and integrations" },
+  registers: { area: "Scope", what: "the data and report registers" },
   blueprint: { area: "Scope", what: "the service blueprint" },
   plan: { area: "Plan", what: "the plan" },
   benefits: { area: "Benefit", what: "the benefits register" },
@@ -297,6 +306,8 @@ export async function generate<T, R = T>(opts: {
             ? "integrations"
             : opts.mode === "blueprint"
               ? "blueprint"
+              : opts.mode === "registers"
+                ? "data and report registers"
               : opts.mode === "benefits"
                 ? "benefits"
                 : opts.mode === "lessons"
@@ -309,7 +320,7 @@ export async function generate<T, R = T>(opts: {
         ? "/app/plan"
         : opts.mode === "benefits"
           ? "/app/benefit"
-          : opts.mode === "blueprint"
+          : opts.mode === "blueprint" || opts.mode === "registers"
             ? "/app/design"
             : "/app/map";
   try {

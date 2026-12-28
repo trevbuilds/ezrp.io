@@ -683,3 +683,25 @@
     --cw: 110px;
   }
 }
+
+/* The registers with many columns: each stays readable and the box scrolls. */
+.ezd .ig.wide {
+  min-width: 1400px;
+}
+.ezd .ig.wide td {
+  min-width: 92px;
+}
+.ezd .ig.wide td.id {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media print {
+  .ezd .ig.wide {
+    min-width: 0;
+    font-size: 9px;
+  }
+  .ezd .ig.wide td {
+    min-width: 0;
+    padding: 4px;
+  }
+}

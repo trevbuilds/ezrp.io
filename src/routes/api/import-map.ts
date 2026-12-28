@@ -13,6 +13,7 @@ import { jurisdictions } from "@/content/jurisdictions";
 import {
   blueprintJsonSchema,
   connectsJsonSchema,
+  registersJsonSchema,
   gotchasJsonSchema,
   planJsonSchema,
   scopeJsonSchema,
@@ -90,6 +91,7 @@ const Body = z.object({
     "gotcha-sources",
     "plan",
     "connects",
+    "registers",
     "blueprint",
     "benefits",
     "lessons",
@@ -318,10 +320,15 @@ const CONNECTS_TASK = `Show how the new ERP connects to everything around it, th
 
 - systems: every system, tool, bank, portal or significant spreadsheet the maps name, other than the ledger being replaced if it is clearly going (include that too, as "retire"). Leave out the new ERP itself. id short kebab-case. name: the organisation's own name for it. role: a few words on what it does for them ("Project portfolio tool", "Bank", "Invoice reader"). side: "in" when it mainly sends to the ERP, "out" when it mainly receives from it. disposition: your first-pass call from general ERP practice and what the maps show: "adopt" when the ERP's standard module should replace it, "integrate" when it stays and connects, "retain" when it stays with little or no change to the hand-off, "retire" when it goes and its history moves across, "decide" when it could go either way (say why in note). note: one short line (what the call depends on, or what happens to its data). Usually 6 to 14.
 - standards: one line on the configuration standards the ERP core needs set once (chart of accounts, approval rules, tolerances, roles), in their terms.
-- integrations: one per hand-off between a system and the ERP (or between two systems when the maps show it matters). id "I-01", "I-02" and so on. from and to: system ids, or "erp" for the new ERP. what: what moves, in their words. label: the same in at most 4 words, for the diagram arrow. today: how it works now, from the maps, one short line ("Re-keyed by Finance"), or "Not in the notes". pattern: a likely pattern in plain words ("Daily file", "Event, both ways", "Nightly extract"). disposition: as for systems. dispositionNote: at most 5 words ("Decide: ERP capture or keep"), or "". agreed: true when the maps make the need for this hand-off plain, false when it hangs on a decision. map and steps: where it shows on the maps. decision: when it hangs on a decision, the question to put to the implementer; otherwise "". Cover every system above.
+- integrations: one per hand-off between a system and the ERP (or between two systems when the maps show it matters). id "I-01", "I-02" and so on. from and to: system ids, or "erp" for the new ERP. what: what moves, in their words. label: the same in at most 4 words, for the diagram arrow. today: how it works now, from the maps, one short line ("Re-keyed by Finance"), or "Not in the notes". pattern: a likely pattern in plain words ("Daily file", "Event, both ways", "Nightly extract"). disposition: as for systems. dispositionNote: at most 5 words ("Decide: ERP capture or keep"), or "". agreed: true when the maps make the need for this hand-off plain, false when it hangs on a decision. frequency: how often it should run in the new set-up, in at most 6 words ("Daily", "On approval"). volume: only a number the notes state, with its unit ("About 2,000 a month"); otherwise "Not in the notes". Never estimate one. owner: the role that answers for it working, never a person's name. failure: how a failed or repeated message should be noticed and who fixes it, at most 15 words. map and steps: where it shows on the maps. decision: when it hangs on a decision, the question to put to the implementer; otherwise "". Cover every system above.
 - blocking: one or two sentences naming the decisions (by integration id) that must be made before design can be signed off, or "" if none.
 - extensions: the non-standard modules, meaning capability beyond the ERP's standard core that the scope or maps call for. Include the vendor's separately licensed add-ons (planning and budgeting, expenses, advanced procurement and the like), third-party apps that plug into the ERP, and custom builds or extensions for gaps the standard can't meet. id "X-01", "X-02" and so on. name: plain words ("Planning and budgeting", "Invoice capture"). kind: "addon" for the vendor's own extra module, "partner" for a third-party app, "custom" for a built extension or report, "decide" when it could go either way. why: one short line naming the requirement, gap or system it answers, in their terms. Don't repeat the standard modules in scope. Usually 2 to 8; [] when nothing goes beyond standard.
 - layers: the architecture layers that run across the ERP and the systems around it, the way a solution architect draws them. Usually Integration (middleware, file transfer, APIs), Identity and access, Data and reporting, and Documents and content; add Workflow or portals only when the maps show it. id "L-01" and so on. name: the layer ("Integration layer"). what: one line on what it does for this organisation. parts: the ids from systems that sit in this layer; if the layer needs a tool not named on the maps, add a plain description ending in "(decide)", e.g. "Integration platform (decide)". note: the decision it hangs on, or "". Usually 3 to 6.`;
+
+const REGISTERS_TASK = `List the data the new ERP has to be given, and the reports people rely on, the way a data migration lead and a reporting lead would start their two registers.
+
+- objects: one per kind of record the move has to deal with: master records (suppliers, customers, employees, chart of accounts, assets), open items (unpaid invoices, open orders, leave balances), balances, history, and settings or code lists. Cover everything the maps and scope touch. id "D-01", "D-02" and so on. name: plain words, the organisation's own where they have one. kind: master, open, balance, history or reference. source: where it lives today, naming the system or spreadsheet on the maps, or "Not in the notes". treatment: your first-pass call: "migrate" (load into the new ERP), "archive" (keep readable outside it), "leave" (don't take it) or "decide". history: what range to take, in at most 12 words ("Active suppliers and anyone paid in two years"), as a suggestion from general practice. volume: only a number the notes state, with its unit; otherwise "Not in the notes". Never estimate one. owner: the business role that answers for its quality and cleansing, never a person's name. cleansing: the quality problem the maps show, in one short line, or "Not in the notes". check: how to prove it arrived right, at most 15 words ("Count and total open amount agree to the old ledger"). decision: the question to settle, or "". map and steps: where it shows on the maps. Usually 8 to 18.
+- reports: every report, extract, dashboard, statutory return or reporting spreadsheet the maps name, then any that the scope plainly needs. id "R-01", "R-02" and so on. name: the organisation's own name for it where it has one. audience: the role that reads or receives it. frequency: as the notes state it, or the usual one. today: how it is produced now, from the maps, in one short line, or "Not in the notes" (say so for one the maps don't show). data: the records it draws on, at most 10 words. action: "keep" (stays as it is, outside the ERP), "rebuild" (same need, produced by the new set-up), "retire" (no longer needed, and why is in decision), "new" (not produced today) or "decide". delivery: where it should come from, one of "ERP standard report", "ERP built report", "Reporting tool or warehouse", "Spreadsheet" or "Decide". owner: the role that answers for its definition. decision: the question to settle, or "". map and steps: where it shows on the maps, or "" and [] when it doesn't. Usually 8 to 20.`;
 
 const BLUEPRINT_TASK = (
   stream: string,
@@ -645,6 +652,7 @@ async function handle(request: Request): Promise<Response> {
     mode === "gotchas" ||
     mode === "plan" ||
     mode === "connects" ||
+    mode === "registers" ||
     mode === "blueprint" ||
     mode === "benefits" ||
     mode === "lessons";
@@ -663,6 +671,8 @@ async function handle(request: Request): Promise<Response> {
             ? GOTCHAS_TASK(context?.vendor ?? "")
             : mode === "connects"
               ? CONNECTS_TASK
+              : mode === "registers"
+                ? REGISTERS_TASK
               : mode === "blueprint"
                 ? BLUEPRINT_TASK(stream ?? "the main value stream")
                 : mode === "benefits"
@@ -691,6 +701,8 @@ async function handle(request: Request): Promise<Response> {
             ? planJsonSchema
             : mode === "connects"
               ? connectsJsonSchema
+              : mode === "registers"
+                ? registersJsonSchema
               : mode === "blueprint"
                 ? blueprintJsonSchema
                 : mode === "benefits"

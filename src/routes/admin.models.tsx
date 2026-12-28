@@ -37,6 +37,7 @@ const TASK_LABELS: Record<AiTaskType, string> = {
   "gap-close": "Gap close",
   plan: "Plan",
   connects: "Integrations",
+  registers: "Data and report registers",
   blueprint: "Blueprint",
   benefits: "Benefits",
   lessons: "Library lessons",

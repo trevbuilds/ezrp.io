@@ -25,6 +25,7 @@ import {
   roleOf,
   type Blueprint,
   type Connects,
+  type Registers,
   type Constraints,
   type Gotchas,
   type Phase,
@@ -82,6 +83,7 @@ export type Scenario = {
   /** Durable fit-gap Actions / Comments log for this future. */
   scopeNotes?: ScopeNoteEntry[];
   connects: Phase<Connects>;
+  registers?: Phase<Registers>;
   blueprints: Record<string, Phase<Blueprint>>;
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
@@ -135,6 +137,7 @@ export function scenarioProjection(s: Session): ScenarioFields {
     plan: s.plan,
     tracker: s.tracker ?? { tasks: {}, risks: {} },
     connects: s.connects,
+    registers: s.registers,
     blueprints: s.blueprints ?? {},
     benefits: s.benefits,
     benefitTrack: s.benefitTrack ?? {},
@@ -157,6 +160,7 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     plan: sc.plan,
     tracker: sc.tracker ?? { tasks: {}, risks: {} },
     connects: sc.connects,
+    registers: sc.registers ?? idle(),
     blueprints: sc.blueprints ?? {},
     benefits: sc.benefits,
     benefitTrack: sc.benefitTrack ?? {},
@@ -196,6 +200,7 @@ function slimScenario(sc: Scenario): Scenario {
     gotchas: slimPhase(sc.gotchas),
     plan: slimPhase(sc.plan),
     connects: slimPhase(sc.connects),
+    registers: slimPhase(sc.registers),
     benefits: slimPhase(sc.benefits),
     blueprints: Object.fromEntries(
       Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, slimPhase(v)]),
@@ -308,6 +313,7 @@ const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modules
   "tracker",
   "scopeNotes",
   "connects",
+  "registers",
   "blueprints",
   "benefits",
   "benefitTrack",

@@ -24,6 +24,7 @@ export type ReferenceMode =
   | "gotchas"
   | "plan"
   | "connects"
+  | "registers"
   | "blueprint"
   | "benefits"
   | "lessons"
