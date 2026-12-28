@@ -11,6 +11,7 @@ import { useSession } from "@/lib/import/session";
  */
 export type ScopeTab =
   | "statement"
+  | "deliverables"
   | "fit"
   | "gotchas"
   | "bp"
@@ -24,6 +25,8 @@ export type ScopeTab =
 const ABOUT: Record<ScopeTab, string> = {
   statement:
     "What Scope produces, what's in and out, what to settle first, and the baseline it's signed off as.",
+  deliverables:
+    "Everything this programme has to produce, picked from your maps and scope. Change any of it.",
   fit: "What your maps pull into scope, module by module, and how well a standard ERP fits each line.",
   gotchas:
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
@@ -90,6 +93,12 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
           {inner}
         </Link>
       );
+    if (id === "deliverables")
+      return (
+        <Link key={id} to="/app/deliverables" className={cls} aria-current={on === id ? "page" : undefined}>
+          {inner}
+        </Link>
+      );
     if (id === "fit")
       return (
         <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls} aria-current={on === id ? "page" : undefined}>
@@ -133,6 +142,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         aria-label="Scope"
       >
         {tab("statement", "Scope statement", 0)}
+        {tab("deliverables", "Deliverables", 0, true)}
         {tab("fit", "Fit and gap", lines)}
         {tab("gotchas", "Gotchas", gotchas)}
         {tab("bp", "Service blueprints", streams, true)}

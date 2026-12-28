@@ -60,6 +60,7 @@ import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppBenefitRouteImport } from './routes/app/benefit'
 import { Route as AppChangesRouteImport } from './routes/app/changes'
 import { Route as AppDeliverRouteImport } from './routes/app/deliver'
+import { Route as AppDeliverablesRouteImport } from './routes/app/deliverables'
 import { Route as AppDesignRouteImport } from './routes/app/design'
 import { Route as AppGotchasRouteImport } from './routes/app/gotchas'
 import { Route as AppIncomingRouteImport } from './routes/app/incoming'
@@ -348,6 +349,11 @@ const AppDeliverRoute = AppDeliverRouteImport.update({
   path: '/app/deliver',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppDeliverablesRoute = AppDeliverablesRouteImport.update({
+  id: '/app/deliverables',
+  path: '/app/deliverables',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppDesignRoute = AppDesignRouteImport.update({
   id: '/app/design',
   path: '/app/design',
@@ -555,6 +561,7 @@ export interface FileRoutesByFullPath {
   '/app/benefit': typeof AppBenefitRoute
   '/app/changes': typeof AppChangesRoute
   '/app/deliver': typeof AppDeliverRoute
+  '/app/deliverables': typeof AppDeliverablesRoute
   '/app/design': typeof AppDesignRoute
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/app/benefit': typeof AppBenefitRoute
   '/app/changes': typeof AppChangesRoute
   '/app/deliver': typeof AppDeliverRoute
+  '/app/deliverables': typeof AppDeliverablesRoute
   '/app/design': typeof AppDesignRoute
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
@@ -721,6 +729,7 @@ export interface FileRoutesById {
   '/app/benefit': typeof AppBenefitRoute
   '/app/changes': typeof AppChangesRoute
   '/app/deliver': typeof AppDeliverRoute
+  '/app/deliverables': typeof AppDeliverablesRoute
   '/app/design': typeof AppDesignRoute
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
@@ -807,6 +816,7 @@ export interface FileRouteTypes {
     | '/app/benefit'
     | '/app/changes'
     | '/app/deliver'
+    | '/app/deliverables'
     | '/app/design'
     | '/app/gotchas'
     | '/app/incoming'
@@ -889,6 +899,7 @@ export interface FileRouteTypes {
     | '/app/benefit'
     | '/app/changes'
     | '/app/deliver'
+    | '/app/deliverables'
     | '/app/design'
     | '/app/gotchas'
     | '/app/incoming'
@@ -972,6 +983,7 @@ export interface FileRouteTypes {
     | '/app/benefit'
     | '/app/changes'
     | '/app/deliver'
+    | '/app/deliverables'
     | '/app/design'
     | '/app/gotchas'
     | '/app/incoming'
@@ -1050,6 +1062,7 @@ export interface RootRouteChildren {
   AppBenefitRoute: typeof AppBenefitRoute
   AppChangesRoute: typeof AppChangesRoute
   AppDeliverRoute: typeof AppDeliverRoute
+  AppDeliverablesRoute: typeof AppDeliverablesRoute
   AppDesignRoute: typeof AppDesignRoute
   AppGotchasRoute: typeof AppGotchasRoute
   AppIncomingRoute: typeof AppIncomingRoute
@@ -1439,6 +1452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDeliverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/deliverables': {
+      id: '/app/deliverables'
+      path: '/app/deliverables'
+      fullPath: '/app/deliverables'
+      preLoaderRoute: typeof AppDeliverablesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/design': {
       id: '/app/design'
       path: '/app/design'
@@ -1755,6 +1775,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppBenefitRoute: AppBenefitRoute,
   AppChangesRoute: AppChangesRoute,
   AppDeliverRoute: AppDeliverRoute,
+  AppDeliverablesRoute: AppDeliverablesRoute,
   AppDesignRoute: AppDesignRoute,
   AppGotchasRoute: AppGotchasRoute,
   AppIncomingRoute: AppIncomingRoute,

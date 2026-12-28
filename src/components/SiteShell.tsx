@@ -253,6 +253,7 @@ function Journey() {
         pathname.startsWith("/app/scope") ||
         pathname.startsWith("/app/gotchas") ||
         pathname.startsWith("/app/select") ||
+        pathname.startsWith("/app/deliverables") ||
         pathname.startsWith("/app/design"),
       done: s.scope.status === "done",
     },
@@ -267,7 +268,7 @@ function Journey() {
       n: 4,
       label: "Deliver",
       to: "/app/deliver",
-      on: pathname.startsWith("/app/deliver"),
+      on: pathname === "/app/deliver" || pathname.startsWith("/app/deliver/"),
       done: false,
     },
     {
