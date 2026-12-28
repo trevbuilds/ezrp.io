@@ -1,6 +1,54 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { BookOpen, Share2, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
+import {
+  BadgeCheck,
+  BookOpen,
+  Bug,
+  Cable,
+  Camera,
+  CircleHelp,
+  ClipboardList,
+  DoorOpen,
+  Factory,
+  FileSignature,
+  FileSpreadsheet,
+  FileText,
+  Files,
+  FolderSearch,
+  Gauge,
+  GitCompare,
+  History,
+  ListChecks,
+  ListTodo,
+  MapPinned,
+  MessageCircleQuestion,
+  MessagesSquare,
+  Milestone,
+  MonitorSmartphone,
+  Network,
+  Package,
+  PhoneCall,
+  Plug,
+  Presentation,
+  Quote,
+  Radar,
+  Reply,
+  Rows3,
+  Ruler,
+  Scale,
+  Share2,
+  Sheet,
+  ShieldCheck,
+  Shuffle,
+  Table2,
+  TrendingUp,
+  TriangleAlert,
+  Undo2,
+  Upload,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 
 import { Glyph } from "@/components/site/glyph";
 import { SiteShell } from "@/components/SiteShell";
@@ -45,6 +93,54 @@ const GROUP_ICON: Record<string, LucideIcon> = {
   care: ShieldCheck,
 };
 
+/** A glyph for each thing ezrp does, so the page reads at a glance. */
+const ITEM_ICON: Record<string, LucideIcon> = {
+  transcripts: MessagesSquare,
+  documents: FileText,
+  sheets: Sheet,
+  "maps-in": Workflow,
+  photos: Camera,
+  swimlanes: Rows3,
+  sources: Quote,
+  pain: TriangleAlert,
+  gaps: CircleHelp,
+  people: Users,
+  blueprints: Network,
+  fit: ListChecks,
+  integrations: Cable,
+  gotchas: Bug,
+  scenarios: GitCompare,
+  industry: Factory,
+  requirements: ClipboardList,
+  tender: FileSignature,
+  demos: Presentation,
+  scoring: Table2,
+  references: PhoneCall,
+  respond: Reply,
+  gates: DoorOpen,
+  tasks: ListTodo,
+  status: Gauge,
+  templates: Files,
+  control: Shuffle,
+  versions: History,
+  watched: FolderSearch,
+  impact: Radar,
+  register: TrendingUp,
+  measures: Ruler,
+  office: FileSpreadsheet,
+  "maps-out": Workflow,
+  pack: Package,
+  branding: BadgeCheck,
+  connections: Plug,
+  guides: BookOpen,
+  states: MapPinned,
+  method: Milestone,
+  ask: MessageCircleQuestion,
+  browser: MonitorSmartphone,
+  restore: Undo2,
+  "no-vendor": Scale,
+};
+
 function Group({ group }: { group: ProductGroup }) {
   return (
     <section
@@ -77,6 +173,7 @@ function Group({ group }: { group: ProductGroup }) {
       <ul className="grid content-start gap-3 sm:grid-cols-2">
         {group.items.map((item) => (
           <li key={item.id} className={`${CARD} p-6`}>
+            <Glyph icon={ITEM_ICON[item.id]} job={group.job} className="mb-4" />
             <h3 className="text-[17px] font-semibold leading-[1.25] tracking-[-0.012em]">
               {item.name}
             </h3>

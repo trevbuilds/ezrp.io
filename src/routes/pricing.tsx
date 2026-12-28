@@ -280,11 +280,11 @@ function Pricing() {
         </section>
 
         <Questions
-          title="Questions about pricing"
+          title="Pricing questions."
           items={[
             [
               "Is it really free to start?",
-              "Yes. The first map needs no account. A free account then takes one process a week all the way through, with every document and export.",
+              "Yes. The first map needs no account. A free account takes one process a week all the way through. Every document, every export.",
             ],
             [
               "What is a credit?",
@@ -292,9 +292,9 @@ function Pricing() {
             ],
             [
               "Is there a subscription?",
-              "No. A pack is a one-off purchase. Its credits stay on your account until you use them.",
+              "No. A pack is bought once. Its credits stay until you use them.",
             ],
-            ["Do I pay per person?", "No. There are no seats. You pay for the processes you run."],
+            ["Do I pay per person?", "No. No seats. You pay for the processes you run."],
             [
               "Can I buy a pack today?",
               OPEN

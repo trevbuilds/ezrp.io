@@ -40,27 +40,27 @@ export const product: ProductGroup[] = [
       {
         id: "transcripts",
         name: "Workshop and interview transcripts",
-        note: "Teams and Zoom transcripts, read with who said what where the file carries it.",
+        note: "Teams and Zoom transcripts. Who said what, where the file carries it.",
       },
       {
         id: "documents",
         name: "Procedures, policies and reports",
-        note: "Word, PDF and PowerPoint, including the long ones nobody has read since they were signed.",
+        note: "Word, PDF and PowerPoint. Even the long ones nobody has read since they were signed.",
       },
       {
         id: "sheets",
         name: "Spreadsheets and registers",
-        note: "Excel and CSV: requirements lists, issue logs, charts of accounts, role lists.",
+        note: "Excel and CSV. Requirements lists, issue logs, charts of accounts, role lists.",
       },
       {
         id: "maps-in",
         name: "Process maps you already have",
-        note: "Visio, draw.io and BPMN files come in as maps, not as pictures.",
+        note: "Visio, draw.io and BPMN. They come in as maps, not pictures.",
       },
       {
         id: "photos",
         name: "Whiteboard photos",
-        note: "A photo of the wall from the workshop is read like any other note.",
+        note: "A photo of the workshop wall. Read like any other note.",
       },
     ],
   },
@@ -75,22 +75,22 @@ export const product: ProductGroup[] = [
       {
         id: "swimlanes",
         name: "Swimlane maps by role",
-        note: "Who does what, in what order, with the hand-offs between teams drawn in.",
+        note: "Who does what, in what order. Hand-offs between teams drawn in.",
       },
       {
         id: "sources",
         name: "A source for every step",
-        note: "Open a step to see the quote behind it and the file it came from.",
+        note: "Open a step. See the quote behind it, and the file it came from.",
       },
       {
         id: "pain",
         name: "Pain points and workarounds",
-        note: "The complaints people made in the room, pinned to the step they were about.",
+        note: "What people complained about in the room. Pinned to the step it was about.",
       },
       {
         id: "gaps",
         name: "Numbered gaps to chase",
-        note: "What nobody said, listed as questions to take back to the right person.",
+        note: "What nobody said. Listed as questions for the right person.",
       },
       {
         id: "people",
@@ -100,7 +100,7 @@ export const product: ProductGroup[] = [
       {
         id: "blueprints",
         name: "Service blueprints and integrations",
-        note: "The same process seen from the customer's side, and the systems that pass data along it.",
+        note: "The same process from the customer's side. And the systems that pass data along it.",
       },
     ],
   },
@@ -115,27 +115,27 @@ export const product: ProductGroup[] = [
       {
         id: "fit",
         name: "Fit and gap by process",
-        note: "Each requirement marked as standard, configuration or a real gap, with the reason.",
+        note: "Every requirement marked standard, configuration or a real gap. With the reason.",
       },
       {
         id: "integrations",
         name: "Integration list",
-        note: "Every system the processes touch and what would need to flow between them.",
+        note: "Every system the processes touch. And what has to flow between them.",
       },
       {
         id: "gotchas",
         name: "Gotchas, checked against published sources",
-        note: "The traps others have hit on work like yours, each with a link you can open.",
+        note: "The traps others have hit on work like yours. Each with a link you can open.",
       },
       {
         id: "scenarios",
         name: "Scenarios",
-        note: "Try a smaller or larger scope beside the first one and compare them.",
+        note: "Try a smaller scope, or a larger one. Compare them side by side.",
       },
       {
         id: "industry",
         name: "A first scope from your industry",
-        note: "No notes yet? Answer a few questions and start from what organisations like yours usually need.",
+        note: "No notes yet? Answer a few questions. Start from what organisations like yours usually need.",
       },
     ],
   },
@@ -150,22 +150,22 @@ export const product: ProductGroup[] = [
       {
         id: "requirements",
         name: "Requirements register",
-        note: "Built from your scope, with the Australian must-haves already in and each one citing its source.",
+        note: "Built from your scope. Australian must-haves already in, each citing its source.",
       },
       {
         id: "tender",
         name: "Tender request",
-        note: "A request for proposal in Word, ready for your own terms and dates.",
+        note: "A request for proposal in Word. Ready for your terms and dates.",
       },
       {
         id: "demos",
         name: "Demo scripts",
-        note: "Scripts taken from your own maps, so every supplier shows the same real work.",
+        note: "Scripts from your own maps. Every supplier shows the same real work.",
       },
       {
         id: "scoring",
         name: "Blank scoring sheet",
-        note: "Your criteria and weights, with the scores left empty for your panel.",
+        note: "Your criteria. Your weights. Scores left empty for your panel.",
       },
       {
         id: "references",
@@ -190,12 +190,12 @@ export const product: ProductGroup[] = [
       {
         id: "gates",
         name: "Five gates",
-        note: "From the investment decision to benefits, with what has to be true to pass each one.",
+        note: "Investment decision to benefits. What has to be true to pass each one.",
       },
       {
         id: "tasks",
         name: "Tasks by programme, project, role and person",
-        note: "One list, cut four ways, so everyone sees their own work.",
+        note: "One list, cut four ways. Everyone sees their own work.",
       },
       {
         id: "status",
@@ -220,7 +220,7 @@ export const product: ProductGroup[] = [
       {
         id: "control",
         name: "Change control",
-        note: "Each change with its reason, its cost to scope and plan, and who agreed it.",
+        note: "Every change with its reason, its cost to scope and plan, and who agreed it.",
       },
       {
         id: "versions",
@@ -230,13 +230,13 @@ export const product: ProductGroup[] = [
       {
         id: "watched",
         name: "Watched places",
-        note: "Name the folders where new recordings and documents land and ezrp lists what has arrived.",
+        note: "Name the folders where new recordings and documents land. ezrp lists what has arrived.",
         soon: true,
       },
       {
         id: "impact",
         name: "Impact assessment",
-        note: "New material is read against the saved project: what it confirms, what it contradicts, what it adds.",
+        note: "New material, read against the saved project. What it confirms. What it contradicts. What it adds.",
       },
     ],
   },
@@ -251,12 +251,12 @@ export const product: ProductGroup[] = [
       {
         id: "register",
         name: "Benefits register",
-        note: "Each benefit tied to the pain point it removes and the process it comes from.",
+        note: "Every benefit tied to the pain point it removes, and the process it comes from.",
       },
       {
         id: "measures",
         name: "Measures and owners",
-        note: "How it will be counted, where it starts, and who answers for it.",
+        note: "How it is counted. Where it starts. Who answers for it.",
       },
     ],
   },
@@ -270,7 +270,7 @@ export const product: ProductGroup[] = [
       {
         id: "office",
         name: "Word, Excel and PowerPoint",
-        note: "Scope, registers, plans and reports as editable files, not PDFs of them.",
+        note: "Scope, registers, plans and reports. Editable files, not PDFs of them.",
       },
       {
         id: "maps-out",
@@ -280,7 +280,7 @@ export const product: ProductGroup[] = [
       {
         id: "pack",
         name: "The whole project as one pack",
-        note: "Every document and map in a single download for the project folder.",
+        note: "Every document and map. One download for the project folder.",
       },
       {
         id: "branding",
@@ -306,12 +306,12 @@ export const product: ProductGroup[] = [
       {
         id: "guides",
         name: "Process guides",
-        note: "Finance, people, projects, customers, assets and supply chain, step by step.",
+        note: "Finance, people, projects, customers, assets and supply chain. Step by step.",
       },
       {
         id: "states",
         name: "Australia, state by state",
-        note: "Payroll tax, leave, superannuation and awards, set out for each state and territory.",
+        note: "Payroll tax, leave, superannuation and awards. State by state.",
       },
       {
         id: "method",
@@ -321,7 +321,7 @@ export const product: ProductGroup[] = [
       {
         id: "ask",
         name: "Ask the library",
-        note: "From any step of your project, put a question in plain words and get an answer from the guides.",
+        note: "Ask in plain words, from any step of your project. The answer comes from the guides.",
       },
     ],
   },
@@ -336,17 +336,17 @@ export const product: ProductGroup[] = [
       {
         id: "browser",
         name: "Files are read in your browser",
-        note: "The files you drop are not stored on our servers. Only the project you choose to save is.",
+        note: "The files you drop are not stored on our servers. Only the project you choose to save.",
       },
       {
         id: "restore",
         name: "Delete, with thirty days to change your mind",
-        note: "A deleted project can be restored for thirty days, then it is gone.",
+        note: "Restore a deleted project for thirty days. Then it is gone.",
       },
       {
         id: "no-vendor",
         name: "No supplier is named, ranked or scored",
-        note: "ezrp writes the documents a decision runs on and leaves the decision to you.",
+        note: "ezrp writes the documents a decision runs on. The decision stays with you.",
       },
     ],
   },
