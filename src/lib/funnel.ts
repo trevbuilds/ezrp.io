@@ -3,9 +3,12 @@
  * scope, a plan, a file taken away. One short row per step, tied to a random
  * id kept in the browser, so the owner can see where people stop.
  *
- * Only the names in FUNNEL_STEPS are sent, plus where a visit came from and
- * which limit was hit. Never file names, process names or anything typed. The
- * privacy page (src/routes/disclaimer.tsx) describes this: change both together.
+ * Only the names in FUNNEL_STEPS are sent, plus where a visit came from, which
+ * page it landed on, the browser language, time zone and screen size, and which
+ * limit was hit. The server adds the address, browser string and country the
+ * request came from (src/routes/api/event.ts). Never file names, process names
+ * or anything typed. The privacy page (src/routes/disclaimer.tsx) describes
+ * this: change both together.
  *
  * Browsers that ask not to be tracked are left out, and so is every address
  * other than the live site.
@@ -68,7 +71,44 @@ export function sourceOf(search: string, referrer: string): string {
   return "direct";
 }
 
-async function send(step: FunnelStep, detail: string, bearer?: string): Promise<boolean> {
+export type VisitContext = {
+  landing: string;
+  referrer: string;
+  lang: string;
+  tz: string;
+  screen: string;
+};
+
+/** What a visit adds about itself. Paths and hosts only: no query strings, nothing typed. */
+function visitContext(): VisitContext {
+  let referrer = "";
+  try {
+    const r = new URL(document.referrer);
+    referrer = (r.origin + r.pathname).slice(0, 200);
+  } catch {
+    // No referrer.
+  }
+  let tz = "";
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // Unknown.
+  }
+  return {
+    landing: window.location.pathname.slice(0, 120),
+    referrer,
+    lang: (navigator.language || "").slice(0, 20),
+    tz: tz.slice(0, 40),
+    screen: `${window.screen.width}x${window.screen.height}`,
+  };
+}
+
+async function send(
+  step: FunnelStep,
+  detail: string,
+  bearer?: string,
+  ctx?: VisitContext,
+): Promise<boolean> {
   const res = await fetch("/api/event", {
     method: "POST",
     keepalive: true,
@@ -76,7 +116,12 @@ async function send(step: FunnelStep, detail: string, bearer?: string): Promise<
       "content-type": "application/json",
       ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
     },
-    body: JSON.stringify({ id: visitorId(), step, ...(detail ? { detail } : {}) }),
+    body: JSON.stringify({
+      id: visitorId(),
+      step,
+      ...(detail ? { detail } : {}),
+      ...(ctx ? { ctx } : {}),
+    }),
   });
   return res.ok;
 }
@@ -96,7 +141,7 @@ export function trackVisit(): void {
     if (!allowed() || sessionStorage.getItem(VISITED)) return;
     sessionStorage.setItem(VISITED, "1");
     const source = sourceOf(window.location.search, document.referrer);
-    void send("visit", source).catch(() => {});
+    void send("visit", source, undefined, visitContext()).catch(() => {});
   } catch {
     // As above.
   }

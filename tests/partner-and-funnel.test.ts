@@ -117,3 +117,26 @@ test("the event endpoint turns away anything it doesn't know", async () => {
   expect(await post("not json")).toBe(400);
   expect(await post("x".repeat(700))).toBe(413);
 });
+
+test("guests who never signed in are listed with their browser and address", () => {
+  const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36";
+  const r = funnelReport(
+    [
+      ev("g1", "visit", 4, { detail: "linkedin", ip: "203.0.113.9", ua, country: "AU" }),
+      ev("g1", "map", 4),
+      ev("g2", "visit", 5, { detail: "direct" }),
+      ev("s", "visit", 5),
+      ev("s", "signin", 5, { user_id: "u9" }),
+    ],
+    new Set(),
+  );
+  expect(r.guests.total).toBe(2);
+  expect(r.guests.tried).toBe(1);
+  const g = r.guests.list.find((x) => x.id === "g1")!;
+  expect([g.browser, g.ip, g.country, g.source]).toEqual([
+    "Chrome on Windows",
+    "203.0.113.9",
+    "AU",
+    "linkedin",
+  ]);
+});

@@ -9,13 +9,23 @@ import { FUNNEL_STEPS, isLiveHost } from "@/lib/funnel";
  * allowance or spend query matches.
  *
  * Anyone can post here, so it takes only known step names and a short tidy
- * word, from this site, at a limited rate. The address a request came from is
- * used in memory for that limit and never written down.
+ * word, from this site, at a limited rate. With each step it also keeps the
+ * address, browser string and country the request came from, so the owner can
+ * see who tried the tool without signing in (/admin/funnel). The privacy page
+ * (src/routes/disclaimer.tsx) says so: change both together.
  */
 
 const MAX_BYTES = 600;
 const PER_BROWSER_HOUR = 60;
 const PER_ADDRESS_MINUTE = 60;
+
+const Ctx = z.object({
+  landing: z.string().max(120),
+  referrer: z.string().max(200),
+  lang: z.string().max(20),
+  tz: z.string().max(40),
+  screen: z.string().max(20),
+});
 
 const Body = z.object({
   id: z.string().uuid(),
@@ -25,6 +35,7 @@ const Body = z.object({
     .max(81)
     .regex(/^[a-z0-9._/-]*$/)
     .optional(),
+  ctx: Ctx.optional(),
 });
 
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|curl|wget|python|node-fetch/i;
@@ -67,9 +78,14 @@ export async function takeEvent(request: Request): Promise<Response> {
   } catch {
     return reply(400);
   }
-  const { id, step, detail } = parsed;
+  const { id, step, detail, ctx } = parsed;
   const subject = `f:${id}`;
   const meta: Record<string, string> = detail ? { detail } : {};
+  if (ctx) for (const [k, v] of Object.entries(ctx)) if (v) meta[k] = v;
+  if (address !== "unknown") meta["ip"] = address.slice(0, 64);
+  meta["ua"] = (request.headers.get("user-agent") ?? "").slice(0, 300);
+  const country = request.headers.get("cf-ipcountry");
+  if (country && country !== "XX") meta["country"] = country.slice(0, 2);
   try {
     if (step === "signin") {
       const { userFrom } = await import("@/lib/allowance.server");
