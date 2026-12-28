@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 
+import { Glyph } from "@/components/site/glyph";
 import { ChangePanel } from "@/components/home/ChangeDemo";
 import { DocSheet } from "@/components/home/Deliverables";
 import { ProcessEvidence } from "@/components/home/ProcessEvidence";
@@ -79,8 +80,8 @@ function UseCase() {
   return (
     <SiteShell>
       <header className={`${WRAP} pb-12 pt-14 text-center md:pb-16 md:pt-24`}>
-        <p className="mx-auto flex w-fit items-center gap-2 rounded-full border border-foreground/15 bg-[var(--panel)] px-3.5 py-1.5 text-[13.5px]">
-          <span aria-hidden className="size-2.5 rounded-full" style={tint(job.id)} />
+        <p className="mx-auto flex w-fit items-center gap-2 rounded-full border border-foreground/15 bg-[var(--panel)] py-1.5 pl-1.5 pr-3.5 text-[13.5px]">
+          <Glyph job={job.id} size="sm" />
           {job.name}
         </p>
         <h1 className="statement mx-auto mt-6 max-w-[820px] text-balance text-[40px] leading-[1.08] md:text-[60px]">

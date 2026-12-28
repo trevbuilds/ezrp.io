@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { BookOpen, Share2, ShieldCheck, Upload, type LucideIcon } from "lucide-react";
+
+import { Glyph } from "@/components/site/glyph";
 import { SiteShell } from "@/components/SiteShell";
 import {
   Arrow,
@@ -34,9 +37,14 @@ export const Route = createFileRoute("/product")({
   component: Product,
 });
 
-const COUNT = product.reduce((n, g) => n + g.items.length, 0);
-
 /** One group: what it is on a block of its colour, and each thing it does beside it. */
+const GROUP_ICON: Record<string, LucideIcon> = {
+  reads: Upload,
+  share: Share2,
+  library: BookOpen,
+  care: ShieldCheck,
+};
+
 function Group({ group }: { group: ProductGroup }) {
   return (
     <section
@@ -48,7 +56,10 @@ function Group({ group }: { group: ProductGroup }) {
         className="sheen flex flex-col rounded-[20px] p-7 md:p-9 lg:min-h-[300px]"
         style={tint(group.job)}
       >
-        <p className="text-[14.5px] font-medium opacity-80">{group.label}</p>
+        <p className="flex items-center gap-3 text-[14.5px] font-medium">
+          <Glyph icon={GROUP_ICON[group.id]} job={group.job} plain />
+          {group.label}
+        </p>
         <h2
           id={`${group.id}-title`}
           className="mt-3 text-balance text-[27px] font-semibold leading-[1.1] tracking-[-0.028em] md:text-[34px]"
@@ -98,8 +109,7 @@ function Product() {
           </div>
         }
       >
-        {COUNT} things across {product.length} parts of a programme, in one project. Each part
-        starts from what the last one made, so nothing is typed twice.
+        One project. Every part starts from what the last one made. Nothing typed twice.
       </PageHead>
 
       <nav aria-label="On this page" className={`${WRAP} pb-10 md:pb-14`}>
@@ -110,7 +120,7 @@ function Product() {
                 href={`#${g.id}`}
                 className="inline-flex min-h-10 items-center gap-2.5 rounded-full bg-[var(--panel)] px-4 text-[14.5px] font-medium shadow-[0_1px_8px_rgba(0,0,0,.05)] transition-shadow hover:shadow-[0_2px_14px_rgba(0,0,0,.12)]"
               >
-                <span aria-hidden className="size-2.5 rounded-full" style={tint(g.job)} />
+                <Glyph icon={GROUP_ICON[g.id]} job={g.job} size="sm" />
                 {g.label}
               </a>
             </li>

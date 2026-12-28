@@ -1,12 +1,24 @@
 import { Link } from "@tanstack/react-router";
 
+import {
+  ClipboardCheck,
+  Flag,
+  MessageSquareQuote,
+  PackageCheck,
+  TrendingUp,
+  Workflow,
+} from "lucide-react";
+
+import { Glyph } from "@/components/site/glyph";
 import { SCENES } from "@/components/sample/film";
 import { THREADS } from "@/components/sample/threads";
 import { Arrow, CARD, GO, SectionHead } from "@/components/site/parts";
-import { tint, type JobId } from "@/content/jobs";
+import { type JobId } from "@/content/jobs";
 
 /** One colour per stage of the trail, in the order the jobs run. */
 const HUES: JobId[] = ["scope", "map", "choose", "plan", "change", "benefits"];
+
+const ICONS = [MessageSquareQuote, Workflow, ClipboardCheck, Flag, PackageCheck, TrendingUp];
 
 /** Three sentences from the sample notes, each followed to its result. */
 export function TraceTable() {
@@ -23,10 +35,8 @@ export function TraceTable() {
             <tr>
               {SCENES.map((s, i) => (
                 <th key={s.key} className="pb-3 pr-5 pt-4 align-bottom font-normal">
-                  <span
-                    className="inline-block rounded-full px-3 py-1 text-[15px] font-semibold tracking-[-0.012em]"
-                    style={tint(HUES[i % HUES.length]!)}
-                  >
+                  <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.012em]">
+                    <Glyph icon={ICONS[i]} job={HUES[i % HUES.length]!} size="sm" />
                     {s.label}
                   </span>
                   <span className="mt-1.5 block pl-1 text-[13.5px] text-muted-foreground">
@@ -65,18 +75,19 @@ export function TraceTable() {
             {SCENES.map((s, i) => (
               <li
                 key={s.key}
-                className="relative grid grid-cols-[14px_minmax(0,1fr)] gap-x-4 pb-6 last:pb-0"
+                className="relative grid grid-cols-[24px_minmax(0,1fr)] gap-x-3.5 pb-6 last:pb-0"
               >
                 {i < SCENES.length - 1 && (
                   <span
                     aria-hidden
-                    className="absolute bottom-0 left-[6px] top-[18px] w-[2px] rounded-full bg-border"
+                    className="absolute bottom-0 left-[11px] top-[24px] w-[2px] rounded-full bg-border"
                   />
                 )}
-                <span
-                  aria-hidden
-                  className="relative mt-[5px] size-[14px] rounded-full ring-4 ring-card"
-                  style={tint(HUES[i % HUES.length]!)}
+                <Glyph
+                  icon={ICONS[i]}
+                  job={HUES[i % HUES.length]!}
+                  size="sm"
+                  className="relative ring-4 ring-card"
                 />
                 <div className="min-w-0">
                   <p className="text-[13.5px] font-semibold leading-[1.3]">{s.label}</p>

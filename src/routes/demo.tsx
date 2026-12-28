@@ -114,7 +114,7 @@ function Demo() {
         </section>
       </div>
 
-      <StartBand title="Now do it with your own notes.">
+      <StartBand title="Now yours.">
         A workshop spreadsheet, a slide deck or a page of typed notes is enough to start.
       </StartBand>
     </SiteShell>

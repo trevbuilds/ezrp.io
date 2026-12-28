@@ -1,6 +1,17 @@
 import { useState } from "react";
 
+import {
+  CalendarClock,
+  CircleDollarSign,
+  Hammer,
+  ShieldCheck,
+  TrendingUp,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+
 import { PRIMARY, SECONDARY, SectionHead } from "@/components/site/parts";
+import { tint, type JobId } from "@/content/jobs";
 
 /** name, start %, length %, then both again once the sample change is approved */
 const GATES: [string, number, number, number, number][] = [
@@ -11,12 +22,53 @@ const GATES: [string, number, number, number, number][] = [
   ["Benefits", 76, 16, 84, 16],
 ];
 
-type Row = { what: string; before: string; after: string };
-const EFFECTS: Row[] = [
-  { what: "Go-live", before: "1 June", after: "15 June" },
-  { what: "Design", before: "Bank payment file", after: "Adds bank account verification" },
-  { what: "Test", before: "Three-way match", after: "Adds last month’s suppliers" },
-  { what: "Baseline", before: "Version 1", after: "Version 2, version 1 kept" },
+/**
+ * The impact assessment, in the same six parts the app asks for on a change
+ * request. Sample figures for a made-up programme.
+ */
+const IMPACT: { what: string; icon: LucideIcon; hue: JobId; value: string; note: string }[] = [
+  {
+    what: "Schedule",
+    icon: CalendarClock,
+    hue: "plan",
+    value: "+14 days",
+    note: "Go-live moves from 1 June to 15 June",
+  },
+  {
+    what: "Cost",
+    icon: CircleDollarSign,
+    hue: "scope",
+    value: "+A$18,000",
+    note: "Partner days in Design and in Build and test",
+  },
+  {
+    what: "Effort",
+    icon: Hammer,
+    hue: "choose",
+    value: "+12 days",
+    note: "Design adds bank account verification. Test adds last month’s suppliers",
+  },
+  {
+    what: "Benefits",
+    icon: TrendingUp,
+    hue: "benefits",
+    value: "B-01 starts later",
+    note: "Fewer invoices fixed by hand begins two weeks later. The target stays",
+  },
+  {
+    what: "Risk",
+    icon: ShieldCheck,
+    hue: "map",
+    value: "Lower",
+    note: "A payment to the wrong account is caught before it leaves",
+  },
+  {
+    what: "If not made",
+    icon: TriangleAlert,
+    hue: "change",
+    value: "Checked by hand",
+    note: "Bank details keep being checked in the bank portal, one supplier at a time",
+  },
 ];
 
 /** A made-up programme showing one change request moving the plan. */
@@ -24,15 +76,15 @@ export function ChangeDemo() {
   return (
     <section aria-labelledby="change">
       <SectionHead id="change" title="Change one thing. Watch the programme answer.">
-        Scope, plan and benefits stay connected. A change goes through a baseline, a request and an
-        approval, so everyone can see what moved and who agreed to it.
+        Scope, plan and benefits stay connected. A baseline, a request, an approval. Everyone sees
+        what moved, and who agreed to it.
       </SectionHead>
 
       <div className="mt-10 md:mt-14">
         <ChangePanel />
       </div>
       <p className="mt-4 text-[14px] text-muted-foreground">
-        A made-up sample. Dashed outlines show the plan before the change.
+        A made-up sample with sample figures. Dashed outlines show the plan before the change.
       </p>
     </section>
   );
@@ -42,29 +94,56 @@ export function ChangeDemo() {
 export function ChangePanel() {
   const [approved, setApproved] = useState(false);
   return (
-    <div className="grid overflow-hidden rounded-[14px] bg-card shadow-[0_1px_12px_rgba(0,0,0,.05)] lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-      <div className="flex flex-col border-b border-border p-6 md:p-8 lg:border-b-0 lg:border-r">
-        <p className="text-[14.5px] text-muted-foreground" role="status">
-          {approved ? "Approved, plan re-baselined" : "Change request, waiting for approval"}
-        </p>
-        <h3 className="mt-2 text-[24px] font-medium leading-[1.2] tracking-[-0.022em]">
-          Verify supplier bank details before the first payment
-        </h3>
-        <p className="mt-3 text-[15.5px] leading-[1.6] text-muted-foreground">
-          Adds work to Design and to Build and test. Go-live moves two weeks.
-        </p>
-        <div className="mt-auto pt-8">
-          <button
-            type="button"
-            onClick={() => setApproved((a) => !a)}
-            className={approved ? SECONDARY : PRIMARY}
-          >
-            {approved ? "Undo the approval" : "Approve the change"}
-          </button>
+    <div className="overflow-hidden rounded-[14px] bg-card shadow-[0_1px_12px_rgba(0,0,0,.05)]">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 p-5 md:px-6 md:py-5">
+        <div className="min-w-0 flex-1 basis-[280px]">
+          <p className="text-[14px] text-muted-foreground" role="status">
+            {approved
+              ? "Approved. Plan re-baselined, version 1 kept"
+              : "Change request, waiting for approval"}
+          </p>
+          <h3 className="mt-1.5 text-balance text-[21px] font-semibold leading-[1.2] tracking-[-0.022em] md:text-[24px]">
+            Verify supplier bank details before the first payment
+          </h3>
         </div>
+        <button
+          type="button"
+          onClick={() => setApproved((a) => !a)}
+          className={approved ? SECONDARY : PRIMARY}
+        >
+          {approved ? "Undo the approval" : "Approve the change"}
+        </button>
       </div>
 
-      <div className="min-w-0 p-6 md:p-8">
+      <dl
+        aria-label="Impact assessment"
+        className="grid grid-cols-2 gap-px border-y border-border bg-border md:grid-cols-3"
+      >
+        {IMPACT.map(({ what, icon: Icon, hue, value, note }) => (
+          <div key={what} className="min-w-0 bg-card p-4">
+            <dt className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
+              <span
+                aria-hidden
+                className="grid size-6 shrink-0 place-items-center rounded-[7px]"
+                style={tint(hue)}
+              >
+                <Icon className="size-3.5" strokeWidth={2.2} />
+              </span>
+              {what}
+            </dt>
+            <dd className="mt-1.5">
+              <span className="block text-[17px] font-semibold leading-[1.2] tracking-[-0.015em] md:text-[19px]">
+                {value}
+              </span>
+              <span className="impact-note mt-1 block text-[13.5px] leading-[1.4] text-muted-foreground">
+                {note}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="min-w-0 p-5 md:p-7">
         {GATES.map(([name, x0, w0, x1, w1], i) => (
           <div
             key={name}
@@ -87,17 +166,6 @@ export function ChangePanel() {
             </span>
           </div>
         ))}
-        <dl className="mt-6 border-t border-border">
-          {EFFECTS.map((e) => (
-            <div
-              key={e.what}
-              className="grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b border-border py-3 text-[15px] last:border-0 last:pb-0 sm:grid-cols-[130px_minmax(0,1fr)]"
-            >
-              <dt className="text-muted-foreground">{e.what}</dt>
-              <dd className={approved ? "font-medium" : ""}>{approved ? e.after : e.before}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </div>
   );
