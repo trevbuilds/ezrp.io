@@ -10,6 +10,7 @@ import type {
   Blueprint,
   Connects,
   Registers,
+  TestPack,
   Constraints,
   Gotchas,
   Phase,
@@ -147,6 +148,8 @@ export type Session = {
   connects: Phase<Connects>;
   /** The data to move and the reports, drawn from the maps. */
   registers: Phase<Registers>;
+  /** Test scenarios drawn from the maps and requirements. */
+  tests: Phase<TestPack>;
   /** Future-state service blueprints, by value stream. */
   blueprints: Record<string, Phase<Blueprint>>;
   /** The benefits register, and what has been measured against it. */
@@ -222,6 +225,7 @@ const initial: Session = {
   tracker: { tasks: {}, risks: {} },
   connects: { data: null, status: "idle" },
   registers: { data: null, status: "idle" },
+  tests: { data: null, status: "idle" },
   blueprints: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
@@ -281,6 +285,7 @@ export function settle(saved: Session): Session {
     plan: phase(saved.plan),
     connects: phase(saved.connects),
     registers: phase(saved.registers ?? { data: null, status: "idle" }),
+    tests: phase(saved.tests ?? { data: null, status: "idle" }),
     benefits: phase(saved.benefits),
     ...(saved.lessons ? { lessons: phase(saved.lessons) } : {}),
     blueprints: Object.fromEntries(
@@ -296,6 +301,7 @@ export function settle(saved: Session): Session {
       plan: phase(sc.plan),
       connects: phase(sc.connects),
       registers: phase(sc.registers ?? { data: null, status: "idle" }),
+      tests: phase(sc.tests ?? { data: null, status: "idle" }),
       benefits: phase(sc.benefits),
       blueprints: Object.fromEntries(
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),

@@ -206,6 +206,7 @@ type Mode =
   | "plan"
   | "connects"
   | "registers"
+  | "tests"
   | "blueprint"
   | "benefits"
   | "lessons";
@@ -216,6 +217,7 @@ const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
   gotchas: { area: "Scope", what: "the vendor gotchas" },
   connects: { area: "Scope", what: "the systems and integrations" },
   registers: { area: "Scope", what: "the data and report registers" },
+  tests: { area: "Plan", what: "the test scenarios" },
   blueprint: { area: "Scope", what: "the service blueprint" },
   plan: { area: "Plan", what: "the plan" },
   benefits: { area: "Benefit", what: "the benefits register" },
@@ -308,6 +310,8 @@ export async function generate<T, R = T>(opts: {
               ? "blueprint"
               : opts.mode === "registers"
                 ? "data and report registers"
+              : opts.mode === "tests"
+                ? "test scenarios"
               : opts.mode === "benefits"
                 ? "benefits"
                 : opts.mode === "lessons"
@@ -322,6 +326,8 @@ export async function generate<T, R = T>(opts: {
           ? "/app/benefit"
           : opts.mode === "blueprint" || opts.mode === "registers"
             ? "/app/design"
+            : opts.mode === "tests"
+              ? "/app/tests"
             : "/app/map";
   try {
     const final = await streamJson(

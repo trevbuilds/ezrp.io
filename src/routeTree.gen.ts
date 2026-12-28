@@ -71,6 +71,7 @@ import { Route as AppProjectRouteImport } from './routes/app/project'
 import { Route as AppRespondRouteImport } from './routes/app/respond'
 import { Route as AppScopeRouteImport } from './routes/app/scope'
 import { Route as AppSelectRouteImport } from './routes/app/select'
+import { Route as AppTestsRouteImport } from './routes/app/tests'
 import { Route as AppWorkRouteImport } from './routes/app/work'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
 import { Route as BuildSlugRouteImport } from './routes/build/$slug'
@@ -404,6 +405,11 @@ const AppSelectRoute = AppSelectRouteImport.update({
   path: '/app/select',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppTestsRoute = AppTestsRouteImport.update({
+  id: '/app/tests',
+  path: '/app/tests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppWorkRoute = AppWorkRouteImport.update({
   id: '/app/work',
   path: '/app/work',
@@ -572,6 +578,7 @@ export interface FileRoutesByFullPath {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -655,6 +662,7 @@ export interface FileRoutesByTo {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -740,6 +748,7 @@ export interface FileRoutesById {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
   '/guides/$slug': typeof GuidesSlugRoute
@@ -827,6 +836,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/tests'
     | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
@@ -910,6 +920,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/tests'
     | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
@@ -994,6 +1005,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/tests'
     | '/app/work'
     | '/build/$slug'
     | '/guides/$slug'
@@ -1073,6 +1085,7 @@ export interface RootRouteChildren {
   AppRespondRoute: typeof AppRespondRoute
   AppScopeRoute: typeof AppScopeRoute
   AppSelectRoute: typeof AppSelectRoute
+  AppTestsRoute: typeof AppTestsRoute
   AppWorkRoute: typeof AppWorkRoute
   BuildSlugRoute: typeof BuildSlugRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
@@ -1529,6 +1542,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSelectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/tests': {
+      id: '/app/tests'
+      path: '/app/tests'
+      fullPath: '/app/tests'
+      preLoaderRoute: typeof AppTestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/work': {
       id: '/app/work'
       path: '/app/work'
@@ -1786,6 +1806,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRespondRoute: AppRespondRoute,
   AppScopeRoute: AppScopeRoute,
   AppSelectRoute: AppSelectRoute,
+  AppTestsRoute: AppTestsRoute,
   AppWorkRoute: AppWorkRoute,
   BuildSlugRoute: BuildSlugRoute,
   GuidesSlugRoute: GuidesSlugRoute,

@@ -3,6 +3,7 @@
  * and the whole-project pack download the same file.
  */
 import type { ActivityEntry } from "./activity";
+import { mapRequirements, testKindLabel } from "./phase2";
 import {
   deliverables,
   MADE,
@@ -899,6 +900,74 @@ export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
   };
 }
 
+/** The test scenarios, with a column for the result so testers can run from the file. */
+export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  const list = (s.tests.data?.scenarios ?? []).filter(
+    (t) => t?.id && t.title && areas.inLens(t.map),
+  );
+  if (!list.length) return null;
+  const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
+  const reqs = new Map(mapRequirements(s.runs).map((q) => [q.id, q.text]));
+  return {
+    sheets: [
+      {
+        name: "Test scenarios",
+        about: "One row per scenario, with space for the result",
+        columns: [
+          ["ID", "Stays the same when the list is made again."],
+          ["Proves", "What passing it shows."],
+          ["Type", "The kind of test."],
+          ["Priority", "High first: pay, payments, statutory work and what fails today."],
+          ["Given", "The starting state."],
+          ["Do", "The tester's steps."],
+          ["Expect", "What must be seen to pass."],
+          ["Test data", "What to set up first."],
+          ["Tester", "The role that runs it."],
+          ["Requirements", "The requirements on the maps it proves."],
+          ["Process", "The current-state map it comes from."],
+          ["Result", "Pass, fail or blocked. Filled in by the tester."],
+          ["Notes", "Defect reference or what was seen."],
+        ],
+        widths: [8, 40, 16, 10, 36, 50, 44, 28, 22, 44, 26, 12, 30],
+        rows: [
+          ["ID", "Proves", "Type", "Priority", "Given", "Do", "Expect", "Test data", "Tester", "Requirements", "Process", "Result", "Notes"],
+          ...list.map((t) => [
+            t.id,
+            t.title,
+            testKindLabel[t.kind] ?? t.kind,
+            t.priority,
+            t.given ?? "",
+            (t.actions ?? []).map((a, i) => `${i + 1}. ${a}`).join("\n"),
+            t.expected ?? "",
+            t.data ?? "",
+            t.tester ?? "",
+            (t.requirements ?? []).map((id) => reqs.get(id) ?? id).join("\n"),
+            mapName.get(t.map) ?? "",
+            "",
+            "",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Test scenarios",
+      project: s.intake.organisation || "",
+      control: docControl(s, "scope"),
+      summary:
+        "Scenarios for business acceptance testing, drawn from the current-state maps and requirements. A first draft for the test lead to check.",
+      stats: [
+        ["Scenarios", list.length],
+        ["High priority", list.filter((t) => t.priority === "high").length],
+      ],
+      howTo: [
+        "Check each scenario with the people who do the work, and add what is missing.",
+        "Agree every figure marked [to agree] before testing starts.",
+        "Testers record Result and Notes; failures go to the defect log.",
+      ],
+    },
+  };
+}
+
 export function packContents(s: Session) {
   const maps = s.runs.filter((r) => r.status === "done").length;
   const plan = cleanPlan(s.plan.data);
@@ -915,6 +984,12 @@ export function packContents(s: Session) {
     { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
     { step: "Scope", what: "Deliverables list", ready: maps > 0, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
+    {
+      step: "Plan",
+      what: "Test scenarios",
+      ready: !!s.tests?.data?.scenarios?.length,
+      count: s.tests?.data?.scenarios?.length ?? 0,
+    },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {
       step: "Benefit",

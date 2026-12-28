@@ -266,6 +266,7 @@ const busy = (s: Session) =>
   s.plan.status === "working" ||
   s.connects.status === "working" ||
   s.registers.status === "working" ||
+  s.tests.status === "working" ||
   s.benefits.status === "working" ||
   Object.values(s.blueprints).some((b) => b.status === "working");
 

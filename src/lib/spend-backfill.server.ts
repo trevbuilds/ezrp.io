@@ -34,6 +34,7 @@ export const AI_SPEND_KINDS = new Set([
   "plan",
   "connects",
   "registers",
+  "tests",
   "blueprint",
   "benefits",
   "lessons",

@@ -43,49 +43,63 @@ export type Deliverable = Entry & {
 };
 
 /** The words a signal was found in, and where. */
-export type Evidence = { quote: string; where: string };
+export type Evidence = {
+  quote: string;
+  where: string;
+  /** In the scope, a map's name, your systems or answers, or said in several places. */
+  strong: boolean;
+};
 
 /** The project's own words, each with where they came from. Never our advice text. */
-function sources(s: Session, inArea: InArea): { text: string; where: string }[] {
-  const out: { text: string; where: string }[] = [];
-  const add = (text: string | undefined, where: string) => {
-    if (text?.trim()) out.push({ text, where });
+function sources(s: Session, inArea: InArea): { text: string; where: string; main: boolean }[] {
+  const out: { text: string; where: string; main: boolean }[] = [];
+  const add = (text: string | undefined, where: string, main = false) => {
+    if (text?.trim()) out.push({ text, where, main });
   };
   const dropped = new Set(s.modulesOut ?? []);
   const lines = (s.scope.data?.lines ?? []).filter((l) => l?.text && inArea(l.map));
   const whole = s.runs.every((r) => inArea(r.id));
   for (const m of s.scope.data?.modules ?? [])
     if (m?.name && !dropped.has(m.id) && (whole || lines.some((l) => l.module === m.id)))
-      add(m.name, "your scope");
+      add(m.name, "your scope", true);
   for (const r of s.runs.filter((x) => x.status === "done" && inArea(x.id))) {
     const name = r.map.name ?? r.name;
     const where = `the "${name}" map`;
-    add(name, where);
-    add(r.map.valueStream, where);
+    add(name, where, true);
+    add(r.map.valueStream, where, true);
     for (const lane of r.map.lanes ?? []) add(lane?.name, where);
     for (const step of r.map.steps ?? []) add(`${step?.title ?? ""}. ${step?.detail ?? ""}`, where);
   }
   for (const l of lines) if (!dropped.has(l.module)) add(l.text, "a scope line");
-  for (const x of s.connects.data?.systems ?? []) add(x?.name, "your systems");
-  add(s.intake.industry, "your intake answers");
-  for (const v of Object.values(s.intake.more ?? {})) add(v, "your intake answers");
+  for (const x of s.connects.data?.systems ?? []) add(x?.name, "your systems", true);
+  add(s.intake.industry, "your intake answers", true);
+  for (const v of Object.values(s.intake.more ?? {})) add(v, "your intake answers", true);
   return out;
 }
+
+/** Fewer mentions than this, away from the headlines, is only a suggestion. */
+const PASSING = 3;
 
 export function findSignals(s: Session, inArea: InArea = ANY): Partial<Record<Signal, Evidence>> {
   const found: Partial<Record<Signal, Evidence>> = {};
   const list = sources(s, inArea);
   for (const [key, { words }] of Object.entries(SIGNALS) as [Signal, { words: RegExp }][]) {
-    for (const src of list) {
+    const hits = list.flatMap((src) => {
       const hit = src.text.match(words);
-      if (!hit) continue;
-      found[key] = { quote: hit[0], where: src.where };
-      break;
-    }
+      return hit ? [{ quote: hit[0], where: src.where, main: src.main }] : [];
+    });
+    const first = hits.find((h) => h.main) ?? hits[0];
+    if (first)
+      found[key] = {
+        quote: first.quote,
+        where: first.where,
+        strong: first.main || hits.length >= PASSING,
+      };
   }
   // A system marked to retire or replace says the same as the words would.
   const gone = s.connects.data?.systems?.find((x) => x?.disposition === "retire");
-  if (!found.replacing && gone) found.replacing = { quote: gone.name, where: "your systems" };
+  if (!found.replacing?.strong && gone)
+    found.replacing = { quote: gone.name, where: "your systems", strong: true };
   return found;
 }
 
@@ -95,8 +109,14 @@ const say = (signal: Signal, e: Evidence) =>
 function judge(entry: Entry, found: Partial<Record<Signal, Evidence>>) {
   if (entry.when === "always")
     return { state: "needed" as NeedState, why: "Every ERP programme needs it." };
-  const hit = entry.when.find((x) => found[x]);
-  if (hit) return { state: "needed" as NeedState, why: say(hit, found[hit]!) };
+  const strong = entry.when.find((x) => found[x]?.strong);
+  if (strong) return { state: "needed" as NeedState, why: say(strong, found[strong]!) };
+  const passing = entry.when.find((x) => found[x]);
+  if (passing)
+    return {
+      state: "suggested" as NeedState,
+      why: `${say(passing, found[passing]!)} Only mentioned in passing, so check it belongs.`,
+    };
   const missing = entry.when.length
     ? `Nothing in your maps or scope mentions ${entry.when
         .map((x) => SIGNALS[x].label.toLowerCase())
@@ -177,7 +197,8 @@ export const MADE: Record<
       | "/app/plan"
       | "/app/changes"
       | "/app/select"
-      | "/app/benefit";
+      | "/app/benefit"
+      | "/app/tests";
     search?: Record<string, string>;
     label: string;
     ready: (s: Session) => boolean;
@@ -228,6 +249,11 @@ export const MADE: Record<
     },
     reports: { ...tab("rp"), label: "Reports", ready: (s) => !!s.registers.data?.reports?.length },
     plan: { to: "/app/plan", label: "Plan", ready: (s) => !!s.plan.data },
+    tests: {
+      to: "/app/tests",
+      label: "Test scenarios",
+      ready: (s) => !!s.tests?.data?.scenarios?.length,
+    },
     cutover: { to: "/app/plan", label: "Plan", ready: (s) => !!s.brief?.cutover?.length },
     budget: { to: "/app/plan", label: "Plan", ready: (s) => !!s.resources?.length },
     changes: {

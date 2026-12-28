@@ -68,6 +68,7 @@ export type GenerationKind =
   | "plan"
   | "connects"
   | "registers"
+  | "tests"
   | "blueprint"
   | "benefits"
   | "lessons"
@@ -98,6 +99,7 @@ export const COSTS: Record<GenerationKind, number> = {
   connects: 1,
   // The data migration register and the report list, in one call.
   registers: 1,
+  tests: 1,
   blueprint: 1,
   benefits: 1,
   lessons: 1,

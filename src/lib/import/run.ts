@@ -39,6 +39,7 @@ type Req = {
     | "plan"
     | "connects"
     | "registers"
+    | "tests"
     | "blueprint"
     | "benefits"
     | "lessons"

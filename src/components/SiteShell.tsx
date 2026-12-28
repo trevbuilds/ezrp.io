@@ -261,7 +261,9 @@ function Journey() {
       n: 3,
       label: "Plan",
       to: "/app/plan",
-      on: pathname.startsWith("/app/plan") || pathname.startsWith("/app/build"),
+      on: pathname.startsWith("/app/plan") ||
+        pathname.startsWith("/app/build") ||
+        pathname.startsWith("/app/tests"),
       done: s.plan.status === "done",
     },
     {

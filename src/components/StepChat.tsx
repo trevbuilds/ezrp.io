@@ -139,6 +139,7 @@ const WEB_ADD_INTENT =
 // ---------------------------------------------------------------- one conversation per step
 
 const intro: Record<Step, string> = {
+  tests: "Ask about the test scenarios, or tell me what to change.",
   map: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
   scope:
     "Ask about the scope, or tell us what to change: a line's fit, what's in or out, a module. Nothing changes until you say Do it.",
@@ -157,6 +158,7 @@ const intro: Record<Step, string> = {
 };
 
 const starters: Record<Step, string[]> = {
+  tests: ["Which scenarios matter most?", "What is missing for payments?"],
   map: [],
   scope: [
     "Take payroll out of scope, we're keeping it as is",
@@ -787,6 +789,7 @@ export function StepChatBody({
 }
 
 const placeholders: Record<Step, string> = {
+  tests: "Make T-03 high priority",
   map: 'Add a fact, or ask for a change: "remove the safety files"',
   scope: 'Ask, or ask for a change: "payroll stays as is"',
   gotchas: 'Ask, or ask for a change: "carry the tax gotcha as a risk"',

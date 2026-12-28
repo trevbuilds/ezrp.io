@@ -37,6 +37,7 @@ export function activityLabel(kind: string): string {
     plan: "Drafted a plan",
     connects: "Mapped integrations",
     registers: "Listed data and reports",
+    tests: "Wrote test scenarios",
     blueprint: "Built a blueprint",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",

@@ -25,6 +25,7 @@ export type ReferenceMode =
   | "plan"
   | "connects"
   | "registers"
+  | "tests"
   | "blueprint"
   | "benefits"
   | "lessons"
