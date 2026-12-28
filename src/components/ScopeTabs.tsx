@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ChangeBar } from "@/components/ChangeControl";
 import { clearLens, setZoom, toggleLens, useLens } from "@/lib/import/lens";
@@ -59,6 +59,13 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
     (r) => r?.id && lens.inLens(r.map),
   ).length;
   const top = useHeaderHeight();
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the bar scrolls sideways: bring the open tab into view.
+  useEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const bar = nav.current;
+    if (el && bar) bar.scrollTo({ left: el.offsetLeft - (bar.clientWidth - el.clientWidth) / 2 });
+  }, [on]);
 
   const tab = (id: ScopeTab, label: string, n: number, isNew = false) => {
     const cls = `-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[14.5px] font-medium no-underline transition ${
@@ -79,30 +86,30 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
     );
     if (id === "statement")
       return (
-        <Link key={id} to="/app/scope" className={cls}>
+        <Link key={id} to="/app/scope" className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     if (id === "fit")
       return (
-        <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls}>
+        <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     if (id === "gotchas")
       return (
-        <Link key={id} to="/app/gotchas" className={cls}>
+        <Link key={id} to="/app/gotchas" className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     if (id === "select")
       return (
-        <Link key={id} to="/app/select" className={cls}>
+        <Link key={id} to="/app/select" className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     return (
-      <Link key={id} to="/app/design" search={{ tab: id }} className={cls}>
+      <Link key={id} to="/app/design" search={{ tab: id }} className={cls} aria-current={on === id ? "page" : undefined}>
         {inner}
       </Link>
     );
@@ -121,7 +128,8 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       style={{ top }}
     >
       <nav
-        className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        ref={nav}
+        className="flex gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] md:[mask-image:none] overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Scope"
       >
         {tab("statement", "Scope statement", 0)}
