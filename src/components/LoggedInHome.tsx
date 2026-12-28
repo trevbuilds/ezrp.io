@@ -287,7 +287,7 @@ export function LoggedInHome({
 
         <section
           aria-label="Drop notes"
-          className="mt-16 grid gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
+          className="mt-16 grid grid-cols-1 gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
         >
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">

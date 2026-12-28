@@ -288,7 +288,7 @@ function Questions({ s }: { s: Session }) {
         </InfoTip>
       </h1>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <ReadingPanel s={s} />
 
         <div className="space-y-4">
@@ -1312,7 +1312,7 @@ function Results({ s }: { s: Session }) {
             the new ones are drawn. If new files change an existing map, it shows as out of date for
             you to regenerate when you choose.
           </p>
-          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <DropZone compact append />
             <div className="min-w-0">
               {s.outline ? (

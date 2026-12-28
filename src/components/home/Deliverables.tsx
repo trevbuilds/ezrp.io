@@ -236,7 +236,7 @@ export function Deliverables() {
         the whole project as a zip.
       </SectionHead>
 
-      <div className="mt-10 grid gap-x-10 gap-y-6 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-6 md:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div>
           {DOCS.map((d) => (
             <button
