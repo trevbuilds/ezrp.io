@@ -89,7 +89,7 @@ export function SolutionFinder() {
           size="sm"
         />
       </div>
-      <div className="grid gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
         <Step
           n={1}
           icon={<Factory className="size-4" />}

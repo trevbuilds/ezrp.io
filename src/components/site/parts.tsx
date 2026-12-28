@@ -125,7 +125,7 @@ export function Row({
   return (
     <section
       aria-labelledby={id}
-      className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      className="grid grid-cols-1 items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
     >
       <div className={`max-w-[440px] ${flip ? "lg:order-2 lg:justify-self-end" : ""}`}>
         <h2 id={id} className={H2}>

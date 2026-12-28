@@ -36,7 +36,7 @@ export function WhatIf() {
     });
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
       <div>
         <h2 className="text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.032em] md:text-[40px]">
           Try a decision before you make it.

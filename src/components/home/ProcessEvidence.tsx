@@ -173,7 +173,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
         <div
           ref={view}
           tabIndex={0}
