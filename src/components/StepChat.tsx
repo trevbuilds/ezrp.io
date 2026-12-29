@@ -1,13 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { MessageSquare, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Activity } from "@/components/Activity";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -107,9 +101,7 @@ export function Commentable({
           else pinChatTarget({ kind, id, label: label.slice(0, 160) });
         }}
         className={`absolute right-1 top-1 z-10 inline-flex size-7 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-sm transition hover:border-primary hover:text-foreground print:hidden ${
-          on
-            ? "opacity-100"
-            : "opacity-0 focus-visible:opacity-100 group-hover/pin:opacity-100"
+          on ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/pin:opacity-100"
         }`}
       >
         <MessageSquare className="size-3.5" />
@@ -147,6 +139,7 @@ const WEB_ADD_INTENT =
 // ---------------------------------------------------------------- one conversation per step
 
 const intro: Record<Step, string> = {
+  tests: "Ask about the test scenarios, or tell me what to change.",
   map: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
   scope:
     "Ask about the scope, or tell us what to change: a line's fit, what's in or out, a module. Nothing changes until you say Do it.",
@@ -165,6 +158,7 @@ const intro: Record<Step, string> = {
 };
 
 const starters: Record<Step, string[]> = {
+  tests: ["Which scenarios matter most?", "What is missing for payments?"],
   map: [],
   scope: [
     "Take payroll out of scope, we're keeping it as is",
@@ -441,7 +435,10 @@ export function StepChatBody({
     const f = linesOf(step)[index]?.findings;
     if (!f || f.settled) return;
     if (go && !userId) {
-      add({ from: "us", text: "Sign in first (top right) and then press Do it again. Suggestions are tied to an account." });
+      add({
+        from: "us",
+        text: "Sign in first (top right) and then press Do it again. Suggestions are tied to an account.",
+      });
       return;
     }
     setLines(step, (cur) =>
@@ -483,7 +480,14 @@ export function StepChatBody({
       setLines(step, (cur) =>
         cur.map((l, i) =>
           i === index && l.findings
-            ? { ...l, findings: { query: l.findings.query, results: l.findings.results, picked: l.findings.picked } }
+            ? {
+                ...l,
+                findings: {
+                  query: l.findings.query,
+                  results: l.findings.results,
+                  picked: l.findings.picked,
+                },
+              }
             : l,
         ),
       );
@@ -676,7 +680,7 @@ export function StepChatBody({
                 <button
                   type="button"
                   onClick={() => {
-                    void openProject(l.openId!).then(() => navigate({ to: "/map" }));
+                    void openProject(l.openId!).then(() => navigate({ to: "/app/map" }));
                   }}
                   className="mt-1.5 block text-xs font-medium text-primary underline underline-offset-2"
                 >
@@ -785,6 +789,7 @@ export function StepChatBody({
 }
 
 const placeholders: Record<Step, string> = {
+  tests: "Make T-03 high priority",
   map: 'Add a fact, or ask for a change: "remove the safety files"',
   scope: 'Ask, or ask for a change: "payroll stays as is"',
   gotchas: 'Ask, or ask for a change: "carry the tax gotcha as a risk"',

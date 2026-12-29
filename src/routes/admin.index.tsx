@@ -2,11 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { formatAdminMoney, formatAdminWhen } from "@/lib/admin";
-import type {
-  AdminLiveActivity,
-  AdminOverviewTotals,
-  AdminUserRow,
-} from "@/lib/admin.functions";
+import type { AdminLiveActivity, AdminOverviewTotals, AdminUserRow } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -30,9 +26,8 @@ function AdminOverview() {
   const [backfillNote, setBackfillNote] = useState<string | null>(null);
 
   async function reload() {
-    const { listAdminUsers, getAdminOverviewTotals, getAdminLiveActivity } = await import(
-      "@/lib/admin.functions"
-    );
+    const { listAdminUsers, getAdminOverviewTotals, getAdminLiveActivity } =
+      await import("@/lib/admin.functions");
     const [u, t, l] = await Promise.all([
       listAdminUsers({ data: { limit: 8 } }),
       getAdminOverviewTotals(),
@@ -48,9 +43,8 @@ function AdminOverview() {
     let active = true;
     (async () => {
       try {
-        const { listAdminUsers, getAdminOverviewTotals, getAdminLiveActivity } = await import(
-          "@/lib/admin.functions"
-        );
+        const { listAdminUsers, getAdminOverviewTotals, getAdminLiveActivity } =
+          await import("@/lib/admin.functions");
         const [u, t, l] = await Promise.all([
           listAdminUsers({ data: { limit: 8 } }),
           getAdminOverviewTotals(),
@@ -86,7 +80,9 @@ function AdminOverview() {
         );
       }
       if (result.upgraded > 0) {
-        parts.push(`upgraded ${result.upgraded} undersized estimate${result.upgraded === 1 ? "" : "s"}`);
+        parts.push(
+          `upgraded ${result.upgraded} undersized estimate${result.upgraded === 1 ? "" : "s"}`,
+        );
       }
       setBackfillNote(
         parts.length
@@ -115,7 +111,11 @@ function AdminOverview() {
   return (
     <div className="space-y-5">
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Accounts" value={String(userTotal)} note={`${signedInWeek} signed in this week`} />
+        <Stat
+          label="Accounts"
+          value={String(userTotal)}
+          note={`${signedInWeek} signed in this week`}
+        />
         <Stat
           label="API spend (all)"
           value={formatAdminMoney(totals?.claudeUsdTotal ?? 0, aud)}
@@ -128,9 +128,7 @@ function AdminOverview() {
         />
         <Stat
           label="Missing $"
-          value={String(
-            (totals?.unmatchedCreditCalls ?? 0) + (totals?.unmatchedArtefacts ?? 0),
-          )}
+          value={String((totals?.unmatchedCreditCalls ?? 0) + (totals?.unmatchedArtefacts ?? 0))}
           note={
             totals
               ? `${totals.unmatchedCreditCalls} credits · ${totals.unmatchedArtefacts} artefacts · ${totals.aiSpendCalls} $ rows`
@@ -159,59 +157,59 @@ function AdminOverview() {
       {backfillNote && <p className="text-sm text-muted-foreground">{backfillNote}</p>}
 
       {sec === "live" && (
-      <section>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-lg font-medium">Live</h2>
-          <Link
-            to="/admin/activity"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-          >
-            Full feed
-          </Link>
-        </div>
-        <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
-          {(live?.items.length ?? 0) === 0 && (
-            <li className="px-3.5 py-4 text-sm text-muted-foreground">
-              Nothing running in the last 45 minutes.
-            </li>
-          )}
-          {live?.items.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+        <section>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-medium">Live</h2>
+            <Link
+              to="/admin/activity"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
             >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{row.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {row.kind}
-                  {row.detail ? ` · ${row.detail}` : ""}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <time className="text-xs text-muted-foreground" dateTime={row.at}>
-                  {formatAdminWhen(row.at)}
-                </time>
-                {row.href?.startsWith("/admin/users/") && row.userId ? (
-                  <Link
-                    to="/admin/users/$userId"
-                    params={{ userId: row.userId }}
-                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    Open
-                  </Link>
-                ) : row.href === "/admin/harvest" ? (
-                  <Link
-                    to="/admin/harvest"
-                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    Queue
-                  </Link>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+              Full feed
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
+            {(live?.items.length ?? 0) === 0 && (
+              <li className="px-3.5 py-4 text-sm text-muted-foreground">
+                Nothing running in the last 45 minutes.
+              </li>
+            )}
+            {live?.items.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{row.label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {row.kind}
+                    {row.detail ? ` · ${row.detail}` : ""}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <time className="text-xs text-muted-foreground" dateTime={row.at}>
+                    {formatAdminWhen(row.at)}
+                  </time>
+                  {row.href?.startsWith("/admin/users/") && row.userId ? (
+                    <Link
+                      to="/admin/users/$userId"
+                      params={{ userId: row.userId }}
+                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Open
+                    </Link>
+                  ) : row.href === "/admin/harvest" ? (
+                    <Link
+                      to="/admin/harvest"
+                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Queue
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="grid items-start gap-5">
@@ -219,10 +217,9 @@ function AdminOverview() {
           <section className="rounded-xl border border-border bg-white p-3.5">
             <h2 className="font-display text-lg font-medium">Claude rate table</h2>
             <p className="mt-1 text-xs leading-snug text-muted-foreground">
-              App-attributed spend only (ezrp.io calls that logged tokens). Anthropic
-              Console can be higher — Cursor, Lovable and Claude Code on the same org
-              key are outside this ledger. A$ per million tokens (USD list × {aud}).
-              Override with{" "}
+              App-attributed spend only (ezrp.io calls that logged tokens). Anthropic Console can be
+              higher — Cursor, Lovable and Claude Code on the same org key are outside this ledger.
+              A$ per million tokens (USD list × {aud}). Override with{" "}
               {totals.rates.envKeys.map((k, i) => (
                 <span key={k}>
                   {i ? ", " : ""}
@@ -247,9 +244,7 @@ function AdminOverview() {
                   {totals.rates.models.map((m) => (
                     <tr key={m.model} className="border-b border-border/60 last:border-b-0">
                       <td className="py-1.5 pr-3 font-mono text-[11px]">{m.model}</td>
-                      <td className="py-1.5 pr-3">
-                        {(m.inputUsdPerMTok * (aud ?? 1)).toFixed(2)}
-                      </td>
+                      <td className="py-1.5 pr-3">{(m.inputUsdPerMTok * (aud ?? 1)).toFixed(2)}</td>
                       <td className="py-1.5 pr-3">
                         {(m.cacheWriteUsdPerMTok * (aud ?? 1)).toFixed(2)}
                       </td>
@@ -271,37 +266,37 @@ function AdminOverview() {
         )}
 
         {sec === "users" && (
-        <section>
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-lg font-medium">Recent users</h2>
-            <Link
-              to="/admin/users"
-              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-            >
-              All users
-            </Link>
-          </div>
-          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
-            {users.length === 0 && (
-              <li className="px-3.5 py-4 text-sm text-muted-foreground">No accounts yet.</li>
-            )}
-            {users.map((u) => (
-              <li key={u.id} className="flex flex-col gap-0.5 px-3.5 py-2.5">
-                <Link
-                  to="/admin/users/$userId"
-                  params={{ userId: u.id }}
-                  className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
-                >
-                  {u.email ?? "No email"}
-                </Link>
-                <p className="truncate text-xs text-muted-foreground">
-                  {formatAdminWhen(u.lastSignInAt)}
-                  {u.claudeUsd > 0 ? ` · ${formatAdminMoney(u.claudeUsd, aud)}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <section>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-display text-lg font-medium">Recent users</h2>
+              <Link
+                to="/admin/users"
+                className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+              >
+                All users
+              </Link>
+            </div>
+            <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-white">
+              {users.length === 0 && (
+                <li className="px-3.5 py-4 text-sm text-muted-foreground">No accounts yet.</li>
+              )}
+              {users.map((u) => (
+                <li key={u.id} className="flex flex-col gap-0.5 px-3.5 py-2.5">
+                  <Link
+                    to="/admin/users/$userId"
+                    params={{ userId: u.id }}
+                    className="truncate text-sm font-semibold text-foreground underline-offset-2 hover:underline"
+                  >
+                    {u.email ?? "No email"}
+                  </Link>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {formatAdminWhen(u.lastSignInAt)}
+                    {u.claudeUsd > 0 ? ` · ${formatAdminMoney(u.claudeUsd, aud)}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </div>

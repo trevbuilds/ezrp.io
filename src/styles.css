@@ -5,10 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * EZRP design system — Apple-clean Clariti.
- * Warm paper, deep ink navy and one orange accent. Display and body both
- * use IBM Plex Sans for SF-like clarity (no editorial serif / Playfair /
- * slab drama). Mono stays IBM Plex Mono. Light is the default; `.dark`
+ * EZRP design system.
+ * White paper, ledger green, soft greys, and marker yellow for evidence. Display and
+ * body both use IBM Plex Sans; headings are medium weight and set large
+ * rather than bold. Mono stays IBM Plex Mono. Light is the default; `.dark`
  * flips paper and ink. All colours are oklch tokens; components must never
  * hardcode colours.
  */
@@ -50,68 +50,103 @@
 
 :root {
   --radius: 0.5rem;
-  /* Logo finish square: the Clariti orange, same in both themes. */
-  --logo-accent: #ed6531;
+  /* Logo finish square: green on paper, marker yellow on dark. */
+  --logo-accent: #54b534;
+  /* The marker pen: only ever behind words quoted from the notes. */
+  --marker: #fff2a0;
+  /* One tint per job, used wherever that job is named on the website. */
+  --job-map: #54b534;
+  --job-scope: #f6d047;
+  --job-choose: #3478c1;
+  --job-plan: #4eafd2;
+  --job-change: #e93d25;
+  --job-benefits: #7f29b0;
+  /* The rest of the wheel, for light and accents that belong to no one job. */
+  --hue-lemon: #fefb54;
+  --hue-amber: #f1a93d;
+  --hue-orange: #ee8532;
+  --hue-pink: #df3d92;
+  --hue-navy: #0923ae;
+  --hue-lime: #94ca3e;
+  /* The ink that reads on each of them. */
+  --job-map-ink: #0d2a05;
+  --job-scope-ink: #231c00;
+  --job-choose-ink: #ffffff;
+  --job-plan-ink: #00222b;
+  --job-change-ink: #ffffff;
+  --job-benefits-ink: #ffffff;
+  /* The website's page: off-white, so white panels and product pictures stand on it. */
+  --paper: #f7f7fb;
+  --panel: #ffffff;
+  --night: #121513;
   --font-display-family:
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body-family:
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-family: "IBM Plex Mono", ui-monospace, monospace;
 
-  --background: oklch(0.982 0.009 75);
-  --foreground: oklch(0.19 0.055 265);
-  --surface: oklch(0.965 0.008 73);
-  --surface-foreground: oklch(0.19 0.055 265);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.19 0.03 165);
+  --surface: oklch(0.982 0.002 165);
+  --surface-foreground: oklch(0.19 0.03 165);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.19 0.055 265);
+  --card-foreground: oklch(0.19 0.03 165);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.19 0.055 265);
-  --primary: oklch(0.57 0.17 40);
-  --primary-foreground: oklch(0.982 0.009 75);
-  --secondary: oklch(0.934 0.018 78);
-  --secondary-foreground: oklch(0.19 0.055 265);
-  --muted: oklch(0.955 0.012 75);
-  --muted-foreground: oklch(0.46 0.02 265);
-  --accent: oklch(0.48 0.07 255);
-  --accent-foreground: oklch(0.982 0.009 75);
+  --popover-foreground: oklch(0.19 0.03 165);
+  --primary: oklch(0.5 0.14 157);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.945 0.004 165);
+  --secondary-foreground: oklch(0.19 0.03 165);
+  --muted: oklch(0.968 0.003 165);
+  --muted-foreground: oklch(0.47 0.019 165);
+  --accent: oklch(0.48 0.07 300);
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.55 0.22 27);
-  --destructive-foreground: oklch(0.98 0.005 75);
-  /* Lighter hairlines — Apple-clean, less stamped frame. */
-  --border: oklch(0.925 0.008 78);
-  --grid: oklch(0.925 0.008 78);
-  --input: oklch(0.91 0.01 78);
-  --ring: oklch(0.67 0.18 40);
-  --tier-1: oklch(0.57 0.17 40);
-  --tier-2: oklch(0.48 0.07 255);
-  --tier-3: oklch(0.55 0.02 260);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.905 0.007 165);
+  --grid: oklch(0.905 0.007 165);
+  --input: oklch(0.86 0.009 165);
+  --ring: oklch(0.55 0.12 160);
+  --tier-1: oklch(0.42 0.095 160);
+  --tier-2: oklch(0.48 0.07 300);
+  --tier-3: oklch(0.55 0.011 165);
 }
 
 .dark {
-  --background: oklch(0.14 0.04 274);
-  --foreground: oklch(0.96 0.01 75);
-  --surface: oklch(0.19 0.055 265);
-  --surface-foreground: oklch(0.96 0.01 75);
-  --card: oklch(0.2 0.05 266);
-  --card-foreground: oklch(0.96 0.01 75);
-  --popover: oklch(0.19 0.055 265);
-  --popover-foreground: oklch(0.96 0.01 75);
-  --primary: oklch(0.72 0.17 45);
-  --primary-foreground: oklch(0.14 0.04 274);
-  --secondary: oklch(0.26 0.05 266);
-  --secondary-foreground: oklch(0.96 0.01 75);
-  --muted: oklch(0.24 0.045 266);
-  --muted-foreground: oklch(0.72 0.02 265);
-  --accent: oklch(0.74 0.08 250);
-  --accent-foreground: oklch(0.14 0.04 274);
+  --background: oklch(0.18 0.018 165);
+  --foreground: oklch(0.96 0.01 150);
+  --surface: oklch(0.215 0.02 165);
+  --surface-foreground: oklch(0.96 0.01 150);
+  --card: oklch(0.225 0.02 165);
+  --card-foreground: oklch(0.96 0.01 150);
+  --popover: oklch(0.225 0.02 165);
+  --popover-foreground: oklch(0.96 0.01 150);
+  --primary: oklch(0.89 0.165 98);
+  --primary-foreground: oklch(0.2 0.03 165);
+  --secondary: oklch(0.26 0.028 165);
+  --secondary-foreground: oklch(0.96 0.01 150);
+  --muted: oklch(0.24 0.025 165);
+  --muted-foreground: oklch(0.72 0.011 165);
+  --accent: oklch(0.74 0.08 300);
+  --accent-foreground: oklch(0.14 0.022 165);
   --destructive: oklch(0.65 0.2 25);
-  --destructive-foreground: oklch(0.98 0.005 75);
-  --border: oklch(0.3 0.04 266);
-  --grid: oklch(0.3 0.04 266);
-  --input: oklch(0.3 0.04 266);
-  --ring: oklch(0.72 0.17 45);
-  --tier-1: oklch(0.72 0.17 45);
-  --tier-2: oklch(0.74 0.08 250);
-  --tier-3: oklch(0.68 0.03 265);
+  --destructive-foreground: oklch(0.98 0.005 150);
+  --border: oklch(0.3 0.022 165);
+  --grid: oklch(0.3 0.022 165);
+  --input: oklch(0.3 0.022 165);
+  --ring: oklch(0.89 0.165 98);
+  --tier-1: oklch(0.89 0.165 98);
+  --tier-2: oklch(0.74 0.08 300);
+  --tier-3: oklch(0.68 0.017 165);
+  --job-map: #54b534;
+  --job-scope: #f6d047;
+  --job-choose: #3478c1;
+  --job-plan: #4eafd2;
+  --job-change: #e93d25;
+  --job-benefits: #7f29b0;
+  --logo-accent: #ffe04a;
+  --paper: oklch(0.18 0.018 165);
+  --panel: oklch(0.225 0.02 165);
 }
 
 @layer base {
@@ -159,10 +194,8 @@
 
 @utility label-xs {
   font-family: var(--font-body-family);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--muted-foreground);
 }
 
@@ -583,9 +616,9 @@
   }
 }
 
-/* Navy hero with a faint grid, as in the v2 mock-ups. Guest home only. */
+/* Green hero with a faint grid, as in the v2 mock-ups. Guest home only. */
 .ezrp-hero {
-  background-color: oklch(0.19 0.055 265);
+  background-color: oklch(0.19 0.03 165);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
@@ -595,7 +628,7 @@
 /*
  * Signed-in home: full white, including the header, footer, overscroll and
  * anything portaled to body. Beats `.dark` on `html` so the theme toggle
- * cannot paint navy or warm paper around the portfolio.
+ * cannot paint green around the portfolio.
  */
 html:not(.dark):has(.ezrp-portfolio) {
   color-scheme: light;
@@ -608,7 +641,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --card-foreground: #1d1d1f;
   --popover: #fff;
   --popover-foreground: #1d1d1f;
-  --primary: oklch(0.57 0.17 40);
+  --primary: oklch(0.42 0.095 160);
   --primary-foreground: #fff;
   --secondary: #f5f5f7;
   --secondary-foreground: #1d1d1f;
@@ -621,7 +654,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --border: #e8e8ed;
   --grid: #e8e8ed;
   --input: #d2d2d7;
-  --ring: oklch(0.67 0.18 40);
+  --ring: oklch(0.67 0.18 5);
   --color-background: #fff;
   --color-foreground: #1d1d1f;
   --color-surface: #fff;
@@ -630,7 +663,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --color-card-foreground: #1d1d1f;
   --color-popover: #fff;
   --color-popover-foreground: #1d1d1f;
-  --color-primary: oklch(0.57 0.17 40);
+  --color-primary: oklch(0.42 0.095 160);
   --color-primary-foreground: #fff;
   --color-secondary: #f5f5f7;
   --color-secondary-foreground: #1d1d1f;
@@ -640,7 +673,7 @@ html:not(.dark):has(.ezrp-portfolio) {
   --color-accent-foreground: #1d1d1f;
   --color-border: #e8e8ed;
   --color-input: #d2d2d7;
-  --color-ring: oklch(0.67 0.18 40);
+  --color-ring: oklch(0.67 0.18 5);
 }
 
 html:not(.dark):has(.ezrp-portfolio) body {
@@ -960,146 +993,635 @@ html:not(.dark) .ezrp-portfolio {
  * exports are unchanged; on screen it is tone-mapped by a filter.
  */
 :root {
-  --text-2: oklch(0.36 0.03 265);
-  --border-strong: oklch(0.8 0.01 265);
-  --tint-blue: oklch(0.95 0.03 255);
-  --tint-violet: oklch(0.93 0.04 290);
+  --text-2: oklch(0.36 0.017 165);
+  --border-strong: oklch(0.8 0.006 165);
+  --tint-blue: oklch(0.95 0.017 165);
+  --tint-violet: oklch(0.93 0.022 165);
   --tint-amber: oklch(0.95 0.07 95);
-  --tint-orange: oklch(0.96 0.03 55);
+  --tint-orange: oklch(0.96 0.03 5);
   --tint-green: oklch(0.95 0.05 155);
   --tint-red: oklch(0.93 0.05 25);
   --ink-green: oklch(0.45 0.12 155);
   --ink-amber: oklch(0.45 0.09 85);
   --ink-red: oklch(0.5 0.2 27);
-  --ink-orange: oklch(0.52 0.15 45);
-  --ink-violet: oklch(0.38 0.14 290);
+  --ink-orange: oklch(0.52 0.15 5);
+  --ink-violet: oklch(0.38 0.077 165);
 }
 .dark {
-  --text-2: oklch(0.84 0.015 265);
-  --border-strong: oklch(0.42 0.04 266);
-  --tint-blue: oklch(0.27 0.06 262);
+  --text-2: oklch(0.84 0.008 165);
+  --border-strong: oklch(0.42 0.022 165);
+  --tint-blue: oklch(0.27 0.033 165);
   --tint-violet: oklch(0.28 0.07 292);
   --tint-amber: oklch(0.31 0.06 85);
-  --tint-orange: oklch(0.29 0.06 50);
+  --tint-orange: oklch(0.29 0.06 5);
   --tint-green: oklch(0.28 0.06 155);
   --tint-red: oklch(0.29 0.08 25);
   --ink-green: oklch(0.8 0.15 155);
   --ink-amber: oklch(0.85 0.13 90);
   --ink-red: oklch(0.8 0.14 25);
-  --ink-orange: oklch(0.8 0.14 50);
-  --ink-violet: oklch(0.82 0.1 290);
+  --ink-orange: oklch(0.8 0.14 5);
+  --ink-violet: oklch(0.82 0.055 165);
 }
 html.dark .ezrp-map-svg {
   filter: invert(0.9) hue-rotate(180deg) brightness(1.2) saturate(1.35);
 }
-html.dark .bg-white:not([class*="dark:bg-"]) { background-color:var(--card); }
-html.dark .bg-white\/95:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 95%,transparent); }
-html.dark .bg-white\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--card) 70%,transparent); }
-html.dark .text-black\/50 { color:color-mix(in oklab,var(--foreground) 50%,transparent); }
-html.dark .text-black\/45 { color:color-mix(in oklab,var(--foreground) 45%,transparent); }
-html.dark .bg-\[\#adf0c7\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-green) 40%,transparent); }
-html.dark .bg-\[\#adf0c7\]:not([class*="dark:bg-"]) { background-color:var(--tint-green); }
-html.dark .bg-\[\#d2d2d7\]:not([class*="dark:bg-"]) { background-color:var(--secondary); }
-html.dark .bg-\[\#dedaff\]\/35:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-blue) 35%,transparent); }
-html.dark .bg-\[\#dedaff\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
-html.dark .bg-\[\#e3e8f0\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#e6eefc\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
-html.dark .bg-\[\#e7f6ec\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#e8f5ec\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#e9f0fb\]:not([class*="dark:bg-"]) { background-color:var(--tint-blue); }
-html.dark .bg-\[\#eef0ea\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#eef0f4\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#eef1f8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#eef2f8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#eef3ef\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f0f5fd\]\/70:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--muted) 70%,transparent); }
-html.dark .bg-\[\#f0f5fd\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f1f1f1\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f3f3f3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f3faf3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f4f5f7\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f5f5f7\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f5f8fd\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f6f1ea\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f7f8fa\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f7faf8\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#f8f9fb\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#fafbfc\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#fdecea\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
-html.dark .bg-\[\#fdf1ea\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
-html.dark .bg-\[\#fdf8f3\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[\#ffc6c6\]\/30:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 30%,transparent); }
-html.dark .bg-\[\#ffc6c6\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 40%,transparent); }
-html.dark .bg-\[\#ffc6c6\]\/50:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 50%,transparent); }
-html.dark .bg-\[\#ffc6c6\]\/60:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-red) 60%,transparent); }
-html.dark .bg-\[\#ffc6c6\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
-html.dark .bg-\[\#ffe1e1\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
-html.dark .bg-\[\#ffe7d9\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
-html.dark .bg-\[\#ffeaea\]:not([class*="dark:bg-"]) { background-color:var(--tint-red); }
-html.dark .bg-\[\#fff1c2\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
-html.dark .bg-\[\#fff5ed\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
-html.dark .bg-\[\#fff6b6\]\/40:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-amber) 40%,transparent); }
-html.dark .bg-\[\#fff6b6\]\/60:not([class*="dark:bg-"]) { background-color:color-mix(in oklab,var(--tint-amber) 60%,transparent); }
-html.dark .bg-\[\#fff6b6\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
-html.dark .bg-\[\#fff7e6\]:not([class*="dark:bg-"]) { background-color:var(--tint-orange); }
-html.dark .border-\[\#b7e0c4\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .border-\[\#c6dcff\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#c6e6c8\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#d0d7e2\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .border-\[\#d2d2d7\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .border-\[\#d9e4f5\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#e3e8f0\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#e6e1d8\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#e8e8ed\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#e8eaef\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#eef0f4\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#f0b4b4\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .border-\[\#f6f1ea\]\/55:not([class*="dark:border-"]) { border-color:color-mix(in oklab,var(--border) 55%,transparent); }
-html.dark .border-\[\#f6f1ea\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .border-\[\#ffd2b8\]:not([class*="dark:border-"]) { border-color:var(--border); }
-html.dark .divide-\[\#e8eaef\] > :not(:last-child) { border-color:var(--border); }
-html.dark .divide-\[\#eef0f4\] > :not(:last-child) { border-color:var(--border); }
-html.dark .text-\[\#0c4a22\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#1a1a1a\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[\#1c7c3f\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#1d1d1f\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[\#1f7a45\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#1f7a46\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#2b3a67\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#2dc75c\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#2e2573\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#333\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[\#33415c\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#3a3a3a\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[\#3d5345\]:not([class*="dark:text-"]) { color:var(--ink-green); }
-html.dark .text-\[\#3f5d8c\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#4a4a4a\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[\#5b6478\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#6b6b6b\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
-html.dark .text-\[\#6e6e73\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
-html.dark .text-\[\#7a3a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
-html.dark .text-\[\#7a5a00\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
-html.dark .text-\[\#8a1f1f\]:not([class*="dark:text-"]) { color:var(--ink-red); }
-html.dark .text-\[\#8a8a8a\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
-html.dark .text-\[\#8a8f98\]:not([class*="dark:text-"]) { color:var(--muted-foreground); }
-html.dark .text-\[\#9aa3c2\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .text-\[\#b25a12\]:not([class*="dark:text-"]) { color:var(--ink-orange); }
-html.dark .text-\[\#b42323\]:not([class*="dark:text-"]) { color:var(--ink-red); }
-html.dark .text-\[\#c2410c\]:not([class*="dark:text-"]) { color:var(--ink-red); }
-html.dark .hover\:bg-\[\#ebecef\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .hover\:bg-\[\#f4f1ec\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .hover\:bg-\[\#f4f5f7\]:hover:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .hover\:bg-\[\#faf8f4\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
-html.dark .hover\:bg-\[\#fafafa\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
-html.dark .hover\:bg-\[\#fafbfd\]:hover:not([class*="dark:bg-"]) { background-color:var(--card); }
-html.dark .hover\:border-\[\#b9c6db\]:hover:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .hover\:text-\[\#1d1d1f\]:hover:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .hover\:text-\[\#3f5d8c\]:hover:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .bg-\[oklch\(0\.94_0\.07_85\)\]:not([class*="dark:bg-"]) { background-color:var(--tint-amber); }
-html.dark .bg-\[oklch\(0\.97_0\.01_265\)\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .bg-\[oklch\(0\.98_0\.005_250\)\]:not([class*="dark:bg-"]) { background-color:var(--muted); }
-html.dark .text-\[oklch\(0\.42_0\.1_70\)\]:not([class*="dark:text-"]) { color:var(--ink-amber); }
-html.dark .text-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:text-"]) { color:var(--foreground); }
-html.dark .text-\[oklch\(0\.48_0\.07_255\)\]:not([class*="dark:text-"]) { color:var(--accent); }
-html.dark .border-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:border-"]) { border-color:var(--border-strong); }
-html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) { background-color:var(--foreground); color:var(--background); }
+html.dark .bg-white:not([class*="dark:bg-"]) {
+  background-color: var(--card);
+}
+html.dark .bg-white\/95:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--card) 95%, transparent);
+}
+html.dark .bg-white\/90:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--card) 90%, transparent);
+}
+html.dark .bg-white\/85:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--card) 85%, transparent);
+}
+html.dark .bg-white\/70:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--card) 70%, transparent);
+}
+html.dark .text-black\/50 {
+  color: color-mix(in oklab, var(--foreground) 50%, transparent);
+}
+html.dark .text-black\/45 {
+  color: color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+html.dark .bg-\[\#adf0c7\]\/40:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-green) 40%, transparent);
+}
+html.dark .bg-\[\#adf0c7\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-green);
+}
+html.dark .bg-\[\#d2d2d7\]:not([class*="dark:bg-"]) {
+  background-color: var(--secondary);
+}
+html.dark .bg-\[\#dedaff\]\/35:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-blue) 35%, transparent);
+}
+html.dark .bg-\[\#dedaff\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-blue);
+}
+html.dark .bg-\[\#e4e9e6\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f0e9ff\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-blue);
+}
+html.dark .bg-\[\#e8f5ec\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f6f8f6\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#e7f6ec\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f2ecff\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-blue);
+}
+html.dark .bg-\[\#eef0ea\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#eef1ef\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#eef2f0\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#eff3f0\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#eef3ef\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f1f6f3\]\/70:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+html.dark .bg-\[\#f1f6f3\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f1f1f1\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f3f3f3\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f3faf3\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f4f5f7\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f5f5f7\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f5f9f7\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f2f6f3\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f7f8fa\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f7faf8\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#f8f9fb\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#fafbfc\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#fdecea\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-red);
+}
+html.dark .bg-\[\#eaf4ee\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#ffffff\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[\#ffc6c6\]\/30:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-red) 30%, transparent);
+}
+html.dark .bg-\[\#ffc6c6\]\/40:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-red) 40%, transparent);
+}
+html.dark .bg-\[\#ffc6c6\]\/50:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-red) 50%, transparent);
+}
+html.dark .bg-\[\#ffc6c6\]\/60:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-red) 60%, transparent);
+}
+html.dark .bg-\[\#ffc6c6\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-red);
+}
+html.dark .bg-\[\#ffe1e1\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-red);
+}
+html.dark .bg-\[\#ffe5ea\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-orange);
+}
+html.dark .bg-\[\#ffeaea\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-red);
+}
+html.dark .bg-\[\#fff1c2\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-orange);
+}
+html.dark .bg-\[\#ffffff\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-orange);
+}
+html.dark .bg-\[\#fff6b6\]\/40:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-amber) 40%, transparent);
+}
+html.dark .bg-\[\#fff6b6\]\/60:not([class*="dark:bg-"]) {
+  background-color: color-mix(in oklab, var(--tint-amber) 60%, transparent);
+}
+html.dark .bg-\[\#fff6b6\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-amber);
+}
+html.dark .bg-\[\#fff7e6\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-orange);
+}
+html.dark .border-\[\#b7e0c4\]:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .border-\[\#c2e4d2\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#c6e6c8\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#d1d9d4\]:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .border-\[\#d2d2d7\]:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .border-\[\#dbe7e0\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#e4e9e6\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#dde4df\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#e8e8ed\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#e8ebe9\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#eef1ef\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#f0b4b4\]:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .border-\[\#f2f6f3\]\/55:not([class*="dark:border-"]) {
+  border-color: color-mix(in oklab, var(--border) 55%, transparent);
+}
+html.dark .border-\[\#f2f6f3\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .border-\[\#ffced7\]:not([class*="dark:border-"]) {
+  border-color: var(--border);
+}
+html.dark .divide-\[\#e8ebe9\] > :not(:last-child) {
+  border-color: var(--border);
+}
+html.dark .divide-\[\#eef1ef\] > :not(:last-child) {
+  border-color: var(--border);
+}
+html.dark .text-\[\#0c4a22\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#16181a\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#5b616b\]:not([class*="dark:text-"]) {
+  color: var(--muted-foreground);
+}
+html.dark .text-\[\#5c4300\]:not([class*="dark:text-"]) {
+  color: var(--ink-orange);
+}
+html.dark .text-\[\#0923ae\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#1a1a1a\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#1c7c3f\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#1d1d1f\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#1f7a45\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#1f7a46\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#164732\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#2dc75c\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#2e2573\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#333\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#2d483b\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#3a3a3a\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#3d5345\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[\#645185\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#4a4a4a\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[\#5a6860\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#6b6b6b\]:not([class*="dark:text-"]) {
+  color: var(--muted-foreground);
+}
+html.dark .text-\[\#6e6e73\]:not([class*="dark:text-"]) {
+  color: var(--muted-foreground);
+}
+html.dark .text-\[\#7b3347\]:not([class*="dark:text-"]) {
+  color: var(--ink-orange);
+}
+html.dark .text-\[\#7a5a00\]:not([class*="dark:text-"]) {
+  color: var(--ink-orange);
+}
+html.dark .text-\[\#8a1f1f\]:not([class*="dark:text-"]) {
+  color: var(--ink-red);
+}
+html.dark .text-\[\#8a8a8a\]:not([class*="dark:text-"]) {
+  color: var(--muted-foreground);
+}
+html.dark .text-\[\#8a908d\]:not([class*="dark:text-"]) {
+  color: var(--muted-foreground);
+}
+html.dark .text-\[\#96aa9f\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .text-\[\#33433a\]:not([class*="dark:text-"]) {
+  color: var(--ink-orange);
+}
+html.dark .text-\[\#b42323\]:not([class*="dark:text-"]) {
+  color: var(--ink-red);
+}
+html.dark .text-\[\#c03865\]:not([class*="dark:text-"]) {
+  color: var(--ink-red);
+}
+html.dark .hover\:bg-\[\#ebedec\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .hover\:bg-\[\#f1f4f2\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .hover\:bg-\[\#f4f5f7\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .hover\:bg-\[\#f7f9f7\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--card);
+}
+html.dark .hover\:bg-\[\#fafafa\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--card);
+}
+html.dark .hover\:bg-\[\#fafbfd\]:hover:not([class*="dark:bg-"]) {
+  background-color: var(--card);
+}
+html.dark .hover\:border-\[\#bbc9c1\]:hover:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .hover\:text-\[\#1d1d1f\]:hover:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .hover\:text-\[\#645185\]:hover:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .bg-\[oklch\(0\.94_0\.07_85\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-amber);
+}
+html.dark .bg-\[oklch\(0\.97_0\.01_265\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .bg-\[oklch\(0\.98_0\.005_250\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--muted);
+}
+html.dark .text-\[oklch\(0\.42_0\.1_70\)\]:not([class*="dark:text-"]) {
+  color: var(--ink-amber);
+}
+html.dark .text-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .text-\[oklch\(0\.48_0\.07_255\)\]:not([class*="dark:text-"]) {
+  color: var(--accent);
+}
+html.dark .border-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:border-"]) {
+  border-color: var(--border-strong);
+}
+html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+/*
+ * The public website. The page is off-white and carries no colour of its own:
+ * colour belongs to the product pictures standing on it.
+ */
+.site {
+  background: var(--paper);
+}
+/* On the website the one action is bright green with dark words on it. */
+html:not(.dark) .site {
+  --primary: #54b534;
+  --primary-foreground: #0d2a05;
+}
+
+/*
+ * Soft light behind a panel: three blurred rounds of the job colours that
+ * drift slowly. The panel needs `isolate` so they stay behind its words.
+ */
+.aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.aurora i {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.42;
+  animation: aurora 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.aurora i:nth-child(1) {
+  left: -12%;
+  top: -30%;
+  background: var(--hue-pink);
+}
+.aurora i:nth-child(2) {
+  right: -10%;
+  top: -18%;
+  background: var(--job-plan);
+  animation-duration: 31s;
+  animation-delay: -9s;
+}
+.aurora i:nth-child(3) {
+  left: 28%;
+  bottom: -55%;
+  background: var(--hue-amber);
+  animation-duration: 27s;
+  animation-delay: -15s;
+}
+.aurora.quiet i {
+  opacity: 0.26;
+}
+.dark .aurora i {
+  opacity: 0.2;
+}
+.dark .aurora i:nth-child(3) {
+  background: var(--job-benefits);
+}
+@keyframes aurora {
+  from {
+    transform: translate3d(-6%, -4%, 0) scale(0.92);
+  }
+  to {
+    transform: translate3d(9%, 7%, 0) scale(1.12);
+  }
+}
+/* A block of colour that breathes: the same colour, a little lighter, passing across it. */
+.sheen {
+  background-image: linear-gradient(
+    115deg,
+    transparent 0%,
+    color-mix(in oklab, white 32%, transparent) 45%,
+    transparent 75%
+  );
+  background-size: 260% 100%;
+  animation: sheen 9s ease-in-out infinite alternate;
+}
+@keyframes sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+/* The dot grid creeps, so a board never sits quite still. */
+.dot-grid {
+  animation: dots 14s linear infinite;
+}
+@keyframes dots {
+  to {
+    background-position: 22px 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora i,
+  .sheen,
+  .dot-grid {
+    animation: none;
+  }
+}
+
+/* A board: the faint dot grid behind product pictures. */
+.dot-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--foreground) 13%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 22px 22px;
+}
+
+/* Headlines that state the case: solid and tight, set large. */
+.statement {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+/* The hero's connecting lines arrive once, after the page has settled. */
+.thread-in {
+  opacity: 0;
+  animation: thread-in 0.9s 0.4s ease-out forwards;
+}
+@keyframes thread-in {
+  to {
+    opacity: 1;
+  }
+}
+/* A hero line that is carrying something: dashes that walk towards where it is going. */
+.thread-flow {
+  stroke-dasharray: 7 7;
+  animation: thread-flow 0.45s linear infinite;
+}
+@keyframes thread-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+/* The word that takes turns in the homepage headline. */
+.swap-in {
+  animation: swap-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-in {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-in {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/*
+ * Scroll-led motion on the public pages (components/site/scroll.tsx). `--p` is
+ * how far the page has scrolled through a scene, `--drift` how far a piece has
+ * slipped against the page.
+ */
+.drift {
+  transform: translate3d(0, var(--drift, 0px), 0);
+  will-change: transform;
+}
+.aurora i {
+  translate: 0 var(--drift, 0px);
+}
+.lit-track {
+  height: 190vh;
+}
+.lit-hold {
+  position: sticky;
+  top: 0;
+  display: grid;
+  height: 100vh;
+  height: 100svh;
+  place-items: center;
+  padding: 84px 0 16px;
+}
+.lit-panel {
+  height: 100%;
+}
+.lit span {
+  opacity: clamp(0.3, calc(var(--p, 0) * (var(--n) + 5) - var(--i) + 0.4), 1);
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.scene-in {
+  animation: scene-in 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.scene-rail {
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+/* Stage cards on small screens pile up under the header, each a little lower than the last. */
+.stack-card {
+  position: sticky;
+  top: calc(80px + var(--n, 0) * 9px);
+}
+/* In a phone stage card the impact tiles keep to their headline figures. */
+@media (max-width: 639px) {
+  .stack-card .impact-note {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack-card {
+    position: static;
+  }
+  .drift {
+    transform: none;
+  }
+  .lit-track,
+  .lit-hold {
+    height: auto;
+  }
+  .lit-hold {
+    position: static;
+    padding: 0;
+  }
+  .lit-panel {
+    padding-block: 96px;
+  }
+  .lit span {
+    opacity: 1;
+  }
+  .scene-in {
+    animation: none;
+  }
+}

@@ -2,22 +2,31 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ezrp.io/demo</loc></url>
   <url><loc>https://ezrp.io/</loc></url>
+  <url><loc>https://ezrp.io/consultants</loc></url>
+  <url><loc>https://ezrp.io/examples</loc></url>
+  <url><loc>https://ezrp.io/pricing</loc></url>
+  <url><loc>https://ezrp.io/use-cases/process-mapping</loc></url>
+  <url><loc>https://ezrp.io/use-cases/erp-scope</loc></url>
+  <url><loc>https://ezrp.io/use-cases/erp-selection</loc></url>
+  <url><loc>https://ezrp.io/use-cases/programme-plan</loc></url>
+  <url><loc>https://ezrp.io/use-cases/change-control</loc></url>
+  <url><loc>https://ezrp.io/use-cases/benefits</loc></url>
   <url><loc>https://ezrp.io/guides</loc></url>
   <url><loc>https://ezrp.io/framework</loc></url>
-  <url><loc>https://ezrp.io/scope</loc></url>
+  <url><loc>https://ezrp.io/product</loc></url>
   <url><loc>https://ezrp.io/start</loc></url>
-  <url><loc>https://ezrp.io/build</loc></url>
+  <url><loc>https://ezrp.io/app/build</loc></url>
   <url><loc>https://ezrp.io/locales</loc></url>
   <url><loc>https://ezrp.io/disclaimer</loc></url>
-  <url><loc>https://ezrp.io/build/investment-brief</loc></url>
-  <url><loc>https://ezrp.io/build/business-case</loc></url>
-  <url><loc>https://ezrp.io/build/project-management-plan</loc></url>
-  <url><loc>https://ezrp.io/build/business-analysis-plan</loc></url>
-  <url><loc>https://ezrp.io/build/workshop-plan</loc></url>
-  <url><loc>https://ezrp.io/build/change-impact-assessment</loc></url>
-  <url><loc>https://ezrp.io/build/template/legacy-finance-core</loc></url>
-  <url><loc>https://ezrp.io/build/template/core-hr-and-payroll</loc></url>
-  <url><loc>https://ezrp.io/build/template/capital-programme-ppm</loc></url>
+  <url><loc>https://ezrp.io/app/build/investment-brief</loc></url>
+  <url><loc>https://ezrp.io/app/build/business-case</loc></url>
+  <url><loc>https://ezrp.io/app/build/project-management-plan</loc></url>
+  <url><loc>https://ezrp.io/app/build/business-analysis-plan</loc></url>
+  <url><loc>https://ezrp.io/app/build/workshop-plan</loc></url>
+  <url><loc>https://ezrp.io/app/build/change-impact-assessment</loc></url>
+  <url><loc>https://ezrp.io/app/build/template/legacy-finance-core</loc></url>
+  <url><loc>https://ezrp.io/app/build/template/core-hr-and-payroll</loc></url>
+  <url><loc>https://ezrp.io/app/build/template/capital-programme-ppm</loc></url>
   <url><loc>https://ezrp.io/locales/NSW</loc></url>
   <url><loc>https://ezrp.io/locales/VIC</loc></url>
   <url><loc>https://ezrp.io/locales/QLD</loc></url>

@@ -49,6 +49,16 @@ never require touching a component or a route.
 - `src/content/article.ts` — the `Article`/`ArticleBlock` types and the
   markdown parser. `article-loader.ts` holds the Vite glob, kept separate so
   the parser can be exercised outside a bundler.
+- `src/content/selection.ts` — what the selection pack starts with: Australian
+  must-haves (each citing a source an article already uses), criteria, facts to
+  find out, reference and cost questions. Every requirement carries acceptance
+  criteria: ours for the must-haves, drafted by `src/lib/import/criteria.ts` for
+  the rest and marked as drafts until a person checks them. ezrp never names, ranks or scores a
+  supplier there or anywhere in the pack.
+- `src/lib/import/respond*.ts` — answering a buyer's request (`/respond`). A
+  draft is kept only if its quote is in the responder's own files, prices are
+  never drafted, and only approved answers reach the Word file. A response is
+  its own project and never reads a client project's notes, maps or scope.
 - `src/content/flows.ts`, `flows-<area>.ts` — end-to-end flow data, rendered by
   `EndToEndFlow`.
 

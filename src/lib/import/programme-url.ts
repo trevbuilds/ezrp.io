@@ -37,7 +37,7 @@ export function optPlanSection(
 }
 
 /** Design page tabs (were hashes; now also `?tab=`). */
-export const DESIGN_TABS = ["bp", "ctx", "ig"] as const;
+export const DESIGN_TABS = ["bp", "ctx", "ig", "dm", "rp"] as const;
 export type DesignTabId = (typeof DESIGN_TABS)[number];
 
 export function optDesignTab(

@@ -53,10 +53,10 @@ const sevCls = (s: string) =>
   s === "high"
     ? "border-[#ff6464]/50 bg-[#ffc6c6]/50 text-[#8a1f1f]"
     : s === "medium"
-      ? "border-[#fe9f4d]/50 bg-[#fff5ed] text-[#b25a12]"
+      ? "border-[#5f7168]/50 bg-[#ffffff] text-[#33433a]"
       : s === "low"
         ? "border-[#2dc75c]/40 bg-[#adf0c7]/40 text-[#0c4a22]"
-        : "border-[#d0d7e2] bg-[#f7f8fa] text-[#4a4a4a]";
+        : "border-[#d1d9d4] bg-[#f7f8fa] text-[#4a4a4a]";
 
 type Props = {
   map: PartialMap;
@@ -96,7 +96,7 @@ export function MapLayers({ map, live = false }: Props) {
   if (!available.length) {
     if (live) return null;
     return (
-      <div className="mt-4 rounded-lg border border-dashed border-[#d0d7e2] bg-[#fafbfc] px-4 py-3 text-sm text-[#6b6b6b]">
+      <div className="mt-4 rounded-lg border border-dashed border-[#d1d9d4] bg-[#fafbfc] px-4 py-3 text-sm text-[#6b6b6b]">
         Stakeholders, personas, change impact, workshops and requirements will appear here once
         the notes support them — process swimlanes stay above.
       </div>
@@ -116,7 +116,7 @@ export function MapLayers({ map, live = false }: Props) {
   return (
     <div className="mt-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#33415c]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2d483b]">
           Map layers
         </p>
         <span className="text-xs text-[#6b6b6b]">
@@ -144,8 +144,8 @@ export function MapLayers({ map, live = false }: Props) {
               aria-pressed={active}
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                 active
-                  ? "border-[#659df2] bg-[#f0f5fd] text-[#1a1a1a]"
-                  : "border-[#d0d7e2] bg-white text-[#4a4a4a] hover:border-[#659df2]"
+                  ? "border-[#53b287] bg-[#f1f6f3] text-[#1a1a1a]"
+                  : "border-[#d1d9d4] bg-white text-[#4a4a4a] hover:border-[#53b287]"
               }`}
             >
               {LABELS[id]}
@@ -165,13 +165,13 @@ export function MapLayers({ map, live = false }: Props) {
                 {stakeholders.map((s) => (
                   <li
                     key={s.id}
-                    className="rounded-md border border-[#c6dcff] bg-[#f0f5fd]/70 px-3 py-2.5 text-sm"
+                    className="rounded-md border border-[#c2e4d2] bg-[#f1f6f3]/70 px-3 py-2.5 text-sm"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-[#1a1a1a]">{s.name}</span>
                       {s.raci === "R" || s.raci === "A" || s.raci === "C" || s.raci === "I" ? (
                         <span
-                          className="rounded border border-[#659df2]/60 bg-white px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#33415c]"
+                          className="rounded border border-[#53b287]/60 bg-white px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#2d483b]"
                           title={RACI_LABEL[s.raci]}
                         >
                           {s.raci}
@@ -289,12 +289,12 @@ export function MapLayers({ map, live = false }: Props) {
                 {workshops.map((w) => (
                   <li
                     key={w.id}
-                    className="rounded-md border border-[#d0d7e2] bg-white px-3 py-2.5 text-sm"
+                    className="rounded-md border border-[#d1d9d4] bg-white px-3 py-2.5 text-sm"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{w.name}</span>
                       {w.phase ? (
-                        <span className="rounded-full border border-[#d0d7e2] bg-[#f7f8fa] px-1.5 py-0.5 text-[10px] font-medium text-[#33415c]">
+                        <span className="rounded-full border border-[#d1d9d4] bg-[#f7f8fa] px-1.5 py-0.5 text-[10px] font-medium text-[#2d483b]">
                           {PHASE_LABEL[w.phase] ?? w.phase}
                         </span>
                       ) : null}
@@ -317,7 +317,7 @@ export function MapLayers({ map, live = false }: Props) {
                 {requirements.map((r) => (
                   <li
                     key={r.id}
-                    className="flex flex-wrap items-start gap-2 rounded-md border border-[#d0d7e2] bg-white px-3 py-2 text-sm"
+                    className="flex flex-wrap items-start gap-2 rounded-md border border-[#d1d9d4] bg-white px-3 py-2 text-sm"
                   >
                     <span className="min-w-0 flex-1">{r.text}</span>
                     <span className="shrink-0 text-[10px] uppercase tracking-wide text-[#6b6b6b]">
@@ -344,9 +344,9 @@ function LayerBand({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-[#e3e8f0] bg-white">
-      <header className="flex items-baseline justify-between gap-2 border-b border-[#e3e8f0] bg-[#f7f8fa] px-3 py-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#33415c]">{title}</h3>
+    <section className="overflow-hidden rounded-lg border border-[#e4e9e6] bg-white">
+      <header className="flex items-baseline justify-between gap-2 border-b border-[#e4e9e6] bg-[#f7f8fa] px-3 py-2">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2d483b]">{title}</h3>
         <span className="text-[11px] text-[#6b6b6b]">{count}</span>
       </header>
       <div className="p-3">{children}</div>

@@ -1,6 +1,7 @@
 /** The files people hand over: they open, they fit the page, and they say what the project says. */
 import { expect, test } from "bun:test";
 
+import { scopeBook } from "@/lib/import/books";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, setTask, toIso, type Plan } from "@/lib/import/phase2";
 import type { PartialMap } from "@/lib/import/process-map";
@@ -114,6 +115,16 @@ test("the project pack opens, fits and covers today through to benefits", async 
   for (const b of tallowbrook.benefits.benefits) expect(all).toContain(b.title);
   for (const r of tallowbrook.plan.risks) expect(all).toContain(r.title);
   expect(all).toContain("31 Oct 2027");
+});
+
+test("gotchas nobody has checked say so in the scope workbook", () => {
+  const sheet = scopeBook(whole())!.sheets.find((x) => x.name === "Gotchas")!;
+  const [head, ...rows] = sheet.rows;
+  expect(head).toHaveLength(13);
+  expect(sheet.widths).toHaveLength(13);
+  expect(rows).toHaveLength(tallowbrook.gotchas.gotchas.length);
+  for (const [i, g] of tallowbrook.gotchas.gotchas.entries())
+    expect(rows[i]!.slice(8)).toEqual(["Not checked", "", "", "", g.search]);
 });
 
 test("the project pack is honest about an unfinished project", async () => {

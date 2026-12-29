@@ -63,7 +63,7 @@ const from = {
   provider: "jira",
   nonce: "n1",
   origin: "https://ezrp.io",
-  returnTo: "/project",
+  returnTo: "/app/project",
 };
 
 test("state survives the round trip and nothing else does", async () => {
@@ -104,9 +104,9 @@ test("only paths on this site can be returned to", async () => {
     expect(safeReturnPath(bad)).toBeNull();
     await expect(signState({ ...from, returnTo: bad as string })).rejects.toThrow();
   }
-  expect(safeReturnPath("/plan?x=1#tasks")).toBe("/plan?x=1#tasks");
-  expect(withParam("/plan?connect_error=denied&x=1#t", "connected", "jira")).toBe(
-    "/plan?x=1&connected=jira#t",
+  expect(safeReturnPath("/app/plan?x=1#tasks")).toBe("/app/plan?x=1#tasks");
+  expect(withParam("/app/plan?connect_error=denied&x=1#t", "connected", "jira")).toBe(
+    "/app/plan?x=1&connected=jira#t",
   );
 });
 
@@ -128,7 +128,6 @@ test("a provider is on only when every secret is set", () => {
   for (const k of Object.keys(env)) expect(configured(jira, { ...env, [k]: "" })).toBe(false);
   expect(liveProvider("miro")).toBeNull();
   expect(PROVIDERS.filter((p) => providerState(p) === "planned").map((p) => p.id)).toEqual([
-    "microsoft",
     "miro",
     "google",
   ]);
@@ -420,7 +419,7 @@ test("a refused refresh asks the person to connect again", async () => {
 });
 
 const back = async (query: Record<string, string>, nonce = "n1") => {
-  const state = await signState({ ...from, returnTo: "/project?x=1" });
+  const state = await signState({ ...from, returnTo: "/app/project?x=1" });
   return new Request(
     `https://ezrp.io/api/connect/callback?${new URLSearchParams({ state, ...query })}`,
     { headers: { cookie: `other=1; ${NONCE_COOKIE}=${nonce}` } },
@@ -451,7 +450,7 @@ test("coming back stores each Jira site, with no token in the address", async ()
   const { added, store } = connections();
   const res = await finishConnect(await back({ code: "abc" }), store);
   expect(res.status).toBe(302);
-  expect(res.headers.get("location")).toBe("/project?x=1&connected=jira");
+  expect(res.headers.get("location")).toBe("/app/project?x=1&connected=jira");
   expect(calls[0]!.body.redirect_uri).toBe("https://ezrp.io/api/connect/callback");
   expect(added.map((a) => [a.site_id, a.user_id, a.account_label])).toEqual([
     ["c1", "u1", "Sam Lee"],
@@ -467,14 +466,16 @@ test("coming back fails with a short code and nothing stored", async () => {
   const { added, store } = connections();
   const where = async (r: Request) => (await finishConnect(r, store)).headers.get("location");
   // Someone else's browser: the link was started elsewhere.
-  expect(await where(await back({ code: "abc" }, "other"))).toBe("/project?connect_error=expired");
+  expect(await where(await back({ code: "abc" }, "other"))).toBe(
+    "/app/project?connect_error=expired",
+  );
   expect(await where(await back({ code: "abc", state: "x.y" }))).toBe(
-    "/project?connect_error=expired",
+    "/app/project?connect_error=expired",
   );
   expect(await where(await back({ error: "access_denied" }))).toBe(
-    "/project?x=1&connect_error=denied",
+    "/app/project?x=1&connect_error=denied",
   );
   expect(calls).toHaveLength(0);
-  expect(await where(await back({ code: "abc" }))).toBe("/project?x=1&connect_error=exchange");
+  expect(await where(await back({ code: "abc" }))).toBe("/app/project?x=1&connect_error=exchange");
   expect(added).toHaveLength(0);
 });

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ChangeBar } from "@/components/ChangeControl";
 import { clearLens, setZoom, toggleLens, useLens } from "@/lib/import/lens";
@@ -9,18 +9,34 @@ import { useSession } from "@/lib/import/session";
  * The Scope step's tabs: fit and gap, gotchas, then the three service-design
  * views, which share one page and are reached by anchor.
  */
-export type ScopeTab = "statement" | "fit" | "gotchas" | "bp" | "ctx" | "ig";
+export type ScopeTab =
+  | "statement"
+  | "deliverables"
+  | "fit"
+  | "gotchas"
+  | "bp"
+  | "ctx"
+  | "ig"
+  | "dm"
+  | "rp"
+  | "select";
 
 /** One line on what the open tab is for, so the page above the bar can stay short. */
 const ABOUT: Record<ScopeTab, string> = {
   statement:
     "What Scope produces, what's in and out, what to settle first, and the baseline it's signed off as.",
+  deliverables:
+    "Everything this programme has to produce, picked from your maps and scope. Change any of it.",
   fit: "What your maps pull into scope, module by module, and how well a standard ERP fits each line.",
   gotchas:
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
   bp: "Future state per value stream: what people do and feel, what happens behind the scenes, and the system behind each stage.",
   ctx: "The new ERP in the middle and every system it touches, with what happens to each one.",
-  ig: "One row per hand-off between systems: what moves, how it works today, the pattern and the decision it needs.",
+  select:
+    "What to send suppliers and how to judge them, built from your maps and scope. You set every weight and give every score.",
+  ig: "One row per hand-off between systems: what moves, how often, who owns it, what happens when it fails and the decision it needs.",
+  dm: "One row per kind of record: where it is now, what to take, who cleanses it and how to check it arrived.",
+  rp: "Every report people rely on: who reads it, how it is made today and whether to keep, rebuild or retire it.",
 };
 
 /**
@@ -39,7 +55,20 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
   const ints = (s.connects.data?.integrations ?? []).filter(
     (i) => i?.id && lens.inLens(i.map),
   ).length;
+  const objects = (s.registers.data?.objects ?? []).filter(
+    (o) => o?.id && lens.inLens(o.map),
+  ).length;
+  const reports = (s.registers.data?.reports ?? []).filter(
+    (r) => r?.id && lens.inLens(r.map),
+  ).length;
   const top = useHeaderHeight();
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the bar scrolls sideways: bring the open tab into view.
+  useEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const bar = nav.current;
+    if (el && bar) bar.scrollTo({ left: el.offsetLeft - (bar.clientWidth - el.clientWidth) / 2 });
+  }, [on]);
 
   const tab = (id: ScopeTab, label: string, n: number, isNew = false) => {
     const cls = `-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[14.5px] font-medium no-underline transition ${
@@ -60,24 +89,36 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
     );
     if (id === "statement")
       return (
-        <Link key={id} to="/scope" className={cls}>
+        <Link key={id} to="/app/scope" className={cls} aria-current={on === id ? "page" : undefined}>
+          {inner}
+        </Link>
+      );
+    if (id === "deliverables")
+      return (
+        <Link key={id} to="/app/deliverables" className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     if (id === "fit")
       return (
-        <Link key={id} to="/scope" search={{ view: "fit" }} className={cls}>
+        <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     if (id === "gotchas")
       return (
-        <Link key={id} to="/gotchas" className={cls}>
+        <Link key={id} to="/app/gotchas" className={cls} aria-current={on === id ? "page" : undefined}>
+          {inner}
+        </Link>
+      );
+    if (id === "select")
+      return (
+        <Link key={id} to="/app/select" className={cls} aria-current={on === id ? "page" : undefined}>
           {inner}
         </Link>
       );
     return (
-      <Link key={id} to="/design" search={{ tab: id }} className={cls}>
+      <Link key={id} to="/app/design" search={{ tab: id }} className={cls} aria-current={on === id ? "page" : undefined}>
         {inner}
       </Link>
     );
@@ -96,17 +137,22 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       style={{ top }}
     >
       <nav
-        className="flex gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        ref={nav}
+        className="flex gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] md:[mask-image:none] overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Scope"
       >
         {tab("statement", "Scope statement", 0)}
+        {tab("deliverables", "Deliverables", 0, true)}
         {tab("fit", "Fit and gap", lines)}
         {tab("gotchas", "Gotchas", gotchas)}
         {tab("bp", "Service blueprints", streams, true)}
         {tab("ctx", "How it connects", 0, true)}
         {tab("ig", "Integrations", ints, true)}
+        {tab("dm", "Data migration", objects, true)}
+        {tab("rp", "Reports", reports, true)}
+        {tab("select", "Selection pack", 0, true)}
       </nav>
-      {lens.streams.length > 1 && (
+      {on !== "select" && lens.streams.length > 1 && (
         <div className="flex items-center gap-2 border-b border-border py-2">
           <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">
             Areas
@@ -155,7 +201,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <p className="py-2 text-[13px] text-muted-foreground">
           {ABOUT[on]}
-          {!lens.all && (
+          {on !== "select" && !lens.all && (
             <>
               {" "}
               Showing {lens.picked.join(", ")} only.{" "}

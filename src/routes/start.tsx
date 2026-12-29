@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { DomainPackIntro, DomainPackSwitch } from "@/components/DomainPackSwitch";
 import { SiteShell } from "@/components/SiteShell";
+import { PageHead, WRAP } from "@/components/site/parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { blurbFor } from "@/content/blurbs";
 import { childrenOf, guideBySlug, guides, pillars } from "@/content/guides";
@@ -43,6 +44,8 @@ import {
 } from "@/content/packs";
 import { parsePicks, serialisePicks } from "@/content/scope";
 import { useDomainPackSync } from "@/hooks/use-domain-pack";
+import { useSession } from "@/lib/import/session";
+import { hasWork } from "@/lib/saved-projects";
 
 type StartSearch = {
   /** Modules the client actually plans to change, as slugs. */
@@ -111,6 +114,44 @@ function StartPage() {
   const packId: DomainPackId = isDomainPackId(search.pack) ? search.pack : "finance";
   const pack = resolvePack(packId);
 
+  // Someone with a project open should not have to retype what it already says.
+  // Fill the empty page once from the project's own answers; anything already in
+  // the address (a shared link, a pick) wins, and nothing is filled again after.
+  const session = useSession();
+  const [fromProject, setFromProject] = useState(false);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (filled.current || !hasWork(session)) return;
+    filled.current = true;
+    if (search.industry || search.size || search.orgType || search.country || search.state) return;
+    const { intake } = session;
+    const pickOne = <T extends string>(options: readonly T[], v: string | undefined) =>
+      options.find((o) => o.toLowerCase() === (v ?? "").trim().toLowerCase());
+    const list = (v: string | undefined) =>
+      (v ?? "")
+        .split(/,|;/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    const countries = list(intake.more["Country"])
+      .map((c) => pickOne(allCountries, c))
+      .filter((c): c is Country => !!c);
+    const states = countries.includes("Australia")
+      ? list(intake.more["States and territories"]).map((c) => c.toUpperCase())
+      : [];
+    const patch: Partial<StartSearch> = {
+      industry: pickOne(allIndustries, intake.industry),
+      size: pickOne(allSizes, intake.size),
+      orgType: pickOne(allOrgTypes, intake.more["Organisation type"]),
+      country: countries.length ? serialisePicks(countries) : undefined,
+      state: states.length ? serialisePicks(states) : undefined,
+    };
+    if (Object.values(patch).some(Boolean)) {
+      setFromProject(true);
+      set(patch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
   const industry = search.industry as Industry | undefined;
   const dial = industry ? dialUpFor(industry) : undefined;
   const size = search.size as OrgSize | undefined;
@@ -167,18 +208,12 @@ function StartPage() {
 
   return (
     <SiteShell>
-      <section className="mx-auto max-w-4xl px-5 pt-12 pb-6">
-        <p className="label-xs">Start here · map the change</p>
-        <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-          The thesis is universal. The dial-ups are not.
-        </h1>
-        <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-          What dominates for a water utility is not what dominates for a consultancy, and a listed
-          company carries obligations a family business does not. Pick a domain pack, answer a few
-          questions, then take a starting scope you can argue with — finance, HCM, PPM or beyond.
-        </p>
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+      <PageHead title="Start from your industry.">
+        A water utility is not a consultancy. A listed company carries obligations a family business
+        does not. Answer a few questions. Take a starting scope you can argue with.
+      </PageHead>
+      <section className={`${WRAP} pb-20 pt-10 md:pb-28 md:pt-14`}>
+        <div className="flex flex-wrap items-center gap-3">
           <p className="label-xs">Domain pack</p>
           <DomainPackSwitch
             value={packId}
@@ -187,15 +222,11 @@ function StartPage() {
         </div>
         <DomainPackIntro packId={packId} className="mt-3 max-w-2xl" />
 
-        <p className="panel mt-5 max-w-2xl rounded-lg border-l-2 border-primary p-4 text-sm text-muted-foreground">
-          Australian obligations split federal vs state. Pick Australia below to open the states;
-          or open{" "}
-          <Link to="/locales" className="text-primary hover:underline">
-            Locales
-          </Link>{" "}
-          for what actually changes jurisdiction by jurisdiction — without stale rates embedded in
-          the page.
-        </p>
+        {fromProject && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            Filled in from your project. Change any of it here; your project stays as it is.
+          </p>
+        )}
 
         <div className="mt-8 space-y-6">
           <div>
@@ -210,9 +241,9 @@ function StartPage() {
                 <button
                   key={option}
                   onClick={() => toggleCountry(option)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition ${
+                  className={`rounded-[5px] border px-3 py-1.5 text-sm transition ${
                     countries.includes(option)
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-foreground bg-foreground text-background"
                       : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
                   }`}
                 >
@@ -238,9 +269,9 @@ function StartPage() {
                       key={code}
                       onClick={() => toggleState(code)}
                       title={jurisdictionName[code]}
-                      className={`rounded-full border px-2.5 py-1 font-mono text-xs transition ${
+                      className={`rounded-[5px] border px-2.5 py-1 font-mono text-xs transition ${
                         states.includes(code)
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-foreground bg-foreground text-background"
                           : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
                     >
@@ -328,7 +359,7 @@ function StartPage() {
                   {dial.integrations.map((item) => (
                     <span
                       key={item}
-                      className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+                      className="rounded-[5px] border border-border px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {item}
                     </span>
@@ -439,7 +470,7 @@ function StartPage() {
                   key={item}
                   to="/guides"
                   search={{ consideration: item }}
-                  className="rounded-full border border-primary px-2 py-0.5 text-xs text-primary transition hover:brightness-110"
+                  className="rounded-[5px] border border-primary px-2 py-0.5 text-xs text-primary transition hover:brightness-110"
                 >
                   {item}
                 </Link>
@@ -458,7 +489,7 @@ function StartPage() {
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
-                to="/scope"
+                to="/app/scope"
                 search={{ pick: serialisePicks(scopePicks) }}
                 className="rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110"
               >
@@ -594,14 +625,14 @@ function AreasPicker({
               Open one to pick the parts — this drives the scope
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-full border border-border p-0.5">
+          <div className="flex items-center gap-1 rounded-[6px] border border-border p-1">
             {(["module", "stream"] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setBy(option)}
-                className={`rounded-full px-2.5 py-1 text-xs transition ${
+                className={`rounded-[4px] px-2.5 py-1 text-xs transition ${
                   by === option
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -774,9 +805,9 @@ function Row({
           <TooltipTrigger asChild>
             <button
               onClick={onSelect}
-              className={`rounded-full border px-3 py-1.5 text-left text-sm transition ${
+              className={`rounded-[5px] border px-3 py-1.5 text-left text-sm transition ${
                 selected
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-foreground bg-foreground text-background"
                   : partial
                     ? "border-primary text-primary"
                     : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
@@ -830,9 +861,9 @@ function Pill({
         <button
           onClick={onSelect}
           title={info?.what ?? undefined}
-          className={`rounded-full border px-2.5 py-1 text-xs transition ${
+          className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
             selected
-              ? "border-primary bg-primary text-primary-foreground"
+              ? "border-foreground bg-foreground text-background"
               : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
           }`}
         >
@@ -899,9 +930,9 @@ function Question({
           <button
             key={option}
             onClick={() => onPick(value === option ? undefined : option)}
-            className={`rounded-full border px-3 py-1.5 text-sm transition ${
+            className={`rounded-[5px] border px-3 py-1.5 text-sm transition ${
               value === option
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-foreground bg-foreground text-background"
                 : "border-border text-muted-foreground hover:border-primary hover:text-foreground"
             }`}
           >

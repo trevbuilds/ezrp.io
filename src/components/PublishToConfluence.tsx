@@ -12,6 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { confluenceTargets, publishScopeToConfluence } from "@/lib/connect/connect.functions";
 import { parentPageId, type PublishResult } from "@/lib/connect/confluence-map";
+import { logActivity } from "@/lib/import/activity";
+import { sameProject } from "@/lib/import/project-epoch";
 import { getSession } from "@/lib/import/session";
 import { currentProjectId, flushProject } from "@/lib/saved-projects";
 
@@ -66,6 +68,7 @@ function Form({ sites, onBusy }: { sites: WorkingSite[]; onBusy: (busy: boolean)
       setProblem("This project is still being saved. Try again in a few seconds.");
       return;
     }
+    const here = sameProject();
     onBusy(true);
     setPublishing(true);
     try {
@@ -74,21 +77,27 @@ function Form({ sites, onBusy }: { sites: WorkingSite[]; onBusy: (busy: boolean)
         import("@/lib/import/doc-control"),
       ]);
       const s = getSession();
-      const doc = scopeDoc(s);
+      const doc = scopeDoc(s, new Date(), { control: false });
       if (!doc) throw new Error("There is no scope statement to publish yet.");
-      setResult(
-        await publishScopeToConfluence({
-          data: {
-            connectionId: siteId,
-            projectKey,
-            spaceKey,
-            ...(parentId ? { parentId } : {}),
-            title: doc.title,
-            doc,
-            control: docControl(s, "scope"),
-          },
-        }),
-      );
+      const published = await publishScopeToConfluence({
+        data: {
+          connectionId: siteId,
+          projectKey,
+          spaceKey,
+          ...(parentId ? { parentId } : {}),
+          title: doc.title,
+          doc,
+          control: docControl(s, "scope"),
+        },
+      });
+      if (here())
+        logActivity(
+          "published-to-confluence",
+          "Connection",
+          `Published the scope to Confluence space ${spaceKey}: ${published.outcome === "created" ? "created a new page" : "updated the page"}`,
+          published.title,
+        );
+      setResult(published);
     } catch (error) {
       setProblem(messageOf(error));
     }
@@ -158,6 +167,7 @@ function Form({ sites, onBusy }: { sites: WorkingSite[]; onBusy: (busy: boolean)
         <input
           type="text"
           value={parent}
+          placeholder="Paste the page's link or its number"
           disabled={publishing}
           onChange={(e) => setParent(e.target.value)}
           aria-invalid={parentId === undefined}

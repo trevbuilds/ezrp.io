@@ -13,6 +13,7 @@ import {
   painKey,
   questionKey,
 } from "./process-map";
+import { logActivity } from "./activity";
 import { getSession, setSession, type MapRun } from "./session";
 import { likeness, titleWords } from "./stable-ids";
 import type { Version } from "./versions";
@@ -33,6 +34,8 @@ export type StepEditFields = {
   strategies?: string;
   /** Future-state resolution / how an existing note is addressed. */
   resolution?: string;
+  /** Where the wording came from, when it was found in a file. */
+  sources?: string[];
 };
 
 export type PainEditFields = {
@@ -367,6 +370,7 @@ function withEditMeta(step: Step, fields: StepEditFields): Step {
     severity: fields.severity ?? step.severity ?? "",
     strategies: (fields.strategies ?? step.strategies ?? "").trim(),
     resolution: (fields.resolution ?? step.resolution ?? "").trim(),
+    ...(fields.sources ? { sources: fields.sources } : {}),
     edited: true,
     wasTitle: step.wasTitle ?? step.title,
   };
@@ -628,6 +632,12 @@ export function restoreMapVersion(runId: string, index: number) {
       };
     }),
   }));
+  logActivity(
+    "version-restored",
+    "Map",
+    `Restored an earlier version of the map ${run.name}`,
+    `The version made on ${new Date(pick.at).toLocaleString("en-AU")}`,
+  );
 }
 
 export function mapEditHistory(runId: string): Version<PartialMap>[] {

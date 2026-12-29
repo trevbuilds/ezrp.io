@@ -117,7 +117,7 @@ test("hostile text stays text, wherever it is", () => {
 
 test("a real scope statement passes the checks and comes out as balanced markup", () => {
   setSession({ scope: { status: "done", data: copy(tallowbrook.scope) } });
-  const doc = scopeDoc(getSession())!;
+  const doc = scopeDoc(getSession(), new Date(), { control: false })!;
   const xml = storageOf(
     pageDocSchema.parse(doc),
     controlSchema.parse(docControl(getSession(), "scope")),
@@ -375,7 +375,7 @@ test("connecting Confluence keeps Jira's access, and only for sites still connec
   const confluence = liveProvider("confluence")!;
   const jira = liveProvider("jira")!;
   expect(sharingApp(confluence)).toEqual([jira]);
-  const from = { userId: "u1", origin: "https://ezrp.io", returnTo: "/project" };
+  const from = { userId: "u1", origin: "https://ezrp.io", returnTo: "/app/project" };
   const scopes = async (also: (typeof jira)[]) =>
     new URL((await authorizeUrl(confluence, from, also)).url).searchParams.get("scope")!.split(" ");
   expect(await scopes([])).toEqual(confluence.oauth.scopes);
@@ -397,7 +397,7 @@ test("connecting Confluence keeps Jira's access, and only for sites still connec
     ),
     store,
   );
-  expect(res.headers.get("location")).toBe("/project?connected=confluence");
+  expect(res.headers.get("location")).toBe("/app/project?connected=confluence");
   expect(added.map((a) => [a.provider, a.site_id])).toEqual([
     ["confluence", "both"],
     ["confluence", "c"],

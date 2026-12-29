@@ -1,11 +1,16 @@
+import type { DeliverableChoices } from "./deliverables";
 import { useSyncExternalStore } from "react";
 
+import type { ActivityEntry } from "./activity";
 import type { BenefitTrack, Benefits } from "./benefits";
 import type { ChangeControl } from "./change";
+import type { SourceCheck } from "./gotcha-sources";
 import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
   Blueprint,
   Connects,
+  Registers,
+  TestPack,
   Constraints,
   Gotchas,
   Phase,
@@ -23,11 +28,16 @@ import {
   type ResourceLine,
   type Scenario,
 } from "./scenarios";
+import type { ResponseFiles, ResponseWork } from "./respond";
+import type { SelectionChoices } from "./selection";
+import type { FoundAnswer } from "./unknowns";
 import type { Version } from "./versions";
+import type { WatchState } from "./watch";
 import type { PickedSheet, Workbook } from "./workbook";
 
 export type { ResourceLine, Scenario } from "./scenarios";
 export type { BriefLine, PlanBrief } from "./brief";
+export type { SelectionChoices } from "./selection";
 
 /**
  * The working session: notes, maps, scope, plan and tracker. Kept in this
@@ -93,6 +103,12 @@ export type Session = {
   startedAt: string | null;
   scope: Phase<Scope>;
   gotchas: Phase<Gotchas>;
+  /**
+   * Published sources found for the gotchas, keyed by gotchaKey (id and a
+   * fingerprint of its words). One list for the project: scenarios and earlier
+   * versions find their own by what their gotchas say.
+   */
+  gotchaSources?: Record<string, SourceCheck>;
   /** Gotcha ids the person left out of the plan. */
   leftOut: string[];
   /** How the person chose to carry a gotcha into the plan, where it differs from our suggestion. */
@@ -119,6 +135,8 @@ export type Session = {
   constraints?: Constraints;
   /** Name, description and other details the person gives their project. */
   project?: ProjectMeta;
+  /** The person's own calls on the deliverables list, by entry id. One per project. */
+  deliverables?: DeliverableChoices;
   plan: Phase<Plan>;
   tracker: Tracker;
   /**
@@ -128,6 +146,10 @@ export type Session = {
   scopeNotes?: ScopeNoteEntry[];
   /** Systems, their disposition and the integrations between them. */
   connects: Phase<Connects>;
+  /** The data to move and the reports, drawn from the maps. */
+  registers: Phase<Registers>;
+  /** Test scenarios drawn from the maps and requirements. */
+  tests: Phase<TestPack>;
   /** Future-state service blueprints, by value stream. */
   blueprints: Record<string, Phase<Blueprint>>;
   /** The benefits register, and what has been measured against it. */
@@ -158,6 +180,22 @@ export type Session = {
   resources?: ResourceLine[];
   /** Milestones, dependencies, cutover/comms for the active scenario. */
   brief?: PlanBrief;
+  /** The buyer's own choices for the selection pack. One per project, never per scenario. */
+  selection?: SelectionChoices;
+  /** Answering a buyer's request. A project holds this or maps, never both. */
+  response?: ResponseWork;
+  /** The request and the responder's own material. Like workbooks, never saved to the account. */
+  responseFiles?: ResponseFiles;
+  /** Answers to what the project didn't know, by unknown id, found in files or typed. */
+  answers?: Record<string, FoundAnswer>;
+  /** Marks of the sheets already checked for answers. */
+  harvested?: string[];
+  /** Places watched for new material, what was found there, and the assessments made. */
+  watch?: WatchState;
+  /** Who did what, oldest first. One log for the project, never per scenario. */
+  activity?: ActivityEntry[];
+  /** How many of the oldest entries have been let go to keep the log to size. */
+  activityDropped?: number;
 };
 
 export const emptyIntake: Intake = {
@@ -186,6 +224,8 @@ const initial: Session = {
   plan: { data: null, status: "idle" },
   tracker: { tasks: {}, risks: {} },
   connects: { data: null, status: "idle" },
+  registers: { data: null, status: "idle" },
+  tests: { data: null, status: "idle" },
   blueprints: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
@@ -244,6 +284,8 @@ export function settle(saved: Session): Session {
     gotchas: phase(saved.gotchas),
     plan: phase(saved.plan),
     connects: phase(saved.connects),
+    registers: phase(saved.registers ?? { data: null, status: "idle" }),
+    tests: phase(saved.tests ?? { data: null, status: "idle" }),
     benefits: phase(saved.benefits),
     ...(saved.lessons ? { lessons: phase(saved.lessons) } : {}),
     blueprints: Object.fromEntries(
@@ -258,6 +300,8 @@ export function settle(saved: Session): Session {
       gotchas: phase(sc.gotchas),
       plan: phase(sc.plan),
       connects: phase(sc.connects),
+      registers: phase(sc.registers ?? { data: null, status: "idle" }),
+      tests: phase(sc.tests ?? { data: null, status: "idle" }),
       benefits: phase(sc.benefits),
       blueprints: Object.fromEntries(
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
@@ -295,7 +339,10 @@ function save() {
     } catch {
       // Too big for the tab's storage: keep everything but the raw notes.
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({ ...state, workbooks: [] }));
+        sessionStorage.setItem(
+          KEY,
+          JSON.stringify({ ...state, workbooks: [], responseFiles: undefined }),
+        );
       } catch {
         /* nothing more we can do */
       }

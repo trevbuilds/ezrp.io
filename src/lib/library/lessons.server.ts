@@ -14,10 +14,11 @@
  * anyone see accepted lessons only, and only the service role writes).
  */
 
-import { costUsd, resolveModel, type Usage } from "@/lib/ai-model";
+import { costUsd, resolveModel } from "@/lib/ai-model";
 import { recordSpend, SITE_METER } from "@/lib/allowance.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { leftovers, nearestPassage, overlap, type LessonKind, type Outcome } from "./lessons";
+import { resultJson, returnedOnly, searchPublished, SearchFailed } from "./published.server";
 
 /** Default owner emails when LIBRARY_REVIEWERS (and EZRP_ADMINS) are unset. Case-insensitive. */
 export const DEFAULT_OWNER_EMAILS =
@@ -32,49 +33,6 @@ export function isReviewerEmail(email: unknown): boolean {
     .filter(Boolean);
   return list.includes(email.trim().toLowerCase());
 }
-
-/**
- * Recognised publishers a lesson can rest on. Standards setters, regulators,
- * professional bodies, and the ERP vendors' own documentation.
- */
-export const RECOGNISED = [
-  "apqc.org",
-  "coso.org",
-  "theiia.org",
-  "iia.org.au",
-  "isaca.org",
-  "iso.org",
-  "ifrs.org",
-  "aasb.gov.au",
-  "ato.gov.au",
-  "fairwork.gov.au",
-  "asic.gov.au",
-  "apra.gov.au",
-  "austrac.gov.au",
-  "auspayplus.com.au",
-  "finance.gov.au",
-  "anao.gov.au",
-  "audit.vic.gov.au",
-  "nao.org.uk",
-  "cipfa.org",
-  "aicpa-cima.com",
-  "cpaaustralia.com.au",
-  "charteredaccountantsanz.com",
-  "acfe.com",
-  "cips.org",
-  "pmi.org",
-  "prosci.com",
-  "axelos.com",
-  "omg.org",
-  "nist.gov",
-  "learn.microsoft.com",
-  "docs.oracle.com",
-  "help.sap.com",
-  "workday.com",
-  "netsuite.com",
-  "infor.com",
-  "techone.com.au",
-];
 
 export type Incoming = {
   title: string;
@@ -107,69 +65,26 @@ Search as few times as you need (related lessons can share a search). Then answe
 {"verdicts":[{"index":0,"established":true,"sources":["https://…"],"note":"one short line on what the source says"}]}
 List in sources only URLs that came back from your searches.`;
 
-  const messages: { role: "user" | "assistant"; content: unknown }[] = [
-    { role: "user", content: prompt },
-  ];
-  const seen = new Map<string, string>();
-  let final = "";
   const lessonsModel = await resolveModel("lessons");
-  for (let turn = 0; turn < 4; turn++) {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
+  const { text: final, seen } = await searchPublished({
+    key,
+    model: lessonsModel,
+    prompt,
+    maxUses: Math.min(3, lessons.length + 1),
+    onUsage: (usage) =>
+      recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, usage), {
         model: lessonsModel,
-        max_tokens: 8000,
-        messages,
-        tools: [
-          {
-            type: "web_search_20260318",
-            name: "web_search",
-            max_uses: Math.min(3, lessons.length + 1),
-            allowed_domains: RECOGNISED,
-          },
-        ],
-        output_config: { effort: "low" },
+        usage,
       }),
-    });
-    if (!res.ok) {
-      console.error(
-        "lessons verify error",
-        res.status,
-        (await res.text().catch(() => "")).slice(0, 400),
-      );
-      throw new Error(
-        "We couldn't check these against published sources just now. Try again in a minute.",
-      );
-    }
-    const data = (await res.json()) as {
-      usage?: Usage;
-      stop_reason?: string;
-      content?: {
-        type: string;
-        text?: string;
-        content?: { type?: string; url?: string; title?: string }[] | { error_code?: string };
-      }[];
-    };
-    await recordSpend(SITE_METER, "lessons", costUsd(lessonsModel, data.usage ?? null), {
-      model: lessonsModel,
-      usage: data.usage ?? null,
-    });
-    for (const b of data.content ?? []) {
-      if (b.type === "web_search_tool_result" && Array.isArray(b.content))
-        for (const r of b.content) if (r.url) seen.set(r.url, r.title ?? r.url);
-      if (b.type === "text" && b.text) final += b.text;
-    }
-    if (data.stop_reason !== "pause_turn") break;
-    messages.push({ role: "assistant", content: data.content });
-  }
+  }).catch((err: unknown) => {
+    if (!(err instanceof SearchFailed)) throw err;
+    console.error("lessons verify error", err.status, err.detail);
+    throw new Error(
+      "We couldn't check these against published sources just now. Try again in a minute.",
+    );
+  });
 
-  const json =
-    final.match(/<result>([\s\S]*?)<\/result>/)?.[1] ?? final.match(/\{[\s\S]*\}/)?.[0] ?? "";
+  const json = resultJson(final);
   let verdicts: Verdict[] = [];
   try {
     verdicts = (JSON.parse(json) as { verdicts?: Verdict[] }).verdicts ?? [];
@@ -180,10 +95,7 @@ List in sources only URLs that came back from your searches.`;
   for (const v of verdicts) {
     if (typeof v?.index !== "number") continue;
     // Only links the search really returned, from a recognised publisher.
-    const sources = (v.sources ?? [])
-      .filter((u) => seen.has(u) && RECOGNISED.some((d) => hostOf(u).endsWith(d)))
-      .slice(0, 4)
-      .map((url) => ({ url, title: seen.get(url) ?? url }));
+    const sources = returnedOnly(v.sources, seen, 4);
     out.set(v.index, {
       ok: !!v.established && sources.length > 0,
       sources,
@@ -192,14 +104,6 @@ List in sources only URLs that came back from your searches.`;
   }
   return out;
 }
-
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).hostname;
-  } catch {
-    return "";
-  }
-};
 
 const articleFiles = import.meta.glob("../../content/articles/*.md", {
   query: "?raw",

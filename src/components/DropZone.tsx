@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { FileSpreadsheet, Lock, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { FromMicrosoftButton } from "@/components/MicrosoftFiles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,9 +14,14 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { resetOutline, startOutline } from "@/lib/import/run";
 import { getPrefs } from "@/lib/account";
+import { track } from "@/lib/funnel";
 import { getAuthState } from "@/lib/auth";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
-import { emptyIntake, getSession, setSession } from "@/lib/import/session";
+import { allNames, listed, logActivity } from "@/lib/import/activity";
+import { logBroughtIn } from "@/lib/connect/microsoft-files";
+import { offerFiles } from "@/lib/import/impact";
+import { harvest } from "@/lib/import/unknowns";
+import { emptyIntake, getSession, pickedSheets, setSession } from "@/lib/import/session";
 import {
   ACCEPTED,
   ACCEPTED_LABELS,
@@ -141,21 +147,35 @@ export function DropZone({
           }),
       outline: null,
       outlineStatus: "idle",
-      ...(adding ? {} : { runs: [] }),
+      // A new project starts its own log.
+      ...(adding ? {} : { runs: [], activity: [], activityDropped: 0 }),
     });
+    const names = read.map((w) => w.fileName);
+    track("notes");
+    logActivity(
+      "files-added",
+      "Project",
+      `Added ${names.length} file${names.length === 1 ? "" : "s"}: ${listed(names)}`,
+      allNames(names),
+    );
     resetOutline();
     void startOutline();
-    if (!append) void navigate({ to: "/map" });
+    // A file added to a mapped project may answer what it didn't know.
+    if (adding) void harvest(pickedSheets(getSession()).filter((p) => names.includes(p.file)));
+    // The map page then offers to say what it changes. Nothing runs until they ask.
+    if (adding) offerFiles(read);
+    if (!append) void navigate({ to: "/app/map" });
   }
 
   async function load(files: File[], into?: "same" | "new") {
     if (!files.length) return;
-    if (!append && !into && hasWork(getSession())) {
+    // A response never takes on a client's notes, wherever the files were dropped.
+    if (!into && hasWork(getSession()) && (!append || getSession().response)) {
       setPending(files);
       return;
     }
     if (into === "new") startNewProject();
-    const adding = append || into === "same";
+    const adding = into !== "new" && (append || into === "same");
 
     abortRef.current?.abort(new ReadCancelled());
     let ctl = new AbortController();
@@ -275,6 +295,7 @@ export function DropZone({
       });
       clearSlowTimer();
       await finishSession(read, adding);
+      logBroughtIn(files, read);
     } finally {
       clearSlowTimer();
       setBusy(false);
@@ -310,6 +331,7 @@ export function DropZone({
   }
 
   const current = projectTitle(getSession());
+  const responding = !!getSession().response;
   const progressPanel = busy && loadUi && (
     <div
       className={
@@ -328,16 +350,16 @@ export function DropZone({
         <span className={hero ? "font-medium text-white" : "font-medium"}>
           File {loadUi.fileIndex + 1} of {loadUi.fileCount}
         </span>
-        <span className={hero ? "text-[#c9cee0]" : "text-muted-foreground"}>
+        <span className={hero ? "text-[#c6d2cc]" : "text-muted-foreground"}>
           {STAGE_LABEL[loadUi.stage]}
           {loadUi.percent > 0 ? ` · ${loadUi.percent}%` : ""}
         </span>
       </div>
       <Progress
         value={loadUi.percent}
-        className={hero ? "bg-white/20 [&>div]:bg-[#ffb48f]" : undefined}
+        className={hero ? "bg-white/20 [&>div]:bg-[#ffe04a]" : undefined}
       />
-      <p className={`text-sm ${hero ? "text-[#e7e2d9]" : "text-muted-foreground"}`}>
+      <p className={`text-sm ${hero ? "text-[#dbe7e0]" : "text-muted-foreground"}`}>
         {loadUi.message}
       </p>
       <div className="flex flex-wrap gap-2 pt-1">
@@ -373,7 +395,7 @@ export function DropZone({
         <Button
           size="sm"
           variant="ghost"
-          className={hero ? "text-[#c9cee0] hover:bg-white/10 hover:text-white" : undefined}
+          className={hero ? "text-[#c6d2cc] hover:bg-white/10 hover:text-white" : undefined}
           onClick={(e) => {
             e.stopPropagation();
             cancelReading();
@@ -383,7 +405,7 @@ export function DropZone({
         </Button>
       </div>
       {loadUi.slow && loadUi.stage === "ocr" && (
-        <p className={`text-xs ${hero ? "text-[#c9cee0]" : "text-muted-foreground"}`}>
+        <p className={`text-xs ${hero ? "text-[#c6d2cc]" : "text-muted-foreground"}`}>
           Still reading pictures. Continue keeps the text and opens the map; Skip images leaves
           pictures out for the rest of this drop.
         </p>
@@ -400,8 +422,10 @@ export function DropZone({
           <DialogTitle>Which project are these files for?</DialogTitle>
           <DialogDescription>
             You have <b className="text-foreground">{current}</b> open.{" "}
-            {pending?.length === 1 ? pending[0]!.name : `${pending?.length ?? 0} files`} can be
-            added to it, or start a project of their own.
+            {pending?.length === 1 ? pending[0]!.name : `${pending?.length ?? 0} files`}{" "}
+            {responding
+              ? "can’t be added to it here, because a response is kept apart from client work. Start a project for them, or add them on the response’s own page."
+              : "can be added to it, or start a project of their own."}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -414,16 +438,18 @@ export function DropZone({
           >
             Start a new project
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              const f = pending ?? [];
-              setPending(null);
-              void load(f, "same");
-            }}
-          >
-            Add to this project
-          </Button>
+          {!responding && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                const f = pending ?? [];
+                setPending(null);
+                void load(f, "same");
+              }}
+            >
+              Add to this project
+            </Button>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           {getAuthState().status === "signed-in"
@@ -453,19 +479,19 @@ export function DropZone({
             setOver(false);
             if (!busy) void load([...e.dataTransfer.files]);
           }}
-          className={`flex w-full cursor-pointer flex-col items-center rounded-[20px] border-2 border-dashed px-6 pb-7 pt-8 text-center transition ${
+          className={`flex w-full cursor-pointer flex-col items-center rounded-[6px] border border-dashed px-6 pb-7 pt-8 text-center transition ${
             over
-              ? "border-[#ffb48f] bg-white/10"
-              : "border-[#f6f1ea]/55 bg-white/[0.055] hover:bg-white/[0.08]"
+              ? "border-[#ffe04a] bg-white/10"
+              : "border-white/50 bg-white/[0.05] hover:bg-white/[0.08]"
           }`}
         >
-          <span className="grid size-14 place-items-center rounded-full bg-primary text-white">
+          <span className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground">
             <Upload className="size-7" strokeWidth={1.5} />
           </span>
           <h2 className="mb-1.5 mt-4 font-sans text-[22px] font-semibold tracking-[-0.01em]">
             {busy ? "Reading your files…" : "Drop your files here"}
           </h2>
-          <p className="text-[15px] text-[#c9cee0]">
+          <p className="text-[15px] text-[#c6d2cc]">
             {busy && loadUi
               ? `File ${loadUi.fileIndex + 1} of ${loadUi.fileCount} · ${STAGE_LABEL[loadUi.stage]}`
               : "Notes, meeting transcripts, procedures, slide decks, existing process maps"}
@@ -475,7 +501,7 @@ export function DropZone({
               {ACCEPTED_LABELS.map((t) => (
                 <span
                   key={t}
-                  className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#e7e2d9]"
+                  className="rounded-md border border-white/30 px-[9px] py-1 font-mono text-[11.5px] font-medium tracking-[0.08em] text-[#dbe7e0]"
                 >
                   {t}
                 </span>
@@ -485,7 +511,7 @@ export function DropZone({
           {progressPanel}
           {!busy && (
             <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
-              <span className="inline-flex items-center rounded-lg bg-primary px-[18px] py-[11px] text-[14.5px] font-semibold text-white">
+              <span className="inline-flex items-center rounded-lg bg-primary px-[18px] py-[11px] text-[14.5px] font-semibold text-primary-foreground">
                 Choose files
               </span>
               <button
@@ -494,7 +520,7 @@ export function DropZone({
                   e.stopPropagation();
                   void sample();
                 }}
-                className="text-[15px] text-[#f6f1ea] underline"
+                className="text-[15px] text-[#f2f6f3] underline"
               >
                 or try it with sample notes
               </button>
@@ -513,14 +539,19 @@ export function DropZone({
             }}
           />
         </div>
+        {!busy && (
+          <div className="mt-3 flex justify-center text-foreground">
+            <FromMicrosoftButton onFiles={(f) => void load(f)} />
+          </div>
+        )}
         {errors.length > 0 && (
-          <ul className="mt-3 space-y-1 text-sm text-[#ffb3a3]">
+          <ul className="mt-3 space-y-1 text-sm text-[#fdb0c1]">
             {errors.map((e) => (
               <li key={e}>{e}</li>
             ))}
           </ul>
         )}
-        <p className="mt-3.5 flex items-start gap-[9px] text-[12.5px] leading-snug text-[#c9cee0]">
+        <p className="mt-3.5 flex items-start gap-[9px] text-[12.5px] leading-snug text-[#c6d2cc]">
           <Lock className="mt-0.5 size-[14px] shrink-0 text-[#7fd4a0]" />
           <span>
             Your files are read in your browser and only their text is sent to our AI model. PDFs
@@ -606,6 +637,11 @@ export function DropZone({
           }}
         />
       </div>
+      {!busy && (
+        <div className="mt-3 flex justify-center">
+          <FromMicrosoftButton onFiles={(f) => void load(f)} />
+        </div>
+      )}
       {!compact && !busy && (
         <p className="mt-3 text-sm text-muted-foreground">
           No notes handy?{" "}

@@ -9,8 +9,7 @@ import { useEffect, useRef } from "react";
 import { switchScenario } from "@/lib/import/scenarios";
 import { useSession } from "@/lib/import/session";
 
-const PROGRAMME =
-  /^\/(map|scope|gotchas|design|plan|deliver|benefit|project)(\/|$)/;
+const PROGRAMME = /^\/app\/(map|scope|gotchas|design|plan|deliver|benefit|project)(\/|$)/;
 
 /** Bidirectional sync for programme routes that declare `scenario` in search. */
 export function useProgrammeScenario(scenarioInSearch?: string) {

@@ -7,6 +7,7 @@ import { DropZone } from "@/components/DropZone";
 import { getSession } from "@/lib/import/session";
 import {
   continuePath,
+  openPath,
   portfolioPath,
   portfolioStage,
   STAGES,
@@ -26,17 +27,18 @@ const formatDate = (iso: string) =>
   );
 
 function StageMark({ stage }: { stage: PortfolioStage }) {
-  const at = STAGES.indexOf(stage);
+  const at = stage === "Response" ? -1 : STAGES.indexOf(stage);
   return (
     <span className="inline-flex items-center gap-2.5">
       <span className="text-[13px] font-medium text-[#1d1d1f]">{stage}</span>
       <span className="inline-flex items-center gap-[3px]" aria-hidden>
-        {STAGES.map((name, i) => (
-          <i
-            key={name}
-            className={`size-[5px] rounded-full ${i <= at ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]"}`}
-          />
-        ))}
+        {at >= 0 &&
+          STAGES.map((name, i) => (
+            <i
+              key={name}
+              className={`size-[5px] rounded-full ${i <= at ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]"}`}
+            />
+          ))}
       </span>
     </span>
   );
@@ -81,7 +83,8 @@ export function LoggedInHome({
 
   const open = async (project: SavedProject, dest: "continue" | "open") => {
     if (previewProjects) {
-      const to = dest === "open" ? "/map" : portfolioPath(portfolioStage(project.data));
+      const to =
+        dest === "open" ? openPath(project.data) : portfolioPath(portfolioStage(project.data));
       void navigate({ to });
       return;
     }
@@ -90,7 +93,7 @@ export function LoggedInHome({
     setError(null);
     try {
       await openProject(project.id);
-      const to = dest === "open" ? "/map" : continuePath(getSession());
+      const to = dest === "open" ? openPath(getSession()) : continuePath(getSession());
       void navigate({ to });
     } catch (err) {
       console.error(err);
@@ -102,7 +105,7 @@ export function LoggedInHome({
 
   const startNew = () => {
     startNewProject();
-    void navigate({ to: "/map" });
+    void navigate({ to: "/app/map" });
   };
 
   if (deletionRequestedAt) {
@@ -118,7 +121,7 @@ export function LoggedInHome({
           </p>
           <div className="mt-8">
             <Link
-              to="/profile"
+              to="/app/profile"
               className="inline-flex rounded-full bg-[#1d1d1f] px-4 py-2 text-[14px] font-medium text-white hover:bg-black"
             >
               Restore account
@@ -156,12 +159,18 @@ export function LoggedInHome({
           <div className="flex items-center gap-4">
             {active.length > 0 && (
               <Link
-                to="/work"
+                to="/app/work"
                 className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
               >
                 My work
               </Link>
             )}
+            <Link
+              to="/app/respond"
+              className="text-[14px] text-[#6e6e73] underline-offset-4 hover:text-[#1d1d1f] hover:underline"
+            >
+              Answer a request
+            </Link>
             <button
               type="button"
               onClick={startNew}
@@ -278,7 +287,7 @@ export function LoggedInHome({
 
         <section
           aria-label="Drop notes"
-          className="mt-16 grid gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
+          className="mt-16 grid grid-cols-1 gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
         >
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">

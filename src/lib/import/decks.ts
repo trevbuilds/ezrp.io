@@ -56,11 +56,11 @@ const RAG: Record<Rag, { label: string; fill: string; c: string }> = {
 const LEVEL: Record<string, Rag> = { high: "red", medium: "amber", low: "green" };
 const FIT_FILL: Record<Fit, string> = {
   standard: "#1f7a45",
-  configure: "#3f5d8c",
+  configure: "#645185",
   gap: BRAND.accent,
-  validate: "#b8c0cf",
+  validate: "#b8c3bd",
 };
-const SOFT = "#f4f5f8";
+const SOFT = "#f4f6f5";
 
 const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 const day = (d: Date) =>
@@ -178,7 +178,7 @@ function gateLine(plan: Plan, tracker: Tracker, gates: Date[], here: number, y: 
         w: 0.3,
         h: 0.3,
         fill: complete ? "#1f7a45" : now ? BRAND.accent : "#ffffff",
-        line: complete ? "#1f7a45" : now ? BRAND.accent : "#9aa6bd",
+        line: complete ? "#1f7a45" : now ? BRAND.accent : "#9aaaa1",
       },
       {
         kind: "box",
@@ -195,7 +195,7 @@ function gateLine(plan: Plan, tracker: Tracker, gates: Date[], here: number, y: 
                 t: `${now ? "Now: " : ""}${done} of ${n(tasks.length, "task")} done`,
                 sz: 12,
                 b: now,
-                c: now ? "#b8431a" : BRAND.muted,
+                c: now ? "#b63c62" : BRAND.muted,
               },
             ],
           },

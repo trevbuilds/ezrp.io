@@ -14,8 +14,8 @@ import {
 
 /**
  * A current-state swimlane in the palette of Trev's client maps in Miro:
- * blue lane headers, white steps, pink pain points, yellow decisions, orange
- * dashed gaps, and small purple or green tags for "done by a person" and
+ * sage lane headers, white steps, pink pain points, yellow decisions, empty
+ * dashed boxes for gaps, and small purple or green tags for "done by a person" and
  * "done by a system". Drawn as one SVG with fixed colours, so what is on
  * screen is exactly what downloads, and it opens the same in PowerPoint,
  * Visio or a browser.
@@ -25,35 +25,34 @@ export { wrap } from "@/lib/import/swimlane-layout";
 
 export const MAP_COLOURS = {
   ink: "#1a1a1a",
-  sub: "#33415c",
+  sub: "#2d483b",
   muted: "#4a4a4a",
   wire: "#313131",
-  laneBody: "#f0f5fd",
-  laneLine: "#c6dcff",
-  laneHead: "#c6dcff",
-  laneHeadLine: "#659df2",
+  laneBody: "#f7fbf9",
+  laneLine: "#d3dfd7",
+  laneHead: "#b4dd7a",
+  laneHeadLine: "#54b534",
   box: "#ffffff",
   boxLine: "#b0b0b0",
-  pain: "#ffc6c6",
-  painLine: "#ff6464",
-  dec: "#fff6b6",
-  decLine: "#ffdc4a",
-  gap: "#fff5ed",
-  gapLine: "#fe9f4d",
-  gapText: "#b25a12",
+  pain: "#f59a8a",
+  painLine: "#e93d25",
+  dec: "#f9de6e",
+  decLine: "#f1a93d",
+  gap: "#ffffff",
+  gapLine: "#5f7168",
+  gapText: "#33433a",
   gapClosed: "#eef3ef",
   gapClosedLine: "#7a9280",
   gapClosedText: "#3d5345",
-  per: "#dedaff",
-  perLine: "#8f7fee",
+  per: "#d3a8ea",
+  perLine: "#7f29b0",
   perText: "#2e2573",
-  sys: "#adf0c7",
-  sysLine: "#2dc75c",
+  sys: "#b4dd7a",
+  sysLine: "#54b534",
   sysText: "#0c4a22",
 } as const;
 const C = MAP_COLOURS;
-const FONT =
-  "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+const FONT = "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Props = {
   lanes: Lane[];
@@ -179,7 +178,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         ))}
 
         {layout.steps.map((s, i) => (
-          <g key={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
+          <g key={s.id} data-step={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
             <StepShape
               s={s}
               active={activeStep === s.id}
@@ -213,7 +212,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
               width={L.boxW}
               height={L.boxH}
               rx={9}
-              fill="#dfe8f7"
+              fill="#eae3f9"
               opacity={0.7 - i * 0.2}
             >
               <animate
@@ -266,7 +265,7 @@ function StepShape({
   const isPain = !!s.pain && s.kind !== "gap";
   const title = `${s.num}. ${s.title}`;
   const common = { onClick, style: onClick ? { cursor: "pointer" } : undefined };
-  const focus = active ? { filter: "drop-shadow(0 0 0 #c2581f)" } : undefined;
+  const focus = active ? { filter: "drop-shadow(0 0 0 #0b5c3f)" } : undefined;
 
   if (s.kind === "decision") {
     const lines = wrap(title, 17);
@@ -276,7 +275,7 @@ function StepShape({
         <polygon
           points={`${s.cx},${y} ${x + s.w},${s.cy} ${s.cx},${y + s.h} ${x},${s.cy}`}
           fill={isPain ? C.pain : C.dec}
-          stroke={active ? "#c2581f" : isPain ? C.painLine : C.decLine}
+          stroke={active ? "#0b5c3f" : isPain ? C.painLine : C.decLine}
           strokeWidth={active ? 2.6 : 1.6}
         />
         {lines.map((t, i) => (
@@ -329,7 +328,7 @@ function StepShape({
         height={s.h}
         rx={s.kind === "start" || s.kind === "end" ? 18 : 9}
         fill={fill}
-        stroke={active ? "#c2581f" : stroke}
+        stroke={active ? "#0b5c3f" : stroke}
         strokeWidth={active ? 2.6 : s.kind === "end" ? 2.2 : isGap ? 1.6 : 1.4}
         strokeDasharray={!gapClosed && (isGap || s.kind === "wait") ? "5 4" : undefined}
       />
@@ -432,7 +431,7 @@ export function MapLegend() {
         Decision
       </span>
       <span className={item}>
-        <i className="inline-block h-4 w-6 rounded border-[1.6px] border-dashed border-[#fe9f4d] bg-[#fff5ed]" />
+        <i className="inline-block h-4 w-6 rounded border-[1.6px] border-dashed border-[#5f7168] bg-[#ffffff]" />
         Gap (not in the notes)
       </span>
       <span className={item}>

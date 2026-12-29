@@ -7,6 +7,11 @@ import { Glob } from "bun";
 
 const css = await Bun.file("src/styles.css").text();
 
+/** White paper in both modes, dark ink on it: documents drawn on the homepage, and print. */
+const PAPER = /home\/(Deliverables|FirmCover)|PrintBrand/;
+/** The ink used on the yellow marker, which is the same yellow in both modes. */
+const MARKER_INK = "0f2a20";
+
 function light(hex: string): number {
   const h = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -16,11 +21,12 @@ function light(hex: string): number {
 test("every fixed light panel and dark text colour has a dark mode swap", async () => {
   const missing = new Set<string>();
   for await (const file of new Glob("src/{components,routes}/**/*.tsx").scan(".")) {
-    if (/admin/i.test(file)) continue;
+    if (/admin/i.test(file) || PAPER.test(file)) continue;
     const src = await Bun.file(file).text();
     for (const [cls, kind, hex] of src.matchAll(
-      /(?<![\w:-])(bg|text)-\[#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\](?:\/\d+)?(?![\w/])/g,
+      /(?<![\w:-])(bg|text)-\[#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\](?:\/\d+)?(?![\w/])(?! dark:)/g,
     )) {
+      if (hex === MARKER_INK) continue;
       const needs = kind === "bg" ? light(hex!) > 0.8 : light(hex!) < 0.45;
       const rule = `.${cls.replace(/[[\]#/]/g, (c) => `\\${c}`)}:not(`;
       if (needs && !css.includes(rule)) missing.add(cls);

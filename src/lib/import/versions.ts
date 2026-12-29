@@ -1,3 +1,4 @@
+import { logActivity, trackOwn, type ActivityArea } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
 import { onProjectReset, sameProject } from "./project-epoch";
@@ -142,6 +143,23 @@ export function stopAll() {
 
 onProjectReset(stopAll);
 
+/**
+ * Work that isn't a kept output but that Stop must still end. Starting it
+ * again ends the one before. Call end() when it is over.
+ */
+export function startJob(key: string): { signal: AbortSignal; end: () => void } {
+  const k = `${key}:`;
+  running.get(k)?.abort();
+  const ctl = new AbortController();
+  running.set(k, ctl);
+  return {
+    signal: ctl.signal,
+    end: () => {
+      if (running.get(k) === ctl) running.delete(k);
+    },
+  };
+}
+
 function toVersion<T>(p: Kept<T>, data: T): Version<T> {
   return {
     at: p.madeAt ?? new Date().toISOString(),
@@ -182,14 +200,56 @@ export function restoreVersion<T>(p: Kept<T>, index: number): Kept<T> {
   };
 }
 
+type Mode =
+  | "scope"
+  | "gotchas"
+  | "plan"
+  | "connects"
+  | "registers"
+  | "tests"
+  | "blueprint"
+  | "benefits"
+  | "lessons";
+
+/** What each output is called in the activity log, and the step it belongs to. */
+const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
+  scope: { area: "Scope", what: "the scope" },
+  gotchas: { area: "Scope", what: "the vendor gotchas" },
+  connects: { area: "Scope", what: "the systems and integrations" },
+  registers: { area: "Scope", what: "the data and report registers" },
+  tests: { area: "Plan", what: "the test scenarios" },
+  blueprint: { area: "Scope", what: "the service blueprint" },
+  plan: { area: "Plan", what: "the plan" },
+  benefits: { area: "Benefit", what: "the benefits register" },
+  lessons: { area: "Benefit", what: "the lessons for the Library" },
+};
+
+/** Records what became of one output. Called only once it has been written. */
+export function logOutput(
+  kind: "generated" | "regenerated" | "version-restored" | "stopped",
+  mode: Mode,
+  stream = "",
+  detail?: string,
+) {
+  const { area, what } = LOGGED[mode];
+  const verb = {
+    generated: "Generated",
+    regenerated: "Regenerated",
+    "version-restored": "Restored an earlier version of",
+    stopped: "Stopped generating",
+  }[kind];
+  if (kind === "generated" && (mode === "scope" || mode === "plan")) trackOwn(mode);
+  logActivity(kind, area, `${verb} ${what}${stream ? ` for ${stream}` : ""}`, detail);
+}
+
 /**
  * Runs one AI step and keeps what came before. If it fails, the previous
  * version stays on screen with the error beside it. Stopping puts the
  * previous version back, or leaves it not started (and not restarted) if
- * there wasn't one.
+ * there wasn't one. Resolves to true only when a new version was written.
  */
 export async function generate<T, R = T>(opts: {
-  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint" | "benefits" | "lessons";
+  mode: Mode;
   /** What it is made from. Its fingerprint tells later whether that has changed. */
   text: string;
   /** What is sent, when that is tidier than `text`. Changing it never marks work out of date. */
@@ -198,7 +258,7 @@ export async function generate<T, R = T>(opts: {
   get: () => Kept<T> | undefined;
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
-}): Promise<void> {
+}): Promise<boolean> {
   const s = getSession();
   // Nothing is written once this tab has moved to another project.
   const here = sameProject();
@@ -227,8 +287,16 @@ export async function generate<T, R = T>(opts: {
       ...(thoughts ? { thoughts } : {}),
     });
   show();
-  const finished = (p: Kept<T>) =>
+  const finished = (p: Kept<T>) => {
     set({ ...p, inputs, basis: basisOf(s), madeAt: new Date().toISOString(), history });
+    if (here())
+      logOutput(
+        history.length ? "regenerated" : "generated",
+        opts.mode,
+        opts.stream,
+        p.cut ? "The answer ran out of room, so only the part that came through was kept." : "",
+      );
+  };
   const draftLabel =
     opts.mode === "scope"
       ? "scope"
@@ -240,6 +308,10 @@ export async function generate<T, R = T>(opts: {
             ? "integrations"
             : opts.mode === "blueprint"
               ? "blueprint"
+              : opts.mode === "registers"
+                ? "data and report registers"
+              : opts.mode === "tests"
+                ? "test scenarios"
               : opts.mode === "benefits"
                 ? "benefits"
                 : opts.mode === "lessons"
@@ -247,14 +319,16 @@ export async function generate<T, R = T>(opts: {
                   : "draft";
   const draftHref =
     opts.mode === "scope" || opts.mode === "gotchas"
-      ? "/scope"
+      ? "/app/scope"
       : opts.mode === "plan" || opts.mode === "connects"
-        ? "/plan"
+        ? "/app/plan"
         : opts.mode === "benefits"
-          ? "/benefit"
-          : opts.mode === "blueprint"
-            ? "/design"
-            : "/map";
+          ? "/app/benefit"
+          : opts.mode === "blueprint" || opts.mode === "registers"
+            ? "/app/design"
+            : opts.mode === "tests"
+              ? "/app/tests"
+            : "/app/map";
   try {
     const final = await streamJson(
       {
@@ -279,17 +353,18 @@ export async function generate<T, R = T>(opts: {
       },
       ctl.signal,
     );
-    if (!here()) return;
+    if (!here()) return false;
     finished({ data: parse(JSON.parse(final) as R), status: "done" });
     void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
       const label = draftLabel.charAt(0).toUpperCase() + draftLabel.slice(1);
       const notice = withProjectContext(s, `${label} draft ready`);
       reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
     });
+    return true;
   } catch (err) {
     if (err instanceof StoppedError) {
       // Replaced by a newer run of the same step: that one owns the state now.
-      if (running.get(key) !== ctl) return;
+      if (running.get(key) !== ctl) return false;
       set(
         prev?.data && prev.status === "done"
           ? (() => {
@@ -298,7 +373,8 @@ export async function generate<T, R = T>(opts: {
             })()
           : { data: null, status: "idle", stopped: true, history },
       );
-      return;
+      if (here()) logOutput("stopped", opts.mode, opts.stream);
+      return false;
     }
     // Ran out of room: keep what came through rather than throw it away.
     if (err instanceof TooLongError && here()) {
@@ -314,7 +390,7 @@ export async function generate<T, R = T>(opts: {
           );
           reportReady("draft_ready", notice.title, { ...notice, href: draftHref });
         });
-        return;
+        return true;
       }
     }
     const error = err instanceof Error ? err.message : "Something went wrong.";
@@ -323,6 +399,7 @@ export async function generate<T, R = T>(opts: {
         ? { ...prev, error }
         : { data: null, status: "error", error, history },
     );
+    return false;
   } finally {
     if (running.get(key) === ctl) running.delete(key);
   }

@@ -7,10 +7,7 @@ import type { Session } from "@/lib/import/session";
 
 export const Route = createFileRoute("/admin/users/$userId/projects/$projectId")({
   head: () => ({
-    meta: [
-      { title: "Project — Admin — EZRP" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Project — Admin — EZRP" }, { name: "robots", content: "noindex" }],
   }),
   validateSearch: (search: Record<string, unknown>): { map?: string } => {
     const map = typeof search["map"] === "string" && search["map"] ? search["map"] : undefined;
@@ -76,9 +73,7 @@ function AdminProjectPage() {
       </div>
       {loading && <p className="text-sm text-muted-foreground">Loading project…</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {data && (
-        <AdminProjectViewer data={data} name={name} focusMapId={focusMapId ?? null} />
-      )}
+      {data && <AdminProjectViewer data={data} name={name} focusMapId={focusMapId ?? null} />}
     </div>
   );
 }

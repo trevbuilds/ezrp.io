@@ -15,8 +15,10 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { initAnalytics, trackPageView } from "../lib/analytics";
 import { AllowancePrompt } from "../components/AllowancePrompt";
 import { ProjectAutosave } from "../components/ProjectAutosave";
+import { WatchOnOpen } from "../components/WatchOnOpen";
 import { ScopeAutosave } from "../components/ScopeAutosave";
-import { initialiseAuth } from "@/lib/auth";
+import { initialiseAuth, useAuth } from "@/lib/auth";
+import { trackSignedIn, trackVisit } from "@/lib/funnel";
 
 function NotFoundComponent() {
   return (
@@ -87,13 +89,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
+          "Run the ERP programme everyone signed up for. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:title", content: "Easy Resource Planning (ezrp)" },
       {
         property: "og:description",
         content:
-          "The engine that builds the engine: map, scope, plan, deliver and prove the benefit of your transformation in one place.",
+          "Run the ERP programme everyone signed up for. Drop in your workshop notes and get current-state maps that cite your own files, then scope, plan, deliver and prove the benefit.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -145,6 +147,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+
+  useEffect(() => trackVisit(), []);
+  useEffect(() => {
+    if (userId) void trackSignedIn(userId);
+  }, [userId]);
 
   useEffect(
     () =>
@@ -170,6 +179,7 @@ function RootComponent() {
       {/* Once, here, so autosave outlives any one page. Renders nothing. */}
       <ScopeAutosave />
       <ProjectAutosave />
+      <WatchOnOpen />
       <AllowancePrompt />
     </QueryClientProvider>
   );

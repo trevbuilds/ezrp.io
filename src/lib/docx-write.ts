@@ -5,7 +5,8 @@
  * own template all work on what it writes.
  */
 
-import { BRAND, LOCKUP_PNG_BASE64, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { BRAND, LOCKUP_PNG_SIZE } from "@/lib/brand-assets";
+import { exportMark } from "@/lib/partner";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
 
 export type Block =
@@ -102,8 +103,9 @@ export function docxFiles(doc: Doc): [string, string | Uint8Array][] {
   const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const field = (code: string) =>
     `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const mark = exportMark();
   const body = [
-    para("Normal", logo()),
+    mark.branded ? para("Normal", logo()) : mark.madeBy ? para("Subtitle", run(mark.madeBy)) : "",
     para("Title", run(doc.title)),
     ...doc.sub.map((t) => para("Subtitle", run(t))),
     ...doc.blocks.map(blockXml),
@@ -126,7 +128,7 @@ export function docxFiles(doc: Doc): [string, string | Uint8Array][] {
     ],
     [
       "docProps/core.xml",
-      `${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.title)}</dc:title><dc:creator>${BRAND.site}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
+      `${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.title)}</dc:title><dc:creator>${esc(mark.short)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`,
     ],
     [
       "word/document.xml",
@@ -150,7 +152,7 @@ export function docxFiles(doc: Doc): [string, string | Uint8Array][] {
       "word/footer1.xml",
       `${DECL}<w:ftr ${W}>${para("Footer", `${run(doc.footer)}<w:r><w:tab/></w:r>${run("Page ")}${field("PAGE")}${run(" of ")}${field("NUMPAGES")}`, `<w:tabs><w:tab w:val="right" w:pos="${TEXT_W}"/></w:tabs>`)}</w:ftr>`,
     ],
-    ["word/media/logo.png", Uint8Array.from(atob(LOCKUP_PNG_BASE64), (c) => c.charCodeAt(0))],
+    ["word/media/logo.png", Uint8Array.from(atob(mark.logoPng), (c) => c.charCodeAt(0))],
   ];
 }
 

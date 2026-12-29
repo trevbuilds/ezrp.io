@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Expertise, ModelChoice } from "@/lib/ai-model";
 import { isModelChoice } from "@/lib/ai-model";
 import { refreshAuth } from "@/lib/auth";
+import { partnerFrom, setPartner } from "@/lib/partner";
 import { startNewProject } from "@/lib/saved-projects";
 
 /** How long deleted projects and accounts can be restored before they are purged. */
@@ -31,6 +32,9 @@ export type Prefs = {
   aiModel: ModelChoice;
   /** Drives model “Best for you” / “Recommended” copy. */
   expertise: Expertise;
+  /** Partner mode (src/lib/partner.ts): files carry the firm's name, not this site's. */
+  partner: boolean;
+  partnerFirm: string;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -40,6 +44,8 @@ export const DEFAULT_PREFS: Prefs = {
   shareLessons: false,
   aiModel: "auto",
   expertise: "beginner",
+  partner: false,
+  partnerFirm: "",
 };
 
 let cache: Prefs | null = null;
@@ -51,7 +57,9 @@ export async function getPrefs(): Promise<Prefs> {
   } = await supabase.auth.getUser();
   const raw = (user?.user_metadata?.["ezrp_prefs"] ?? {}) as Partial<Prefs>;
   const aiModel =
-    typeof raw.aiModel === "string" && isModelChoice(raw.aiModel) ? raw.aiModel : DEFAULT_PREFS.aiModel;
+    typeof raw.aiModel === "string" && isModelChoice(raw.aiModel)
+      ? raw.aiModel
+      : DEFAULT_PREFS.aiModel;
   const expertise =
     raw.expertise === "experienced" || raw.expertise === "beginner"
       ? raw.expertise
@@ -64,6 +72,7 @@ export async function savePrefs(prefs: Prefs): Promise<void> {
   const { error } = await supabase.auth.updateUser({ data: { ezrp_prefs: prefs } });
   if (error) throw error;
   cache = prefs;
+  setPartner(partnerFrom(prefs));
 }
 
 /** Forget cached settings, e.g. when someone else signs in. */

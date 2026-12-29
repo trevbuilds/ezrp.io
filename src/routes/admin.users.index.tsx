@@ -48,8 +48,8 @@ function AdminUsersPage() {
         <div>
           <h2 className="font-display text-xl font-medium">Users</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Everyone with an account. Filter by email or name; open one person to see everything they
-            have saved and done.
+            Everyone with an account. Filter by email or name; open one person to see everything
+            they have saved and done.
           </p>
         </div>
         <label className="block w-full sm:w-72">

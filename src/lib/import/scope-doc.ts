@@ -4,6 +4,7 @@
  * page says, from the same data.
  */
 
+import { docControl } from "./doc-control";
 import type { Block, Doc } from "@/lib/docx-write";
 import { longDate } from "@/lib/xlsx-write";
 import { CONSTRAINT_FIELDS, fitLabel, FITS, integrationOpen, valueStreams } from "./phase2";
@@ -23,7 +24,12 @@ function where(steps: string[]): string {
     .join(", ");
 }
 
-export function scopeDoc(s: Session, asOf = new Date()): Doc | null {
+/** `control: false` leaves the document-control table out, for places that show it their own way. */
+export function scopeDoc(
+  s: Session,
+  asOf = new Date(),
+  { control = true }: { control?: boolean } = {},
+): Doc | null {
   const scope = s.scope.data;
   if (!scope) return null;
   const org = s.intake.organisation?.trim() ?? "";
@@ -46,6 +52,18 @@ export function scopeDoc(s: Session, asOf = new Date()): Doc | null {
   const streams = valueStreams(s.runs);
 
   const blocks: Block[] = [
+    ...(control
+      ? ([
+          { kind: "h1", text: "Document control" },
+          {
+            kind: "table",
+            head: ["Item", "Detail"],
+            widths: [1.8, 6.2],
+            bold: true,
+            rows: docControl(s, "scope", asOf),
+          },
+        ] satisfies Block[])
+      : []),
     { kind: "h1", text: "Summary" },
     {
       kind: "p",

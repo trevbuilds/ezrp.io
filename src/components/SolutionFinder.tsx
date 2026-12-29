@@ -77,7 +77,7 @@ export function SolutionFinder() {
     });
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 md:p-6">
+    <div className="rounded-[6px] border border-foreground/20 p-5 md:p-7">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <p className="label-xs">Domain pack</p>
         <DomainPackSwitch
@@ -89,7 +89,7 @@ export function SolutionFinder() {
           size="sm"
         />
       </div>
-      <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
         <Step
           n={1}
           icon={<Factory className="size-4" />}
@@ -124,7 +124,7 @@ export function SolutionFinder() {
           onChange={setCountry}
           disabled={!area}
         />
-        <Button onClick={go} disabled={!industry} className="md:self-stretch">
+        <Button onClick={go} disabled={!industry} className="h-11">
           Start <ArrowRight />
         </Button>
       </div>

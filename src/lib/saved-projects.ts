@@ -18,6 +18,12 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthState } from "@/lib/auth";
 import {
+  logActivity,
+  withActivity,
+  type ActivityArea,
+  type ActivityKind,
+} from "@/lib/import/activity";
+import {
   emptySession,
   getSession,
   resetSession,
@@ -57,6 +63,7 @@ const LIST_COLUMNS = [
   "benefit_track:data->benefitTrack",
   "tracker_tasks:data->tracker->tasks",
   "tracker_risks:data->tracker->risks",
+  "response_about:data->response->about",
 ].join(",");
 
 function nonEmptyRecord(value: unknown): Record<string, unknown> | null {
@@ -100,6 +107,8 @@ function sessionFromListSignals(value: Record<string, unknown>): Partial<Session
       risks: (risks ?? {}) as Session["tracker"]["risks"],
     };
   }
+  const about = nonEmptyRecord(value["response_about"]);
+  if (about) data.response = { about } as unknown as NonNullable<Session["response"]>;
   return data;
 }
 
@@ -167,9 +176,29 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
   const meta = { ...project.data.project };
   if (deletedAt) meta.deletedAt = deletedAt;
   else delete meta.deletedAt;
-  const data = { ...project.data, project: meta };
+  const data = {
+    ...project.data,
+    project: meta,
+    ...withActivity(
+      project.data,
+      deletedAt ? "deleted" : "undeleted",
+      "Project",
+      deletedAt ? "Deleted the project" : "Restored the deleted project",
+    ),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
+}
+
+const archiveEntry = (archived: boolean): [ActivityKind, ActivityArea, string] =>
+  archived
+    ? ["archived", "Project", "Archived the project"]
+    : ["unarchived", "Project", "Brought the project back from the archive"];
+
+/** Archive or bring back the project open in this tab. */
+export function archiveOpenProject(archived: boolean) {
+  setSession((s) => ({ project: { ...s.project, archived } }));
+  logActivity(...archiveEntry(archived));
 }
 
 /**
@@ -178,11 +207,15 @@ async function setDeleted(id: string, deletedAt: string | undefined): Promise<vo
  */
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   if (link?.id === id) {
-    setSession((s) => ({ project: { ...s.project, archived } }));
+    archiveOpenProject(archived);
     return;
   }
   const project = await fetchProject(id);
-  const data = { ...project.data, project: { ...project.data.project, archived } };
+  const data = {
+    ...project.data,
+    project: { ...project.data.project, archived },
+    ...withActivity(project.data, ...archiveEntry(archived)),
+  };
   const { error } = await table().update({ data }).eq("id", id);
   if (error) throw error;
 }
@@ -199,6 +232,10 @@ export function projectTitle(data: Partial<Session>): string {
   const clip = (t: string) => (t.length > 160 ? `${t.slice(0, 157)}…` : t);
   const own = data.project?.name?.trim();
   if (own) return clip(own);
+  if (data.response) {
+    const { title, buyer } = data.response.about;
+    return clip(`Response: ${[buyer, title].filter(Boolean).join(", ") || "untitled request"}`);
+  }
   const org = data.intake?.organisation?.trim();
   const named = data.plan?.data?.name?.trim() || data.scope?.data?.title?.trim();
   if (named)
@@ -218,7 +255,7 @@ export function projectTitle(data: Partial<Session>): string {
 // ---------------------------------------------------------------- what gets saved
 
 export const hasWork = (s: Session) =>
-  s.outline !== null || s.runs.some((r) => r.status === "done");
+  s.outline !== null || s.runs.some((r) => r.status === "done") || !!s.response?.asks.length;
 
 /** Something is still streaming in: wait for it to land rather than save half of it. */
 const busy = (s: Session) =>
@@ -228,12 +265,14 @@ const busy = (s: Session) =>
   s.gotchas.status === "working" ||
   s.plan.status === "working" ||
   s.connects.status === "working" ||
+  s.registers.status === "working" ||
+  s.tests.status === "working" ||
   s.benefits.status === "working" ||
   Object.values(s.blueprints).some((b) => b.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
-function snapshot(s: Session): Partial<Session> {
-  const { workbooks: _files, excluded: _excluded, ...rest } = s;
+export function snapshot(s: Session): Partial<Session> {
+  const { workbooks: _files, excluded: _excluded, responseFiles: _response, ...rest } = s;
   return rest;
 }
 

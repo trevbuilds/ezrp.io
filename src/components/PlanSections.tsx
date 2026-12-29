@@ -62,7 +62,7 @@ export type SectionId = PlanSectionId;
 
 const DEP_STATUS_CLS: Record<DepStatus, string> = {
   Open: "bg-[#fff1c2] text-[#7a5a00]",
-  Addressing: "bg-[#e6eefc] text-[#3f5d8c]",
+  Addressing: "bg-[#f0e9ff] text-[#645185]",
   Addressed: "bg-[#e7f6ec] text-[#1f7a45]",
 };
 
@@ -146,8 +146,8 @@ export function SectionNav({
             }}
             className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium lg:w-full ${
               on
-                ? "bg-[oklch(0.19_0.055_265)] text-white"
-                : "text-muted-foreground hover:bg-[oklch(0.96_0.005_250)] hover:text-foreground"
+                ? "bg-[oklch(0.19_0.03_165)] text-white"
+                : "text-muted-foreground hover:bg-[oklch(0.96_0.003_165)] hover:text-foreground"
             }`}
           >
             {s.label}
@@ -239,7 +239,7 @@ export function BriefLinesPanel({
   const deps = briefKey === "dependencies";
   return (
     <Panel className="!p-0 overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#eef0f4] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#eef1ef] px-4 py-3">
         <Button type="button" size="sm" variant="outline" onClick={() => addBriefLine(briefKey)}>
           <Plus className="size-3.5" /> Add
         </Button>
@@ -259,7 +259,7 @@ export function BriefLinesPanel({
           {empty ?? HINTS[briefKey]}
         </p>
       ) : (
-        <ul className="divide-y divide-[#eef0f4]">
+        <ul className="divide-y divide-[#eef1ef]">
           {lines.map((row) => (
             <BriefRow
               key={row.id}
@@ -352,7 +352,7 @@ function BriefRow({
           {deps && linked && (
             <a
               href={`#tasks`}
-              className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+              className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[11px] text-[#645185] underline-offset-2 hover:underline"
               title={linked.title}
             >
               {linked.id}
@@ -416,7 +416,7 @@ export function DecisionsPanel({
   const open = decisions.filter((t) => decisionStatusOf(tracker, t.id) === "Open").length;
   return (
     <Panel aside={`${open} open · ${decisions.length}`}>
-      <ul className="divide-y divide-[#eef0f4]">
+      <ul className="divide-y divide-[#eef1ef]">
         {decisions.map((t) => {
           const dec = decisionStatusOf(tracker, t.id);
           const made = dec === "Made";
@@ -446,7 +446,7 @@ export function DecisionsPanel({
               }
               className={`flex flex-wrap items-start gap-3 py-2.5 text-sm first:pt-0 last:pb-0 ${
                 made ? "opacity-55" : ""
-              } ${lit ? "rounded-md ring-2 ring-[oklch(0.19_0.055_265)]/35" : ""} ${
+              } ${lit ? "rounded-md ring-2 ring-[oklch(0.19_0.03_165)]/35" : ""} ${
                 onFocus ? "cursor-pointer" : ""
               }`}
             >
@@ -565,7 +565,7 @@ export function RisksPanel({
             <li
               key={r.id}
               data-search-id={`risk:${r.id}`}
-              className={`border-b border-[#eef0f4] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
+              className={`border-b border-[#eef1ef] pb-3 last:border-0 ${closed ? "opacity-50" : ""}`}
             >
               <Commentable kind="risk" id={r.id} label={r.title} className="pr-8">
                 <div className="flex flex-wrap items-center gap-2">

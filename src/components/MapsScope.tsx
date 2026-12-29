@@ -56,14 +56,14 @@ type ScopePeek = "lines" | "maps";
 
 const FIT_COLOUR: Record<Fit, string> = {
   standard: "#1f7a45",
-  configure: "#3f5d8c",
-  gap: "#c2410c",
-  validate: "#f59e42",
+  configure: "#645185",
+  gap: "#c03865",
+  validate: "#fe8ca8",
 };
 const FIT_PILL: Record<Fit, string> = {
   standard: "bg-[#e7f6ec] text-[#1f7a45]",
-  configure: "bg-[#e6eefc] text-[#3f5d8c]",
-  gap: "bg-[#ffe7d9] text-[#c2410c]",
+  configure: "bg-[#f0e9ff] text-[#645185]",
+  gap: "bg-[#ffe5ea] text-[#c03865]",
   validate: "bg-[#fff1c2] text-[#7a5a00]",
 };
 
@@ -96,10 +96,7 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, lensKey, s.runs],
   );
-  const lines = useMemo(
-    () => allLines.filter((l) => !outSet.has(l.module)),
-    [allLines, outSet],
-  );
+  const lines = useMemo(() => allLines.filter((l) => !outSet.has(l.module)), [allLines, outSet]);
   const allModules = useMemo(
     () =>
       (scope?.modules ?? []).filter(
@@ -108,12 +105,9 @@ export function MapsScope() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scope, allLines],
   );
-  const modules = useMemo(
-    () => allModules.filter((m) => !outSet.has(m.id)),
-    [allModules, outSet],
-  );
-  const search = useSearch({ from: "/scope" });
-  const navigate = useNavigate({ from: "/scope" });
+  const modules = useMemo(() => allModules.filter((m) => !outSet.has(m.id)), [allModules, outSet]);
+  const search = useSearch({ from: "/app/scope" });
+  const navigate = useNavigate({ from: "/app/scope" });
   const [hoverMap, setHoverMap] = useState<string | null>(null);
   const picked =
     (search.mod && modules.some((m) => m.id === search.mod) ? search.mod : null) ??
@@ -200,7 +194,7 @@ export function MapsScope() {
         actions={
           lines.length > 0 && (
             <div className="w-full min-w-[22rem] max-w-md">
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+              <div className="flex h-2.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                 {tally.map(({ f, n }) => (
                   <span
                     key={f}
@@ -316,11 +310,12 @@ export function MapsScope() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             First-pass fit is general ERP knowledge, a starting point and not a vendor commitment.
-            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions when
-            it fits. Change fit, Actions and Comments on any line — they stay with this scenario.
-            Actions with text also land on the programme actions register (Plan / Deliver) when a
-            plan exists. Earlier versions keep the previous wording; the log below keeps every
-            Actions and Comments edit. Leave a module out above to drop it from this scenario only.
+            Placeholders suggest a starting Action and Comment; accept a suggestion into Actions
+            when it fits. Change fit, Actions and Comments on any line — they stay with this
+            scenario. Actions with text also land on the programme actions register (Plan / Deliver)
+            when a plan exists. Earlier versions keep the previous wording; the log below keeps
+            every Actions and Comments edit. Leave a module out above to drop it from this scenario
+            only.
           </p>
           {notesLog.length > 0 && <ScopeNotesLog notes={notesLog} />}
         </section>
@@ -338,7 +333,7 @@ export function MapsScope() {
               ? "You named a system, so we check your steps against its common trouble spots."
               : "No system chosen yet, so the gotchas stay vendor-neutral."
           }
-          to="/gotchas"
+          to="/app/gotchas"
           label="See the gotchas"
         />
       )}
@@ -360,14 +355,11 @@ function LineRow({
   const commentHint = recommendComments(l);
   const canAccept = !(l.actions ?? "").trim() && !!actionHint.trim();
   const registerId = scopeActionTaskId(l.id);
-  const onRegister = !!(l.actions ?? "").trim() &&
-    !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
+  const onRegister =
+    !!(l.actions ?? "").trim() && !!(s.plan.data?.tasks ?? []).some((t) => t.id === registerId);
 
   return (
-    <tr
-      data-search-id={`scope:${l.id}`}
-      className="border-t border-[#eef0f4] align-top"
-    >
+    <tr data-search-id={`scope:${l.id}`} className="border-t border-[#eef1ef] align-top">
       <td className="px-3 py-2">
         <Commentable kind="scope_line" id={l.id} label={l.text} className="pr-8">
           {l.text}
@@ -377,9 +369,9 @@ function LineRow({
         <StepChips steps={l.steps ?? []} info={info} mapId={l.map || undefined} />
         {mapName && l.map ? (
           <Link
-            to="/map"
+            to="/app/map"
             search={{ map: l.map }}
-            className="mt-1 block text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+            className="mt-1 block text-[11px] text-[#645185] underline-offset-2 hover:underline"
           >
             {mapName}
           </Link>
@@ -414,17 +406,19 @@ function LineRow({
           {canAccept && (
             <button
               type="button"
-              onClick={() => editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")}
-              className="text-[11px] text-[#3f5d8c] underline-offset-2 hover:underline"
+              onClick={() =>
+                editScopeLine(l.id, { actions: actionHint }, "Accepted recommendation")
+              }
+              className="text-[11px] text-[#645185] underline-offset-2 hover:underline"
             >
               Use recommendation
             </button>
           )}
           {onRegister && (
             <Link
-              to="/plan"
+              to="/app/plan"
               search={{ task: registerId }}
-              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#3f5d8c] hover:underline"
+              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-[#645185] hover:underline"
             >
               On actions register
             </Link>
@@ -483,7 +477,7 @@ function ScopeNotesLog({ notes }: { notes: ScopeNoteEntry[] }) {
         <span className="text-xs text-muted-foreground">{open ? "Hide" : "Show"}</span>
       </button>
       {open && (
-        <ul className="max-h-72 divide-y divide-[#eef0f4] overflow-y-auto border-t border-border">
+        <ul className="max-h-72 divide-y divide-[#eef1ef] overflow-y-auto border-t border-border">
           {notes.map((n) => (
             <li key={n.id} className="px-4 py-2.5 text-sm">
               <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -633,7 +627,8 @@ function ScopeWeb({
   }
   const hot = (p: { map: string; mod: string }) =>
     p.map === hoverMap || (!hoverMap && p.mod === picked);
-  const mapName = (id: string) => done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
+  const mapName = (id: string) =>
+    done.find((r) => r.id === id)?.map.name ?? done.find((r) => r.id === id)?.name ?? id;
 
   return (
     <div
@@ -652,7 +647,7 @@ function ScopeWeb({
               key={`${p.map}>${p.mod}`}
               d={p.d}
               fill="none"
-              stroke={hot(p) ? "oklch(0.57 0.17 40)" : "#b9c6d8"}
+              stroke={hot(p) ? "oklch(0.42 0.095 160)" : "#bbc9c1"}
               strokeWidth={hot(p) ? 2 : 1.3}
             />
           ))}
@@ -666,7 +661,7 @@ function ScopeWeb({
               {rs.map((r) => (
                 <Link
                   key={r.id}
-                  to="/map"
+                  to="/app/map"
                   search={{ map: r.id }}
                   ref={(el) => {
                     if (el) left.current.set(r.id, el);
@@ -773,9 +768,9 @@ function ScopeWeb({
                                   className="flex items-baseline justify-between gap-3 text-sm"
                                 >
                                   <Link
-                                    to="/map"
+                                    to="/app/map"
                                     search={{ map: id }}
-                                    className="text-[#3f5d8c] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="text-[#645185] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   >
                                     {mapName(id)}
                                   </Link>
@@ -791,7 +786,7 @@ function ScopeWeb({
                     )}
                   </div>
                 </div>
-                <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+                <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                   {!leftOut &&
                     FITS.map((f) => {
                       const n = ls.filter((l) => l.fit === f).length;
@@ -832,9 +827,7 @@ function ScopeWeb({
 /** Outside-the-programme system cards → Decisions (open or stay-as-is, reopenable). */
 function OutsideCards({ outside }: { outside: Outside[] }) {
   const s = useSession();
-  const items = outside
-    .map((o, index) => ({ o, index }))
-    .filter((x) => x.o?.name);
+  const items = outside.map((o, index) => ({ o, index })).filter((x) => x.o?.name);
   const [openAt, setOpenAt] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const open = openAt != null ? items.find((x) => x.index === openAt) : undefined;
@@ -858,7 +851,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
                 setOpenAt(index);
                 setNoteDraft(o.note ?? "");
               }}
-              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.055_265)]/45 hover:bg-[#fafbfd] ${
+              className={`rounded-lg border border-dashed border-border p-4 text-left text-sm transition hover:border-[oklch(0.19_0.03_165)]/45 hover:bg-[#fafbfd] ${
                 status === "Made" ? "bg-[#f7faf8]" : "bg-white"
               }`}
               aria-label={`${o.name}: ${o.kind === "stays" ? "Stays as it is" : "Not decided"}. Open decision.`}
@@ -868,7 +861,7 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
               </p>
               <p className="mt-1 font-semibold">{o.name}</p>
               <p className="mt-0.5 text-muted-foreground">{o.note}</p>
-              <p className="mt-2 text-[11px] font-medium text-[#3f5d8c]">
+              <p className="mt-2 text-[11px] font-medium text-[#645185]">
                 {o.kind === "undecided" ? "Open decision →" : "View / reopen decision →"}
               </p>
             </button>
@@ -941,9 +934,9 @@ function OutsideCards({ outside }: { outside: Outside[] }) {
                   </div>
                 )}
                 <Link
-                  to="/plan"
+                  to="/app/plan"
                   search={{ decision: decisionId, section: "decisions" }}
-                  className="inline-flex text-xs font-medium text-[#3f5d8c] underline-offset-2 hover:underline"
+                  className="inline-flex text-xs font-medium text-[#645185] underline-offset-2 hover:underline"
                   onClick={() => setOpenAt(null)}
                 >
                   Open in Decisions
