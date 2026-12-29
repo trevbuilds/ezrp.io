@@ -6,6 +6,7 @@
  * keep working unchanged; the scenarios array holds every named future.
  */
 
+import { logActivity } from "./activity";
 import type { BenefitTrack, Benefits } from "./benefits";
 import {
   cleanBrief,
@@ -24,6 +25,8 @@ import {
   roleOf,
   type Blueprint,
   type Connects,
+  type Registers,
+  TestPack,
   type Constraints,
   type Gotchas,
   type Phase,
@@ -32,6 +35,7 @@ import {
   type ScopeNoteEntry,
   type Tracker,
 } from "./phase2";
+import { sameProject } from "./project-epoch";
 import {
   asImpacts,
   asPersonas,
@@ -80,6 +84,8 @@ export type Scenario = {
   /** Durable fit-gap Actions / Comments log for this future. */
   scopeNotes?: ScopeNoteEntry[];
   connects: Phase<Connects>;
+  registers?: Phase<Registers>;
+  tests?: Phase<TestPack>;
   blueprints: Record<string, Phase<Blueprint>>;
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
@@ -133,6 +139,8 @@ export function scenarioProjection(s: Session): ScenarioFields {
     plan: s.plan,
     tracker: s.tracker ?? { tasks: {}, risks: {} },
     connects: s.connects,
+    registers: s.registers,
+    tests: s.tests,
     blueprints: s.blueprints ?? {},
     benefits: s.benefits,
     benefitTrack: s.benefitTrack ?? {},
@@ -155,6 +163,8 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     plan: sc.plan,
     tracker: sc.tracker ?? { tasks: {}, risks: {} },
     connects: sc.connects,
+    registers: sc.registers ?? idle(),
+    tests: sc.tests ?? idle(),
     blueprints: sc.blueprints ?? {},
     benefits: sc.benefits,
     benefitTrack: sc.benefitTrack ?? {},
@@ -194,6 +204,8 @@ function slimScenario(sc: Scenario): Scenario {
     gotchas: slimPhase(sc.gotchas),
     plan: slimPhase(sc.plan),
     connects: slimPhase(sc.connects),
+    registers: slimPhase(sc.registers),
+    tests: slimPhase(sc.tests),
     benefits: slimPhase(sc.benefits),
     blueprints: Object.fromEntries(
       Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, slimPhase(v)]),
@@ -306,6 +318,8 @@ const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modules
   "tracker",
   "scopeNotes",
   "connects",
+  "registers",
+  "tests",
   "blueprints",
   "benefits",
   "benefitTrack",
@@ -371,6 +385,9 @@ export function createScenario(name?: string, note?: string, fromId?: string) {
       ...projectScenario(clone),
     };
   });
+  const made = activeScenario(getSession());
+  if (made)
+    logActivity("scenario-created", "Project", `Created the scenario ${made.name} and opened it`);
 }
 
 /** Leave a module out of the active scenario, or put it back in. */
@@ -385,7 +402,27 @@ export function toggleModuleOut(moduleId: string) {
   });
 }
 
+/**
+ * The address bar and the picker can each switch while they catch up with one
+ * another, so a switch is logged once it has settled, and only if the scenario
+ * open now differs from the one before.
+ */
+let settling: { from: string | undefined; timer: ReturnType<typeof setTimeout> } | null = null;
+function logSwitch(from: string | undefined) {
+  const start = settling ? settling.from : from;
+  if (settling) clearTimeout(settling.timer);
+  const here = sameProject();
+  const timer = setTimeout(() => {
+    settling = null;
+    const now = here() ? activeScenario(getSession()) : null;
+    if (now && now.id !== start)
+      logActivity("scenario-switched", "Project", `Switched to the scenario ${now.name}`);
+  }, 400);
+  settling = { from: start, timer };
+}
+
 export function switchScenario(id: string) {
+  const from = getSession().activeScenarioId;
   setSession((s) => {
     const cur = writeActiveIntoList(ensureScenarios(s));
     if (cur.activeScenarioId === id) return {};
@@ -397,11 +434,13 @@ export function switchScenario(id: string) {
       ...projectScenario(target),
     };
   });
+  if (getSession().activeScenarioId !== from) logSwitch(from);
 }
 
 export function renameScenario(id: string, name: string) {
   const trimmed = name.trim();
   if (!trimmed) return;
+  const was = getSession().scenarios?.find((x) => x.id === id)?.name;
   setSession((s) => {
     const list = s.scenarios ?? [];
     if (!list.some((x) => x.id === id)) return {};
@@ -409,6 +448,8 @@ export function renameScenario(id: string, name: string) {
       scenarios: list.map((x) => (x.id === id ? { ...x, name: trimmed } : x)),
     };
   });
+  if (was && was !== trimmed)
+    logActivity("scenario-renamed", "Project", `Renamed the scenario ${was} to ${trimmed}`);
 }
 
 export function setScenarioNote(id: string, note: string) {
@@ -429,6 +470,7 @@ export function setScenarioNote(id: string, note: string) {
 
 /** Remove a scenario when more than one exists. Switches away if it was active. */
 export function deleteScenario(id: string) {
+  const was = getSession().scenarios?.find((x) => x.id === id)?.name;
   setSession((s) => {
     const cur = writeActiveIntoList(ensureScenarios(s));
     if ((cur.scenarios?.length ?? 0) <= 1) return {};
@@ -445,6 +487,8 @@ export function deleteScenario(id: string) {
       ...projectScenario(target),
     };
   });
+  if (was && !getSession().scenarios?.some((x) => x.id === id))
+    logActivity("scenario-removed", "Project", `Removed the scenario ${was}`);
 }
 
 // ---------------------------------------------------------------- resources & compare

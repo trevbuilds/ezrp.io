@@ -11,6 +11,7 @@ import {
   handoffsFor,
   ReadNext,
 } from "@/components/GuideConnections";
+import { GuideVisual } from "@/components/GuideVisual";
 import { SiteShell } from "@/components/SiteShell";
 import { loadArticle } from "@/content/article-loader";
 import { sourcesOf, type Article } from "@/content/article";
@@ -94,6 +95,7 @@ function GuidePage() {
     );
 
   const contents = [
+    { id: "at-a-glance", label: "At a glance" },
     ...(split?.main.blocks ?? []).flatMap((b) =>
       b.kind === "h" ? [{ id: anchorOf(b.text), label: b.text }] : [],
     ),
@@ -180,7 +182,7 @@ function GuidePage() {
             </button>
             {basket.length > 0 && (
               <Link
-                to="/scope"
+                to="/app/scope"
                 search={{ pick: serialisePicks(basket) }}
                 className="inline-flex min-h-10 items-center rounded px-3 py-2 text-sm font-semibold text-primary hover:underline"
               >
@@ -191,23 +193,7 @@ function GuidePage() {
 
           <GuideSteps guide={guide} article={article} />
 
-          {guide.workflow.length > 0 && (
-            <section className="mt-8">
-              <p className="label-xs">How the work runs</p>
-              <ol className="mt-3 flex flex-wrap items-center gap-y-2 text-sm">
-                {guide.workflow.map((step, i) => (
-                  <li key={step} className="flex items-center">
-                    {i > 0 && (
-                      <span aria-hidden="true" className="px-2 text-primary">
-                        →
-                      </span>
-                    )}
-                    <span className="font-medium">{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          <GuideVisual guide={guide} article={article} />
 
           {contents.length > 3 && (
             <details className="mt-8 rounded-lg border border-border px-4 py-3 xl:hidden print:hidden">
@@ -309,7 +295,7 @@ function Implied({ guide, basket, inScope }: { guide: Guide; basket: string[]; i
         .
       </p>
       <Link
-        to="/scope"
+        to="/app/scope"
         search={{ pick: serialisePicks(all) }}
         // Put it in the basket first, so the scope page opens on a basket that
         // already matches and the saved scope (if there is one) is extended

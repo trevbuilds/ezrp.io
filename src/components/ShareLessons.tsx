@@ -17,6 +17,7 @@ import {
   type Outcome,
 } from "@/lib/library/lessons";
 import { InfoTip } from "@/components/InfoTip";
+import { usePartner } from "@/lib/partner";
 
 const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: string }> = {
   queued: { tone: "ok", text: "Sent for review" },
@@ -35,7 +36,9 @@ const OUTCOME: Record<Outcome, { tone: "ok" | "plain" | "bad" | "info"; text: st
  */
 export function ShareLessons() {
   const s = useSession();
-  const on = s.shareLessons === true;
+  // Client work: a partner is never asked to share, and an old tick is not acted on.
+  const partner = usePartner();
+  const on = s.shareLessons === true && !partner;
   const p = s.lessons;
   const working = p?.status === "working";
   const ready = readyForLessons(s);
@@ -64,7 +67,7 @@ export function ShareLessons() {
   const shared = s.lessonsShared;
   const sentThis = !!shared && !!p?.madeAt && shared.at > p.madeAt;
 
-  if (!ready) return null;
+  if (!ready || partner) return null;
 
   const send = async () => {
     setSending(true);
@@ -120,7 +123,7 @@ export function ShareLessons() {
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
-            className="size-4 accent-[oklch(0.57_0.17_40)]"
+            className="size-4 accent-[oklch(0.42_0.095_160)]"
             checked={on}
             onChange={(e) => setSession({ shareLessons: e.target.checked })}
           />
@@ -196,7 +199,7 @@ export function ShareLessons() {
                     <input
                       type="checkbox"
                       aria-label={`Share "${l.title}"`}
-                      className="mt-1 size-4 accent-[oklch(0.19_0.055_265)]"
+                      className="mt-1 size-4 accent-[oklch(0.19_0.03_165)]"
                       checked={!leftOut.has(l.id)}
                       disabled={sentThis}
                       onChange={() => toggle(l.id)}
@@ -260,7 +263,7 @@ export function ShareLessons() {
                 size="sm"
                 disabled={sending || sentThis || !picked.length}
                 onClick={() => void send()}
-                className="bg-[oklch(0.57_0.17_40)] text-white hover:bg-[oklch(0.52_0.17_40)]"
+                className="bg-[oklch(0.42_0.095_160)] text-white hover:bg-[oklch(0.52_0.17_5)]"
               >
                 {sending
                   ? "Checking against published sources…"

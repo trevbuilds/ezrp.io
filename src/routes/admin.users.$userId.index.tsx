@@ -2,11 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { AdminProjectViewer } from "@/components/AdminProjectViewer";
-import {
-  formatAdminMoney,
-  formatAdminTokens,
-  formatAdminWhen,
-} from "@/lib/admin";
+import { formatAdminMoney, formatAdminTokens, formatAdminWhen } from "@/lib/admin";
 import type {
   AdminArtefactRef,
   AdminClaudeCost,
@@ -97,8 +93,7 @@ function AdminUserDetailPage() {
     try {
       const { grantAdminUsage } = await import("@/lib/admin.functions");
       const credits = mode === "bypass" ? 0 : grantCredits;
-      const allowanceBypass =
-        mode === "credits" ? undefined : bypass;
+      const allowanceBypass = mode === "credits" ? undefined : bypass;
       const result = await grantAdminUsage({
         data: {
           userId,
@@ -190,9 +185,7 @@ function AdminUserDetailPage() {
               label="Claude API spend"
               value={formatAdminMoney(claudeUsdTotal, aud)}
               note={`${claudeSpendCalls} billed call${claudeSpendCalls === 1 ? "" : "s"}${
-                claudeSpendEstimated
-                  ? ` · ${claudeSpendEstimated} estimated`
-                  : ""
+                claudeSpendEstimated ? ` · ${claudeSpendEstimated} estimated` : ""
               }`}
             />
           </div>
@@ -313,7 +306,9 @@ function AdminUserDetailPage() {
                       .join(" · ") || "No intake details yet"}
                   </p>
                   {p.description ? (
-                    <p className="mt-1 text-sm leading-snug text-muted-foreground">{p.description}</p>
+                    <p className="mt-1 text-sm leading-snug text-muted-foreground">
+                      {p.description}
+                    </p>
                   ) : null}
                   <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
                     Outline {p.outlineStatus ?? "—"} · Maps {p.mapsDone}/{p.mapCount} · Scope{" "}
@@ -343,13 +338,9 @@ function AdminUserDetailPage() {
               </div>
               {openProjectId === p.id && (
                 <div className="mt-2 border-t border-border pt-2">
-                  {projectBusy && (
-                    <p className="text-sm text-muted-foreground">Loading project…</p>
-                  )}
+                  {projectBusy && <p className="text-sm text-muted-foreground">Loading project…</p>}
                   {projectError && <p className="text-sm text-destructive">{projectError}</p>}
-                  {projectData && (
-                    <AdminProjectViewer data={projectData} name={p.name} />
-                  )}
+                  {projectData && <AdminProjectViewer data={projectData} name={p.name} />}
                 </div>
               )}
             </li>
@@ -371,7 +362,7 @@ function AdminUserDetailPage() {
                   {s.pickTitles.map((title, i) => (
                     <li
                       key={`${s.id}-${s.picks[i]}`}
-                      className="rounded-md border border-border bg-[oklch(0.98_0.005_250)] px-1.5 py-0.5 text-[11px] leading-tight"
+                      className="rounded-md border border-border bg-[oklch(0.98_0.003_165)] px-1.5 py-0.5 text-[11px] leading-tight"
                       title={s.picks[i]}
                     >
                       {title}
@@ -462,9 +453,7 @@ function AdminUserDetailPage() {
           title="Credit ledger"
           count={ledger.length}
           empty="No grants, top-ups or adjustments yet."
-          {...(creditGrants
-            ? { note: `${creditGrants} credits granted / topped up` }
-            : {})}
+          {...(creditGrants ? { note: `${creditGrants} credits granted / topped up` } : {})}
         >
           <ul className="divide-y divide-border rounded-xl border border-border bg-white">
             {ledger.map((row) => (
@@ -484,7 +473,10 @@ function AdminUserDetailPage() {
                     {row.balanceAfter != null ? ` · Balance ${row.balanceAfter}` : ""}
                   </p>
                 </div>
-                <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={row.createdAt}>
+                <time
+                  className="shrink-0 text-[11px] text-muted-foreground"
+                  dateTime={row.createdAt}
+                >
                   {formatAdminWhen(row.createdAt)}
                 </time>
               </li>
@@ -500,11 +492,9 @@ function AdminUserDetailPage() {
               >
                 <span className="font-medium leading-snug">
                   Usage charges · {ledgerUsageSummary.count} row
-                  {ledgerUsageSummary.count === 1 ? "" : "s"} · {ledgerUsageSummary.cost}{" "}
-                  credit cost
-                  {ledgerUsageSummary.charged
-                    ? ` · ${ledgerUsageSummary.charged} charged`
-                    : ""}
+                  {ledgerUsageSummary.count === 1 ? "" : "s"} · {ledgerUsageSummary.cost} credit
+                  cost
+                  {ledgerUsageSummary.charged ? ` · ${ledgerUsageSummary.charged} charged` : ""}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
                   {ledgerUsageOpen ? "Hide" : "Show"}
@@ -622,7 +612,6 @@ function AdminUserDetailPage() {
   );
 }
 
-
 function ClaudeTokenLine({ claude }: { claude: AdminClaudeCost }) {
   if (claude.inputTokens == null && claude.outputTokens == null) return null;
   return (
@@ -633,13 +622,7 @@ function ClaudeTokenLine({ claude }: { claude: AdminClaudeCost }) {
   );
 }
 
-function ArtefactLink({
-  userId,
-  artefact,
-}: {
-  userId: string;
-  artefact: AdminArtefactRef | null;
-}) {
+function ArtefactLink({ userId, artefact }: { userId: string; artefact: AdminArtefactRef | null }) {
   if (!artefact?.projectId) return null;
   return (
     <p className="mt-0.5 text-[11px]">
@@ -650,9 +633,7 @@ function ArtefactLink({
         className="font-medium text-primary underline-offset-2 hover:underline"
       >
         Open{" "}
-        {artefact.processName
-          ? `map “${artefact.processName}”`
-          : artefact.projectName || "project"}
+        {artefact.processName ? `map “${artefact.processName}”` : artefact.projectName || "project"}
       </Link>
     </p>
   );
@@ -663,20 +644,14 @@ function formatPlan(plan: string): string {
   return plan;
 }
 
-function Stat({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="rounded-xl border border-border bg-white px-2.5 py-1.5">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-semibold leading-snug">{value}</p>
-      {note ? <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{note}</p> : null}
+      {note ? (
+        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{note}</p>
+      ) : null}
     </div>
   );
 }

@@ -57,7 +57,7 @@ export type ProgrammeTasksProps = {
   /** Quieter chrome when nested under Plan's gate accordion. */
   compact?: boolean;
   /** Path used when copying a shareable link. */
-  linkPath?: "/plan" | "/deliver";
+  linkPath?: "/app/plan" | "/app/deliver";
 };
 
 const pill = (on: boolean) =>
@@ -89,7 +89,7 @@ export function ProgrammeTasks({
   onFocusChange,
   gate,
   compact,
-  linkPath = "/deliver",
+  linkPath = "/app/deliver",
 }: ProgrammeTasksProps) {
   const s = useSession();
   const [view, setView] = useState<ViewMode>("list");
@@ -375,15 +375,12 @@ function TaskTable({
             const pri = priorityOf(tracker, t.id);
             const comments = tracker.tasks[t.id]?.comments?.length ?? 0;
             return (
-              <tr
-                key={t.id}
-                className="border-t border-[#eef0f4] align-top hover:bg-[#fafafa]"
-              >
+              <tr key={t.id} className="border-t border-[#eef1ef] align-top hover:bg-[#fafafa]">
                 <td className="px-3 py-2.5">
                   <button
                     type="button"
                     onClick={() => onOpen(t)}
-                    className="font-mono text-xs text-[#5b6478] underline-offset-2 hover:underline"
+                    className="font-mono text-xs text-[#5a6860] underline-offset-2 hover:underline"
                   >
                     {taskKey(plan, t.id)}
                   </button>
@@ -414,9 +411,7 @@ function TaskTable({
                 <td className="px-2 py-2">
                   <select
                     value={pri}
-                    onChange={(e) =>
-                      setTask(t.id, { priority: e.target.value as TaskPriority })
-                    }
+                    onChange={(e) => setTask(t.id, { priority: e.target.value as TaskPriority })}
                     className={`${selectQuiet} font-medium ${priorityCls[pri] ?? ""}`}
                     aria-label={`Priority of ${t.title}`}
                   >
@@ -522,7 +517,7 @@ function Board({
                       className="w-full rounded-lg border border-border/70 bg-white px-3 py-2.5 text-left transition hover:border-foreground/25"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] text-[#5b6478]">
+                        <span className="font-mono text-[11px] text-[#5a6860]">
                           {taskKey(plan, t.id)}
                         </span>
                         <span className={`text-[11px] font-medium ${priorityCls[pri] ?? ""}`}>
@@ -584,7 +579,7 @@ function TaskSheet({
   onClose: () => void;
   onCopy: () => void;
   copied: boolean;
-  linkPath: "/plan" | "/deliver";
+  linkPath: "/app/plan" | "/app/deliver";
 }) {
   const [draft, setDraft] = useState("");
   const [whoDraft, setWhoDraft] = useState("");

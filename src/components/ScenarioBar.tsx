@@ -79,6 +79,7 @@ export function ScenarioPicker({ className = "" }: { className?: string }) {
           <input
             autoFocus
             value={draft}
+            placeholder="For example Phased by site"
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitRename}
             onKeyDown={(e) => {
@@ -106,7 +107,7 @@ export function ScenarioPicker({ className = "" }: { className?: string }) {
               className={`max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[12px] transition ${
                 on
                   ? "bg-[#1a1a1a] text-white"
-                  : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebecef]"
+                  : "bg-[#f4f5f7] text-[#3a3a3a] hover:bg-[#ebedec]"
               }`}
               title={sc.name}
               aria-pressed={on}

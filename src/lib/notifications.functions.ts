@@ -3,11 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import {
-  isSelfReadyKind,
-  type NotificationRow,
-  type SelfReadyKind,
-} from "./notifications";
+import { isSelfReadyKind, type NotificationRow, type SelfReadyKind } from "./notifications";
 
 const table = "notifications" as never;
 
@@ -154,9 +150,7 @@ export const markNotificationsRead = createServerFn({ method: "POST" })
     if (ownErr) throw new Error("Couldn't mark those as read.");
     const allowed = ((owned ?? []) as { id: string; audience: string; user_id: string | null }[])
       .filter((r) =>
-        r.audience === "user"
-          ? r.user_id === userId
-          : r.audience === "admin" && admin,
+        r.audience === "user" ? r.user_id === userId : r.audience === "admin" && admin,
       )
       .map((r) => r.id);
     if (!allowed.length) return { ok: true };
@@ -191,9 +185,9 @@ export const reportWorkReady = createServerFn({ method: "POST" })
     const href =
       data.href ??
       (data.kind === "import_ready" || data.kind === "map_ready"
-        ? "/map"
+        ? "/app/map"
         : data.kind === "draft_ready"
-          ? "/scope"
+          ? "/app/scope"
           : undefined);
     await notifyUser(context.userId as string, data.kind as SelfReadyKind, data.title, {
       ...(data.body != null ? { body: data.body } : {}),

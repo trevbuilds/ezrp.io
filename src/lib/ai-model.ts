@@ -128,12 +128,16 @@ export const AI_TASK_TYPES = [
   "org",
   "scope",
   "gotchas",
+  "gotcha-sources",
   "gap-close",
   "plan",
   "connects",
+  "registers",
+  "tests",
   "blueprint",
   "benefits",
   "lessons",
+  "impact",
   "multi-doc",
 ] as const;
 export type AiTaskType = (typeof AI_TASK_TYPES)[number];
@@ -167,7 +171,7 @@ const envNumber = (name: string): number | undefined => {
  * Auto mode: pick Zippy / Sharp / Atlas / Vista by task — not one fixed model.
  *
  *   Zippy  — chat drafts, harvest classify, org guess (quick / light / cheap)
- *   Sharp  — maps, outlines, scope/plan/connects/blueprint/benefits (programme work)
+ *   Sharp  — maps, outlines, scope/plan/connects/registers/tests/blueprint/benefits (programme work)
  *   Atlas  — gotchas, gap-close (hard edge cases, tough reasoning)
  *   Vista  — multi-doc, read-file, lessons (long reads / synthesis / big context)
  */

@@ -24,9 +24,12 @@ export type ReferenceMode =
   | "gotchas"
   | "plan"
   | "connects"
+  | "registers"
+  | "tests"
   | "blueprint"
   | "benefits"
   | "lessons"
+  | "unknowns"
   | "org";
 
 /** Delivery guides every plan leans on, whatever is in scope. */

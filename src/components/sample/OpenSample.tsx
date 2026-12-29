@@ -11,34 +11,54 @@ import {
 } from "@/components/ui/dialog";
 import { SAMPLE_NAME, sampleSession } from "@/content/sample-project";
 import { getAuthState } from "@/lib/auth";
+import { track } from "@/lib/funnel";
 import { getSession, setSession } from "@/lib/import/session";
 import { hasWork, projectTitle, startNewProject } from "@/lib/saved-projects";
 
+export type SampleStep =
+  "/app/map" | "/app/scope" | "/app/select" | "/app/plan" | "/app/changes" | "/app/benefit";
+
 /**
- * Opens the finished sample in the real workspace, on Map. Every step is
+ * Opens the finished sample in the real workspace, on Map unless told otherwise. Every step is
  * already made, so nothing is sent to the AI. Work that is already open is
  * never replaced without asking.
  */
-export function OpenSample({ className, children }: { className?: string; children: ReactNode }) {
+export function OpenSample({
+  className,
+  children,
+  to = "/app/map",
+  map,
+}: {
+  className?: string;
+  children: ReactNode;
+  to?: SampleStep;
+  /** Which of the sample's maps to open on. */
+  map?: string;
+}) {
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
 
   // Name the scenario up front. Left to add it itself, the map page would
   // rewrite its address on arrival and keep this page's scroll position.
-  const toMap = () => {
+  const show = () => {
     const scenario = getSession().activeScenarioId;
-    void navigate({ to: "/map", search: scenario ? { scenario } : {} });
+    if (to === "/app/select" || to === "/app/changes") return void navigate({ to });
+    void navigate({
+      to,
+      search: { ...(scenario ? { scenario } : {}), ...(to === "/app/map" && map ? { map } : {}) },
+    });
   };
   const open = () => {
     setAsking(false);
     startNewProject();
     setSession(sampleSession());
-    toMap();
+    show();
   };
   const start = () => {
+    track("sample");
     const s = getSession();
     if (!hasWork(s)) open();
-    else if (s.project?.name === SAMPLE_NAME) toMap();
+    else if (s.project?.name === SAMPLE_NAME) show();
     else setAsking(true);
   };
   const signedIn = getAuthState().status === "signed-in";

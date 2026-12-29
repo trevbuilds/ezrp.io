@@ -80,7 +80,7 @@ export const startConnect = createServerFn({ method: "POST" })
       const { origin, protocol } = getRequestUrl({ xForwardedHost: true, xForwardedProto: true });
       const { url, nonce } = await authorizeUrl(
         provider,
-        { userId, origin, returnTo: safeReturnPath(data.returnTo) ?? "/project" },
+        { userId, origin, returnTo: safeReturnPath(data.returnTo) ?? "/app/project" },
         also,
       );
       setCookie(NONCE_COOKIE, nonce, {
@@ -106,7 +106,11 @@ export const disconnect = createServerFn({ method: "POST" })
   );
 
 /** One of this person's own connections, ready to use. */
-async function siteFor(provider: "jira" | "confluence", userId: string, connectionId: string) {
+async function siteFor(
+  provider: "jira" | "confluence" | "microsoft",
+  userId: string,
+  connectionId: string,
+) {
   const { connectionStore } = await import("./store.server");
   const { freshToken } = await import("./oauth.server");
   const row = await connectionStore.get(userId, connectionId);
@@ -216,5 +220,170 @@ export const publishScopeToConfluence = createServerFn({ method: "POST" })
         },
         store,
       );
+    }),
+  );
+
+// ---------------------------------------------------------------- Microsoft 365
+
+/** Microsoft's ids mean nothing to us, so they are only kept to a sane length. */
+const msId = z.string().min(1).max(500);
+const connectionId = z.string().uuid();
+
+export const microsoftSites = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ connectionId, search: z.string().trim().min(1).max(200) }).parse(d),
+  )
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { searchSites } = await import("./microsoft.server");
+      const site = await siteFor("microsoft", context.userId as string, data.connectionId);
+      return searchSites(site.accessToken, data.search);
+    }),
+  );
+
+/** One folder: the top of the person's OneDrive, the top of a site's library, or one below. */
+export const microsoftFolder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        connectionId,
+        at: z.union([
+          z.object({ driveId: msId, id: msId }).strict(),
+          z.object({ siteId: msId }).strict(),
+          z.object({ mine: z.literal(true) }).strict(),
+        ]),
+      })
+      .parse(d),
+  )
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { driveOf, listChildren } = await import("./microsoft.server");
+      const site = await siteFor("microsoft", context.userId as string, data.connectionId);
+      const { at } = data;
+      return "driveId" in at
+        ? listChildren(site.accessToken, at.driveId, at.id)
+        : listChildren(
+            site.accessToken,
+            await driveOf(site.accessToken, "siteId" in at ? at.siteId : undefined),
+            "root",
+          );
+    }),
+  );
+
+/** Streams one file to the browser. Nothing is kept or logged here. */
+export const microsoftDownload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, driveId: msId, id: msId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { downloadItem } = await import("./microsoft.server");
+      const site = await siteFor("microsoft", context.userId as string, data.connectionId);
+      return downloadItem(site.accessToken, data.driveId, data.id);
+    }),
+  );
+
+/** Opens an upload. What comes back is sealed and only means something to microsoftUpload. */
+export const startMicrosoftUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        connectionId,
+        driveId: msId,
+        folderId: msId,
+        fileName: z.string().trim().min(1).max(300),
+        size: z.number().int().positive(),
+      })
+      .parse(d),
+  )
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const userId = context.userId as string;
+      const { createUploadSession } = await import("./microsoft.server");
+      const { CHUNK_BYTES } = await import("./microsoft-map");
+      const site = await siteFor("microsoft", userId, data.connectionId);
+      const upload = await createUploadSession(
+        site.accessToken,
+        { ...data, userId },
+        { name: data.fileName, size: data.size },
+      );
+      return { upload, pieceBytes: CHUNK_BYTES };
+    }),
+  );
+
+/** Passes one piece of the file on. Sent as a form so the bytes travel as they are. */
+export const microsoftUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    if (!(d instanceof FormData)) throw new Error("Expected a form.");
+    return z
+      .object({
+        upload: z.string().min(1).max(20_000),
+        start: z.coerce.number().int().nonnegative(),
+        chunk: z.instanceof(Blob),
+      })
+      .parse(Object.fromEntries(d));
+  })
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const userId = context.userId as string;
+      const { openUpload, uploadChunk } = await import("./microsoft.server");
+      const upload = await openUpload(data.upload, userId);
+      const site = await siteFor("microsoft", userId, upload.connectionId);
+      return uploadChunk(site.accessToken, upload, data.start, data.chunk);
+    }),
+  );
+
+// ---------------------------------------------------------------- watched places
+
+const wikiId = z.string().regex(/^\d{1,30}$/);
+
+/** The names, dates and tags of what is in a folder now. Opens no file. */
+export const checkMicrosoftPlace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, driveId: msId, itemId: msId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { listPlace } = await import("./microsoft.server");
+      const site = await siteFor("microsoft", context.userId as string, data.connectionId);
+      return listPlace(site.accessToken, data.driveId, data.itemId);
+    }),
+  );
+
+/** The spaces that can be watched, with the ids checkConfluencePlace takes. */
+export const confluenceWatchSpaces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { confluenceSpaceIds } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return { ...(await confluenceSpaceIds(site)), siteUrl: site.siteUrl };
+    }),
+  );
+
+/** The titles, versions and dates of a space's pages. Opens no page. */
+export const checkConfluencePlace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, spaceId: wikiId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { listPages } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return listPages(site, data.spaceId);
+    }),
+  );
+
+/** One page's words, for an assessment the person asked for. Nothing is kept or logged here. */
+export const confluencePageText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ connectionId, pageId: wikiId }).parse(d))
+  .handler(({ data, context }) =>
+    plainly(async () => {
+      const { pageText } = await import("./confluence.server");
+      const site = await siteFor("confluence", context.userId as string, data.connectionId);
+      return pageText(site, data.pageId);
     }),
   );

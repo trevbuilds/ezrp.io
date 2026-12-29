@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Moon, Pencil, Sun } from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { forgetScope, useStoredPick, useStoredPicks } from "@/hooks/use-scope";
@@ -20,6 +20,7 @@ import { useIsReviewer } from "@/lib/library/accepted";
 import {
   currentProjectId,
   flushProject,
+  hasWork,
   forgetProjectOnSignOut,
   listProjects,
   openProject,
@@ -28,7 +29,9 @@ import {
   startNewProject,
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
-import { setSession, useSession } from "@/lib/import/session";
+import { logActivity } from "@/lib/import/activity";
+import { openPath } from "@/lib/portfolio-stage";
+import { getSession, setSession, useSession } from "@/lib/import/session";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
@@ -37,6 +40,9 @@ import { ProgrammeSearch } from "./ProgrammeSearch";
 import { ScenarioPicker } from "./ScenarioBar";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
+import { SiteFooter } from "./site/SiteFooter";
+import { SiteHeader } from "./site/SiteHeader";
+import { ThemeToggle } from "./site/ThemeToggle";
 
 const library = [
   { to: "/guides", label: "Guides", note: "How each process works, step by step" },
@@ -52,7 +58,7 @@ const library = [
   },
   {
     to: "/framework",
-    label: "The five-gate framework",
+    label: "The five-gate method",
     note: "Mobilise to benefits owned — ERP and beyond",
   },
   {
@@ -86,63 +92,81 @@ const FEEDBACK_URL = `${REPO}/issues/new?labels=feedback&title=${encodeURICompon
   ].join("\n"),
 )}`;
 
+/** Pages about the product. Everyone sees them as a website, signed in or not. */
+const SITE_PAGES = [
+  "/use-cases",
+  "/product",
+  "/pricing",
+  "/examples",
+  "/demo",
+  "/framework",
+  "/consultants",
+  "/disclaimer",
+];
+/** Reference pages: part of the website too, whether or not a project is open. */
+const LIBRARY_PAGES = ["/guides", "/pillars", "/locales", "/explore", "/start"];
+
+const under = (pathname: string, pages: string[]) =>
+  pages.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
 export function SiteShell({
   children,
-  hero,
   wide = false,
-  homeMode,
+  portfolio = false,
   hideProjectBar = false,
 }: {
   children: ReactNode;
   /** Admin pages: keep the active-project bar out of the way. */
   hideProjectBar?: boolean;
-  hero?: ReactNode;
   /** Full-width pages (the live maps) stretch the header to match. */
   wide?: boolean;
-  /** Homepage only: product home is the white portfolio; guest keeps the navy hero. */
-  homeMode?: "product" | "guest";
+  /** The signed-in home: white, and without the active-project bar. */
+  portfolio?: boolean;
 }) {
-  const product = homeMode === "product";
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The website never wears the app's header: no steps, no project bar. A
+  // person with a project open gets one way back to it from SiteHeader.
+  const site = pathname === "/" || under(pathname, SITE_PAGES) || under(pathname, LIBRARY_PAGES);
   return (
-    <div className={`min-h-screen ${product ? "ezrp-portfolio" : ""}`} data-home-mode={homeMode}>
+    <div className={`min-h-screen ${portfolio ? "ezrp-portfolio" : ""} ${site ? "site" : ""}`}>
       <PrintMasthead />
-      {hero && !product ? (
-        <div className="ezrp-hero text-[#f6f1ea] print:hidden">
-          <Header dark />
-          {hero}
-        </div>
+      {site ? (
+        <SiteHeader />
       ) : (
-        <div className="print:hidden">
-          <Header wide={wide} showProjectBar={!product && !hideProjectBar} product={product} />
-        </div>
+        <Header wide={wide} showProjectBar={!portfolio && !hideProjectBar} product={portfolio} />
       )}
-      {product && hero ? hero : null}
       <main>{children}</main>
-      <footer
-        className={`mt-16 border-t print:hidden ${product ? "border-[#e8e8ed] bg-white" : "border-border"}`}
-      >
-        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
-          <span>Easy Resource Planning, the engine that builds the engine</span>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
-            <Link to="/demo" className="hover:text-foreground">
-              Sample project
+      {site ? (
+        <SiteFooter feedback={FEEDBACK_URL} />
+      ) : (
+        <footer
+          className={`mt-16 border-t print:hidden ${portfolio ? "border-[#e8e8ed] bg-white" : "border-border"}`}
+        >
+          <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-7 gap-y-3 px-5 pb-8 pt-6 text-[13px] text-muted-foreground md:px-12">
+            <Link to="/" className="hover:text-foreground">
+              Easy Resource Planning
             </Link>
-            <Link to="/disclaimer" className="hover:text-foreground">
-              Security and privacy
-            </Link>
-            <a
-              href={FEEDBACK_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground"
-            >
-              Feedback
-            </a>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
+              <Link to="/demo" className="hover:text-foreground">
+                How it works
+              </Link>
+              <Link to="/disclaimer" className="hover:text-foreground">
+                Security and privacy
+              </Link>
+              <a
+                href={FEEDBACK_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-foreground"
+              >
+                Feedback
+              </a>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
       <div className="print:hidden">
-        <StepChat />
+        {pathname !== "/" && <StepChat />}
         <GeneratingBar />
       </div>
     </div>
@@ -152,29 +176,24 @@ export function SiteShell({
 /**
  * The journey is the menu: Map, then Scope, then Plan, with reference
  * material tucked under Library. Admin is a sibling control for owners.
- * On the guest homepage it sits on the navy hero. The signed-in home is white.
+ * The signed-in home is white. Public pages use SiteHeader instead.
  */
 function Header({
-  dark = false,
   wide = false,
   showProjectBar = true,
   product = false,
 }: {
-  dark?: boolean;
   wide?: boolean;
   /** Signed-in home is the project list, so the peach project bar stays off it. */
   showProjectBar?: boolean;
   /** Signed-in home is white in light mode and follows the theme in dark. */
   product?: boolean;
 }) {
+  const member = useAuth().status === "signed-in";
   return (
     <header
-      className={`z-40 border-b print:hidden ${
-        dark
-          ? "relative border-white/12 bg-transparent"
-          : product
-            ? "sticky top-0 border-[#e8e8ed] bg-white text-[#1d1d1f]"
-            : "sticky top-0 border-[#e8e8ed] bg-white text-foreground dark:border-border dark:bg-background"
+      className={`sticky top-0 z-40 border-b border-[#e8e8ed] bg-white print:hidden ${
+        product ? "text-[#1d1d1f]" : "text-foreground dark:border-border dark:bg-background"
       }`}
     >
       <div
@@ -183,39 +202,34 @@ function Header({
         }`}
       >
         <Link
-          to="/"
-          aria-label="Easy Resource Planning, home"
+          to={member ? "/app" : "/"}
+          aria-label={member ? "Your projects" : "Easy Resource Planning, home"}
           className="flex items-center gap-[10px] font-sans text-[18px] font-semibold tracking-[-0.01em]"
         >
           <LogoMark className="h-[26px] w-[26px] shrink-0" />
           <span className="hidden whitespace-nowrap sm:inline">Easy Resource Planning</span>
           <span className="sm:hidden">ezrp</span>
-          <small
-            className={`font-mono text-[10px] font-medium tracking-[0.14em] ${dark ? "text-[#f6f1ea]/60" : "text-muted-foreground"}`}
-          >
-            BETA
-          </small>
         </Link>
         {/* On a phone the journey takes its own full-width row under the logo. */}
         <div className="order-last w-full lg:order-none lg:w-auto">
-          <Journey dark={dark} />
+          <Journey />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-3 text-[14.5px] sm:gap-4">
-          <ProgrammeSearch dark={dark} />
-          <LibraryMenu dark={dark} />
-          <AdminNavLink dark={dark} />
-          <NotificationsBell dark={dark} />
-          <ThemeToggle onHero={dark} />
-          <AccountMenu dark={dark} />
+          <ProgrammeSearch />
+          <LibraryMenu />
+          <AdminNavLink />
+          <NotificationsBell />
+          <ThemeToggle className="inline-flex size-8 items-center justify-center rounded border border-border text-muted-foreground transition hover:border-primary hover:text-foreground" />
+          <AccountMenu />
         </div>
       </div>
       <DeletionBar />
-      {!dark && showProjectBar && <ProjectBar wide={wide} />}
+      {showProjectBar && <ProjectBar wide={wide} />}
     </header>
   );
 }
 
-function Journey({ dark }: { dark: boolean }) {
+function Journey() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const picks = useStoredPicks();
   const pick = useStoredPick();
@@ -227,29 +241,45 @@ function Journey({ dark }: { dark: boolean }) {
     {
       n: 1,
       label: "Map",
-      to: "/map",
-      on: pathname.startsWith("/map"),
+      to: "/app/map",
+      on: pathname.startsWith("/app/map"),
       done: s.runs.some((r) => r.status === "done"),
     },
     {
       n: 2,
       label: "Scope",
-      to: "/scope",
+      to: "/app/scope",
       on:
-        pathname.startsWith("/scope") ||
-        pathname.startsWith("/gotchas") ||
-        pathname.startsWith("/design"),
+        pathname.startsWith("/app/scope") ||
+        pathname.startsWith("/app/gotchas") ||
+        pathname.startsWith("/app/select") ||
+        pathname.startsWith("/app/deliverables") ||
+        pathname.startsWith("/app/design"),
       done: s.scope.status === "done",
     },
     {
       n: 3,
       label: "Plan",
-      to: "/plan",
-      on: pathname.startsWith("/plan") || pathname.startsWith("/build"),
+      to: "/app/plan",
+      on: pathname.startsWith("/app/plan") ||
+        pathname.startsWith("/app/build") ||
+        pathname.startsWith("/app/tests"),
       done: s.plan.status === "done",
     },
-    { n: 4, label: "Deliver", to: "/deliver", on: pathname.startsWith("/deliver"), done: false },
-    { n: 5, label: "Benefit", to: "/benefit", on: pathname.startsWith("/benefit"), done: false },
+    {
+      n: 4,
+      label: "Deliver",
+      to: "/app/deliver",
+      on: pathname === "/app/deliver" || pathname.startsWith("/app/deliver/"),
+      done: false,
+    },
+    {
+      n: 5,
+      label: "Benefit",
+      to: "/app/benefit",
+      on: pathname.startsWith("/app/benefit"),
+      done: false,
+    },
   ] as const;
   const fromMaps = s.runs.length > 0;
   return (
@@ -259,15 +289,11 @@ function Journey({ dark }: { dark: boolean }) {
           key={step.to}
           className={`flex items-center gap-1 ${i > 0 ? "flex-1 lg:flex-none" : ""} ${step.on ? "shrink-0" : ""}`}
         >
-          {i > 0 && (
-            <span
-              className={`h-px min-w-[6px] flex-1 lg:w-[18px] lg:flex-none ${dark ? "bg-white/20" : "bg-border"}`}
-            />
-          )}
+          {i > 0 && <span className="h-px min-w-[6px] flex-1 bg-border lg:w-[18px] lg:flex-none" />}
           <Link
             to={step.to}
             search={
-              step.to === "/scope" && !fromMaps && pick
+              step.to === "/app/scope" && !fromMaps && pick
                 ? { ...(scenario ? { scenario } : {}), pick }
                 : scenario
                   ? { scenario }
@@ -282,17 +308,13 @@ function Journey({ dark }: { dark: boolean }) {
                   : "pr-[9px] min-[1700px]:pr-[14px]"
             } ${
               step.on
-                ? dark
-                  ? "bg-[#f6f1ea] text-[oklch(0.19_0.055_265)] dark:text-[oklch(0.19_0.055_265)]"
-                  : "bg-foreground text-background"
-                : dark
-                  ? "text-[#f6f1ea]/70 hover:text-[#f6f1ea]"
-                  : "text-muted-foreground hover:text-foreground"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <i
               className={`grid size-[22px] place-items-center rounded-full font-mono text-[11px] not-italic ${
-                step.on ? "bg-primary text-white" : "border border-current opacity-75"
+                step.on ? "bg-primary text-primary-foreground" : "border border-current opacity-75"
               }`}
             >
               {step.done && !step.on ? "✓" : step.n}
@@ -305,7 +327,7 @@ function Journey({ dark }: { dark: boolean }) {
             >
               {step.label}
             </span>
-            {step.to === "/scope" && !fromMaps && picks.length > 0 && (
+            {step.to === "/app/scope" && !fromMaps && picks.length > 0 && (
               <span
                 aria-label={`${picks.length} ${picks.length === 1 ? "area" : "areas"} in scope`}
                 className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 font-mono text-[0.625rem] font-semibold leading-[1.25rem] text-primary-foreground"
@@ -317,43 +339,6 @@ function Journey({ dark }: { dark: boolean }) {
         </span>
       ))}
     </nav>
-  );
-}
-
-/**
- * Light/dark switch. The class is set before paint by the script in
- * __root.tsx; this only flips it and remembers the choice.
- */
-function ThemeToggle({ onHero = false }: { onHero?: boolean }) {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
-
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("ezrp-theme", next ? "dark" : "light");
-    } catch {
-      /* storage blocked: the choice just won't persist */
-    }
-    setDark(next);
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`inline-flex size-8 items-center justify-center rounded border transition hover:border-primary ${
-        onHero
-          ? "border-white/25 text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
-          : "border-border text-muted-foreground hover:text-foreground"
-      }`}
-      title={dark ? "Switch to light mode" : "Switch to dark mode"}
-    >
-      {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-    </button>
   );
 }
 
@@ -395,7 +380,7 @@ function useDismissableMenu() {
  * signed-out state is a quiet button rather than a gate, and while the session
  * is still being read nothing is shown that could turn out to be wrong.
  */
-function AccountMenu({ dark = false }: { dark?: boolean }) {
+function AccountMenu() {
   const auth = useAuth();
   const { open, setOpen, ref } = useDismissableMenu();
   const [signOutError, setSignOutError] = useState(false);
@@ -410,11 +395,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
     return (
       <div className="relative ml-1">
         <SignInButton
-          className={`rounded-[7px] border px-3 py-[7px] text-[13px] font-semibold transition disabled:opacity-60 ${
-            dark
-              ? "border-white/40 text-[#f6f1ea] hover:border-white"
-              : "border-foreground text-foreground hover:bg-muted"
-          }`}
+          className="rounded-[7px] border border-foreground px-3 py-[7px] text-[13px] font-semibold text-foreground transition hover:bg-muted disabled:opacity-60"
           noticeClassName="absolute right-0 top-full z-50 mt-1 w-64 rounded-lg border border-[#e8e8ed] bg-white p-2.5 text-xs text-destructive shadow-lg dark:border-border dark:bg-background"
           showsRedirectNotice
         >
@@ -459,7 +440,7 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
+          className="absolute right-0 z-50 mt-1 w-[min(16rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-lg border border-[#e8e8ed] bg-white p-1.5 text-[#1d1d1f] shadow-lg dark:border-border dark:bg-background dark:text-foreground"
         >
           <div className="px-2.5 py-1.5">
             <p className="truncate text-sm font-semibold text-foreground">
@@ -469,19 +450,27 @@ function AccountMenu({ dark = false }: { dark?: boolean }) {
             <SaveNote />
           </div>
           <Link
-            to="/work"
+            to="/app/work"
             role="menuitem"
             className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
           >
             My work
           </Link>
           <Link
-            to="/profile"
+            to="/app/profile"
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
           >
             Your profile and account
+          </Link>
+          <Link
+            to="/"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block rounded px-2.5 py-1.5 text-sm text-foreground transition hover:bg-muted"
+          >
+            The ezrp.io website
           </Link>
           <Button
             variant="ghost"
@@ -510,7 +499,7 @@ function DeletionBar() {
   return (
     <div className="border-t border-destructive/30 bg-[#fdecea] px-5 py-1.5 text-center text-[13px] text-[#1a1a1a]">
       Your account is set to be deleted on {formatDay(purgeDate(auth.deletionRequestedAt))}.{" "}
-      <Link to="/profile" className="font-semibold underline underline-offset-2">
+      <Link to="/app/profile" className="font-semibold underline underline-offset-2">
         Restore it
       </Link>
     </div>
@@ -527,22 +516,24 @@ function ProjectBar({ wide }: { wide: boolean }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
-  if (!hasWork) return null;
+  if (!hasWork(s)) return null;
   const title = projectTitle(s);
   const saved = !user
     ? "Not saved: sign in to keep it"
     : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
   const rename = () => {
     const name = draft.trim();
+    const before = s.project?.name?.trim() ?? "";
     setSession((cur) => {
       const { name: _old, ...rest } = cur.project ?? {};
       return { project: name ? { ...rest, name } : rest };
     });
+    if (name !== before)
+      logActivity("details-changed", "Project", "Changed the project details: project name");
     setEditing(false);
   };
   return (
-    <div className="border-t border-primary/25 bg-[#fdf1ea]">
+    <div className="border-t border-primary/25 bg-[#eaf4ee]">
       <div
         className={`mx-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 px-5 py-1.5 text-[13px] ${
           wide ? "max-w-none md:px-6" : "max-w-[1760px] md:px-12"
@@ -590,7 +581,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
               <ProjectSwitcher userId={auth.userId} title={title} />
             ) : (
               <Link
-                to="/project"
+                to="/app/project"
                 className="min-w-0 truncate font-semibold hover:underline"
                 title={`${title}: settings and sources`}
               >
@@ -627,9 +618,9 @@ function ProjectBar({ wide }: { wide: boolean }) {
         {!editing && (
           <>
             <span className="ml-auto hidden shrink-0 text-muted-foreground lg:inline">{saved}</span>
-            {!pathname.startsWith("/project") && (
+            {!pathname.startsWith("/app/project") && (
               <Link
-                to="/project"
+                to="/app/project"
                 className="ml-auto hidden shrink-0 underline underline-offset-2 md:inline lg:ml-0"
               >
                 Settings and sources
@@ -640,7 +631,7 @@ function ProjectBar({ wide }: { wide: boolean }) {
                 type="button"
                 onClick={() => {
                   startNewProject();
-                  void navigate({ to: "/" });
+                  void navigate({ to: "/app" });
                 }}
                 className="ml-auto shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[12px] font-medium hover:border-primary/60 md:ml-0"
               >
@@ -673,7 +664,7 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
     try {
       flushProject();
       await openProject(id);
-      void navigate({ to: "/map" });
+      void navigate({ to: openPath(getSession()) });
     } finally {
       setSwitching(null);
     }
@@ -726,10 +717,10 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/project">Settings and sources</Link>
+          <Link to="/app/project">Settings and sources</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/work">All projects, archived and deleted</Link>
+          <Link to="/app/work">All projects, archived and deleted</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -755,7 +746,7 @@ function SaveNote() {
 }
 
 /** Reference material, out of the way of the Map → Scope → Plan path. */
-function LibraryMenu({ dark = false }: { dark?: boolean }) {
+function LibraryMenu() {
   const { open, setOpen, ref, pathname } = useDismissableMenu();
   const here = library.some((item) => pathname.startsWith(item.to));
   const reviewer = useIsReviewer();
@@ -766,11 +757,7 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
         aria-expanded={open}
         aria-haspopup="menu"
         className={`flex items-center gap-1.5 py-1.5 text-[14.5px] font-medium transition ${
-          dark
-            ? "text-[#f6f1ea]"
-            : here
-              ? "text-foreground"
-              : "text-foreground/85 hover:text-foreground"
+          here ? "text-foreground" : "text-foreground/85 hover:text-foreground"
         }`}
       >
         Library
@@ -779,7 +766,7 @@ function LibraryMenu({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-xl border border-border bg-white p-2 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {library.map((item) => (
             <Link
@@ -831,7 +818,7 @@ const adminPages: { to: string; label: string }[] = [
 ];
 
 /** Top-level Admin menu: owners/admins only; never under Library. */
-function AdminNavLink({ dark = false }: { dark?: boolean }) {
+function AdminNavLink() {
   const admin = useIsAdmin();
   const { open, setOpen, ref, pathname } = useDismissableMenu();
   if (!admin) return null;
@@ -843,13 +830,7 @@ function AdminNavLink({ dark = false }: { dark?: boolean }) {
         aria-expanded={open}
         aria-haspopup="menu"
         className={`flex items-center gap-1.5 py-1.5 text-[14.5px] font-medium transition ${
-          dark
-            ? here
-              ? "text-[#f6f1ea]"
-              : "text-[#f6f1ea]/80 hover:text-[#f6f1ea]"
-            : here
-              ? "text-foreground"
-              : "text-foreground/85 hover:text-foreground"
+          here ? "text-foreground" : "text-foreground/85 hover:text-foreground"
         }`}
       >
         Admin
@@ -858,7 +839,7 @@ function AdminNavLink({ dark = false }: { dark?: boolean }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.055_265)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
+          className="absolute right-0 z-50 mt-2 w-[min(14rem,calc(100vw-2.5rem))] max-sm:fixed max-sm:inset-x-3 max-sm:w-auto rounded-xl border border-border bg-white p-1.5 text-[oklch(0.19_0.03_165)] shadow-[0_18px_40px_-18px_rgba(8,18,44,.35)]"
         >
           {adminPages.map((item) => {
             const active =

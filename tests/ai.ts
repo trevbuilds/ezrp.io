@@ -9,6 +9,13 @@ export type Sent = {
   process?: { id: string; name: string };
   stream?: string;
   drawn?: string;
+  gotchas?: { id: string; title: string }[];
+  impact?: {
+    name: string;
+    date: string;
+    author: string;
+    saved: { text: string; maps: { id: string; steps: string[] }[] };
+  };
 };
 
 export const tallowbrook = fixture;
@@ -48,7 +55,31 @@ function answer(req: Sent, own: Answers): unknown {
     if (req.mode === "layers") return Object.fromEntries(layers);
     return Object.fromEntries(Object.entries(map).filter(([k]) => !LAYERS.includes(k)));
   }
+  if (req.mode === "gotcha-sources") return { results: (req.gotchas ?? []).map(checked) };
+  if (req.mode === "impact")
+    return { relevance: "no", why: "Made-up reason.", summary: "", impacts: [], dropped: 0 };
   return (fixture as Record<string, unknown>)[req.mode];
+}
+
+/** The site's own answer to a source check: found, related, none, and round again. */
+function checked({ id }: { id: string }, i: number) {
+  const status = (["found", "partly", "none"] as const)[i % 3]!;
+  const none = status === "none";
+  return {
+    id,
+    status,
+    sources: none
+      ? []
+      : [
+          {
+            url: `https://learn.microsoft.com/made-up/${i}`,
+            title: `Made-up page ${i}`,
+            publisher: "learn.microsoft.com",
+          },
+        ],
+    note: none ? "" : "What the made-up page says.",
+    checkedAt: "2026-12-27T01:00:00.000Z",
+  };
 }
 
 /** Answers every AI request from the fixture. Returns what was asked, in order. */

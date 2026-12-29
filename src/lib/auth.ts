@@ -17,6 +17,7 @@ import { useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import { partnerFrom, setPartner } from "@/lib/partner";
 
 export type AuthState =
   | { status: "loading" }
@@ -71,6 +72,7 @@ export function authStateFromStoredSession(raw: string): AuthState | null {
     if (!parsed || typeof parsed !== "object") return null;
     const user = (parsed as { user?: User }).user;
     if (!user || typeof user.id !== "string") return null;
+    setPartner(partnerFrom(user.user_metadata?.["ezrp_prefs"]));
     return toState(user);
   } catch {
     return null;
@@ -183,7 +185,9 @@ export async function refreshAuth() {
     if (next.status === "signed-in" && data)
       next = { ...next, name: data.display_name || next.name };
   }
-  if (current === revision) publish(next);
+  if (current !== revision) return;
+  setPartner(partnerFrom(user?.user_metadata?.["ezrp_prefs"]));
+  publish(next);
 }
 
 export function initialiseAuth(callback: (signedOut: boolean) => void) {
@@ -201,6 +205,7 @@ function start() {
   supabase.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") {
       revision++;
+      setPartner(null);
       publish(SIGNED_OUT);
       onIdentityChange?.(true);
       return;

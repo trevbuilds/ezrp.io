@@ -9,12 +9,23 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { Swimlane } from "@/components/Swimlane";
 import { benefitReadme, benefitSheets } from "@/lib/import/benefits";
-import { designBook, packContents, scopeBook, statusModel } from "@/lib/import/books";
+import {
+  activityBook,
+  deliverablesBook,
+  designBook,
+  impactBook,
+  packContents,
+  scopeBook,
+  statusModel,
+  testBook,
+} from "@/lib/import/books";
 import { registerSheets } from "@/lib/import/change";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
 import { drawable, numberSteps } from "@/lib/import/process-map";
 import { scopeDoc } from "@/lib/import/scope-doc";
+import { rfxOf } from "@/lib/import/selection";
+import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selection-docs";
 import type { Session } from "@/lib/import/session";
 import { flowOrder } from "@/lib/import/swimlane-layout";
 import { tasksCsv } from "@/lib/import/task-csv";
@@ -24,7 +35,7 @@ import { pptxBlob } from "@/lib/pptx-write";
 import { projectTitle } from "@/lib/saved-projects";
 import { exportStem, longDate, xlsxBlob } from "@/lib/xlsx-write";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
-import { BRAND } from "@/lib/brand-assets";
+import { exportMark, joined } from "@/lib/partner";
 
 export type PackEntry = {
   /** Folder and file name inside the zip. */
@@ -113,6 +124,64 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       data: await bytes(xlsxBlob(design.sheets, design.readme)),
     });
 
+  const list = deliverablesBook(s);
+  if (list)
+    out.push({
+      path: `2 Scope/${stem("deliverables")}.xlsx`,
+      step: "Scope",
+      about: "What this programme has to produce, with why, who owns it and when it is due.",
+      forWho: "The sponsor and programme manager, before the plan is baselined",
+      data: await bytes(xlsxBlob(list.sheets, list.readme)),
+    });
+
+  const tests = testBook(s);
+  if (tests)
+    out.push({
+      path: `3 Plan/${stem("test-scenarios")}.xlsx`,
+      step: "Plan",
+      about: "Business acceptance scenarios from the maps and requirements, with a result column.",
+      forWho: "The test lead and business testers",
+      data: await bytes(xlsxBlob(tests.sheets, tests.readme)),
+    });
+
+  if (s.scope.data) {
+    const book = selectionBook(s, asOf);
+    const reply = supplierBook(s, asOf);
+    out.push(
+      {
+        path: `2 Scope/Selection pack/${stem(rfxOf(s).file)}.docx`,
+        step: "Scope",
+        about: `The ${rfxOf(s).name.toLowerCase()}, built from your scope and requirements. Fill in what is still marked to be confirmed.`,
+        forWho: "Suppliers, once the panel has approved it",
+        data: await bytes(docxBlob(rfxDoc(s, asOf))),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("supplier-response")}.xlsx`,
+        step: "Scope",
+        about:
+          "The sheet suppliers fill in, so every answer comes back against the same reference.",
+        forWho: "Suppliers, with the request",
+        data: await bytes(xlsxBlob(reply.sheets, reply.readme)),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("demo-scripts")}.docx`,
+        step: "Scope",
+        about:
+          "Demonstration scripts built from your maps. They quote your pain points, so read them before sending.",
+        forWho: "Shortlisted suppliers",
+        data: await bytes(docxBlob(demoDoc(s, asOf))),
+      },
+      {
+        path: `2 Scope/Selection pack/${stem("selection-evaluation")}.xlsx`,
+        step: "Scope",
+        about:
+          "The traced requirements register, weighted criteria and blank scoring, reference and ten-year cost sheets. Not for suppliers.",
+        forWho: "The evaluation panel",
+        data: await bytes(xlsxBlob(book.sheets, book.readme)),
+      },
+    );
+  }
+
   // 3 Plan and 4 Deliver
   const plan = cleanPlan(s.plan.data);
   if (plan?.tasks.length) {
@@ -182,6 +251,25 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       forWho: "Change control board",
       data: await bytes(xlsxBlob(registerSheets(s))),
     });
+  const impacts = impactBook(s);
+  if (impacts)
+    out.push({
+      path: `${stem("impact-register")}.xlsx`,
+      step: "Project",
+      about:
+        "What new meetings and documents affect in the saved work, each with the words it rests on and what was decided.",
+      forWho: "Project manager and the change control board",
+      data: await bytes(xlsxBlob(impacts.sheets, impacts.readme)),
+    });
+  const activity = activityBook(s);
+  if (out.length && activity)
+    out.push({
+      path: `${stem("activity-log")}.xlsx`,
+      step: "Project",
+      about: "Who did what on this project, and when, as recorded in the browser.",
+      forWho: "Programme office",
+      data: await bytes(xlsxBlob(activity.sheets, activity.readme)),
+    });
   if (out.length)
     out.push({
       path: `${stem("project-pack")}.pptx`,
@@ -203,7 +291,7 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
   const lines = [
     `# ${title}: project pack`,
     "",
-    `${org ? `**${org}** · ` : ""}Made with [${BRAND.site}](https://${BRAND.site}) (${BRAND.name}) · ${longDate(asOf)}`,
+    joined([org && `**${org}**`, exportMark().madeByMd, longDate(asOf)]),
     "",
     "## Document control",
     "",
@@ -263,7 +351,7 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
       "",
       ...missing.map((m) => `- ${m.what}: not made yet (${m.step}).`),
       "",
-      "Make them in ezrp, then download the pack again.",
+      "Make them in the project, then download the pack again.",
       "",
     );
   lines.push(
@@ -271,24 +359,34 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
     "",
     "- Maps show how the work happens today, from your notes. Where the notes were silent the map shows a gap, not a guess.",
     "- Fit, gotchas and future-state rows are general good practice, not a vendor's answer. Confirm them in demos and workshops.",
-    "- Dates are worked back from your go-live. Change them in ezrp and download again, so every file stays in step.",
+    "- Dates are worked back from your go-live. Change them in the project and download again, so every file stays in step.",
     "",
   );
   return lines.join("\n");
 }
 
-/** Builds the zip and downloads it. Returns how many files went in. */
-export async function downloadProjectPack(s: Session): Promise<number> {
+/** The zip and what to call it, or null when there is nothing to put in it. */
+export async function projectPackBlob(
+  s: Session,
+): Promise<{ fileName: string; blob: Blob; files: number } | null> {
   const entries = await packEntries(s);
-  if (!entries.length) return 0;
+  if (!entries.length) return null;
   const org = s.intake.organisation?.trim() || "";
   const base = exportStem(org || projectTitle(s), "project");
-  downloadBlob(
-    `${base}.zip`,
-    zipBlob([
+  return {
+    fileName: `${base}.zip`,
+    blob: zipBlob([
       [`${base}/README.md`, packReadme(s, entries)],
       ...entries.map((e): [string, string | Uint8Array] => [`${base}/${e.path}`, e.data]),
     ]),
-  );
-  return entries.length;
+    files: entries.length,
+  };
+}
+
+/** Builds the zip and downloads it. Returns how many files went in. */
+export async function downloadProjectPack(s: Session): Promise<number> {
+  const pack = await projectPackBlob(s);
+  if (!pack) return 0;
+  downloadBlob(pack.fileName, pack.blob);
+  return pack.files;
 }

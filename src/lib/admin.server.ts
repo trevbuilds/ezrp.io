@@ -33,11 +33,19 @@ export function activityLabel(kind: string): string {
     chat: "Asked the assistant",
     scope: "Built a scope",
     gotchas: "Checked gotchas",
+    "gotcha-sources": "Checked gotcha sources",
     plan: "Drafted a plan",
     connects: "Mapped integrations",
+    registers: "Listed data and reports",
+    tests: "Wrote test scenarios",
     blueprint: "Built a blueprint",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",
+    unknowns: "Checked new files for answers",
+    impact: "Assessed new material",
+    "rfx-read": "Read a buyer's request",
+    "rfx-answer": "Drafted answers to a request",
+    criteria: "Wrote acceptance criteria",
   };
   return labels[kind] ?? kind;
 }

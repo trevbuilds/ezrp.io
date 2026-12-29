@@ -1,6 +1,6 @@
 import { THREADS, type Thread } from "./threads";
 
-/** Which problem the sample follows. On the navy hero, above the player. */
+/** Which problem the sample follows. It sits above the player. */
 export function ThreadPicker({
   value,
   onPick,
@@ -10,17 +10,17 @@ export function ThreadPicker({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="group" aria-label="Follow">
-      <span className="text-[13.5px] text-[#c9cee0]">Follow one problem</span>
+      <span className="text-[14.5px] text-muted-foreground">Follow one problem</span>
       {THREADS.map((x) => (
         <button
           key={x.id}
           type="button"
           aria-pressed={x.id === value.id}
           onClick={() => onPick(x)}
-          className={`rounded-full border px-3.5 py-1.5 text-[13.5px] font-medium transition ${
+          className={`min-h-9 rounded-[5px] border px-3.5 py-1.5 text-[14.5px] font-medium transition ${
             x.id === value.id
-              ? "border-[#f6f1ea] bg-[#f6f1ea] text-[oklch(0.19_0.055_265)]"
-              : "border-white/30 text-[#f6f1ea] hover:border-white/70"
+              ? "border-foreground bg-foreground text-background"
+              : "border-foreground/25 text-foreground hover:border-foreground"
           }`}
         >
           {x.name}

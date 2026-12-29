@@ -22,6 +22,7 @@ import {
   type Fit,
 } from "@/lib/import/phase2";
 import { openQuestionsOn } from "@/lib/import/process-map";
+import { included, requirements, weightsSet } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
 import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
 
@@ -33,21 +34,21 @@ import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
 
 const FIT_COLOUR: Record<Fit, string> = {
   standard: "#1f7a45",
-  configure: "#3f5d8c",
-  gap: "#c2410c",
-  validate: "#f59e42",
+  configure: "#645185",
+  gap: "#c03865",
+  validate: "#fe8ca8",
 };
 
 type State = "none" | "working" | "ready" | "stale" | "baselined";
 const STATE: Record<State, { label: string; cls: string; icon: ReactNode }> = {
   none: {
     label: "Not made yet",
-    cls: "bg-[#eef0f4] text-[#6b6b6b]",
+    cls: "bg-[#eef1ef] text-[#6b6b6b]",
     icon: <Circle className="size-3.5" aria-hidden />,
   },
   working: {
     label: "Working",
-    cls: "bg-[#e6eefc] text-[#3f5d8c]",
+    cls: "bg-[#f0e9ff] text-[#645185]",
     icon: <Circle className="size-3.5 animate-pulse" aria-hidden />,
   },
   ready: {
@@ -57,7 +58,7 @@ const STATE: Record<State, { label: string; cls: string; icon: ReactNode }> = {
   },
   stale: {
     label: "Out of date",
-    cls: "bg-[oklch(0.94_0.07_85)] text-[oklch(0.42_0.1_70)]",
+    cls: "bg-[oklch(0.94_0.07_85)] text-[oklch(0.42_0.1_5)]",
     icon: <CircleAlert className="size-3.5" aria-hidden />,
   },
   baselined: {
@@ -80,7 +81,7 @@ type Deliverable = {
   who: string;
   state: State;
   count: string;
-  to: "/scope" | "/gotchas" | "/design" | "/changes";
+  to: "/app/scope" | "/app/gotchas" | "/app/design" | "/app/select" | "/app/changes";
   search?: { view: "fit" };
   hash?: string;
 };
@@ -135,7 +136,7 @@ export function ScopeStatement() {
       who: "Signed off by the sponsor or steering committee",
       state: base ? "baselined" : scopeState,
       count: scope ? `${modules.length} modules · ${outside.length} outside` : "",
-      to: "/scope",
+      to: "/app/scope",
       hash: "statement",
     },
     {
@@ -144,7 +145,7 @@ export function ScopeStatement() {
       who: "For vendor demos and the partner's own fit-gap",
       state: scopeState,
       count: scope ? `${lines.length} lines · ${gaps} gap${gaps === 1 ? "" : "s"}` : "",
-      to: "/scope",
+      to: "/app/scope",
       search: { view: "fit" },
     },
     {
@@ -153,7 +154,7 @@ export function ScopeStatement() {
       who: "For vendor selection and design workshops",
       state: stateOf(s.gotchas, () => inputsNow("gotchas")),
       count: s.gotchas.data ? `${carried.length} carried · ${leftOut.length} left out` : "",
-      to: "/gotchas",
+      to: "/app/gotchas",
     },
     {
       name: "Service blueprints",
@@ -161,7 +162,7 @@ export function ScopeStatement() {
       who: "For future-state design workshops",
       state: bps.length === 0 ? "none" : bpStale ? "stale" : "ready",
       count: streams.length ? `${bps.length} of ${streams.length} value streams` : "",
-      to: "/design",
+      to: "/app/design",
       hash: "bp",
     },
     {
@@ -170,7 +171,7 @@ export function ScopeStatement() {
       who: "For the solution architect and enterprise architecture",
       state: stateOf(s.connects, () => inputsNow("connects")),
       count: s.connects.data ? `${systems.length} systems` : "",
-      to: "/design",
+      to: "/app/design",
       hash: "ctx",
     },
     {
@@ -181,8 +182,18 @@ export function ScopeStatement() {
       count: s.connects.data
         ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
         : "",
-      to: "/design",
+      to: "/app/design",
       hash: "ig",
+    },
+    {
+      name: "Selection pack",
+      what: "Requirements, weighted criteria, a request for proposal, demo scripts and blank scoring sheets.",
+      who: "For the evaluation panel and the suppliers it invites",
+      state: scopeState,
+      count: scope
+        ? `${included(requirements(s)).length} requirements${weightsSet(s) ? "" : " · weights to set"}`
+        : "",
+      to: "/app/select",
     },
   ];
   const readyCount = deliverables.filter((d) => d.state !== "none" && d.state !== "working").length;
@@ -306,7 +317,7 @@ export function ScopeStatement() {
               ), {done.length} process{done.length === 1 ? "" : "es"} mapped, {lines.length} scope
               lines.
             </p>
-            <ul className="mt-3 divide-y divide-[#eef0f4]">
+            <ul className="mt-3 divide-y divide-[#eef1ef]">
               {modules.map((m) => {
                 const ls = lines.filter((l) => l.module === m.id);
                 return (
@@ -319,7 +330,7 @@ export function ScopeStatement() {
                       <span className="text-xs text-muted-foreground">{m.why}</span>
                     </span>
                     <span>
-                      <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e3e8f0]">
+                      <span className="flex h-1.5 overflow-hidden rounded-full bg-[#e4e9e6]">
                         {FITS.map((f) => {
                           const n = ls.filter((l) => l.fit === f).length;
                           return (
@@ -394,27 +405,27 @@ export function ScopeStatement() {
                 ))}
                 <Settle
                   n={decideFirst.length}
-                  to="/gotchas"
+                  to="/app/gotchas"
                   text="gotcha to decide before design"
                   many="gotchas to decide before design"
                 />
                 <Settle
                   n={intDecisions.length}
-                  to="/design"
+                  to="/app/design"
                   hash="ig"
                   text="integration decision"
                   many="integration decisions"
                 />
                 <Settle
                   n={designDecisions}
-                  to="/design"
+                  to="/app/design"
                   hash="bp"
                   text="future-state design decision"
                   many="future-state design decisions"
                 />
                 <Settle
                   n={asks.length}
-                  to="/map"
+                  to="/app/map"
                   text="question the maps leave open"
                   many="questions the maps leave open"
                 />
@@ -452,7 +463,7 @@ export function ScopeStatement() {
                 {!constraints.length && !s.constraints?.date && (
                   <li className="text-muted-foreground">
                     No constraints recorded.{" "}
-                    <Link to="/plan" className="text-primary underline">
+                    <Link to="/app/plan" className="text-primary underline">
                       Add them on Plan
                     </Link>
                     .
@@ -468,7 +479,7 @@ export function ScopeStatement() {
         <NextBanner
           title="Next: the fit and gap, line by line"
           sub="Check each line's first-pass fit, then the gotchas, blueprints and integrations."
-          to="/scope"
+          to="/app/scope"
           label="Open fit and gap"
           search={{ view: "fit" }}
         />
@@ -485,7 +496,7 @@ function Settle({
   many,
 }: {
   n: number;
-  to: "/map" | "/gotchas" | "/design";
+  to: "/app/map" | "/app/gotchas" | "/app/design";
   hash?: string;
   text: string;
   many: string;

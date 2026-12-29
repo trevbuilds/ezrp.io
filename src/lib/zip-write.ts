@@ -7,6 +7,14 @@
 
 const enc = new TextEncoder();
 
+const downloadListeners = new Set<(fileName: string) => void>();
+
+/** Hear about each file handed to the browser, once it is built. Used by the activity log. */
+export function onDownload(listener: (fileName: string) => void) {
+  downloadListeners.add(listener);
+  return () => downloadListeners.delete(listener);
+}
+
 export function downloadBlob(fileName: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -14,6 +22,7 @@ export function downloadBlob(fileName: string, blob: Blob) {
   a.download = fileName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  for (const l of downloadListeners) l(fileName);
 }
 
 export function zipBlob(files: [string, string | Uint8Array][], type = "application/zip"): Blob {

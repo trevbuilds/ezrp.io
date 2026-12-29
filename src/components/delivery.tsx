@@ -83,16 +83,23 @@ export function NextBanner({
 }: {
   title: string;
   sub: string;
-  to: "/scope" | "/gotchas" | "/design" | "/plan" | "/deliver" | "/benefit";
+  to:
+    | "/app/scope"
+    | "/app/gotchas"
+    | "/app/design"
+    | "/app/select"
+    | "/app/plan"
+    | "/app/deliver"
+    | "/app/benefit";
   label: string;
   /** Only for /scope: open the fit and gap view rather than the scope statement. */
   search?: { view: "fit" };
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.055_265)] px-5 py-3.5 text-[#f6f1ea] print:hidden">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.03_165)] px-5 py-3.5 text-[#f2f6f3] print:hidden">
       <div>
         <p className="font-display text-lg">{title}</p>
-        <p className="text-sm text-[#f6f1ea]/75">{sub}</p>
+        <p className="text-sm text-[#f2f6f3]/75">{sub}</p>
       </div>
       <Button asChild>
         <Link to={to} {...(search ? { search } : {})}>
@@ -116,7 +123,7 @@ export function NeedsMaps() {
         back to how the work happens today.
       </p>
       <Button asChild className="mt-4">
-        <Link to="/map">
+        <Link to="/app/map">
           Map your current state <ArrowRight />
         </Link>
       </Button>
@@ -178,7 +185,7 @@ export function StepChips({
   const pain = plain.some((s) => info?.get(s)?.pain);
 
   const openStep = (num: string) =>
-    mapId ? ({ to: "/map" as const, search: { map: mapId, step: num } } as const) : null;
+    mapId ? ({ to: "/app/map" as const, search: { map: mapId, step: num } } as const) : null;
 
   return (
     <span className="inline-flex flex-wrap gap-1">
@@ -213,7 +220,7 @@ export function StepChips({
           )}
       {gaps.map((g) => {
         const link = openStep(g);
-        const cls = `${chipBase} border-dashed border-[#fe9f4d] bg-[#fff5ed]`;
+        const cls = `${chipBase} border-dashed border-[#5f7168] bg-[#ffffff]`;
         return link ? (
           <Link
             key={g}
@@ -267,16 +274,16 @@ export function GateStepper({
               <span
                 className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${
                   complete
-                    ? "bg-[oklch(0.19_0.055_265)] text-white"
+                    ? "bg-[oklch(0.19_0.03_165)] text-white"
                     : on
-                      ? "bg-primary text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "border border-[#1a1a1a]/30 text-[#6b6b6b]"
                 }`}
               >
                 {complete ? <Check className="size-3.5" /> : n}
               </span>
               <span
-                className={`h-0.5 flex-1 ${complete ? "bg-[oklch(0.19_0.055_265)]" : on ? "bg-primary" : "bg-[#e3e8f0]"}`}
+                className={`h-0.5 flex-1 ${complete ? "bg-[oklch(0.19_0.03_165)]" : on ? "bg-primary" : "bg-[#e4e9e6]"}`}
               />
             </div>
             <p className="mt-2 font-display text-lg leading-tight">{g}</p>
@@ -324,7 +331,7 @@ export function WorkstreamMatrix({
         </thead>
         <tbody>
           {WORKSTREAMS.map((w) => (
-            <tr key={w} className="border-t border-[#eef0f4]">
+            <tr key={w} className="border-t border-[#eef1ef]">
               <td className="py-2 pr-3">{w}</td>
               {GATES.map((g, i) => {
                 const tasks = plan.tasks.filter((t) => t.workstream === w && t.gate === i + 1);
@@ -334,9 +341,9 @@ export function WorkstreamMatrix({
                   <td key={g} className={`px-2 py-2 ${here === i + 1 ? "bg-primary/10" : ""}`}>
                     {tasks.length ? (
                       <span className="flex items-center gap-2">
-                        <span className="h-1.5 w-14 overflow-hidden rounded-full bg-[#e3e8f0]">
+                        <span className="h-1.5 w-14 overflow-hidden rounded-full bg-[#e4e9e6]">
                           <span
-                            className={`block h-full ${pct === 1 ? "bg-[oklch(0.19_0.055_265)]" : "bg-primary"}`}
+                            className={`block h-full ${pct === 1 ? "bg-[oklch(0.19_0.03_165)]" : "bg-primary"}`}
                             style={{ width: `${pct * 100}%` }}
                           />
                         </span>
@@ -345,7 +352,7 @@ export function WorkstreamMatrix({
                         </span>
                       </span>
                     ) : (
-                      <span className="text-xs text-[#c0c4cc]">–</span>
+                      <span className="text-xs text-[#c0c5c2]">–</span>
                     )}
                   </td>
                 );
@@ -365,17 +372,17 @@ export const levelCls: Record<string, string> = {
 };
 
 export const statusCls: Record<string, string> = {
-  "Not started": "bg-[#f1f1f1] text-[#5b6478]",
+  "Not started": "bg-[#f1f1f1] text-[#5a6860]",
   "On track": "bg-[#e7f6ec] text-[#1f7a45]",
   Waiting: "bg-[#fff1c2] text-[#7a5a00]",
   "At risk": "bg-[#ffe1e1] text-[#b42323]",
-  Done: "bg-[oklch(0.19_0.055_265)] text-white",
+  Done: "bg-[oklch(0.19_0.03_165)] text-white",
 };
 
 export const priorityCls: Record<string, string> = {
   Highest: "text-[#b42323]",
-  High: "text-[#c2410c]",
-  Medium: "text-[#5b6478]",
-  Low: "text-[#3f5d8c]",
-  Lowest: "text-[#8a8f98]",
+  High: "text-[#c03865]",
+  Medium: "text-[#5a6860]",
+  Low: "text-[#645185]",
+  Lowest: "text-[#8a908d]",
 };

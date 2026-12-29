@@ -67,7 +67,7 @@ function Requests() {
             onClick={() => setStatus(t.id)}
             className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
               status === t.id
-                ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
+                ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
                 : "border-border bg-white"
             }`}
           >

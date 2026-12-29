@@ -4,13 +4,24 @@
  * proposal only names things the step has, with values it allows).
  */
 import { BENEFIT_STATUSES } from "./benefits";
-import { DISPOSITIONS, FITS, ROLES, TASK_STATUSES, WORKSTREAMS } from "./phase2";
+import {
+  DATA_TREATMENTS,
+  DISPOSITIONS,
+  FITS,
+  REPORT_ACTIONS,
+  ROLES,
+  TEST_KINDS,
+  TEST_PRIORITIES,
+  TASK_STATUSES,
+  WORKSTREAMS,
+} from "./phase2";
 
 export const STEPS = [
   "map",
   "scope",
   "gotchas",
   "design",
+  "tests",
   "plan",
   "deliver",
   "benefit",
@@ -24,6 +35,7 @@ export const stepLabel: Record<Step, string> = {
   scope: "Scope",
   gotchas: "Vendor gotchas",
   design: "Future state",
+  tests: "Test scenarios",
   plan: "Plan",
   deliver: "Deliver",
   benefit: "Benefits",
@@ -33,7 +45,9 @@ export const stepLabel: Record<Step, string> = {
 
 /** Which step a page is, from its path. Anything outside the journey is the library. */
 export function stepOf(pathname: string): Step {
-  const first = pathname.split("/").filter(Boolean)[0] ?? "";
+  // The app lives under /app; its first segment there is the step.
+  const parts = pathname.split("/").filter(Boolean);
+  const first = (parts[0] === "app" ? parts[1] : parts[0]) ?? "";
   return (
     (
       {
@@ -42,6 +56,8 @@ export function stepOf(pathname: string): Step {
         scope: "scope",
         gotchas: "gotchas",
         design: "design",
+        deliverables: "scope",
+        tests: "tests",
         plan: "plan",
         deliver: "deliver",
         benefit: "benefit",
@@ -81,6 +97,21 @@ export const KINDS: Record<string, KindSpec> = {
     add: true,
     remove: true,
   },
+  test_scenario: {
+    label: "Test scenario",
+    steps: ["tests"],
+    fields: {
+      title: "text",
+      kind: TEST_KINDS,
+      priority: TEST_PRIORITIES,
+      given: "text",
+      expected: "text",
+      data: "text",
+      tester: "text",
+    },
+    add: false,
+    remove: true,
+  },
   scope_module: {
     label: "Module",
     steps: ["scope"],
@@ -108,7 +139,47 @@ export const KINDS: Record<string, KindSpec> = {
   integration: {
     label: "Integration",
     steps: ["design"],
-    fields: { disposition: DISPOSITIONS, dispositionNote: "text", decision: "text" },
+    fields: {
+      disposition: DISPOSITIONS,
+      dispositionNote: "text",
+      decision: "text",
+      frequency: "text",
+      volume: "text",
+      owner: "text",
+      failure: "text",
+    },
+  },
+  data_object: {
+    label: "Data to move",
+    steps: ["design"],
+    fields: {
+      name: "text",
+      source: "text",
+      treatment: DATA_TREATMENTS,
+      history: "text",
+      volume: "text",
+      owner: "text",
+      cleansing: "text",
+      check: "text",
+      decision: "text",
+    },
+    remove: true,
+  },
+  report: {
+    label: "Report",
+    steps: ["design"],
+    fields: {
+      name: "text",
+      audience: "text",
+      frequency: "text",
+      today: "text",
+      data: "text",
+      action: REPORT_ACTIONS,
+      delivery: "text",
+      owner: "text",
+      decision: "text",
+    },
+    remove: true,
   },
   task: {
     label: "Task",

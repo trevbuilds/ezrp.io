@@ -32,9 +32,13 @@ const TASK_LABELS: Record<AiTaskType, string> = {
   org: "Organisation guess",
   scope: "Scope",
   gotchas: "Gotchas",
+  "gotcha-sources": "Gotcha source check",
+  impact: "Impact assessment",
   "gap-close": "Gap close",
   plan: "Plan",
   connects: "Integrations",
+  registers: "Data and report registers",
+  tests: "Test scenarios",
   blueprint: "Blueprint",
   benefits: "Benefits",
   lessons: "Library lessons",
@@ -122,7 +126,7 @@ function AdminModelsPage() {
               onClick={() => setStrategy(opt.id)}
               className={`rounded-lg border px-3 py-2 text-left text-sm ${
                 strategy === opt.id
-                  ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.97_0.01_265)]"
+                  ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.97_0.006_165)]"
                   : "border-border"
               }`}
             >

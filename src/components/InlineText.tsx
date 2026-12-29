@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { guideBySlug } from "@/content/guides";
 
 const MARK = /(\*\*[^*]+\*\*|\[\^\d+\]|\[[^\]]+\]\([^)\s]+\))/g;
-const STEPS = ["/map", "/scope", "/plan", "/deliver", "/benefit"] as const;
+const STEPS = ["/app/map", "/app/scope", "/app/plan", "/app/deliver", "/app/benefit"] as const;
 type Step = (typeof STEPS)[number];
 
 const linkClass =

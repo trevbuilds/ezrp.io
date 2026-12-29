@@ -10,6 +10,7 @@
 import { useSyncExternalStore } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { track } from "@/lib/funnel";
 
 export type AllowanceCode =
   | "sign_in_required"
@@ -133,6 +134,7 @@ export async function aiFetch(url: string, init: RequestInit = {}): Promise<Resp
     if (body?.code && CODES.has(body.code)) {
       const message = fillWhen(body.message ?? "", body.resetsAt);
       prompt = { code: body.code as AllowanceCode, message };
+      track("wall", body.code);
       notify();
       // Callers read the message from the body: hand them the filled-in one.
       return Response.json({ ...body, message }, { status: res.status });

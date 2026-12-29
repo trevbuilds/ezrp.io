@@ -16,7 +16,7 @@ export type SearchHit = {
   /** Space-separated tokens cmdk / filter match against. */
   haystack: string;
   href: {
-    to: "/map" | "/scope" | "/plan" | "/deliver" | "/gotchas";
+    to: "/app/map" | "/app/scope" | "/app/plan" | "/app/deliver" | "/app/gotchas";
     search?: Record<string, string>;
   };
 };
@@ -26,9 +26,7 @@ function norm(s: string) {
 }
 
 function tokens(...parts: (string | undefined | null)[]) {
-  return parts
-    .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
-    .join(" ");
+  return parts.filter((p): p is string => typeof p === "string" && p.trim().length > 0).join(" ");
 }
 
 /** Stamp the active scenario onto a search bag when one is selected. */
@@ -50,7 +48,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
       title: run.name || "Map",
       subtitle: run.map.valueStream ? `Map · ${run.map.valueStream}` : "Map",
       haystack: tokens(run.name, run.map.valueStream, run.covers, run.map.whatThisIs),
-      href: { to: "/map", search: withScenario(s, { map: run.id }) },
+      href: { to: "/app/map", search: withScenario(s, { map: run.id }) },
     });
 
     const nums = stepNumbers(run.map);
@@ -74,7 +72,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
           run.map.valueStream,
         ),
         href: {
-          to: "/map",
+          to: "/app/map",
           search: withScenario(s, { map: run.id, ...(num ? { step: num } : {}) }),
         },
       });
@@ -101,7 +99,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
           line.comments,
           ...(line.steps ?? []),
         ),
-        href: { to: "/scope", search: withScenario(s, { line: line.id }) },
+        href: { to: "/app/scope", search: withScenario(s, { line: line.id }) },
       });
     }
   }
@@ -130,7 +128,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
           s.tracker.tasks[task.id]?.who,
         ),
         href: {
-          to: "/plan",
+          to: "/app/plan",
           search: withScenario(
             s,
             isDecision
@@ -148,7 +146,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
         subtitle: `Risk · ${risk.level}${risk.owner ? ` · ${risk.owner}` : ""}`,
         haystack: tokens(risk.title, risk.level, risk.owner, risk.from, risk.mitigation),
         href: {
-          to: "/plan",
+          to: "/app/plan",
           search: withScenario(s, { section: "risks", risk: risk.id }),
         },
       });
@@ -163,7 +161,7 @@ export function programmeSearchHits(s: Session): SearchHit[] {
       title: g.title,
       subtitle: `Gotcha · ${g.kind}${g.map ? ` · ${g.map}` : ""}`,
       haystack: tokens(g.title, g.body, g.ask, g.kind, g.source, g.search, ...(g.steps ?? [])),
-      href: { to: "/gotchas", search: withScenario(s, { g: g.id }) },
+      href: { to: "/app/gotchas", search: withScenario(s, { g: g.id }) },
     });
   }
 

@@ -36,12 +36,12 @@ export function WhatIf() {
     });
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
       <div>
-        <h2 className="text-balance font-['IBM_Plex_Sans_Condensed','IBM_Plex_Sans',sans-serif] text-[34px] font-bold leading-[1.04] md:text-[42px]">
+        <h2 className="text-balance text-[32px] font-medium leading-[1.08] tracking-[-0.032em] md:text-[40px]">
           Try a decision before you make it.
         </h2>
-        <p className="mt-3 text-[15.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-[16.5px] leading-[1.6] text-muted-foreground">
           The five steps stay linked. Turn one on for Northbank and see everything it touches.
         </p>
         <ul className="mt-6">
@@ -86,7 +86,7 @@ export function WhatIf() {
               {x.why}
             </span>
             <span
-              className={`justify-self-end whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-medium transition-opacity duration-300 ${
+              className={`justify-self-end whitespace-nowrap rounded-[4px] px-2.5 py-1 text-[12.5px] font-medium transition-opacity duration-300 ${
                 TONE[x.tone]
               } ${x.change ? "opacity-100" : "opacity-0"}`}
             >

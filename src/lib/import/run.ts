@@ -1,6 +1,9 @@
 import { getAuthState } from "@/lib/auth";
+import { allNames, listed, logActivity, trackOwn } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import type { Company, Outline, PartialMap } from "./process-map";
+import type { ToCheck } from "./gotcha-sources";
+import type { Saved } from "./impact-spec";
 import type { Constraints } from "./phase2";
 import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
@@ -32,11 +35,19 @@ type Req = {
     | "layers"
     | "scope"
     | "gotchas"
+    | "gotcha-sources"
     | "plan"
     | "connects"
+    | "registers"
+    | "tests"
     | "blueprint"
     | "benefits"
-    | "lessons";
+    | "lessons"
+    | "unknowns"
+    | "impact"
+    | "rfx-read"
+    | "rfx-answer"
+    | "criteria";
   files: string[];
   text: string;
   context: Intake;
@@ -44,6 +55,10 @@ type Req = {
   others?: string[];
   drawn?: string;
   stream?: string;
+  /** Mode "gotcha-sources": what to look for a published source on. */
+  gotchas?: ToCheck[];
+  /** Mode "impact": what the material is, and the saved project to compare it with. */
+  impact?: { name: string; date: string; author: string; saved: Saved };
   projectId?: string;
   idempotencyKey?: string;
 };
@@ -300,7 +315,7 @@ export function startOutline(): Promise<void> {
         const headline =
           n === 1 ? "Import ready · 1 process found" : `Import ready · ${n} processes found`;
         const notice = withProjectContext(getSession(), headline);
-        reportReady("import_ready", notice.title, { ...notice, href: "/map" });
+        reportReady("import_ready", notice.title, { ...notice, href: "/app/map" });
       });
     })
     .catch((err: unknown) => {
@@ -345,7 +360,7 @@ function constraintsFromFiles(now: Constraints | undefined, c: Company | undefin
 }
 
 /** Company details the files state, put into any intake answer still empty. */
-function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
+export function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
   if (!c) return intake;
   const take = (now: string, v: string | undefined) => (now.trim() ? now : (v ?? "").trim());
   return {
@@ -364,6 +379,15 @@ function fillFromFiles(intake: Intake, c: Company | undefined): Intake {
         : {}),
       ...(!intake.more["Systems being replaced"] && c.replacing?.length
         ? { "Systems being replaced": c.replacing.join(", ") }
+        : {}),
+      ...(!intake.more["Organisation type"]?.trim() && c.orgType?.trim()
+        ? { "Organisation type": c.orgType.trim() }
+        : {}),
+      ...(!intake.more["Country"]?.trim() && c.country?.trim()
+        ? { Country: c.country.trim() }
+        : {}),
+      ...(!intake.more["Why now"]?.trim() && c.whyNow?.trim()
+        ? { "Why now": c.whyNow.trim() }
         : {}),
     },
   };
@@ -459,7 +483,32 @@ export function removeSource(name: string): number {
       { name, at: new Date().toISOString(), maps: changed },
     ],
   });
+  logActivity(
+    "source-removed",
+    "Project",
+    `Removed the source ${name}`,
+    changed ? `${changed} map${changed === 1 ? "" : "s"} changed` : "No map changed",
+  );
   return changed;
+}
+
+const mapCount = (names: string[]) => `${names.length} map${names.length === 1 ? "" : "s"}`;
+
+/** One entry for a round of drawing, naming the maps that came out of it. */
+function logDrawn(ids: string[], planned: number, again: boolean) {
+  const names = getSession()
+    .runs.filter((r) => ids.includes(r.id))
+    .map((r) => r.name);
+  if (!names.length) return;
+  trackOwn("map");
+  const rest = planned - names.length;
+  const detail = [allNames(names), rest > 0 ? `${rest} of ${planned} did not finish` : ""];
+  logActivity(
+    again ? "maps-redrawn" : "maps-drawn",
+    "Map",
+    `${again ? "Redrew" : "Drew"} ${mapCount(names)}: ${listed(names)}`,
+    detail.filter(Boolean).join("\n"),
+  );
 }
 
 /**
@@ -490,6 +539,16 @@ export function removeMaps(ids: string[], movedTo?: string) {
         .map((run) => ({ run, at, ...(movedTo ? { movedTo } : {}) })),
     ],
   });
+  const names = s.runs.filter((r) => gone.has(r.id)).map((r) => r.name);
+  if (names.length)
+    logActivity(
+      "map-removed",
+      "Map",
+      movedTo
+        ? `Moved ${mapCount(names)} to the project ${movedTo}: ${listed(names)}`
+        : `Took ${mapCount(names)} out of the project: ${listed(names)}`,
+      allNames(names),
+    );
 }
 
 /** Puts a map that was taken out back into the project. */
@@ -520,6 +579,7 @@ export function putMapBack(id: string) {
         : s.outline,
     removedMaps: (s.removedMaps ?? []).filter((m) => m.run.id !== id),
   });
+  logActivity("map-restored", "Map", `Put the map ${run.name} back into the project`);
 }
 
 /** Puts an earlier drawing back, and keeps the current one in the history. */
@@ -571,7 +631,8 @@ async function layersFor(
   }
 }
 
-async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<void> {
+/** Draws one map. Returns whether a new drawing landed. */
+async function drawOne(run: MapRun, text: string, files: string[], attempt = 0): Promise<boolean> {
   const signal = mapStop.signal;
   const here = sameProject();
   const s = getSession();
@@ -631,12 +692,12 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       undefined,
       signal,
     );
-    if (!here()) return;
+    if (!here()) return false;
     const drawn = JSON.parse(final) as PartialMap;
     if (!drawn.steps?.length) throw new EmptyMap();
     updateRun(run.id, { map: drawn });
     Object.assign(drawn, await layersFor(run, drawn, text, files, inputs, signal));
-    if (!here()) return;
+    if (!here()) return false;
     // Keep gap edits the person made on the previous drawing when we can match
     // them (by id, sources or title). Unmatched edits remain in Versions.
     const previous = history[0]?.data;
@@ -650,8 +711,9 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       }),
     }));
     emit({ run: run.name, kind: "done", text: `Finished “${run.name}”` });
+    return true;
   } catch (err) {
-    if (!here()) return;
+    if (!here()) return false;
     // An empty map is never a result: draw it once more before giving up.
     if (err instanceof EmptyMap && attempt === 0 && !signal.aborted) {
       updateRun(run.id, { map: {} as PartialMap });
@@ -676,6 +738,7 @@ async function drawOne(run: MapRun, text: string, files: string[], attempt = 0):
       });
     } else updateRun(run.id, { status: "error", error: message });
     emit({ run: run.name, kind: "error", text: `Couldn't finish “${run.name}”: ${message}` });
+    return false;
   }
 }
 
@@ -722,13 +785,16 @@ export async function startMaps() {
   });
   const here = sameProject();
   const queue = [...fresh];
+  const drawn: string[] = [];
   const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
+    for (let next = queue.shift(); next; next = queue.shift())
+      if (await drawOne(next, text, files)) drawn.push(next.id);
   };
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   const planned = fresh.length;
   await Promise.all([worker(), worker(), worker()]);
   if (!here()) return;
+  logDrawn(drawn, planned, false);
   const done = getSession().runs.filter(
     (r) => fresh.some((f) => f.id === r.id) && r.status === "done",
   ).length;
@@ -740,7 +806,7 @@ export async function startMaps() {
         headline,
         done < planned ? `${done} of ${planned} finished` : undefined,
       );
-      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+      reportReady("map_ready", notice.title, { ...notice, href: "/app/map" });
     });
   }
 }
@@ -754,12 +820,15 @@ export async function redrawMaps(ids: string[]) {
   for (const r of queue) updateRun(r.id, { status: "queued", history: mapHistory(r) });
   const here = sameProject();
   const plannedIds = queue.map((r) => r.id);
+  const drawn: string[] = [];
   mapStop.signal.addEventListener("abort", () => stopQueued(queue.splice(0)));
   const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) await drawOne(next, text, files);
+    for (let next = queue.shift(); next; next = queue.shift())
+      if (await drawOne(next, text, files)) drawn.push(next.id);
   };
   await Promise.all([worker(), worker(), worker()]);
   if (!here()) return;
+  logDrawn(drawn, plannedIds.length, true);
   const done = getSession().runs.filter(
     (r) => plannedIds.includes(r.id) && r.status === "done",
   ).length;
@@ -767,7 +836,7 @@ export async function redrawMaps(ids: string[]) {
     void import("@/lib/notifications-ready").then(({ reportReady, withProjectContext }) => {
       const headline = done === 1 ? "Redrawn map ready" : `${done} redrawn maps ready`;
       const notice = withProjectContext(getSession(), headline);
-      reportReady("map_ready", notice.title, { ...notice, href: "/map" });
+      reportReady("map_ready", notice.title, { ...notice, href: "/app/map" });
     });
   }
 }
@@ -802,7 +871,11 @@ export function retryMap(id: string) {
   const { s, text, files } = notes();
   const run = s.runs.find((r) => r.id === id);
   // Files aren't kept once the tab closes: without them there is nothing to draw from.
-  if (run && text.trim()) void drawOne(run, text, files);
+  if (!run || !text.trim()) return;
+  const again = run.status === "done" || !!run.history?.length;
+  void drawOne(run, text, files).then((ok) => {
+    if (ok) logDrawn([id], 1, again);
+  });
 }
 
 /** What we could tell about an organisation from its name. */

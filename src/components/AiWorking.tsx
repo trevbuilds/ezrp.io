@@ -4,6 +4,10 @@ import { useState } from "react";
 import { Activity } from "@/components/Activity";
 import { Button } from "@/components/ui/button";
 import { stopMaps } from "@/lib/import/run";
+import { useSourceRun, type SourceRun } from "@/lib/import/gotcha-sources";
+import { useImpactRun, type ImpactRun } from "@/lib/import/impact-run";
+import { useCriteriaRun, type CriteriaRun } from "@/lib/import/criteria";
+import { useRespondRun, type RespondRun } from "@/lib/import/respond";
 import { useSession, type Session } from "@/lib/import/session";
 import { stopAll, type Kept } from "@/lib/import/versions";
 
@@ -15,7 +19,7 @@ import { stopAll, type Kept } from "@/lib/import/versions";
  * the bottom of every page whenever anything is generating.
  */
 
-/** The one Stop button: big, orange and obvious. It lives only in the pinned bar. */
+/** The one Stop button: big and obvious. It lives only in the pinned bar. */
 export function StopButton({
   onClick,
   className = "",
@@ -41,13 +45,21 @@ function lastThought(t: string | undefined): string | undefined {
 }
 
 /** What is generating right now, in plain words, and its progress so far. */
-function generating(s: Session): { what: string; phase?: Kept<unknown> } | null {
+function generating(
+  s: Session,
+  sources: SourceRun,
+  impact: ImpactRun,
+  respond: RespondRun,
+  criteria: CriteriaRun,
+): { what: string; phase?: Kept<unknown> } | null {
   const drawing = s.runs.filter((r) => r.status === "drawing" || r.status === "queued").length;
   if (drawing) return { what: `Drawing ${drawing} map${drawing === 1 ? "" : "s"}` };
   const steps: [Kept<unknown> | undefined, string][] = [
     [s.scope, "Working out the scope"],
     [s.gotchas, "Checking for gotchas"],
     [s.connects, "Finding systems and integrations"],
+    [s.registers, "Listing data and reports"],
+    [s.tests, "Writing test scenarios"],
     [s.plan, "Building your plan"],
     [s.benefits, "Tracing benefits"],
     [s.lessons, "Looking for lessons"],
@@ -56,6 +68,42 @@ function generating(s: Session): { what: string; phase?: Kept<unknown> } | null 
     ),
   ];
   for (const [p, what] of steps) if (p?.status === "working") return { what, phase: p };
+  if (sources.working)
+    return {
+      what: "Checking sources",
+      phase: {
+        data: null,
+        status: "working",
+        ...(sources.startedAt ? { startedAt: sources.startedAt } : {}),
+      },
+    };
+  if (impact.working)
+    return {
+      what: "Assessing new material",
+      phase: {
+        data: null,
+        status: "working",
+        ...(impact.startedAt ? { startedAt: impact.startedAt } : {}),
+      },
+    };
+  if (criteria.working)
+    return {
+      what: criteria.text,
+      phase: {
+        data: null,
+        status: "working",
+        ...(criteria.startedAt ? { startedAt: criteria.startedAt } : {}),
+      },
+    };
+  if (respond.working)
+    return {
+      what: respond.text,
+      phase: {
+        data: null,
+        status: "working",
+        ...(respond.startedAt ? { startedAt: respond.startedAt } : {}),
+      },
+    };
   return null;
 }
 
@@ -65,7 +113,7 @@ function generating(s: Session): { what: string; phase?: Kept<unknown> } | null 
  */
 export function GeneratingBar() {
   const s = useSession();
-  const g = generating(s);
+  const g = generating(s, useSourceRun(), useImpactRun(), useRespondRun(), useCriteriaRun());
   if (!g) return null;
   const so = tally(g.phase?.data);
   return (

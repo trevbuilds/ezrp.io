@@ -66,10 +66,10 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
             <section
               key={v.name}
               style={{ flex: `${span} 1 ${span * 15}rem` }}
-              className="min-w-0 rounded-lg border border-[#d9e4f5] bg-[#f5f8fd] p-2"
+              className="min-w-0 rounded-lg border border-[#dbe7e0] bg-[#f5f9f7] p-2"
             >
               <header className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#33415c]">
+                <h4 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2d483b]">
                   {v.name}
                 </h4>
                 <span className="shrink-0 text-[11px] text-muted-foreground">
@@ -121,7 +121,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                             ? "border-primary ring-1 ring-primary"
                             : rel
                               ? "border-primary/60"
-                              : "border-[#e3e8f0] hover:border-[#b9c6db]"
+                              : "border-[#e4e9e6] hover:border-[#bbc9c1]"
                         } ${dim ? "opacity-40" : ""} ${run ? "" : "border-dashed"}`}
                       >
                         <span
@@ -144,7 +144,7 @@ export function ProcessOverview({ outline, runs, active, onOpen }: Props) {
                         </span>
                         {(degree.get(p.id) ?? 0) > 0 && (
                           <span
-                            className="mt-0.5 shrink-0 rounded-full bg-[#eef2f8] px-1.5 text-[10.5px] text-[#5b6478]"
+                            className="mt-0.5 shrink-0 rounded-full bg-[#eff3f0] px-1.5 text-[10.5px] text-[#5a6860]"
                             title="Hand-offs to and from other processes"
                           >
                             ⇄ {degree.get(p.id)}

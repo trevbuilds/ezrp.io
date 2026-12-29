@@ -74,7 +74,7 @@ export function ScopeSaveStatus() {
       <span>Saved to your account{active ? " as" : ""}</span>
       {active && <ScopeNameEditor scope={active} />}
       <span aria-hidden>·</span>
-      <Link to="/work" className="text-primary transition hover:brightness-110">
+      <Link to="/app/work" className="text-primary transition hover:brightness-110">
         My work →
       </Link>
     </div>

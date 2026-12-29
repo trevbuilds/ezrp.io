@@ -117,7 +117,7 @@ function Queue() {
               onClick={() => setStatus(t.id)}
               className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
                 status === t.id
-                  ? "border-[oklch(0.19_0.055_265)] bg-[oklch(0.19_0.055_265)] text-white"
+                  ? "border-[oklch(0.19_0.03_165)] bg-[oklch(0.19_0.03_165)] text-white"
                   : "border-border bg-white"
               }`}
             >
@@ -140,7 +140,7 @@ function Queue() {
               <button
                 onClick={() => setSel(r.id)}
                 className={`block w-full border-b border-border px-4 py-3 text-left ${
-                  r.id === sel ? "bg-white shadow-[inset_3px_0_0_oklch(0.57_0.17_40)]" : ""
+                  r.id === sel ? "bg-white shadow-[inset_3px_0_0_oklch(0.42_0.095_160)]" : ""
                 }`}
               >
                 <b className="block text-sm font-semibold leading-snug">{r.title}</b>
@@ -301,7 +301,7 @@ function Detail({ row, onDone }: { row: ReviewRow; onDone: () => void }) {
             size="sm"
             disabled={busy}
             onClick={() => void act("accept")}
-            className="bg-[oklch(0.57_0.17_40)] text-white hover:bg-[oklch(0.52_0.17_40)]"
+            className="bg-[oklch(0.42_0.095_160)] text-white hover:bg-[oklch(0.52_0.17_5)]"
           >
             {editing ? "Save and accept" : "Accept"}
           </Button>
@@ -376,7 +376,7 @@ function Check({
               ? "text-[oklch(0.55_0.12_155)]"
               : warnOnly
                 ? "text-muted-foreground"
-                : "text-[oklch(0.5_0.12_70)]"
+                : "text-[oklch(0.5_0.12_5)]"
           }
         >
           {ok ? "✓" : warnOnly ? "·" : "!"}

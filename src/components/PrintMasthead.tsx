@@ -1,5 +1,6 @@
 import { LogoMark } from "@/components/Logo";
 import { useSession } from "@/lib/import/session";
+import { usePartner } from "@/lib/partner";
 import { projectTitle } from "@/lib/saved-projects";
 
 /**
@@ -8,6 +9,7 @@ import { projectTitle } from "@/lib/saved-projects";
  */
 export function PrintMasthead() {
   const s = useSession();
+  const partner = usePartner();
   const org = s.intake.organisation?.trim() ?? "";
   const title = projectTitle(s);
   const hasWork = s.outline !== null || s.runs.some((r) => r.status === "done");
@@ -34,11 +36,13 @@ export function PrintMasthead() {
   return (
     <header className="print-doc-masthead mb-5 hidden border-b border-black/15 pb-3 print:block">
       <div className="flex items-center gap-2.5 text-[#1a1a1a]">
-        <LogoMark className="h-6 w-6 shrink-0" />
+        {!partner && <LogoMark className="h-6 w-6 shrink-0" />}
         <div>
-          <p className="text-[15px] font-semibold tracking-[-0.01em]">Easy Resource Planning</p>
+          <p className="text-[15px] font-semibold tracking-[-0.01em]">
+            {partner ? partner.firm : "Easy Resource Planning"}
+          </p>
           <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-black/50">
-            ezrp · draft
+            {partner ? "Draft" : "ezrp · draft"}
           </p>
         </div>
       </div>

@@ -6,6 +6,12 @@
  * point back to the step it came from.
  */
 
+import {
+  checkGotchaSources,
+  dropSourceCheck,
+  sourceCheckOf,
+  sourceLine,
+} from "./gotcha-sources";
 import { asPains, asRequirements, drawable, numberSteps, type PartialMap } from "./process-map";
 import { sameProject } from "./project-epoch";
 import { followIds, steadyIds } from "./stable-ids";
@@ -15,6 +21,7 @@ import {
   fingerprint,
   generate,
   KEEP,
+  logOutput,
   restoreVersion,
   stopEpoch,
   type Kept,
@@ -139,6 +146,7 @@ export const gotchaLabel: Record<GotchaKind, string> = {
   validate: "Validate first",
   know: "Good to know",
 };
+/** `source` and `search` are the AI's suggestion of where to look, never a citation: see gotcha-sources.ts. */
 export type Gotcha = {
   id: string;
   kind: GotchaKind;
@@ -447,6 +455,11 @@ export type Integration = {
   map: string;
   steps: string[];
   decision: string;
+  /** Missing on versions made before these were added. */
+  frequency?: string;
+  volume?: string;
+  owner?: string;
+  failure?: string;
 };
 export const EXT_KINDS = ["addon", "partner", "custom", "decide"] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
@@ -539,12 +552,178 @@ export const connectsJsonSchema = obj({
       map: str,
       steps: strs,
       decision: str,
+      frequency: str,
+      volume: str,
+      owner: str,
+      failure: str,
     }),
   ),
   blocking: str,
   extensions: arr(obj({ id: str, name: str, kind: en(EXT_KINDS), why: str })),
   layers: arr(obj({ id: str, name: str, what: str, parts: strs, note: str })),
 });
+
+// ---------------------------------------------------------------- data to move and reports
+
+export const DATA_KINDS = ["master", "open", "balance", "history", "reference"] as const;
+export type DataKind = (typeof DATA_KINDS)[number];
+export const dataKindLabel: Record<DataKind, string> = {
+  master: "Master records",
+  open: "Open items",
+  balance: "Balances",
+  history: "History",
+  reference: "Settings and codes",
+};
+export const DATA_TREATMENTS = ["migrate", "archive", "leave", "decide"] as const;
+export type DataTreatment = (typeof DATA_TREATMENTS)[number];
+export const treatmentLabel: Record<DataTreatment, string> = {
+  migrate: "Move",
+  archive: "Archive",
+  leave: "Leave behind",
+  decide: "Decide",
+};
+export const REPORT_ACTIONS = ["keep", "rebuild", "retire", "new", "decide"] as const;
+export type ReportAction = (typeof REPORT_ACTIONS)[number];
+export const reportActionLabel: Record<ReportAction, string> = {
+  keep: "Keep",
+  rebuild: "Rebuild",
+  retire: "Retire",
+  new: "New",
+  decide: "Decide",
+};
+
+export type DataObject = {
+  id: string;
+  name: string;
+  kind: DataKind;
+  source: string;
+  treatment: DataTreatment;
+  history: string;
+  volume: string;
+  owner: string;
+  cleansing: string;
+  check: string;
+  decision: string;
+  map: string;
+  steps: string[];
+};
+export type ReportItem = {
+  id: string;
+  name: string;
+  audience: string;
+  frequency: string;
+  today: string;
+  data: string;
+  action: ReportAction;
+  delivery: string;
+  owner: string;
+  decision: string;
+  map: string;
+  steps: string[];
+};
+export type Registers = { objects: DataObject[]; reports: ReportItem[] };
+
+export const registersJsonSchema = obj({
+  objects: arr(
+    obj({
+      id: str,
+      name: str,
+      kind: en(DATA_KINDS),
+      source: str,
+      treatment: en(DATA_TREATMENTS),
+      history: str,
+      volume: str,
+      owner: str,
+      cleansing: str,
+      check: str,
+      decision: str,
+      map: str,
+      steps: strs,
+    }),
+  ),
+  reports: arr(
+    obj({
+      id: str,
+      name: str,
+      audience: str,
+      frequency: str,
+      today: str,
+      data: str,
+      action: en(REPORT_ACTIONS),
+      delivery: str,
+      owner: str,
+      decision: str,
+      map: str,
+      steps: strs,
+    }),
+  ),
+});
+
+export const TEST_KINDS = [
+  "end-to-end",
+  "exception",
+  "integration",
+  "data",
+  "access",
+  "report",
+  "parallel",
+] as const;
+export type TestKind = (typeof TEST_KINDS)[number];
+export const testKindLabel: Record<TestKind, string> = {
+  "end-to-end": "End to end",
+  exception: "Exception",
+  integration: "Integration",
+  data: "Data",
+  access: "Access and approval",
+  report: "Report",
+  parallel: "Parallel run",
+};
+export const TEST_PRIORITIES = ["high", "medium", "low"] as const;
+export type TestPriority = (typeof TEST_PRIORITIES)[number];
+
+export type TestScenario = {
+  id: string;
+  title: string;
+  kind: TestKind;
+  priority: TestPriority;
+  given: string;
+  actions: string[];
+  expected: string;
+  data: string;
+  tester: string;
+  requirements: string[];
+  map: string;
+  steps: string[];
+};
+export type TestPack = { scenarios: TestScenario[] };
+
+export const testsJsonSchema = obj({
+  scenarios: arr(
+    obj({
+      id: str,
+      title: str,
+      kind: en(TEST_KINDS),
+      priority: en(TEST_PRIORITIES),
+      given: str,
+      actions: strs,
+      expected: str,
+      data: str,
+      tester: str,
+      requirements: strs,
+      map: str,
+      steps: strs,
+    }),
+  ),
+});
+
+/** The requirements on the maps, with the ids a scenario quotes to trace back. */
+export function mapRequirements(runs: MapRun[]): { id: string; map: string; text: string }[] {
+  return runs
+    .filter((r) => r.status === "done")
+    .flatMap((r) =>
+      asRequirements(r.map).map((q) => ({ id: `${r.id}/${q.id}`, map: r.id, text: q.text })),
+    );
+}
 
 // ---------------------------------------------------------------- digests for the model
 
@@ -736,20 +915,25 @@ function digestScope(scope: Partial<Scope>, modulesOut: string[] = []): string {
     .join("\n");
 }
 
-function digestGotchas(g: Gotchas | null, left: string[], as: Session["gotchaAs"] = {}): string {
+function digestGotchas(
+  g: Gotchas | null,
+  left: string[],
+  as: Session["gotchaAs"] = {},
+  source?: (g: Gotcha) => string,
+): string {
   if (!g) return "";
   return (g.gotchas ?? [])
     .filter((x) => x?.id && !left.includes(x.id))
     .map(
       (x) =>
-        `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${as[x.id] ?? x.planAs}): ${x.ask}`,
+        `- [${x.id}] ${x.title} (${gotchaLabel[x.kind]}; plan as ${as[x.id] ?? x.planAs}): ${x.ask}${source ? ` [${source(x)}]` : ""}`,
     )
     .join("\n");
 }
 
 // ---------------------------------------------------------------- runners
 
-type PhaseKey = "scope" | "gotchas" | "plan" | "connects";
+type PhaseKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests";
 
 /** Marks what a person added themselves, so making the step again keeps it. */
 export const ADDED_IN_CHAT = "Added in chat";
@@ -874,10 +1058,37 @@ export const inputText = {
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   connects: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
+  registers: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Systems around the ERP\n${
+      (s.connects.data?.systems ?? [])
+        .filter((x) => x?.name)
+        .map((x) => `- ${x.name} (${x.role}): ${dispositionLabel[x.disposition] ?? x.disposition}`)
+        .join("\n") || "(not worked out yet)"
+    }`,
+  tests: (s: Session, maps = digestMaps) =>
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Requirements (id: text)\n${
+      mapRequirements(s.runs)
+        .map((q) => `- ${q.id}: ${q.text}`)
+        .join("\n") || "(none on the maps)"
+    }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
+      s.registers?.data
+        ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
+        : ""
+    }`,
   plan: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
-      digestGotchas(s.gotchas.data, s.leftOut, s.gotchaAs) || "(none)"
+      digestGotchas(
+        s.gotchas.data,
+        s.leftOut,
+        s.gotchaAs,
+        // Only in what is sent: checking a source must not mark the plan out of date.
+        maps === digestMaps ? undefined : (g) => sourceLine(sourceCheckOf(s, g)),
+      ) || "(none)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
+      s.registers?.data
+        ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
+        : ""
+    }${
       digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
     }${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
   blueprint: (s: Session, stream: string, maps = digestMaps) => {
@@ -897,7 +1108,7 @@ export const inputText = {
 
 /** The fingerprint a step would have if it were made now, to compare with what it was made from. */
 export function inputsNow(
-  mode: "scope" | "gotchas" | "plan" | "connects" | "blueprint",
+  mode: "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "blueprint",
   stream = "",
 ): string {
   const s = getSession();
@@ -935,8 +1146,14 @@ export function startScope() {
   });
 }
 
-export function startGotchas() {
-  return runPhase<Gotchas>("gotchas", steadyGotchas(getSession()));
+/**
+ * Makes the gotchas, then looks for a published source for each, as one
+ * action. If the first half is stopped or fails there is no second half; if
+ * the second is, the gotchas stay and read as not checked.
+ */
+export async function startGotchas(): Promise<void> {
+  dropSourceCheck();
+  if (await runPhase<Gotchas>("gotchas", steadyGotchas(getSession()))) await checkGotchaSources();
 }
 
 export async function startPlan() {
@@ -984,6 +1201,8 @@ function digestConnects(c: Connects | null): string {
       (i) =>
         `- [${i.id}] ${nm(i.from)} -> ${nm(i.to)}: ${i.what}; ${dispositionLabel[i.disposition] ?? i.disposition}${
           i.decision ? `; DECISION: ${i.decision}` : ""
+        }${i.frequency ? `; ${i.frequency}` : ""}${i.owner ? `; owner ${i.owner}` : ""}${
+          i.failure ? `; on failure: ${i.failure}` : ""
         }; map "${i.map}" ${(i.steps ?? []).join(", ")}`,
     )
     .join("\n");
@@ -999,6 +1218,24 @@ function digestConnects(c: Connects | null): string {
     )
     .join("\n");
   return `${systems}\n${ints}${exts ? `\n${exts}` : ""}${layers ? `\n${layers}` : ""}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
+}
+
+function digestRegisters(r: Registers): string {
+  const objects = (r.objects ?? [])
+    .filter((o) => o?.id && o.name)
+    .map(
+      (o) =>
+        `- [${o.id}] ${o.name} (${dataKindLabel[o.kind] ?? o.kind}) from ${o.source}: ${treatmentLabel[o.treatment] ?? o.treatment}; history: ${o.history}; owner ${o.owner}${o.decision ? `; DECISION: ${o.decision}` : ""}`,
+    )
+    .join("\n");
+  const reports = (r.reports ?? [])
+    .filter((x) => x?.id && x.name)
+    .map(
+      (x) =>
+        `- [${x.id}] ${x.name} for ${x.audience}: ${reportActionLabel[x.action] ?? x.action}; ${x.delivery}; owner ${x.owner}${x.decision ? `; DECISION: ${x.decision}` : ""}`,
+    )
+    .join("\n");
+  return [objects, reports].filter(Boolean).join("\n");
 }
 
 /** The finished maps in one value stream. */
@@ -1023,6 +1260,47 @@ export function startConnects() {
     ...raw,
     integrations: (raw.integrations ?? []).map(pin),
   }));
+}
+
+/** The data the old system hands over, and the reports people rely on. */
+export function startRegisters() {
+  const s = getSession();
+  const prev = s.registers.data;
+  // Rows keep their ids across versions, so comments stay with the right one.
+  const objects = steadyIds(
+    prev?.objects ?? [],
+    idsIn(s.registers, (d) => d.objects ?? []),
+    (o) => o.name ?? "",
+  );
+  const reports = steadyIds(
+    prev?.reports ?? [],
+    idsIn(s.registers, (d) => d.reports ?? []),
+    (r) => r.name ?? "",
+  );
+  return runPhase<Registers>(
+    "registers",
+    prev
+      ? (raw) => ({
+          objects: objects(raw.objects ?? []).items,
+          reports: reports(raw.reports ?? []).items,
+        })
+      : undefined,
+  );
+}
+
+/** Test scenarios traced back to the maps and their requirements. */
+export function startTests() {
+  const s = getSession();
+  const prev = s.tests.data;
+  const ids = steadyIds(
+    prev?.scenarios ?? [],
+    idsIn(s.tests, (d) => d.scenarios ?? []),
+    (t) => t.title ?? "",
+  );
+  return runPhase<TestPack>(
+    "tests",
+    prev ? (raw) => ({ scenarios: ids(raw.scenarios ?? []).items }) : undefined,
+  );
 }
 
 /** The future-state service blueprint for one value stream. */
@@ -1557,7 +1835,7 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 
 // ---------------------------------------------------------------- versions
 
-type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "benefits" | "lessons";
+type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "benefits" | "lessons";
 
 export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
 
@@ -1998,17 +2276,23 @@ export function editScopeLine(id: string, patch: ScopeLineEdit, note?: string) {
 
 /** Puts an earlier version back; the current one goes into Versions. */
 export function restorePhase(key: KeptKey, index: number) {
+  const picked = (getSession()[key] as Kept<unknown> | undefined)?.history?.[index];
   setSession((cur) => {
     const p = cur[key] as Kept<unknown> | undefined;
     return p ? ({ [key]: restoreVersion(p, index) } as Partial<Session>) : {};
   });
+  if (picked) logOutput("version-restored", key, "", madeOn(picked.at));
 }
 
+const madeOn = (at: string) => `The version made on ${new Date(at).toLocaleString("en-AU")}`;
+
 export function restoreBlueprint(stream: string, index: number) {
+  const picked = getSession().blueprints[stream]?.history?.[index];
   setSession((cur) => {
     const p = cur.blueprints[stream];
     return p ? { blueprints: { ...cur.blueprints, [stream]: restoreVersion(p, index) } } : {};
   });
+  if (picked) logOutput("version-restored", "blueprint", stream, madeOn(picked.at));
 }
 
 /** Records what work made before fingerprints existed stands on now. */

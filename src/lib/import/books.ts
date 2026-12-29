@@ -2,7 +2,20 @@
  * The workbooks each step hands over, built from the project alone so a page
  * and the whole-project pack download the same file.
  */
+import type { ActivityEntry } from "./activity";
+import { mapRequirements, testKindLabel } from "./phase2";
+import {
+  deliverables,
+  MADE,
+  NEED_STATES,
+  needLabel,
+  tally,
+  type InArea,
+  type NeedState,
+} from "./deliverables";
 import { docControl } from "./doc-control";
+import type { Assessment, ImpactState } from "./impact";
+import { sourceCheckOf, type SourceCheck } from "./gotcha-sources";
 import { cleanBrief } from "@/lib/import/brief";
 import {
   cleanPlan,
@@ -16,6 +29,9 @@ import {
   gateDates,
   gotchaLabel,
   integrationOpen,
+  dataKindLabel,
+  reportActionLabel,
+  treatmentLabel,
   isRiskOpen,
   statusOf,
   toIso,
@@ -43,6 +59,14 @@ export const vendorOf = (s: Session) =>
 
 const PLAN_AS = { decision: "Design decision", test: "Test", task: "Task", risk: "Risk" } as const;
 
+/** How far each gotcha's source has been checked, as the file says it. */
+export const SOURCE_STATUS: Record<SourceCheck["status"], string> = {
+  found: "Found",
+  partly: "Related",
+  none: "None found",
+};
+const NOT_CHECKED = "Not checked";
+
 /** Every gotcha with the question to ask and how it is carried into the plan. */
 export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
   const done = s.runs.filter((r) => r.status === "done");
@@ -61,11 +85,21 @@ export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
         "How the gotcha is carried into the plan, or Left out if you set it aside.",
       ],
       [
-        "Where to check",
-        "The published source to read for yourself. General advice, not a vendor's answer.",
+        "Source status",
+        "Found: a recognised publisher's page supports the point. Related: a page covers the topic, not this exact point. None found: the search returned nothing that supports it. Not checked: no search has been run on this wording.",
+      ],
+      [
+        "Source",
+        "The page our web search returned, one address to a line, two at most. Empty when nothing was found or checked. Read it to confirm.",
+      ],
+      ["What it says", "One line on the first page, written by AI. The page itself is the source."],
+      ["Checked on", "The day the search was run. Pages change after that."],
+      [
+        "Suggested search",
+        "Words to search for, suggested by AI. A way to look further, not a source.",
       ],
     ],
-    widths: [8, 20, 40, 60, 50, 30, 14, 18, 40],
+    widths: [8, 20, 40, 60, 50, 30, 14, 18, 14, 50, 50, 13, 40],
     rows: [
       [
         "ID",
@@ -76,19 +110,30 @@ export function gotchaSheet(s: Session, areas: Areas = EVERYTHING): SheetOut {
         "Comes from (map)",
         "Steps",
         "In the plan as",
-        "Where to check",
+        "Source status",
+        "Source",
+        "What it says",
+        "Checked on",
+        "Suggested search",
       ],
-      ...gotchas.map((g) => [
-        g.id,
-        gotchaLabel[g.kind] ?? g.kind,
-        g.title,
-        g.body,
-        g.ask,
-        mapName.get(g.map) ?? g.map,
-        (g.steps ?? []).join(", "),
-        s.leftOut.includes(g.id) ? "Left out" : PLAN_AS[s.gotchaAs?.[g.id] ?? g.planAs],
-        g.source,
-      ]),
+      ...gotchas.map((g) => {
+        const check = sourceCheckOf(s, g);
+        return [
+          g.id,
+          gotchaLabel[g.kind] ?? g.kind,
+          g.title,
+          g.body,
+          g.ask,
+          mapName.get(g.map) ?? g.map,
+          (g.steps ?? []).join(", "),
+          s.leftOut.includes(g.id) ? "Left out" : PLAN_AS[s.gotchaAs?.[g.id] ?? g.planAs],
+          check ? SOURCE_STATUS[check.status] : NOT_CHECKED,
+          (check?.sources ?? []).map((x) => x.url).join("\n"),
+          check?.note ?? "",
+          check ? localDay(new Date(check.checkedAt)) : "",
+          g.search || g.source || "",
+        ];
+      }),
     ],
   };
 }
@@ -110,14 +155,16 @@ export function gotchasBook(s: Session, areas: Areas = EVERYTHING): Book | null 
         ["Gotchas", sheet.rows.length - 1],
         ["Carried into the plan", sheet.rows.length - 1 - left],
         ["Left out", left],
+        ["With a published source", sheet.rows.slice(1).filter((r) => r[8] === "Found").length],
       ],
       howTo: [
         "Sort by Kind. Settle the Decide before design rows first: they change the design if you leave them.",
         "Send the questions to the vendor or partner ahead of a demo and ask for the answer on your own data.",
-        "Read the source for each one yourself before relying on it.",
+        "Filter Source status. Found rows give the address of a recognised publisher's page: read it to confirm it covers your case. Treat Related, None found and Not checked rows as unverified and ask your implementer.",
       ],
       notes: [
-        "This is general advice from published material, not a statement from the vendor. Products and licences change, so check the current position.",
+        "The gotchas are general advice written by AI, not a statement from the vendor. Products and licences change, so check the current position.",
+        "Sources come from a web search limited to recognised publishers: standards bodies, regulators, professional bodies and ERP vendors' own documentation. Only pages that search returned are listed. None found means the search did not find one, not that none exists.",
         "Gotchas you leave out stay in this file marked Left out, so the decision to set them aside is on record.",
       ],
     },
@@ -164,8 +211,8 @@ export function scopeBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           "Fits as standard, Needs configuring, Gap, or Validate first. A first view to test with the vendor, not a verdict.",
         ],
         ["What to do", "The next action to settle the line."],
-        ["Actions", "Actions agreed for the line, as recorded in ezrp."],
-        ["Comments", "Comments on the line, as recorded in ezrp."],
+        ["Actions", "Actions agreed for the line, as recorded in the project."],
+        ["Comments", "Comments on the line, as recorded in the project."],
       ],
       widths: [8, 22, 60, 36, 14, 20, 50, 40, 40],
       rows: [
@@ -323,7 +370,14 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const blueprints = Object.entries(s.blueprints)
     .filter(([, p]) => p.status === "done" && p.data)
     .map(([v, p]) => ({ v, b: p.data! }));
-  if (!blueprints.length && !systems.length && !ints.length) return null;
+  const objects = (s.registers?.data?.objects ?? []).filter(
+    (o) => o?.id && o.name && areas.inLens(o.map),
+  );
+  const reports = (s.registers?.data?.reports ?? []).filter(
+    (r) => r?.id && r.name && areas.inLens(r.map),
+  );
+  if (!blueprints.length && !systems.length && !ints.length && !objects.length && !reports.length)
+    return null;
   const org = s.intake.organisation || "";
   const lens = areas;
   const sheets: SheetOut[] = [
@@ -361,8 +415,11 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
         ["Pattern", "The suggested integration pattern for the future state."],
         ["Agreed", "Yes once the design authority has agreed it; To decide until then."],
         ["Decision needed", "The open question that blocks the integration design."],
+        ["Volume", "Only a number your notes state. Nothing is estimated."],
+        ["Owner", "The role that answers for the integration working."],
+        ["On failure", "How a failed or repeated message is noticed, and who fixes it."],
       ],
-      widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50],
+      widths: [7, 22, 22, 40, 34, 22, 16, 26, 10, 30, 12, 50, 18, 22, 24, 50],
       rows: [
         [
           "ID",
@@ -377,6 +434,10 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           "Comes from (map)",
           "Steps",
           "Decision needed",
+          "Frequency",
+          "Volume",
+          "Owner",
+          "On failure",
         ],
         ...ints.map((i) => [
           i.id,
@@ -391,6 +452,94 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           mapName.get(i.map) ?? i.map,
           (i.steps ?? []).join(", "),
           i.decision,
+          i.frequency ?? "",
+          i.volume ?? "",
+          i.owner ?? "",
+          i.failure ?? "",
+        ]),
+      ],
+    },
+    {
+      name: "Data migration",
+      about: "Each kind of record to move, archive or leave behind, and how to prove it arrived",
+      columns: [
+        ["Treatment", "Move, archive, leave behind, or still to decide."],
+        ["History", "The suggested range to take. Yours to confirm."],
+        ["Volume", "Only a number your notes state. Nothing is estimated."],
+        ["Owner", "The business role that answers for quality and cleansing."],
+        ["Check", "How to prove the load is right."],
+      ],
+      widths: [7, 28, 18, 26, 14, 44, 20, 24, 40, 44, 44, 30, 12],
+      rows: [
+        [
+          "ID",
+          "Data",
+          "Type",
+          "Where it is now",
+          "Treatment",
+          "History",
+          "Volume",
+          "Owner",
+          "Cleansing",
+          "Check",
+          "Decision needed",
+          "Comes from (map)",
+          "Steps",
+        ],
+        ...objects.map((o) => [
+          o.id,
+          o.name,
+          dataKindLabel[o.kind] ?? o.kind,
+          o.source,
+          treatmentLabel[o.treatment] ?? o.treatment,
+          o.history,
+          o.volume,
+          o.owner,
+          o.cleansing,
+          o.check,
+          o.decision,
+          mapName.get(o.map) ?? o.map,
+          (o.steps ?? []).join(", "),
+        ]),
+      ],
+    },
+    {
+      name: "Reports",
+      about: "Each report people rely on, and whether to keep, rebuild or retire it",
+      columns: [
+        ["Action", "Keep, rebuild, retire, new, or still to decide."],
+        ["From", "Where the report should come from after go-live."],
+        ["Today", "How it is produced now, from your maps."],
+      ],
+      widths: [7, 30, 22, 16, 36, 34, 12, 26, 22, 44, 30, 12],
+      rows: [
+        [
+          "ID",
+          "Report",
+          "Who reads it",
+          "Frequency",
+          "Today",
+          "Data it needs",
+          "Action",
+          "From",
+          "Owner",
+          "Decision needed",
+          "Comes from (map)",
+          "Steps",
+        ],
+        ...reports.map((r) => [
+          r.id,
+          r.name,
+          r.audience,
+          r.frequency,
+          r.today,
+          r.data,
+          reportActionLabel[r.action] ?? r.action,
+          r.delivery,
+          r.owner,
+          r.decision,
+          mapName.get(r.map) ?? r.map,
+          (r.steps ?? []).join(", "),
         ]),
       ],
     },
@@ -399,18 +548,21 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
     title: "Service design pack",
     project: org,
     control: docControl(s),
-    summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP and the integration register. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
+    summary: `The future-state service design for ${org || "your organisation"}: a service blueprint for each value stream, the systems around the ERP, the integration register, the data migration register and the report list. Blueprint rows describe generic good practice for each stage, except "Today, from the maps", which comes from your current-state maps. Use it to run future-state design workshops and to brief solution architects.${lens.all ? "" : ` This export covers the areas you had selected: ${lens.shown.join(", ")}.`}`,
     stats: [
       ["Blueprints", blueprints.length],
       ["Systems", systems.length],
       ["Integrations", ints.length],
       ["Integration decisions open", open],
+      ["Data to move", objects.length],
+      ["Reports", reports.length],
     ],
     howTo: [
       "Open a Blueprint sheet. Read across a stage from the customer's touchpoint down to the system that records it.",
       'Compare the generic rows with "Today, from the maps" to see where the biggest change is.',
       'Work through "Decide your future state" with the people named, then settle each design decision. Our recommendation and confidence are a starting point.',
       "Use Systems and Integrations to agree what is retired, retained or integrated. Close each open decision before build starts.",
+      "Give each row on Data migration and Reports a named owner, and confirm the history and actions with them before build starts.",
     ],
     notes: [
       "Future-state rows are best practice, not designed from today's process, on purpose: copying today's process into a new system keeps today's problems.",
@@ -418,6 +570,81 @@ export function designBook(s: Session, areas: Areas = EVERYTHING): Book | null {
     ],
   };
   return { sheets: sheets.filter((x) => x.rows.length > 1), readme };
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const localDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+const localTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+
+/** What the log leaves out, said the same way on the page and in the file. */
+export const ACTIVITY_NOT_KEPT = (n: number) =>
+  n === 1
+    ? "1 earlier entry is not kept"
+    : `${n.toLocaleString("en-AU")} earlier entries are not kept`;
+
+/** The activity log as a workbook: every entry kept, oldest first. */
+export function activityBook(s: Session): Book | null {
+  const log: ActivityEntry[] = s.activity ?? [];
+  if (!log.length) return null;
+  const dropped = s.activityDropped ?? 0;
+  const day = (iso: string) => localDay(new Date(iso));
+  return {
+    sheets: [
+      {
+        name: "Activity",
+        about: "Everything recorded on this project, oldest first",
+        columns: [
+          ["Date", "The day it happened, on the clock of the computer that made this file."],
+          ["Time", "The time it happened, on the same clock."],
+          ["Who", "The account signed in at the time, or Not signed in."],
+          ["Area", "The part of the project it belongs to."],
+          ["What happened", "One sentence on what was done."],
+          ["Detail", "Anything more that was kept, such as a decision note or a full list."],
+          ["Recorded (UTC)", "The same moment in UTC, for comparing across time zones."],
+        ],
+        widths: [12, 10, 30, 16, 70, 50, 26],
+        rows: [
+          ["Date", "Time", "Who", "Area", "What happened", "Detail", "Recorded (UTC)"],
+          ...log.map((e) => [
+            day(e.at),
+            localTime(new Date(e.at)),
+            e.who,
+            e.area,
+            e.text,
+            e.detail ?? "",
+            e.at,
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Activity log",
+      project: s.intake.organisation || "",
+      control: docControl(s),
+      summary:
+        "Who did what on this project, and when. Use it to see how the scope, plan and baselines came to be what they are, and who agreed each change.",
+      stats: [
+        ["Entries", log.length],
+        ["Earlier entries not kept", dropped],
+        ["First entry here", day(log[0]!.at)],
+        ["Last entry here", day(log[log.length - 1]!.at)],
+      ],
+      howTo: [
+        "Read Activity from the top for the project's history in order.",
+        "Filter by Area or Who to follow one part of the work or one person.",
+        "Read it beside the change register, which holds the full detail of each change request.",
+      ],
+      notes: [
+        "Entries are recorded in the browser by this product and can be edited by anyone with the project file, so this is a working record and not tamper-proof evidence.",
+        "Who is the account signed in at the time. Names given as agreeing or deciding something are what that person typed.",
+        "Changes to task status, owners and dates on the tracker are not recorded here, and nor are edits typed straight onto maps, scope lines, designs or benefits, or prints to PDF.",
+        ...(dropped
+          ? [`The log keeps its latest entries only. ${ACTIVITY_NOT_KEPT(dropped)}.`]
+          : []),
+        "Downloading this file is recorded after it is made, so this copy does not list its own download.",
+      ],
+    },
+  };
 }
 
 /** Where the programme stands today: what the status pack and the status report are drawn from. */
@@ -461,7 +688,286 @@ export function statusModel(s: Session, asOf = new Date()): StatusReportModel | 
   };
 }
 
+const IMPACT_STATE: Record<ImpactState, string> = {
+  open: "To look at",
+  raised: "Change raised",
+  noted: "Noted",
+  dismissed: "Dismissed",
+};
+const IMPACT_AREA = {
+  map: "Maps",
+  scope: "Scope",
+  design: "Design",
+  gotchas: "Gotchas",
+  plan: "Plan",
+  benefit: "Benefits",
+} as const;
+const RELEVANT = { yes: "Yes", partly: "Partly", no: "No" } as const;
+const capital = (x: string) => `${x.slice(0, 1).toUpperCase()}${x.slice(1)}`;
+
+/** What new material affects, one row an impact, and every piece of material that was assessed. */
+export function impactBook(s: Session): Book | null {
+  const all: Assessment[] = s.watch?.assessments ?? [];
+  if (!all.length) return null;
+  const day = (iso: string) => (iso ? localDay(new Date(iso)) : "");
+  const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
+  const rows = all.flatMap((a) => a.impacts.map((i) => ({ a, i })));
+  const count = (state: ImpactState) => rows.filter((r) => r.i.state === state).length;
+  return {
+    sheets: [
+      {
+        name: "Impacts",
+        about: "Everything new material was found to affect, newest assessment first",
+        columns: [
+          ["Date", "The day the material was assessed."],
+          ["Source", "The file or page the impact came from."],
+          ["Link", "Where to open it. Empty for a file added by hand."],
+          ["Area", "The part of the saved work that is affected."],
+          ["Target", "The step, scope line, task or other item, with its map where there is one."],
+          [
+            "Effect",
+            "Confirms, Changes, Contradicts or Adds, compared with the work as it was saved that day.",
+          ],
+          ["What is affected", "One sentence written by AI. Check it against the quote."],
+          ["Quote", "Copied word for word from the source, and checked against it."],
+          ["Where", "Where in the source the quote is: a time, paragraph, page or cell."],
+          ["Size", "Small, medium or large, as judged by AI."],
+          ["Suggestion", "What to do about it, suggested by AI."],
+          [
+            "State",
+            "To look at, Change raised (with its number), Noted, or Dismissed by someone on the project.",
+          ],
+        ],
+        widths: [13, 34, 40, 12, 36, 13, 50, 50, 22, 10, 50, 22],
+        rows: [
+          [
+            "Date",
+            "Source",
+            "Link",
+            "Area",
+            "Target",
+            "Effect",
+            "What is affected",
+            "Quote",
+            "Where",
+            "Size",
+            "Suggestion",
+            "State",
+          ],
+          ...rows.map(({ a, i }) => [
+            day(a.at),
+            a.source.name,
+            a.source.url,
+            IMPACT_AREA[i.area],
+            [i.target.mapId && mapName.get(i.target.mapId), i.target.label]
+              .filter((x, n, both) => x && both.indexOf(x) === n)
+              .join(": "),
+            capital(i.effect),
+            i.what,
+            i.evidence.quote,
+            i.evidence.where,
+            capital(i.size),
+            i.suggestion,
+            i.cr ? `${IMPACT_STATE[i.state]} (${i.cr})` : IMPACT_STATE[i.state],
+          ]),
+        ],
+      },
+      {
+        name: "Material assessed",
+        about: "Every file and page that was assessed, including those that affect nothing",
+        columns: [
+          ["Changed on", "When the file or page was last changed, where the tool says so."],
+          ["Relevant", "Whether it bears on this project, as judged by AI, with why beside it."],
+          [
+            "Left out",
+            "Impacts the AI suggested that were thrown away, because the quote or step couldn't be found.",
+          ],
+          ["Read in full", "No means it was too long, so its last part was not assessed."],
+        ],
+        widths: [13, 34, 40, 14, 24, 10, 44, 60, 10, 10, 12],
+        rows: [
+          [
+            "Assessed",
+            "Source",
+            "Link",
+            "Changed on",
+            "Assessed by",
+            "Relevant",
+            "Why",
+            "Summary",
+            "Impacts",
+            "Left out",
+            "Read in full",
+          ],
+          ...all.map((a) => [
+            day(a.at),
+            a.source.name,
+            a.source.url,
+            day(a.source.modifiedAt),
+            a.by,
+            RELEVANT[a.relevance],
+            a.why,
+            a.summary,
+            a.impacts.length,
+            a.dropped,
+            a.cut ? "No" : "Yes",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Impact register",
+      project: s.intake.organisation || "",
+      control: docControl(s),
+      summary:
+        "What new meetings, documents and pages affect in this project's maps, scope, design, plan and benefits, and what was done about each. Every impact carries the words it rests on.",
+      stats: [
+        ["Files and pages assessed", all.length],
+        ["Impacts", rows.length],
+        ["To look at", count("open")],
+        ["Raised as changes", count("raised")],
+      ],
+      howTo: [
+        "Filter Impacts by State to see what still needs a decision.",
+        "Read the quote before acting. The sentence beside it was written by AI.",
+        "Changes raised from here are in the change register under the same number.",
+      ],
+    },
+  };
+}
+
 /** What the pack would hold right now, without building any file: for showing what's ready. */
+/** The deliverables list as this project stands: what is needed, why, and who owns it. */
+export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
+  if (!s.runs.some((r) => r.status === "done")) return null;
+  const list = deliverables(s, inArea);
+  const counts = tally(list);
+  const rows = (state: NeedState): SheetOut => ({
+    name: needLabel[state],
+    about: {
+      needed: "What this project has to produce",
+      suggested: "Worth a decision: include it or rule it out",
+      no: "Left out, with the reason, so nobody has to ask",
+    }[state],
+    columns: [
+      ["Area", "The part of the programme it belongs to."],
+      ["Deliverable", "The thing that has to exist, not the activity."],
+      ["Owner", "A named owner where you gave one, otherwise the usual role."],
+      ["Due", "The stage it is needed by."],
+      ["In ezrp", "Where ezrp makes it, and whether this project has it yet."],
+      ["Why", "The rule or the words in your own material that put it here."],
+    ],
+    widths: [30, 62, 26, 16, 30, 70],
+    rows: [
+      ["Area", "Deliverable", "Owner", "Due", "In ezrp", "Why"],
+      ...list
+        .filter((d) => d.state === state)
+        .map((d) => [
+          d.group,
+          d.name,
+          d.ownerName || d.owner,
+          d.stage,
+          d.made
+            ? `${MADE[d.made].label}: ${MADE[d.made].ready(s) ? "made" : "not made yet"}`
+            : d.draft
+              ? "Starting draft in Build"
+              : "",
+          d.state === d.suggestedState
+            ? d.why
+            : `You set this. The rules said ${needLabel[d.suggestedState].toLowerCase()}.`,
+        ]),
+    ],
+  });
+  return {
+    sheets: NEED_STATES.map(rows),
+    readme: {
+      title: "Deliverables",
+      project: s.intake.organisation || "",
+      control: docControl(s, "scope"),
+      summary:
+        "Everything an ERP programme normally produces, sorted by what this project needs. Agree it, name the owners, and put the needed ones on the plan.",
+      stats: [
+        ["Needed", counts.needed],
+        ["Suggested", counts.suggested],
+        ["Not needed", counts.no],
+      ],
+      howTo: [
+        "Start with Needed: name an owner for each and agree the stage it is due.",
+        "Settle every line under Suggested as in or out.",
+        "Check Not needed once; the reason beside each says what was missing from your material.",
+      ],
+    },
+  };
+}
+
+/** The test scenarios, with a column for the result so testers can run from the file. */
+export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  const list = (s.tests.data?.scenarios ?? []).filter(
+    (t) => t?.id && t.title && areas.inLens(t.map),
+  );
+  if (!list.length) return null;
+  const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
+  const reqs = new Map(mapRequirements(s.runs).map((q) => [q.id, q.text]));
+  return {
+    sheets: [
+      {
+        name: "Test scenarios",
+        about: "One row per scenario, with space for the result",
+        columns: [
+          ["ID", "Stays the same when the list is made again."],
+          ["Proves", "What passing it shows."],
+          ["Type", "The kind of test."],
+          ["Priority", "High first: pay, payments, statutory work and what fails today."],
+          ["Given", "The starting state."],
+          ["Do", "The tester's steps."],
+          ["Expect", "What must be seen to pass."],
+          ["Test data", "What to set up first."],
+          ["Tester", "The role that runs it."],
+          ["Requirements", "The requirements on the maps it proves."],
+          ["Process", "The current-state map it comes from."],
+          ["Result", "Pass, fail or blocked. Filled in by the tester."],
+          ["Notes", "Defect reference or what was seen."],
+        ],
+        widths: [8, 40, 16, 10, 36, 50, 44, 28, 22, 44, 26, 12, 30],
+        rows: [
+          ["ID", "Proves", "Type", "Priority", "Given", "Do", "Expect", "Test data", "Tester", "Requirements", "Process", "Result", "Notes"],
+          ...list.map((t) => [
+            t.id,
+            t.title,
+            testKindLabel[t.kind] ?? t.kind,
+            t.priority,
+            t.given ?? "",
+            (t.actions ?? []).map((a, i) => `${i + 1}. ${a}`).join("\n"),
+            t.expected ?? "",
+            t.data ?? "",
+            t.tester ?? "",
+            (t.requirements ?? []).map((id) => reqs.get(id) ?? id).join("\n"),
+            mapName.get(t.map) ?? "",
+            "",
+            "",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Test scenarios",
+      project: s.intake.organisation || "",
+      control: docControl(s, "scope"),
+      summary:
+        "Scenarios for business acceptance testing, drawn from the current-state maps and requirements. A first draft for the test lead to check.",
+      stats: [
+        ["Scenarios", list.length],
+        ["High priority", list.filter((t) => t.priority === "high").length],
+      ],
+      howTo: [
+        "Check each scenario with the people who do the work, and add what is missing.",
+        "Agree every figure marked [to agree] before testing starts.",
+        "Testers record Result and Notes; failures go to the defect log.",
+      ],
+    },
+  };
+}
+
 export function packContents(s: Session) {
   const maps = s.runs.filter((r) => r.status === "done").length;
   const plan = cleanPlan(s.plan.data);
@@ -475,7 +981,15 @@ export function packContents(s: Session) {
       ready: !!designBook(s),
       count: 0,
     },
+    { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
+    { step: "Scope", what: "Deliverables list", ready: maps > 0, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
+    {
+      step: "Plan",
+      what: "Test scenarios",
+      ready: !!s.tests?.data?.scenarios?.length,
+      count: s.tests?.data?.scenarios?.length ?? 0,
+    },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {
       step: "Benefit",
@@ -484,5 +998,22 @@ export function packContents(s: Session) {
       count: 0,
     },
     { step: "Change control", what: "Change register", ready: !!change, count: 0 },
+    // Listed only once something has been assessed: most projects never watch a place.
+    ...(s.watch?.assessments.length
+      ? [
+          {
+            step: "Project" as const,
+            what: "Impact register" as const,
+            ready: true,
+            count: s.watch.assessments.length,
+          },
+        ]
+      : []),
+    {
+      step: "Project",
+      what: "Activity log",
+      ready: !!s.activity?.length,
+      count: s.activity?.length ?? 0,
+    },
   ] as const;
 }

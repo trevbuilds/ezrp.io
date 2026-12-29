@@ -149,15 +149,20 @@ export const decideUsageRequest = createServerFn({ method: "POST" })
           body: n
             ? `You've been granted ${n} credits. They'll be used once this week's free allowance runs out.`
             : "You can keep generating.",
-          href: "/map",
+          href: "/app/map",
           meta: { credits: decided.credits },
         },
       );
     } else {
-      void notifyUser(decided.user_id, "usage_request_declined", "Your usage request was declined", {
-        body: "If you still need more, send another request with a bit more context.",
-        href: "/map",
-      });
+      void notifyUser(
+        decided.user_id,
+        "usage_request_declined",
+        "Your usage request was declined",
+        {
+          body: "If you still need more, send another request with a bit more context.",
+          href: "/app/map",
+        },
+      );
     }
     return { ok: true };
   });

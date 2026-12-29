@@ -63,6 +63,8 @@ test("later steps can be checked for changes while an earlier one is made again"
     for (const part of cuts(tallowbrook[key], 1501)) {
       setSession({ [key]: { ...done, status: "working", data: part } });
       expect(inputsNow("plan")).toBeTruthy();
+      expect(inputsNow("registers")).toBeTruthy();
+      expect(inputsNow("tests")).toBeTruthy();
       expect(inputsNow("blueprint", "Procure to pay")).toBeTruthy();
     }
 });

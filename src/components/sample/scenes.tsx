@@ -31,7 +31,7 @@ export const FIT_TINT: Record<Fit, string> = {
 };
 const FIT_BAR: Record<Fit, string> = {
   standard: "bg-[oklch(0.6_0.13_155)]",
-  configure: "bg-[oklch(0.58_0.1_255)]",
+  configure: "bg-[oklch(0.58_0.1_300)]",
   gap: "bg-[var(--logo-accent)]",
   validate: "bg-[oklch(0.8_0.14_85)]",
 };
@@ -530,7 +530,7 @@ function DeliverScene({ t, thread, narrow }: SceneProps) {
         text="The same plan runs the work, and shows what needs you."
         tally={`${done} of ${plan.tasks.length} done · ${late === 0 ? "nothing" : late} at risk`}
       />
-      <div className="grid gap-6 px-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-6 px-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <div className="grid grid-cols-5 gap-2 md:gap-3">
             {GATE_SHORT.map((g, i) => (
