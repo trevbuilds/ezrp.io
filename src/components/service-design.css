@@ -6,7 +6,71 @@
   --warn-soft: oklch(0.96 0.05 90);
   --bad-soft: oklch(0.95 0.04 27);
   --accent-soft: oklch(0.95 0.011 165);
+  --teal-soft: oklch(0.95 0.03 200);
+  --violet-soft: oklch(0.95 0.02 280);
+  --ink-ok: oklch(0.38 0.1 155);
+  --ink-warn: oklch(0.42 0.1 5);
+  --ink-bad: oklch(0.45 0.17 27);
+  --ink-teal: oklch(0.42 0.08 200);
+  --ink-lilac: oklch(0.42 0.08 280);
+  --moment: oklch(0.42 0.12 300);
+  --feel: oklch(0.96 0.011 165);
+  --sheet: #fff;
+  --sheet-warm: #fafbf6;
+  --chip: #eef0ea;
+  --layer: #f5f9f7;
+  --layer-line: #dbe7e0;
+  --part-line: #c9d6cf;
+  --good: oklch(0.55 0.12 155);
+  --high: oklch(0.93 0.06 155);
+  --ink-high: oklch(0.4 0.1 155);
+  --medium: oklch(0.94 0.07 85);
+  --ink-medium: oklch(0.45 0.1 5);
+  --pending: #f1f4f2;
+  --pending-2: #f7f9f7;
+  --wire: #2d483b;
+  --note: oklch(0.95 0.035 5);
   color: oklch(0.19 0.03 165);
+}
+/* Dark mode, on screen only: paper stays white in print. */
+@media screen {
+  html.dark .ezd {
+    --navy: oklch(0.32 0.04 165);
+    --ok: oklch(0.74 0.13 155);
+    --ok-soft: var(--tint-green);
+    --warn-soft: var(--tint-amber);
+    --bad-soft: var(--tint-red);
+    --accent-soft: var(--tint-blue);
+    --teal-soft: oklch(0.28 0.05 200);
+    --violet-soft: var(--tint-violet);
+    --ink-ok: var(--ink-green);
+    --ink-warn: var(--ink-amber);
+    --ink-bad: var(--ink-red);
+    --ink-teal: oklch(0.82 0.1 200);
+    --ink-lilac: var(--ink-violet);
+    --moment: oklch(0.82 0.1 300);
+    --feel: oklch(0.27 0.04 220);
+    --sheet: var(--card);
+    --sheet-warm: oklch(0.23 0.03 85);
+    --chip: var(--secondary);
+    --layer: var(--muted);
+    --layer-line: var(--border);
+    --part-line: var(--border-strong);
+    --good: oklch(0.46 0.1 155);
+    --high: var(--tint-green);
+    --ink-high: var(--ink-green);
+    --medium: var(--tint-amber);
+    --ink-medium: var(--ink-amber);
+    --pending: var(--chip);
+    --pending-2: var(--sheet-warm);
+    --wire: var(--text-2);
+    --note: var(--tint-orange);
+    color: var(--foreground);
+  }
+  /* The status colours are set for a white card. */
+  html.dark .ezd .sysb:not(.compact) small {
+    filter: brightness(1.7);
+  }
 }
 .ezd .why {
   display: grid;
@@ -18,7 +82,7 @@
   }
 }
 .ezd .why div {
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 16px;
@@ -54,7 +118,7 @@
   gap: 2px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--sheet);
   padding: 2px;
   font-size: 12.5px;
 }
@@ -74,7 +138,7 @@
 
 .ezd .bpwrap {
   overflow-x: auto;
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
@@ -123,14 +187,14 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
-  background: #fff;
+  background: var(--sheet);
   outline: none;
 }
 .ezd .bp .c[contenteditable="true"]:focus {
   box-shadow: 0 0 0 2px var(--ring);
 }
 .ezd .bp .c.feel {
-  background: oklch(0.96 0.011 165);
+  background: var(--feel);
   font-style: italic;
   font-weight: 500;
 }
@@ -141,22 +205,22 @@
   color: var(--accent);
 }
 .ezd .bp .c.today {
-  background: #fafbf6;
+  background: var(--sheet-warm);
   border-color: #f5abbb;
 }
 .ezd .bp .c.mom {
   border-color: oklch(0.6 0.12 300);
-  color: oklch(0.42 0.12 300);
+  color: var(--moment);
   font-weight: 600;
 }
 .ezd .bp .c.good {
-  background: var(--ok);
+  background: var(--good);
   color: #fff;
   font-weight: 600;
-  border-color: var(--ok);
+  border-color: var(--good);
 }
 .ezd .bp .c.pending {
-  background: repeating-linear-gradient(90deg, #f1f4f2 0 12px, #f7f9f7 12px 24px);
+  background: repeating-linear-gradient(90deg, var(--pending) 0 12px, var(--pending-2) 12px 24px);
   min-height: 38px;
 }
 .ezd .bp .line {
@@ -190,31 +254,31 @@
 }
 .ezd .d.adopt {
   background: var(--ok-soft);
-  color: oklch(0.38 0.1 155);
+  color: var(--ink-ok);
 }
 .ezd .d.configure {
   background: var(--accent-soft);
   color: var(--accent);
 }
 .ezd .d.integrate {
-  background: oklch(0.95 0.03 200);
-  color: oklch(0.42 0.08 200);
+  background: var(--teal-soft);
+  color: var(--ink-teal);
 }
 .ezd .d.decide {
   background: var(--warn-soft);
-  color: oklch(0.42 0.1 5);
+  color: var(--ink-warn);
 }
 .ezd .d.retain {
-  background: oklch(0.95 0.02 280);
-  color: oklch(0.42 0.08 280);
+  background: var(--violet-soft);
+  color: var(--ink-lilac);
 }
 .ezd .d.retire {
   background: var(--bad-soft);
-  color: oklch(0.45 0.17 27);
+  color: var(--ink-bad);
 }
 
 .ezd .ctx {
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
@@ -253,7 +317,7 @@
   border-radius: 10px;
   padding: 9px 12px;
   font-size: 12.5px;
-  background: #fff;
+  background: var(--sheet);
   align-self: center;
 }
 .ezd .sysb b {
@@ -286,7 +350,7 @@
   align-self: center;
   padding: 0 6px;
   font-size: 11.5px;
-  color: #2d483b;
+  color: var(--wire);
 }
 .ezd .wire svg {
   display: block;
@@ -327,7 +391,7 @@
   border-radius: 9px;
   padding: 10px;
   font-size: 12.5px;
-  background: #fafbf6;
+  background: var(--sheet-warm);
 }
 .ezd .core .mods b {
   display: block;
@@ -354,7 +418,7 @@
   display: inline-block;
   margin-top: 10px;
   border-radius: 999px;
-  background: #eef0ea;
+  background: var(--chip);
   padding: 3px 10px;
   font: 600 10.5px var(--font-mono);
   letter-spacing: 0.06em;
@@ -374,20 +438,20 @@
 .ezd .core .mods.ext div {
   border-style: dashed;
   border-color: #b9a46a;
-  background: #fffdf6;
+  background: var(--sheet-warm);
 }
 .ezd .core .mods small {
   display: block;
   font: 600 9.5px var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #9a7b23;
+  color: var(--ink-amber);
 }
 .ezd .ctx > .layer {
   display: grid;
   gap: 8px 16px;
-  border: 1px solid #dbe7e0;
-  background: #f5f9f7;
+  border: 1px solid var(--layer-line);
+  background: var(--layer);
   border-radius: 10px;
   padding: 10px 14px;
   font-size: 12.5px;
@@ -412,9 +476,9 @@
 .ezd .layer .lparts span {
   display: inline-flex;
   align-items: baseline;
-  border: 1.5px solid #c9d6cf;
+  border: 1.5px solid var(--part-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--sheet);
   padding: 2px 10px;
   font-weight: 600;
 }
@@ -431,7 +495,7 @@
   margin-left: 6px;
   font: 600 9.5px var(--font-mono);
   text-transform: uppercase;
-  color: #9a7b23;
+  color: var(--ink-amber);
 }
 .ezd .layer .lparts em {
   font-style: normal;
@@ -469,7 +533,7 @@
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #fff;
+  background: var(--sheet);
 }
 .ezd .ig {
   width: 100%;
@@ -510,7 +574,7 @@
   border-radius: 12px;
   padding: 14px 18px;
   font-size: 13.5px;
-  background: oklch(0.95 0.035 5);
+  background: var(--note);
 }
 
 @media print {
@@ -561,7 +625,7 @@
   margin: 0 0 12px;
   padding: 12px 14px;
   border-left: 4px solid var(--accent);
-  background: #fff;
+  background: var(--sheet);
   border-radius: 10px;
   font-size: 14px;
   line-height: 1.5;
@@ -580,7 +644,7 @@
   margin: 0;
 }
 .ezd .decide li {
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
@@ -621,7 +685,7 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 12px;
   width: 100%;
-  background: #fff;
+  background: var(--sheet);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 12px;
@@ -653,12 +717,12 @@
   font-weight: 600;
 }
 .ezd .conf.high {
-  background: oklch(0.93 0.06 155);
-  color: oklch(0.4 0.1 155);
+  background: var(--high);
+  color: var(--ink-high);
 }
 .ezd .conf.medium {
-  background: oklch(0.94 0.07 85);
-  color: oklch(0.45 0.1 5);
+  background: var(--medium);
+  color: var(--ink-medium);
 }
 .ezd .conf.low {
   background: var(--muted);
