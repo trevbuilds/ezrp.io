@@ -997,6 +997,7 @@ html:not(.dark) .ezrp-portfolio {
   --border-strong: oklch(0.8 0.006 165);
   --tint-blue: oklch(0.95 0.017 165);
   --tint-violet: oklch(0.93 0.022 165);
+  --trend: oklch(0.42 0.095 160);
   --tint-amber: oklch(0.95 0.07 95);
   --tint-orange: oklch(0.96 0.03 5);
   --tint-green: oklch(0.95 0.05 155);
@@ -1012,6 +1013,7 @@ html:not(.dark) .ezrp-portfolio {
   --border-strong: oklch(0.42 0.022 165);
   --tint-blue: oklch(0.27 0.033 165);
   --tint-violet: oklch(0.28 0.07 292);
+  --trend: oklch(0.72 0.13 160);
   --tint-amber: oklch(0.31 0.06 85);
   --tint-orange: oklch(0.29 0.06 5);
   --tint-green: oklch(0.28 0.06 155);
@@ -1355,25 +1357,54 @@ html.dark .hover\:text-\[\#1d1d1f\]:hover:not([class*="dark:text-"]) {
 html.dark .hover\:text-\[\#645185\]:hover:not([class*="dark:text-"]) {
   color: var(--accent);
 }
-html.dark .bg-\[oklch\(0\.94_0\.07_85\)\]:not([class*="dark:bg-"]) {
+/* The same for colours written as oklch: pale fills, dark inks, and the deep green fill. */
+html.dark .bg-\[oklch\(0\.94_0\.07_85\)\]:not([class*="dark:bg-"]),
+html.dark .bg-\[oklch\(0\.96_0\.05_90\)\]:not([class*="dark:bg-"]),
+html.dark .bg-\[oklch\(0\.97_0\.04_85\)\]:not([class*="dark:bg-"]) {
   background-color: var(--tint-amber);
 }
-html.dark .bg-\[oklch\(0\.97_0\.01_265\)\]:not([class*="dark:bg-"]) {
+html.dark .bg-\[oklch\(0\.95_0\.035_5\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-orange);
+}
+html.dark .bg-\[oklch\(0\.95_0\.04_155\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-green);
+}
+html.dark .bg-\[oklch\(0\.95_0\.03_27\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-red);
+}
+html.dark .bg-\[oklch\(0\.95_0\.011_165\)\]:not([class*="dark:bg-"]) {
+  background-color: var(--tint-blue);
+}
+html.dark .bg-\[oklch\(0\.97_0\.006_165\)\]:not([class*="dark:bg-"]),
+html.dark .bg-\[oklch\(0\.98_0\.003_165\)\]:not([class*="dark:bg-"]) {
   background-color: var(--muted);
 }
-html.dark .bg-\[oklch\(0\.98_0\.005_250\)\]:not([class*="dark:bg-"]) {
+/* On a dark page this fill needs lifting, or bars, ticks and Done badges disappear. */
+html.dark .bg-\[oklch\(0\.19_0\.03_165\)\]:not([class*="dark:bg-"]) {
+  background-color: oklch(0.42 0.07 165);
+}
+html.dark .bg-\[oklch\(0\.19_0\.03_165\)\]\/8:not([class*="dark:bg-"]) {
   background-color: var(--muted);
 }
-html.dark .text-\[oklch\(0\.42_0\.1_70\)\]:not([class*="dark:text-"]) {
+html.dark .text-\[oklch\(0\.42_0\.1_5\)\]:not([class*="dark:text-"]) {
   color: var(--ink-amber);
 }
-html.dark .text-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:text-"]) {
-  color: var(--foreground);
+html.dark .text-\[oklch\(0\.45_0\.15_5\)\]:not([class*="dark:text-"]) {
+  color: var(--ink-orange);
 }
-html.dark .text-\[oklch\(0\.48_0\.07_255\)\]:not([class*="dark:text-"]) {
+html.dark .text-\[oklch\(0\.38_0\.1_155\)\]:not([class*="dark:text-"]) {
+  color: var(--ink-green);
+}
+html.dark .text-\[oklch\(0\.45_0\.17_27\)\]:not([class*="dark:text-"]) {
+  color: var(--ink-red);
+}
+html.dark .text-\[oklch\(0\.48_0\.07_300\)\]:not([class*="dark:text-"]) {
   color: var(--accent);
 }
-html.dark .border-\[oklch\(0\.19_0\.055_265\)\]:not([class*="dark:border-"]) {
+html.dark .text-\[oklch\(0\.19_0\.03_165\)\]:not([class*="dark:text-"]) {
+  color: var(--foreground);
+}
+html.dark .border-\[oklch\(0\.19_0\.03_165\)\]:not([class*="dark:border-"]) {
   border-color: var(--border-strong);
 }
 html.dark .bg-\[\#1d1d1f\]:not([class*="dark:bg-"]) {
