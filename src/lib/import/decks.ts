@@ -388,6 +388,7 @@ export function projectDeck(s: Session, name: string, asOf = new Date()): Deck {
     s.intake.golive,
     new Date(s.startedAt ?? asOf.getTime()),
     s.constraints?.date,
+    s.constraints?.blackout,
   );
   const benefits = (s.benefits.data?.benefits ?? []).filter((b) => b?.id && b.title);
   const slides: SlideOut[] = [

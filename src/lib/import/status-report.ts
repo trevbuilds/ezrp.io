@@ -112,7 +112,7 @@ export function ragReason(m: StatusReportModel, rag: Rag): string {
     if (m.openDecisions.length)
       bits.push(n(m.openDecisions.length, "decision waiting", "decisions waiting"));
     if (m.noOwnerRisks)
-      bits.push(n(m.noOwnerRisks, "risk without an owner", "risks without an owner"));
+      bits.push(n(m.noOwnerRisks, "risk without a named person", "risks without a named person"));
     return bits.join("; ") || "Some items to watch this period.";
   }
   return "On track against the current gate plan.";
