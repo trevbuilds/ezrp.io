@@ -14,6 +14,7 @@ export type ScopeTab =
   | "deliverables"
   | "fit"
   | "gotchas"
+  | "fs"
   | "bp"
   | "ctx"
   | "ig"
@@ -27,6 +28,7 @@ const ABOUT: Record<ScopeTab, string> = {
     "What Scope produces, what's in and out, what to settle first, and the baseline it's signed off as.",
   deliverables:
     "Everything this programme has to produce, picked from your maps and scope. Change any of it.",
+  fs: "One process at a time: how it could run beside how it runs today, what changes for the people who do it, and what you have to decide.",
   fit: "What your maps pull into scope, module by module, and how well a standard ERP fits each line.",
   gotchas:
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
@@ -52,6 +54,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
   ).length;
   const gotchas = (s.gotchas.data?.gotchas ?? []).filter((g) => g?.id && lens.inLens(g.map)).length;
   const streams = lens.shown.length;
+  const futures = s.runs.filter((r) => s.futures[r.id]?.data && lens.inLens(r.id)).length;
   const ints = (s.connects.data?.integrations ?? []).filter(
     (i) => i?.id && lens.inLens(i.map),
   ).length;
@@ -89,36 +92,68 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
     );
     if (id === "statement")
       return (
-        <Link key={id} to="/app/scope" className={cls} aria-current={on === id ? "page" : undefined}>
+        <Link
+          key={id}
+          to="/app/scope"
+          className={cls}
+          aria-current={on === id ? "page" : undefined}
+        >
           {inner}
         </Link>
       );
     if (id === "deliverables")
       return (
-        <Link key={id} to="/app/deliverables" className={cls} aria-current={on === id ? "page" : undefined}>
+        <Link
+          key={id}
+          to="/app/deliverables"
+          className={cls}
+          aria-current={on === id ? "page" : undefined}
+        >
           {inner}
         </Link>
       );
     if (id === "fit")
       return (
-        <Link key={id} to="/app/scope" search={{ view: "fit" }} className={cls} aria-current={on === id ? "page" : undefined}>
+        <Link
+          key={id}
+          to="/app/scope"
+          search={{ view: "fit" }}
+          className={cls}
+          aria-current={on === id ? "page" : undefined}
+        >
           {inner}
         </Link>
       );
     if (id === "gotchas")
       return (
-        <Link key={id} to="/app/gotchas" className={cls} aria-current={on === id ? "page" : undefined}>
+        <Link
+          key={id}
+          to="/app/gotchas"
+          className={cls}
+          aria-current={on === id ? "page" : undefined}
+        >
           {inner}
         </Link>
       );
     if (id === "select")
       return (
-        <Link key={id} to="/app/select" className={cls} aria-current={on === id ? "page" : undefined}>
+        <Link
+          key={id}
+          to="/app/select"
+          className={cls}
+          aria-current={on === id ? "page" : undefined}
+        >
           {inner}
         </Link>
       );
     return (
-      <Link key={id} to="/app/design" search={{ tab: id }} className={cls} aria-current={on === id ? "page" : undefined}>
+      <Link
+        key={id}
+        to="/app/design"
+        search={{ tab: id }}
+        className={cls}
+        aria-current={on === id ? "page" : undefined}
+      >
         {inner}
       </Link>
     );
@@ -143,6 +178,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       >
         {tab("statement", "Scope statement", 0)}
         {tab("deliverables", "Deliverables", 0, true)}
+        {tab("fs", "Future state", futures, true)}
         {tab("fit", "Fit and gap", lines)}
         {tab("gotchas", "Gotchas", gotchas)}
         {tab("bp", "Service blueprints", streams, true)}

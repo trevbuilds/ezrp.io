@@ -50,8 +50,11 @@ export function MapEditor({
   map,
   onClose,
   onSave,
+  future,
 }: {
   map: PartialMap;
+  /** Keep a future state map blue while it is edited. */
+  future?: boolean | undefined;
   onClose: () => void;
   onSave: (next: PartialMap, changed: string[]) => void;
 }) {
@@ -238,12 +241,18 @@ export function MapEditor({
               )}
             </div>
             <div className="min-h-0 overflow-auto bg-white p-4">
-              <Swimlane lanes={shown.lanes} steps={shown.steps} flows={flowsOf(shown.steps)} />
+              <Swimlane
+                lanes={shown.lanes}
+                steps={shown.steps}
+                flows={flowsOf(shown.steps)}
+                future={future}
+              />
             </div>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <Board
+              future={future}
               draft={draft}
               selected={linking ?? selected}
               onPick={pick}
@@ -453,8 +462,10 @@ function Board({
   selected,
   onPick,
   onDrop,
+  future,
 }: {
   draft: Draft;
+  future?: boolean | undefined;
   selected: string | null;
   onPick: (id: string) => void;
   onDrop: (id: string, lane: string, after: string | null) => void;
@@ -520,6 +531,7 @@ function Board({
           lanes={draft.lanes}
           steps={draft.steps}
           flows={flows}
+          future={future}
           activeStep={selected}
           onStep={(s) => onPick(s.id)}
         />

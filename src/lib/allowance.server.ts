@@ -70,6 +70,7 @@ export type GenerationKind =
   | "registers"
   | "tests"
   | "blueprint"
+  | "future"
   | "benefits"
   | "lessons"
   | "unknowns"
@@ -101,6 +102,7 @@ export const COSTS: Record<GenerationKind, number> = {
   registers: 1,
   tests: 1,
   blueprint: 1,
+  future: 1,
   benefits: 1,
   lessons: 1,
   unknowns: 1,
@@ -128,7 +130,14 @@ export const GUEST: Tier = { week: 7, hour: 7, kinds: { map: 2, outline: 2 } };
 export const FREE_ACCOUNT: Tier = { week: 15, hour: 15, kinds: {} };
 
 /** What a visitor without an account can run. Everything else asks them to sign in. */
-const GUEST_KINDS = new Set<GenerationKind>(["outline", "map", "layers", "org", "read-file", "chat"]);
+const GUEST_KINDS = new Set<GenerationKind>([
+  "outline",
+  "map",
+  "layers",
+  "org",
+  "read-file",
+  "chat",
+]);
 /** Paid plans: the hourly cap only stops a runaway loop. */
 export const PAID_HOURLY = 300;
 
@@ -260,17 +269,16 @@ export async function recordSpend(
   if (!meter) return;
   const hasDetail = Boolean(
     detail?.meta ||
-      detail?.model ||
-      (detail?.usage &&
-        ((detail.usage.input_tokens ?? 0) > 0 || (detail.usage.output_tokens ?? 0) > 0)),
+    detail?.model ||
+    (detail?.usage &&
+      ((detail.usage.input_tokens ?? 0) > 0 || (detail.usage.output_tokens ?? 0) > 0)),
   );
   // Always persist when we have model/token detail, even if cost rounds to ~0 —
   // otherwise OCR / harvest / admin calls vanish from the admin spend total.
   if (!(usd > 0) && !hasDetail) return;
   const milli = Math.max(1, Math.round(Math.max(usd, 0) * 1000));
   const meta =
-    detail?.meta ??
-    (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);
+    detail?.meta ?? (detail?.model ? usageToSpendMeta(detail.model, detail.usage ?? null) : null);
   try {
     const { error } = await supabaseAdmin
       .from("usage_events" as never)
@@ -417,7 +425,9 @@ export async function spendAllowance(
     const mine = spent.people.get(meter);
     const people = spent.people.size + (mine ? 0 : 1);
     const share = DAILY_BUDGET / Math.max(1, people);
-    const firstMap = (mine?.usd ?? 0) < FIRST_MAP_USD && (kind === "outline" || kind === "map" || kind === "layers");
+    const firstMap =
+      (mine?.usd ?? 0) < FIRST_MAP_USD &&
+      (kind === "outline" || kind === "map" || kind === "layers");
     if (mine && mine.usd >= share && !firstMap && !(await hasGrantedCredits(userId))) {
       const refresh = new Date(new Date(mine.first).getTime() + 24 * 3600_000).toISOString();
       return userId
@@ -435,7 +445,10 @@ export async function spendAllowance(
           );
     }
     // Same map redraw/retry: allow the call without a second credit/ledger hit.
-    if (artefact?.idempotencyKey && (await alreadyCharged(subject, kind, artefact.idempotencyKey))) {
+    if (
+      artefact?.idempotencyKey &&
+      (await alreadyCharged(subject, kind, artefact.idempotencyKey))
+    ) {
       return ok(meter);
     }
     const { data, error } = await supabaseAdmin.rpc(

@@ -41,6 +41,7 @@ type Req = {
     | "registers"
     | "tests"
     | "blueprint"
+    | "future"
     | "benefits"
     | "lessons"
     | "unknowns"

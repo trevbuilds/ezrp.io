@@ -6,12 +6,7 @@
  * point back to the step it came from.
  */
 
-import {
-  checkGotchaSources,
-  dropSourceCheck,
-  sourceCheckOf,
-  sourceLine,
-} from "./gotcha-sources";
+import { checkGotchaSources, dropSourceCheck, sourceCheckOf, sourceLine } from "./gotcha-sources";
 import { asPains, asRequirements, drawable, numberSteps, type PartialMap } from "./process-map";
 import { sameProject } from "./project-epoch";
 import { followIds, steadyIds } from "./stable-ids";
@@ -758,7 +753,10 @@ export function mapsForAi(runs: MapRun[], budget = MAPS_BUDGET): string {
         ),
         ...(r.map.requirements
           ? {
-              requirements: asRequirements(r.map).map((q) => ({ ...q, from: comesFrom(q.from, nums) })),
+              requirements: asRequirements(r.map).map((q) => ({
+                ...q,
+                from: comesFrom(q.from, nums),
+              })),
             }
           : {}),
       } as PartialMap,
@@ -833,7 +831,10 @@ export function digestMaps(runs: MapRun[]): string {
         .join("\n");
       const wrong = (m.whereItGoesWrong ?? [])
         .map((w) => {
-          const extra = [w.strategies && `strategies: ${w.strategies}`, w.notes && `notes: ${w.notes}`]
+          const extra = [
+            w.strategies && `strategies: ${w.strategies}`,
+            w.notes && `notes: ${w.notes}`,
+          ]
             .filter(Boolean)
             .join("; ");
           return `  - ${w.title}: ${w.text}${extra ? ` (${extra})` : ""}`;
@@ -851,8 +852,7 @@ export function digestMaps(runs: MapRun[]): string {
       const personas = (m.personas ?? [])
         .filter((p) => p?.name)
         .map(
-          (p) =>
-            `  - ${p.name}${p.role ? ` · ${p.role}` : ""}${p.change ? `: ${p.change}` : ""}`,
+          (p) => `  - ${p.name}${p.role ? ` · ${p.role}` : ""}${p.change ? `: ${p.change}` : ""}`,
         )
         .join("\n");
       const impacts = (m.impacts ?? [])
@@ -866,10 +866,7 @@ export function digestMaps(runs: MapRun[]): string {
         .join("\n");
       const workshops = (m.workshops ?? [])
         .filter((w) => w?.name)
-        .map(
-          (w) =>
-            `  - [${w.phase || "workshop"}] ${w.name}${w.purpose ? `: ${w.purpose}` : ""}`,
-        )
+        .map((w) => `  - [${w.phase || "workshop"}] ${w.name}${w.purpose ? `: ${w.purpose}` : ""}`)
         .join("\n");
       const requirements = (m.requirements ?? [])
         .filter((req) => req?.text)
@@ -915,6 +912,17 @@ function digestScope(scope: Partial<Scope>, modulesOut: string[] = []): string {
     .join("\n");
 }
 
+/** The scope lines one map put there, or "" when there are none. */
+export function digestScopeLines(s: Session, mapId: string): string {
+  const scope = s.scope.data;
+  return scope
+    ? digestScope(
+        { ...scope, lines: (scope.lines ?? []).filter((l) => l?.map === mapId) },
+        s.modulesOut,
+      )
+    : "";
+}
+
 function digestGotchas(
   g: Gotchas | null,
   left: string[],
@@ -939,7 +947,10 @@ type PhaseKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests
 export const ADDED_IN_CHAT = "Added in chat";
 
 /** Every id the versions of a step have used, so none is given to something new. */
-function idsIn<T>(p: Phase<T> | undefined, pick: (data: T) => ({ id?: string } | null)[]): string[] {
+function idsIn<T>(
+  p: Phase<T> | undefined,
+  pick: (data: T) => ({ id?: string } | null)[],
+): string[] {
   const all = [...(p?.data ? [p.data] : []), ...(p?.history ?? []).map((v) => v.data)];
   return all.flatMap((d) => pick(d).flatMap((x) => (x?.id ? [x.id] : [])));
 }
@@ -981,10 +992,23 @@ export function pinToMap(runs: MapRun[]) {
   return <T extends { map: string; steps: string[] }>(x: T): T => {
     const steps = (x?.steps ?? []).filter((v) => typeof v === "string");
     if (!x || (ids.has(x.map) && !steps.some((v) => /[\s:]/.test(v.trim())))) return x;
-    const named = (x.map ?? "").split(/[;,|]/).map((v) => v.trim()).filter((v) => ids.has(v));
+    const named = (x.map ?? "")
+      .split(/[;,|]/)
+      .map((v) => v.trim())
+      .filter((v) => ids.has(v));
     const split = steps.map((v) => {
-      const id = [...ids].find((k) => v.trim().startsWith(k) && /^[\s:·-]/.test(v.trim().slice(k.length)));
-      return { id, step: id ? v.trim().slice(id.length).replace(/^[\s:·-]+/, "") : v.trim() };
+      const id = [...ids].find(
+        (k) => v.trim().startsWith(k) && /^[\s:·-]/.test(v.trim().slice(k.length)),
+      );
+      return {
+        id,
+        step: id
+          ? v
+              .trim()
+              .slice(id.length)
+              .replace(/^[\s:·-]+/, "")
+          : v.trim(),
+      };
     });
     const map = named[0] ?? split.find((v) => v.id)?.id;
     if (!map) return x;
@@ -1164,23 +1188,80 @@ export async function startPlan() {
   if (getSession().plan.data) syncOutsideDecisions();
 }
 
+type DesignWork = Pick<Session, "runs" | "blueprints" | "futures">;
+const sameQuestion = (a: string, b: string) =>
+  a
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim() ===
+  b
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * The decisions on one process's future state map. One the value stream's
+ * blueprint already asks is that same decision, so an answer on either page
+ * answers both; the rest sit under the process's own name.
+ */
+export function futureDecisions(s: DesignWork, runId: string): DesignDecision[] {
+  const run = s.runs.find((r) => r.id === runId);
+  const f = s.futures?.[runId]?.data;
+  if (!run || !f) return [];
+  const asked = s.blueprints[run.map.valueStream || "Other"]?.data?.decisions ?? [];
+  const today = new Map((f.map.steps ?? []).map((x) => [x.id, x.today ?? []]));
+  return f.decisions
+    .filter((d) => d?.question)
+    .map((d) => ({
+      stage:
+        asked.find((b) => b?.question && sameQuestion(b.question, d.question))?.stage ??
+        run.map.name ??
+        run.name,
+      question:
+        asked.find((b) => b?.question && sameQuestion(b.question, d.question))?.question ??
+        d.question,
+      recommendation: d.recommendation,
+      why: d.why,
+      map: runId,
+      steps: today.get(d.step) ?? [],
+      confidence: d.confidence,
+    }));
+}
+
+/** Every design decision, from the blueprints and the future state maps, each asked once. */
+export function designDecisions(s: DesignWork): { stream: string; d: DesignDecision }[] {
+  const out = Object.entries(s.blueprints).flatMap(([stream, p]) =>
+    (p.status === "done" && p.data ? (p.data.decisions ?? []) : [])
+      .filter((d) => d?.question)
+      .map((d) => ({ stream, d })),
+  );
+  const seen = new Set(out.map(({ stream, d }) => decisionKey(stream, d)));
+  for (const run of s.runs) {
+    if (run.status !== "done" || s.futures?.[run.id]?.status !== "done") continue;
+    const stream = run.map.valueStream || "Other";
+    for (const d of futureDecisions(s, run.id)) {
+      const key = decisionKey(stream, d);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ stream, d });
+    }
+  }
+  return out;
+}
+
 function digestDesign(s: Session): string {
   const choices = s.decisionChoice ?? {};
-  return Object.entries(s.blueprints)
-    .flatMap(([stream, p]) =>
-      (p.status === "done" && p.data ? (p.data.decisions ?? []) : [])
-        .filter((d) => d?.question)
-        .map((d) => {
-          const choice = choices[decisionKey(stream, d)];
-          const picked =
-            choice?.status === "accepted"
-              ? `accepted: ${d.recommendation}`
-              : choice?.status === "alternative"
-                ? `chose: ${choice.note || "(their alternative)"}`
-                : `recommended: ${d.recommendation}`;
-          return `- ${d.question} (${picked})`;
-        }),
-    )
+  return designDecisions(s)
+    .map(({ stream, d }) => {
+      const choice = choices[decisionKey(stream, d)];
+      const picked =
+        choice?.status === "accepted"
+          ? `accepted: ${d.recommendation}`
+          : choice?.status === "alternative"
+            ? `chose: ${choice.note || "(their alternative)"}`
+            : `recommended: ${d.recommendation}`;
+      return `- ${d.question} (${picked})`;
+    })
     .join("\n");
 }
 
@@ -1337,7 +1418,8 @@ export function blackoutMonths(words: string | undefined): Set<number> {
   const out = new Set<number>();
   const text = (words ?? "").toLowerCase();
   const at = (m: string) => MONTH_NAMES.indexOf(m.slice(0, 3));
-  if (new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH})\\b`).test(text)) return out;
+  if (new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH})\\b`).test(text))
+    return out;
   if (new RegExp(`\\b(?:${MONTH})\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\d)`).test(text)) return out;
   for (const [, a, b] of text.matchAll(
     new RegExp(`\\b(${MONTH})\\s*(?:to|until|through|-|–)\\s*(${MONTH})\\b`, "g"),
@@ -1516,11 +1598,7 @@ export function setTask(id: string, patch: TaskTrack) {
     if (patch.choice !== undefined && !patch.choice.trim()) delete next.choice;
 
     // Default choice when marking an outside decision Made.
-    if (
-      isOutsideDecisionId(id) &&
-      patch.decision === "Made" &&
-      !(next.choice?.trim())
-    ) {
+    if (isOutsideDecisionId(id) && patch.decision === "Made" && !next.choice?.trim()) {
       next.choice = "Stays as it is";
     }
 
@@ -1835,7 +1913,8 @@ export function cleanPlan(p: Partial<Plan> | null): Plan | null {
 
 // ---------------------------------------------------------------- versions
 
-type KeptKey = "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "benefits" | "lessons";
+type KeptKey =
+  "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "benefits" | "lessons";
 
 export type ScopeLineEdit = Partial<Pick<ScopeLine, "fit" | "actions" | "comments">>;
 
@@ -1877,7 +1956,9 @@ function pushScopeNote(
 }
 
 /** Gate / kind for a scope-line Action that becomes a programme task. */
-function actionTaskShape(line: ScopeLine): Pick<PlanTask, "gate" | "kind" | "owner" | "role" | "workstream"> {
+function actionTaskShape(
+  line: ScopeLine,
+): Pick<PlanTask, "gate" | "kind" | "owner" | "role" | "workstream"> {
   if (line.fit === "validate")
     return {
       gate: 1,
@@ -2000,11 +2081,7 @@ export function syncOutsideDecisions() {
           tasksChanged = true;
         } else {
           const prev = tasks[existing]!;
-          if (
-            prev.title !== task.title ||
-            prev.from !== task.from ||
-            prev.kind !== "decision"
-          ) {
+          if (prev.title !== task.title || prev.from !== task.from || prev.kind !== "decision") {
             tasks[existing] = { ...prev, ...task };
             tasksChanged = true;
           }
@@ -2053,9 +2130,7 @@ export function syncOutsideDecisions() {
             },
           }
         : {}),
-      ...(trackerChanged
-        ? { tracker: { ...cur.tracker, tasks: trackerTasks } }
-        : {}),
+      ...(trackerChanged ? { tracker: { ...cur.tracker, tasks: trackerTasks } } : {}),
     };
   });
 }
@@ -2114,7 +2189,8 @@ export function editOutside(index: number, patch: OutsideEdit, historyNote?: str
         : {
             ...prevTrack,
             decision: "Open",
-            status: prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
+            status:
+              prevTrack.status === "Done" ? "Not started" : (prevTrack.status ?? "Not started"),
             comments,
           };
 
@@ -2136,7 +2212,9 @@ export function editOutside(index: number, patch: OutsideEdit, historyNote?: str
         };
         const i = clean.tasks.findIndex((t) => t.id === id);
         const tasks =
-          i < 0 ? [...clean.tasks, task] : clean.tasks.map((t, j) => (j === i ? { ...t, ...task } : t));
+          i < 0
+            ? [...clean.tasks, task]
+            : clean.tasks.map((t, j) => (j === i ? { ...t, ...task } : t));
         plan = { ...plan, data: { ...clean, tasks } };
       }
     }

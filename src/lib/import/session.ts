@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { ActivityEntry } from "./activity";
 import type { BenefitTrack, Benefits } from "./benefits";
 import type { ChangeControl } from "./change";
+import type { FutureMap } from "./future-map";
 import type { SourceCheck } from "./gotcha-sources";
 import { cleanBrief, emptyBrief, type PlanBrief } from "./brief";
 import type {
@@ -152,6 +153,8 @@ export type Session = {
   tests: Phase<TestPack>;
   /** Future-state service blueprints, by value stream. */
   blueprints: Record<string, Phase<Blueprint>>;
+  /** Future state process maps, by the id of the current-state map each one answers. */
+  futures: Record<string, Phase<FutureMap>>;
   /** The benefits register, and what has been measured against it. */
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
@@ -227,6 +230,7 @@ const initial: Session = {
   registers: { data: null, status: "idle" },
   tests: { data: null, status: "idle" },
   blueprints: {},
+  futures: {},
   benefits: { data: null, status: "idle" },
   benefitTrack: {},
   resources: [],
@@ -291,6 +295,7 @@ export function settle(saved: Session): Session {
     blueprints: Object.fromEntries(
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
+    futures: Object.fromEntries(Object.entries(saved.futures ?? {}).map(([k, v]) => [k, phase(v)])),
     resources: saved.resources ?? [],
     modulesOut: saved.modulesOut ?? [],
     brief: cleanBrief(saved.brief),
@@ -306,6 +311,7 @@ export function settle(saved: Session): Session {
       blueprints: Object.fromEntries(
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
       ),
+      futures: Object.fromEntries(Object.entries(sc.futures ?? {}).map(([k, v]) => [k, phase(v)])),
       resources: sc.resources ?? [],
       brief: cleanBrief(sc.brief),
       leftOut: sc.leftOut ?? [],

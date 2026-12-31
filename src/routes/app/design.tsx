@@ -10,6 +10,8 @@ import {
   stepIndex,
   StepChips,
 } from "@/components/delivery";
+import { BasisBanner, DecideSteps, DecisionTable } from "@/components/design-decisions";
+import { FutureState } from "@/components/FutureState";
 import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
 import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
@@ -68,7 +70,7 @@ import {
   withSearch,
   type DesignTabId,
 } from "@/lib/import/programme-url";
-import { setSession, useSession, type DecisionChoice } from "@/lib/import/session";
+import { setSession, useSession } from "@/lib/import/session";
 import { downloadXlsx, exportStem, type SheetOut } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -82,6 +84,8 @@ type DesignSearch = {
   stream?: string | undefined;
   view?: "visual" | "detail" | undefined;
   decision?: string | undefined;
+  /** The process open on the Future state tab. */
+  map?: string | undefined;
 };
 
 export const Route = createFileRoute("/app/design")({
@@ -91,27 +95,29 @@ export const Route = createFileRoute("/app/design")({
     const stream = optSearchStr(search, "stream");
     const view = optConnectView(search);
     const decision = optSearchStr(search, "decision");
+    const map = optSearchStr(search, "map");
     return {
       ...(scenario ? { scenario } : {}),
       ...(tab ? { tab } : {}),
       ...(stream ? { stream } : {}),
       ...(view ? { view } : {}),
       ...(decision ? { decision } : {}),
+      ...(map ? { map } : {}),
     };
   },
   head: () => ({
     meta: [
-      { title: "Service blueprints and integrations — EZRP" },
+      { title: "Future state, blueprints and integrations — EZRP" },
       {
         name: "description",
         content:
-          "Future-state service blueprints, the integration register, the data migration register and the report list, all from your maps.",
+          "Future state process maps, service blueprints, the integration register, the data migration register and the report list, all from your maps.",
       },
-      { property: "og:title", content: "Service blueprints and integrations — EZRP" },
+      { property: "og:title", content: "Future state, blueprints and integrations — EZRP" },
       {
         property: "og:description",
         content:
-          "Future-state service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
+          "Future state process maps beside today's, service blueprints for each value stream, how the new ERP connects to every system around it, and the integration register, all from your maps.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -181,6 +187,7 @@ function DesignPage() {
             stream: prev.stream,
             view: prev.view,
             decision: prev.decision,
+            map: prev.map,
           },
           patch,
         ),
@@ -192,10 +199,10 @@ function DesignPage() {
     patchSearch({ view: v === "visual" ? null : v, tab: "ctx" });
 
   useEffect(() => {
-    if (!done.length) return;
+    if (!done.length || on === "fs") return;
     if (s.connects.status === "idle" && !s.connects.stopped) void startConnects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [on === "fs"]);
 
   useEffect(() => {
     if (!streams[0]) return;
@@ -209,6 +216,7 @@ function DesignPage() {
             stream: prev.stream,
             view: prev.view,
             decision: prev.decision,
+            map: prev.map,
           },
           { stream: streams[0]! },
         ),
@@ -220,7 +228,8 @@ function DesignPage() {
   const big = lens.zoom === "big" && streams.length > 1;
 
   useEffect(() => {
-    if (!stream || big) return;
+    // The Future state tab doesn't need the blueprint, so it doesn't pay for one.
+    if (!stream || big || on === "fs") return;
     // The blueprint is drawn on top of the systems view, so that comes first.
     // Made together, the blueprint was out of date the moment the systems landed.
     const { status, stopped } = s.connects;
@@ -228,7 +237,7 @@ function DesignPage() {
     const bp = s.blueprints[stream];
     if (!bp || (bp.status === "idle" && !bp.stopped)) void startBlueprint(stream);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream, big, s.connects.status]);
+  }, [stream, big, on === "fs", s.connects.status]);
 
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const bp = stream ? s.blueprints[stream] : undefined;
@@ -278,8 +287,10 @@ function DesignPage() {
         ) : (
           <>
             <PageHead
-              eyebrow={`Scope · ${stream || "Service design"}`}
-              title="Design the service, then the system"
+              eyebrow={on === "fs" ? "Scope" : `Scope · ${stream || "Service design"}`}
+              title={
+                on === "fs" ? "Decide how the work will run" : "Design the service, then the system"
+              }
               sub={`Built from your ${done.length} maps${s.scope.data ? " and the scope" : ""}. Every cell traces back to a step, a pain point or a gap. Click any cell to edit it. The decisions you make here go into your plan.`}
               actions={
                 <>
@@ -299,6 +310,18 @@ function DesignPage() {
             />
             <div className="h-3" />
             <ScopeTabs on={on} zoom={on === "bp"} />
+
+            {/* ---------------------------------------------------------- future state maps */}
+            {on === "fs" && (
+              <FutureState
+                runs={done.filter((r) => lens.inLens(r.id))}
+                picked={search.map}
+                onPick={(id) => patchSearch({ tab: "fs", map: id, decision: null })}
+                decision={search.decision}
+                onDecision={(key, id) => patchSearch({ tab: "fs", map: id, decision: key ?? null })}
+                info={info}
+              />
+            )}
 
             {/* ---------------------------------------------------------- blueprint */}
             {on === "bp" && big && (
@@ -376,7 +399,11 @@ function DesignPage() {
                 <p className="mt-3 text-[13px] text-muted-foreground">
                   Every row except "Today" is generic good practice for {stream}, not drawn from how
                   you work now. The pink row is today, from your maps, so you can see the gap. Your
-                  organisation sets its own future state using the steps below.
+                  organisation sets its own future state using the steps below.{" "}
+                  <Link to="/app/design" search={{ tab: "fs" }} className="underline">
+                    See it step by step on the future state maps
+                  </Link>
+                  .
                 </p>
                 {bp?.data && (bp.data.decide?.length ?? 0) > 0 && (
                   <DecideSteps steps={bp.data.decide!} />
@@ -490,8 +517,8 @@ function DesignPage() {
                 </div>
                 {ints.length > 0 && !ints.some((i) => i.frequency || i.owner) && (
                   <p className="mb-2 text-[13px] text-muted-foreground">
-                    Made before frequency, volume, owner and failure handling were added.
-                    Regenerate on How it connects to fill them, or type them in.
+                    Made before frequency, volume, owner and failure handling were added. Regenerate
+                    on How it connects to fill them, or type them in.
                   </p>
                 )}
                 {ints.length > 0 && <IntegrationTable ints={ints} systems={systems} info={info} />}
@@ -550,9 +577,7 @@ function DesignPage() {
                     onGenerate={() => void startRegisters()}
                   />
                 )}
-                {on === "dm" && objects.length > 0 && (
-                  <DataTable rows={objects} info={info} />
-                )}
+                {on === "dm" && objects.length > 0 && <DataTable rows={objects} info={info} />}
                 {on === "rp" && reports.length > 0 && <ReportTable rows={reports} info={info} />}
               </>
             )}
@@ -724,291 +749,6 @@ function BlueprintGrid({
         {row("What good looks like", "Typical outcome", "good", "good", () => "✓ ")}
       </div>
     </div>
-  );
-}
-
-const CONF: Record<DesignDecision["confidence"], string> = {
-  high: "Strong evidence",
-  medium: "Some evidence",
-  low: "Little evidence",
-};
-
-/** Says plainly what the future-state rows rest on, so nobody mistakes them for their design. */
-function BasisBanner({ stream, basis }: { stream: string; basis?: string }) {
-  return (
-    <div className="basis">
-      <b>Best-practice starting point, not your design.</b>{" "}
-      {basis ||
-        `The future-state rows show generic good practice for ${stream} in a modern ERP. They are not drawn from your current state, and your team decides the real future state.`}
-    </div>
-  );
-}
-
-/** The real-world steps an organisation takes to settle its own future state. */
-function DecideSteps({ steps }: { steps: FutureStep[] }) {
-  return (
-    <>
-      <div className="sech">
-        <h2>Decide your future state</h2>
-        <span>Steps your team takes in the real world</span>
-      </div>
-      <ol className="decide">
-        {steps.map((s, i) => (
-          <li key={i}>
-            <small>STEP {i + 1}</small>
-            <b>{s.step}</b>
-            {s.who && (
-              <span>
-                <em>Who</em> {s.who}
-              </span>
-            )}
-            {s.output && (
-              <span>
-                <em>You end with</em> {s.output}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </>
-  );
-}
-
-/** Each open design choice, with what we'd recommend from the evidence we have. */
-function DecisionTable({
-  stream,
-  decisions,
-  info,
-  focus,
-  onFocus,
-}: {
-  stream: string;
-  decisions: DesignDecision[];
-  info: ReturnType<typeof stepIndex>;
-  focus?: string | undefined;
-  onFocus?: ((key: string | undefined) => void) | undefined;
-}) {
-  const s = useSession();
-  const mapName = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of s.runs) if (r.status === "done") m.set(r.id, r.map.name ?? r.name);
-    return m;
-  }, [s.runs]);
-  const stages = s.blueprints[stream]?.data?.stages ?? [];
-  const openKey = focus ?? null;
-  const setOpenKey = (key: string | null) => onFocus?.(key ?? undefined);
-  const [altDraft, setAltDraft] = useState("");
-
-  useEffect(() => {
-    if (!openKey) {
-      setAltDraft("");
-      return;
-    }
-    const d = decisions.find((x) => decisionKey(stream, x) === openKey);
-    const choice = d ? s.decisionChoice?.[openKey] : undefined;
-    setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
-  }, [openKey, stream, decisions, s.decisionChoice]);
-
-  const setChoice = (key: string, status: "accepted" | "alternative", note?: string) => {
-    const trimmed = note?.trim();
-    const entry =
-      status === "alternative"
-        ? trimmed
-          ? ({ status, note: trimmed } as const)
-          : ({ status } as const)
-        : ({ status } as const);
-    setSession((cur) => ({
-      decisionChoice: {
-        ...cur.decisionChoice,
-        [key]: entry,
-      },
-    }));
-  };
-
-  const scrollToStage = (stageName: string) => {
-    const i = stages.findIndex((st) => st.name === stageName);
-    if (i < 0) return;
-    document
-      .getElementById(`bp-stage-${i}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const open = openKey ? (decisions.find((d) => decisionKey(stream, d) === openKey) ?? null) : null;
-
-  return (
-    <>
-      <div className="sech">
-        <h2>Decisions and our recommendation</h2>
-        <span>From what your files tell us. Yours to confirm.</span>
-      </div>
-      <div className="decs">
-        {decisions.map((d, i) => {
-          const key = decisionKey(stream, d);
-          const choice = s.decisionChoice?.[key];
-          const sourceName = d.map ? mapName.get(d.map) : undefined;
-          return (
-            <div
-              key={i}
-              role="button"
-              tabIndex={0}
-              className={`dec text-left transition hover:border-[oklch(0.19_0.03_165)]/50 ${
-                choice ? "ring-1 ring-[oklch(0.19_0.03_165)]/25" : ""
-              }`}
-              onClick={() => {
-                setOpenKey(key);
-                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.preventDefault();
-                setOpenKey(key);
-                setAltDraft(choice?.status === "alternative" ? (choice.note ?? "") : "");
-              }}
-            >
-              <div className="dq">
-                {d.stage && (
-                  <small
-                    className="cursor-pointer underline-offset-2 hover:underline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      scrollToStage(d.stage);
-                    }}
-                  >
-                    {d.stage}
-                  </small>
-                )}
-                <b>{d.question}</b>
-                {choice && (
-                  <span className="mt-1.5 inline-block rounded-full bg-[oklch(0.19_0.03_165)]/8 px-2 py-0.5 text-[11px] font-medium text-[oklch(0.19_0.03_165)]">
-                    {choice.status === "accepted"
-                      ? "Accepted our suggestion"
-                      : `Your choice${choice.note ? `: ${choice.note}` : ""}`}
-                  </span>
-                )}
-              </div>
-              <div className="dr">
-                <span className={`conf ${d.confidence}`}>{CONF[d.confidence] ?? d.confidence}</span>
-                <p>
-                  <em>We'd suggest</em> {d.recommendation}
-                </p>
-                {d.why && <p className="why2">{d.why}</p>}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {(d.steps ?? []).length > 0 && (
-                    <StepChips steps={d.steps} info={info.get(d.map)} mapId={d.map || undefined} />
-                  )}
-                  {d.map && (
-                    <Link
-                      to="/app/map"
-                      search={{ map: d.map }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#645185] underline-offset-2 hover:underline"
-                      title="Open the source map"
-                    >
-                      Source{sourceName ? `: ${sourceName}` : ""}
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <Dialog
-        open={!!open}
-        onOpenChange={(next) => {
-          if (!next) setOpenKey(null);
-        }}
-      >
-        <DialogContent className="max-w-lg">
-          {open && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="font-display text-xl leading-snug">
-                  {open.question}
-                </DialogTitle>
-                <DialogDescription>
-                  {open.stage ? `${open.stage} · ` : ""}
-                  {CONF[open.confidence] ?? open.confidence}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-3 text-sm">
-                <p>
-                  <em className="not-italic font-semibold">We'd suggest</em> {open.recommendation}
-                </p>
-                {open.why && <p className="text-muted-foreground">{open.why}</p>}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(open.steps ?? []).length > 0 && (
-                    <StepChips
-                      steps={open.steps}
-                      info={info.get(open.map)}
-                      mapId={open.map || undefined}
-                    />
-                  )}
-                  {open.map && (
-                    <Link
-                      to="/app/map"
-                      search={{ map: open.map }}
-                      className="rounded border border-[#1a1a1a]/20 px-1.5 py-0.5 font-mono text-[11px] text-[#645185] underline-offset-2 hover:underline"
-                    >
-                      Source{mapName.get(open.map) ? `: ${mapName.get(open.map)}` : ""}
-                    </Link>
-                  )}
-                </div>
-                {open.stage && (
-                  <button
-                    type="button"
-                    className="text-xs text-[#645185] underline-offset-2 hover:underline"
-                    onClick={() => {
-                      scrollToStage(open.stage);
-                      setOpenKey(null);
-                    }}
-                  >
-                    Jump to stage on the blueprint
-                  </button>
-                )}
-                <div>
-                  <label
-                    htmlFor="dec-alt"
-                    className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground"
-                  >
-                    Your alternative (optional)
-                  </label>
-                  <Textarea
-                    id="dec-alt"
-                    value={altDraft}
-                    onChange={(e) => setAltDraft(e.target.value)}
-                    placeholder="If you choose differently, write it here"
-                    className="mt-1.5 min-h-[72px]"
-                  />
-                </div>
-              </div>
-              <DialogFooter className="gap-2 sm:gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setChoice(decisionKey(stream, open), "alternative", altDraft);
-                    setOpenKey(null);
-                  }}
-                >
-                  Choose differently
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setChoice(decisionKey(stream, open), "accepted");
-                    setOpenKey(null);
-                  }}
-                >
-                  Accept recommendation
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 
@@ -1370,7 +1110,11 @@ function DataTable({ rows, info }: { rows: DataObject[]; info: ReturnType<typeof
               <td className="note">{cell(o, "cleansing", "Cleansing")}</td>
               <td>{cell(o, "check", "How to check it")}</td>
               <td>
-                <StepChips steps={o.steps ?? []} info={info.get(o.map)} mapId={o.map || undefined} />
+                <StepChips
+                  steps={o.steps ?? []}
+                  info={info.get(o.map)}
+                  mapId={o.map || undefined}
+                />
               </td>
             </tr>
           ))}

@@ -20,7 +20,9 @@ import {
   startScope,
   valueStreams,
   type Fit,
+  designDecisions,
 } from "@/lib/import/phase2";
+import { futureInputsNow, futureMaps } from "@/lib/import/future-map";
 import { openQuestionsOn } from "@/lib/import/process-map";
 import { included, requirements, weightsSet } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
@@ -82,7 +84,7 @@ type Deliverable = {
   state: State;
   count: string;
   to: "/app/scope" | "/app/gotchas" | "/app/design" | "/app/select" | "/app/changes";
-  search?: { view: "fit" };
+  search?: { view: "fit" } | { tab: "fs" };
   hash?: string;
 };
 
@@ -123,6 +125,10 @@ export function ScopeStatement() {
   const bpStale = streams.some(
     (v) => stateOf(s.blueprints[v], () => inputsNow("blueprint", v)) === "stale",
   );
+  const futures = futureMaps(s);
+  const futureStale = futures.some(
+    ({ run }) => stateOf(s.futures[run.id], () => futureInputsNow(run.id) ?? "") === "stale",
+  );
   const ints = (s.connects.data?.integrations ?? []).filter((i) => i?.id);
   const systems = (s.connects.data?.systems ?? []).filter((x) => x?.name);
   const base = baselineOf(s, "scope");
@@ -155,6 +161,15 @@ export function ScopeStatement() {
       state: stateOf(s.gotchas, () => inputsNow("gotchas")),
       count: s.gotchas.data ? `${carried.length} carried · ${leftOut.length} left out` : "",
       to: "/app/gotchas",
+    },
+    {
+      name: "Future state maps",
+      what: "Each process as it could run, beside how it runs today, with what changes and what to decide.",
+      who: "For process owners and the people in each lane",
+      state: futures.length === 0 ? "none" : futureStale ? "stale" : "ready",
+      count: `${futures.length} of ${s.runs.filter((r) => r.status === "done").length} processes`,
+      to: "/app/design",
+      search: { tab: "fs" },
     },
     {
       name: "Service blueprints",
@@ -202,10 +217,7 @@ export function ScopeStatement() {
   const undecided = outside.filter((o) => o.kind === "undecided");
   const intDecisions = ints.filter(integrationOpen);
   const decideFirst = gotchas.filter((g) => g.kind === "decide" && !s.leftOut.includes(g.id));
-  const designDecisions = streams.reduce(
-    (n, v) => n + (s.blueprints[v]?.data?.decisions ?? []).filter((d) => d?.question).length,
-    0,
-  );
+  const toDesign = designDecisions(s).length;
   const asks = openQuestionsOn(s.runs.filter((r) => r.status === "done"));
   const vendor =
     s.intake.vendor && !/not chosen|another/i.test(s.intake.vendor) ? s.intake.vendor : "";
@@ -417,7 +429,7 @@ export function ScopeStatement() {
                   many="integration decisions"
                 />
                 <Settle
-                  n={designDecisions}
+                  n={toDesign}
                   to="/app/design"
                   hash="bp"
                   text="future-state design decision"
@@ -433,7 +445,7 @@ export function ScopeStatement() {
                   !asks.length &&
                   !decideFirst.length &&
                   !intDecisions.length &&
-                  !designDecisions && (
+                  !toDesign && (
                     <li className="text-muted-foreground">
                       Nothing open that we can see. Gotchas, blueprints and integrations add to this
                       once they&rsquo;re made.

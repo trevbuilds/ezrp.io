@@ -130,7 +130,7 @@ let epoch = 0;
 /** Changes whenever everything is stopped, so a chain of steps can tell it should give up. */
 export const stopEpoch = () => epoch;
 
-/** Stop one step that is generating (by mode, and stream for blueprints). */
+/** Stop one step that is generating (by mode, and stream for blueprints or map id for future state maps). */
 export function stopGenerating(mode: string, stream = "") {
   running.get(`${mode}:${stream}`)?.abort();
 }
@@ -208,6 +208,7 @@ type Mode =
   | "registers"
   | "tests"
   | "blueprint"
+  | "future"
   | "benefits"
   | "lessons";
 
@@ -219,6 +220,7 @@ const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
   registers: { area: "Scope", what: "the data and report registers" },
   tests: { area: "Plan", what: "the test scenarios" },
   blueprint: { area: "Scope", what: "the service blueprint" },
+  future: { area: "Scope", what: "the future state map" },
   plan: { area: "Plan", what: "the plan" },
   benefits: { area: "Benefit", what: "the benefits register" },
   lessons: { area: "Benefit", what: "the lessons for the Library" },
@@ -255,6 +257,10 @@ export async function generate<T, R = T>(opts: {
   /** What is sent, when that is tidier than `text`. Changing it never marks work out of date. */
   send?: string;
   stream?: string;
+  /** What the log calls it, when `stream` is an id rather than a name. */
+  label?: string;
+  /** The process it is about, for steps that work on one at a time. */
+  process?: { id: string; name: string; covers: string };
   get: () => Kept<T> | undefined;
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
@@ -293,7 +299,7 @@ export async function generate<T, R = T>(opts: {
       logOutput(
         history.length ? "regenerated" : "generated",
         opts.mode,
-        opts.stream,
+        opts.label ?? opts.stream,
         p.cut ? "The answer ran out of room, so only the part that came through was kept." : "",
       );
   };
@@ -308,15 +314,17 @@ export async function generate<T, R = T>(opts: {
             ? "integrations"
             : opts.mode === "blueprint"
               ? "blueprint"
-              : opts.mode === "registers"
-                ? "data and report registers"
-              : opts.mode === "tests"
-                ? "test scenarios"
-              : opts.mode === "benefits"
-                ? "benefits"
-                : opts.mode === "lessons"
-                  ? "lessons"
-                  : "draft";
+              : opts.mode === "future"
+                ? "future state map"
+                : opts.mode === "registers"
+                  ? "data and report registers"
+                  : opts.mode === "tests"
+                    ? "test scenarios"
+                    : opts.mode === "benefits"
+                      ? "benefits"
+                      : opts.mode === "lessons"
+                        ? "lessons"
+                        : "draft";
   const draftHref =
     opts.mode === "scope" || opts.mode === "gotchas"
       ? "/app/scope"
@@ -324,11 +332,11 @@ export async function generate<T, R = T>(opts: {
         ? "/app/plan"
         : opts.mode === "benefits"
           ? "/app/benefit"
-          : opts.mode === "blueprint" || opts.mode === "registers"
+          : opts.mode === "blueprint" || opts.mode === "registers" || opts.mode === "future"
             ? "/app/design"
             : opts.mode === "tests"
               ? "/app/tests"
-            : "/app/map";
+              : "/app/map";
   try {
     const final = await streamJson(
       {
@@ -337,6 +345,7 @@ export async function generate<T, R = T>(opts: {
         text: opts.send ?? opts.text,
         context: s.intake,
         ...(opts.stream ? { stream: opts.stream } : {}),
+        ...(opts.process ? { process: opts.process } : {}),
       },
       (t) => {
         stage = "writing";
@@ -373,7 +382,7 @@ export async function generate<T, R = T>(opts: {
             })()
           : { data: null, status: "idle", stopped: true, history },
       );
-      if (here()) logOutput("stopped", opts.mode, opts.stream);
+      if (here()) logOutput("stopped", opts.mode, opts.label ?? opts.stream);
       return false;
     }
     // Ran out of room: keep what came through rather than throw it away.

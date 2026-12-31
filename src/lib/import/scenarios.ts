@@ -23,6 +23,7 @@ import {
   fmtShort,
   gateDates,
   roleOf,
+  designDecisions,
   type Blueprint,
   type Connects,
   type Registers,
@@ -36,14 +37,9 @@ import {
   type Tracker,
 } from "./phase2";
 import { sameProject } from "./project-epoch";
-import {
-  asImpacts,
-  asPersonas,
-  asRequirements,
-  asStakeholders,
-  asWorkshops,
-} from "./process-map";
-import { getSession, setSession, type DecisionChoice, type Session } from "./session";
+import { asImpacts, asPersonas, asRequirements, asStakeholders, asWorkshops } from "./process-map";
+import type { FutureMap } from "./future-map";
+import { getSession, setSession, type DecisionChoice, type MapRun, type Session } from "./session";
 
 export type { BriefKey, BriefLine, DepStatus, PlanBrief } from "./brief";
 export { DEP_STATUSES, cleanBrief, emptyBrief } from "./brief";
@@ -87,6 +83,8 @@ export type Scenario = {
   registers?: Phase<Registers>;
   tests?: Phase<TestPack>;
   blueprints: Record<string, Phase<Blueprint>>;
+  /** Future state process maps, by map id. Missing on scenarios made before them. */
+  futures?: Record<string, Phase<FutureMap>>;
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
   resources: ResourceLine[];
@@ -142,6 +140,7 @@ export function scenarioProjection(s: Session): ScenarioFields {
     registers: s.registers,
     tests: s.tests,
     blueprints: s.blueprints ?? {},
+    futures: s.futures ?? {},
     benefits: s.benefits,
     benefitTrack: s.benefitTrack ?? {},
     resources: s.resources ?? [],
@@ -166,6 +165,7 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     registers: sc.registers ?? idle(),
     tests: sc.tests ?? idle(),
     blueprints: sc.blueprints ?? {},
+    futures: sc.futures ?? {},
     benefits: sc.benefits,
     benefitTrack: sc.benefitTrack ?? {},
     resources: sc.resources ?? [],
@@ -209,6 +209,9 @@ function slimScenario(sc: Scenario): Scenario {
     benefits: slimPhase(sc.benefits),
     blueprints: Object.fromEntries(
       Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, slimPhase(v)]),
+    ),
+    futures: Object.fromEntries(
+      Object.entries(sc.futures ?? {}).map(([k, v]) => [k, slimPhase(v)]),
     ),
     resources: (sc.resources ?? []).map((r) => ({ ...r })),
     brief: {
@@ -306,7 +309,9 @@ export function ensureScenarios(s: Session): Session {
   };
 }
 
-const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief" | "scopeNotes")[] = [
+const SCENARIO_KEYS: (
+  keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief" | "scopeNotes"
+)[] = [
   "scope",
   "gotchas",
   "leftOut",
@@ -321,6 +326,7 @@ const SCENARIO_KEYS: (keyof Scenario | "resources" | "decisionChoice" | "modules
   "registers",
   "tests",
   "blueprints",
+  "futures",
   "benefits",
   "benefitTrack",
   "resources",
@@ -477,9 +483,7 @@ export function deleteScenario(id: string) {
     const scenarios = cur.scenarios!.filter((x) => x.id !== id);
     if (scenarios.length === cur.scenarios!.length) return {};
     const nextId =
-      cur.activeScenarioId === id
-        ? scenarios[0]!.id
-        : (cur.activeScenarioId ?? scenarios[0]!.id);
+      cur.activeScenarioId === id ? scenarios[0]!.id : (cur.activeScenarioId ?? scenarios[0]!.id);
     const target = scenarios.find((x) => x.id === nextId)!;
     return {
       scenarios,
@@ -582,13 +586,7 @@ export function suggestResourcesFromPlan() {
   setSession((cur) => ({ resources: [...(cur.resources ?? []), ...add] }));
 }
 
-function openDesignCount(blueprints: Record<string, Phase<Blueprint>>): number {
-  return Object.values(blueprints ?? {})
-    .flatMap((p) => (p.status === "done" && p.data ? (p.data.decisions ?? []) : []))
-    .filter((d) => d?.question).length;
-}
-
-export function scenarioTotals(sc: Scenario): ScenarioTotals {
+export function scenarioTotals(sc: Scenario, runs: MapRun[] = []): ScenarioTotals {
   const plan = cleanPlan(sc.plan.data);
   const res = resourceTotals(sc.resources);
   const out = new Set(sc.modulesOut ?? []);
@@ -604,7 +602,11 @@ export function scenarioTotals(sc: Scenario): ScenarioTotals {
     scopeLines: scopeLines.length,
     modules: modules.length,
     integrations: sc.connects.data?.integrations?.length ?? 0,
-    openDesign: openDesignCount(sc.blueprints ?? {}),
+    openDesign: designDecisions({
+      runs,
+      blueprints: sc.blueprints ?? {},
+      futures: sc.futures ?? {},
+    }).length,
     effortDays: res.days,
     cost: res.cost,
     roles: res.roles,
@@ -623,7 +625,7 @@ export function compareScenarios(): ScenarioTotals[] {
     return patch;
   });
   const s = getSession();
-  return (s.scenarios ?? []).map(scenarioTotals);
+  return (s.scenarios ?? []).map((sc) => scenarioTotals(sc, s.runs));
 }
 
 // ---------------------------------------------------------------- brief lines (milestones / deps / cutover)
@@ -638,7 +640,11 @@ export function addBriefLine(key: BriefKey, seed?: Partial<BriefLine>) {
       ...(seed?.due?.trim() ? { due: seed.due.trim() } : {}),
       ...(seed?.note?.trim() ? { note: seed.note.trim() } : {}),
       ...(seed?.done ? { done: true } : {}),
-      ...(seed?.status ? { status: seed.status } : key === "dependencies" ? { status: "Open" } : {}),
+      ...(seed?.status
+        ? { status: seed.status }
+        : key === "dependencies"
+          ? { status: "Open" }
+          : {}),
       ...(seed?.taskId?.trim() ? { taskId: seed.taskId.trim() } : {}),
     };
     return { brief: { ...brief, [key]: [...brief[key], line] } };
@@ -705,7 +711,8 @@ export function suggestMilestonesFromGates() {
   const gates = gateDates(
     s.intake.golive,
     new Date(s.startedAt ?? Date.now()),
-    s.constraints?.date, s.constraints?.blackout,
+    s.constraints?.date,
+    s.constraints?.blackout,
   );
   const lines: BriefLine[] = GATES.map((g, i) => {
     const d = gates[i]!;
@@ -776,14 +783,13 @@ export function suggestAnalysisFromMaps() {
       );
     }
     for (const st of asStakeholders(run.map).filter((x) => x.raci === "A" || x.impact === "high")) {
-      push(
-        `Confirm RACI and impact with ${st.name}`,
-        `${label} · stakeholder`,
-        "Business analyst",
-      );
+      push(`Confirm RACI and impact with ${st.name}`, `${label} · stakeholder`, "Business analyst");
     }
     for (const p of asPersonas(run.map)) {
-      push(`Validate persona "${p.name}" with ${p.represents || p.role || "SMEs"}`, `${label} · persona`);
+      push(
+        `Validate persona "${p.name}" with ${p.represents || p.role || "SMEs"}`,
+        `${label} · persona`,
+      );
     }
     for (const r of asRequirements(run.map).filter((x) => x.status !== "confirmed")) {
       push(r.text, `${label} · requirement · ${r.status || "draft"}`, "Business analyst");
@@ -802,7 +808,11 @@ export function suggestAnalysisFromMaps() {
     push("Agree the business analysis plan for this programme", "Initiation", "Business analyst");
     push("Confirm stakeholder RACI from the current-state maps", "Planning", "Business analyst");
     push("Schedule elicitation workshops per value stream", "Elicitation", "Business analyst");
-    push("Capture draft requirements and assumptions from the maps", "Elicitation", "Business analyst");
+    push(
+      "Capture draft requirements and assumptions from the maps",
+      "Elicitation",
+      "Business analyst",
+    );
     push("Draft change impact assessment by role from the maps", "Planning", "Change lead");
   }
 

@@ -4,10 +4,7 @@
  */
 
 /** Trim a string search value; empty → undefined. */
-export function optSearchStr(
-  search: Record<string, unknown>,
-  key: string,
-): string | undefined {
+export function optSearchStr(search: Record<string, unknown>, key: string): string | undefined {
   const v = search[key];
   return typeof v === "string" && v.trim() ? v.trim() : undefined;
 }
@@ -27,31 +24,21 @@ export const PLAN_SECTIONS = [
 
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number];
 
-export function optPlanSection(
-  search: Record<string, unknown>,
-): PlanSectionId | undefined {
+export function optPlanSection(search: Record<string, unknown>): PlanSectionId | undefined {
   const v = optSearchStr(search, "section");
-  return v && (PLAN_SECTIONS as readonly string[]).includes(v)
-    ? (v as PlanSectionId)
-    : undefined;
+  return v && (PLAN_SECTIONS as readonly string[]).includes(v) ? (v as PlanSectionId) : undefined;
 }
 
 /** Design page tabs (were hashes; now also `?tab=`). */
-export const DESIGN_TABS = ["bp", "ctx", "ig", "dm", "rp"] as const;
+export const DESIGN_TABS = ["fs", "bp", "ctx", "ig", "dm", "rp"] as const;
 export type DesignTabId = (typeof DESIGN_TABS)[number];
 
-export function optDesignTab(
-  search: Record<string, unknown>,
-): DesignTabId | undefined {
+export function optDesignTab(search: Record<string, unknown>): DesignTabId | undefined {
   const v = optSearchStr(search, "tab");
-  return v && (DESIGN_TABS as readonly string[]).includes(v)
-    ? (v as DesignTabId)
-    : undefined;
+  return v && (DESIGN_TABS as readonly string[]).includes(v) ? (v as DesignTabId) : undefined;
 }
 
-export function optConnectView(
-  search: Record<string, unknown>,
-): "visual" | "detail" | undefined {
+export function optConnectView(search: Record<string, unknown>): "visual" | "detail" | undefined {
   const v = optSearchStr(search, "view");
   return v === "visual" || v === "detail" ? v : undefined;
 }

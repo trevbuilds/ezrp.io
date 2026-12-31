@@ -128,12 +128,7 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     "Suggested search",
   ]);
   expect(book.sheets[0]!.rows.slice(1, 4).map((r) => r.slice(8, 12))).toEqual([
-    [
-      "Found",
-      "https://learn.microsoft.com/made-up/0",
-      "What the made-up page says.",
-      "2026-12-27",
-    ],
+    ["Found", "https://learn.microsoft.com/made-up/0", "What the made-up page says.", "2026-12-27"],
     [
       "Related",
       "https://learn.microsoft.com/made-up/1",
@@ -178,7 +173,7 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     packContents(getSession())
       .filter((c) => !c.ready)
       .map((c) => c.what),
-  ).toEqual(["Test scenarios", "Benefits register", "Change register"]);
+  ).toEqual(["Future state maps", "Test scenarios", "Benefits register", "Change register"]);
 });
 
 test("the pack's README lists maps once each and says what is still to make", () => {

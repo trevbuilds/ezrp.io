@@ -4,6 +4,7 @@ import { emptyBrief } from "@/lib/import/brief";
 import type { Outline } from "@/lib/import/process-map";
 import { emptySession, type Session } from "@/lib/import/session";
 
+import { futurePaySupplier } from "./future";
 import { sampleMaps } from "./maps";
 import { cite, noteById, sampleWorkbook } from "./notes";
 import {
@@ -87,6 +88,7 @@ export function sampleSession(now = new Date()): Partial<Session> {
       [STREAMS.R2R]: notDrawn,
       [STREAMS.H2R]: notDrawn,
     },
+    futures: { "pay-supplier": made(futurePaySupplier) },
     benefits: made(benefits),
     benefitTrack: {},
     brief: emptyBrief(),
