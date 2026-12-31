@@ -27,7 +27,7 @@ export type ImpactArea = {
   stale: boolean;
   /** Human lines that cite this map / the edited step numbers. */
   citations: string[];
-  regenerate: () => void;
+  regenerate: () => Promise<unknown>;
 };
 
 function citesSteps(refs: string[] | undefined, labels: Set<string>, mapId: string, mapField: string) {
@@ -79,7 +79,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Scope",
         stale,
         citations: lines.slice(0, 6).map((l) => l.text),
-        regenerate: () => void startScope(),
+        regenerate: () => startScope(),
       });
     }
   }
@@ -95,7 +95,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Gotchas",
         stale,
         citations: items.slice(0, 6).map((g) => g.title),
-        regenerate: () => void startGotchas(),
+        regenerate: () => startGotchas(),
       });
     }
   }
@@ -111,7 +111,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Systems and integrations",
         stale,
         citations: ints.slice(0, 6).map((i) => i.what),
-        regenerate: () => void startConnects(),
+        regenerate: () => startConnects(),
       });
     }
   }
@@ -128,7 +128,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Data and reports",
         stale,
         citations: rows.slice(0, 6).map((x) => x.name),
-        regenerate: () => void startRegisters(),
+        regenerate: () => startRegisters(),
       });
     }
   }
@@ -144,7 +144,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Test scenarios",
         stale,
         citations: rows.slice(0, 6).map((x) => x.title),
-        regenerate: () => void startTests(),
+        regenerate: () => startTests(),
       });
     }
   }
@@ -159,7 +159,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         citations: [
           "The plan was built from earlier maps. Regenerating rebuilds tasks and risks from the current maps, scope and gotchas.",
         ],
-        regenerate: () => void startPlan(),
+        regenerate: () => startPlan(),
       });
     }
   }
@@ -176,7 +176,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         citations: [
           "This value stream's blueprint was built from earlier maps for this stream.",
         ],
-        regenerate: () => void startBlueprint(stream),
+        regenerate: () => startBlueprint(stream),
       });
     }
   }
@@ -192,7 +192,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Benefits",
         stale,
         citations: items.slice(0, 6).map((b) => b.title),
-        regenerate: () => void startBenefits(),
+        regenerate: () => startBenefits(),
       });
     }
   }
@@ -201,6 +201,19 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
 }
 
 /** Regenerate every area in the preview the person confirmed. */
-export function regenerateImpact(areas: ImpactArea[]) {
-  for (const a of areas) a.regenerate();
+/**
+ * Each stage is built from the one before it, so they run in that order. Run
+ * all at once, the later ones are made from the old scope and are out of date
+ * again the moment the new scope lands.
+ */
+const STAGES: ImpactArea["key"][][] = [
+  ["scope"],
+  ["gotchas", "connects", "registers", "tests"],
+  ["plan"],
+  ["blueprint", "benefits"],
+];
+
+export async function regenerateImpact(areas: ImpactArea[]) {
+  for (const stage of STAGES)
+    await Promise.allSettled(areas.filter((a) => stage.includes(a.key)).map((a) => a.regenerate()));
 }
