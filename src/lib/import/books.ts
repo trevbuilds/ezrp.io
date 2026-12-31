@@ -930,7 +930,21 @@ export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
         ],
         widths: [8, 40, 16, 10, 36, 50, 44, 28, 22, 44, 26, 12, 30],
         rows: [
-          ["ID", "Proves", "Type", "Priority", "Given", "Do", "Expect", "Test data", "Tester", "Requirements", "Process", "Result", "Notes"],
+          [
+            "ID",
+            "Proves",
+            "Type",
+            "Priority",
+            "Given",
+            "Do",
+            "Expect",
+            "Test data",
+            "Tester",
+            "Requirements",
+            "Process",
+            "Result",
+            "Notes",
+          ],
           ...list.map((t) => [
             t.id,
             t.title,
@@ -975,6 +989,12 @@ export function packContents(s: Session) {
   return [
     { step: "Map", what: "Current-state maps", ready: maps > 0, count: maps },
     { step: "Scope", what: "Scope statement and fit-gap", ready: !!s.scope.data, count: 0 },
+    {
+      step: "Scope",
+      what: "Future state maps",
+      ready: Object.values(s.futures ?? {}).some((f) => f.data),
+      count: s.runs.filter((r) => s.futures?.[r.id]?.data).length,
+    },
     {
       step: "Scope",
       what: "Service design and integrations",

@@ -231,6 +231,11 @@ export const MADE: Record<
       label: "Maps",
       ready: (s) => mapped(s).some((r) => !!r.map.stakeholders?.length),
     },
+    futures: {
+      ...tab("fs"),
+      label: "Future state",
+      ready: (s) => Object.values(s.futures ?? {}).some((p) => !!p.data),
+    },
     blueprints: {
       ...tab("bp"),
       label: "Service blueprints",

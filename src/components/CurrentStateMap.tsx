@@ -1,22 +1,11 @@
-import {
-  ChevronDown,
-  Download,
-  Pencil,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
-  History,
-  Image as ImageIcon,
-  Package,
-  Plus,
-  Printer,
-  X,
-  Workflow,
-} from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ChevronDown, Pencil, History, Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { MapEditor } from "@/components/MapEditor";
+import { MapExports } from "@/components/MapExports";
+import { StatePill } from "@/components/StatePill";
 import { MapLayers } from "@/components/MapLayers";
 import { pinChatTarget } from "@/components/StepChat";
 import { MapLegend, Swimlane } from "@/components/Swimlane";
@@ -56,18 +45,6 @@ import {
 import { useSession } from "@/lib/import/session";
 import { flowOrder, layoutMap, type PlacedStep } from "@/lib/import/swimlane-layout";
 import type { Version } from "@/lib/import/versions";
-import {
-  downloadMapBpmn,
-  downloadMapCsv,
-  downloadMapDrawio,
-  downloadMapJson,
-  downloadMapPack,
-  downloadMapPng,
-  downloadMapSvg,
-  downloadMapXlsx,
-  downloadMapMermaid,
-  type MapExport,
-} from "@/lib/map-export";
 
 /**
  * One current-state map laid out as a document, in the shape of the maps Trev
@@ -307,9 +284,19 @@ export function CurrentStateMap({
               {name}
             </h2>
           )}
+          <StatePill state="current" />
           <span className="rounded-full border border-[#ffdc4a]/80 bg-[#fff6b6] px-3 py-1 text-xs font-medium">
             Draft for revalidation
           </span>
+          {canEdit && runId && (
+            <Link
+              to="/app/design"
+              search={{ tab: "fs", map: runId }}
+              className="inline-flex items-center gap-1 text-sm font-medium text-[#1f4f86] dark:text-[#9ccbff] underline-offset-2 hover:underline print:hidden"
+            >
+              See its future state <ArrowRight className="size-3.5" />
+            </Link>
+          )}
         </div>
         <p className="mt-2 text-sm text-[#4a4a4a]">
           As at {fmtDate(preparedAt)} · from {filesLine} · {plural(c.steps, "step")},{" "}
@@ -373,7 +360,7 @@ export function CurrentStateMap({
           </Button>
         )}
         {!live && (
-          <Exports
+          <MapExports
             svgRef={svgRef}
             map={map}
             order={order}
@@ -1915,85 +1902,6 @@ function Pills({ title, items, cls }: { title: string; items: string[]; cls: str
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- exports
-
-function Exports({
-  svgRef,
-  ...rest
-}: Omit<MapExport, "svg"> & { svgRef: React.RefObject<SVGSVGElement | null> }) {
-  const btn =
-    "inline-flex items-center gap-1.5 rounded border border-[#d1d9d4] bg-white px-2.5 py-1 text-xs text-[#2d483b] transition hover:border-[#53b287]";
-  const run = (f: (m: MapExport) => unknown) => () => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    void Promise.resolve(f({ ...rest, svg })).catch(() => undefined);
-  };
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <button
-        type="button"
-        className={`${btn} border-[#0f3d2e] bg-[#0f3d2e] text-white hover:border-[#17845a]`}
-        onClick={run(downloadMapPack)}
-        title="PNG, SVG, draw.io, BPMN, Excel, CSV and JSON in one zip, with a README"
-      >
-        <Package className="size-3.5" /> Map pack (.zip)
-      </button>
-      <button type="button" className={btn} onClick={run(downloadMapPng)}>
-        <ImageIcon className="size-3.5" /> PNG
-      </button>
-      <button type="button" className={btn} onClick={run(downloadMapSvg)}>
-        <Download className="size-3.5" /> SVG
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={() => {
-          document.querySelectorAll<HTMLDetailsElement>(".csm details").forEach((d) => {
-            d.open = true;
-          });
-          window.print();
-        }}
-      >
-        <Printer className="size-3.5" /> PDF
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={run(downloadMapDrawio)}
-        title="An editable diagram for draw.io (diagrams.net)"
-      >
-        <Workflow className="size-3.5" /> draw.io
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={run(downloadMapBpmn)}
-        title="BPMN 2.0, for process modelling tools"
-      >
-        <Workflow className="size-3.5" /> BPMN
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={run(downloadMapMermaid)}
-        title="Mermaid text, for wikis and documents that draw it"
-      >
-        <Workflow className="size-3.5" /> Mermaid
-      </button>
-      <button type="button" className={btn} onClick={run(downloadMapXlsx)}>
-        <FileSpreadsheet className="size-3.5" /> Steps (Excel)
-      </button>
-      <button type="button" className={btn} onClick={run(downloadMapCsv)}>
-        <FileText className="size-3.5" /> CSV
-      </button>
-      <button type="button" className={btn} onClick={run(downloadMapJson)}>
-        <FileJson className="size-3.5" /> JSON
-      </button>
     </div>
   );
 }

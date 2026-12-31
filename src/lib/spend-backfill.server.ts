@@ -11,14 +11,7 @@
  * Otherwise estimate from kind + artefact size. Idempotent via
  * meta.credit_event_id / meta.artefact_backfill_key.
  */
-import {
-  HAIKU,
-  SONNET,
-  FABLE,
-  costUsd,
-  type SpendMeta,
-  type Usage,
-} from "@/lib/ai-model";
+import { HAIKU, SONNET, FABLE, costUsd, type SpendMeta, type Usage } from "@/lib/ai-model";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /** Same set as admin Missing $ — kinds that should leave a `$:` spend row. */
@@ -36,6 +29,7 @@ export const AI_SPEND_KINDS = new Set([
   "registers",
   "tests",
   "blueprint",
+  "future",
   "benefits",
   "lessons",
   "unknowns",
@@ -79,6 +73,7 @@ const KIND_ESTIMATE: Record<string, { model: string; input: number; output: numb
   "gotcha-sources": { model: SONNET, input: 60_000, output: 3_000 },
   plan: { model: SONNET, input: 80_000, output: 5_000 },
   blueprint: { model: SONNET, input: 50_000, output: 3_000 },
+  future: { model: SONNET, input: 12_000, output: 5_000 },
   benefits: { model: SONNET, input: 45_000, output: 2_500 },
   chat: { model: SONNET, input: 8_000, output: 1_200 },
   "read-file": { model: HAIKU, input: 20_000, output: 800 },
@@ -123,12 +118,16 @@ const PHASE_KINDS = [
   "plan",
   "connects",
   "blueprint",
+  "future",
   "benefits",
   "lessons",
 ] as const;
 
 async function fetchAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
 ): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += USAGE_PAGE) {
@@ -251,7 +250,10 @@ async function fetchAnthropicMinutes(
           model?: string;
           uncached_input_tokens?: number;
           output_tokens?: number;
-          cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
+          cache_creation?: {
+            ephemeral_5m_input_tokens?: number;
+            ephemeral_1h_input_tokens?: number;
+          };
           cache_read_input_tokens?: number;
         }[];
       }[];
@@ -331,9 +333,7 @@ function contextCharsFromProject(root: Record<string, unknown>): number {
   return n;
 }
 
-function indexRuns(
-  projects: { id: string; user_id: string; data: unknown }[],
-): RunHit[] {
+function indexRuns(projects: { id: string; user_id: string; data: unknown }[]): RunHit[] {
   const hits: RunHit[] = [];
   for (const p of projects) {
     const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
@@ -362,9 +362,7 @@ function indexRuns(
   return hits;
 }
 
-function indexPhases(
-  projects: { id: string; user_id: string; data: unknown }[],
-): PhaseHit[] {
+function indexPhases(projects: { id: string; user_id: string; data: unknown }[]): PhaseHit[] {
   const hits: PhaseHit[] = [];
   for (const p of projects) {
     const root = p.data && typeof p.data === "object" ? (p.data as Record<string, unknown>) : {};
@@ -435,7 +433,12 @@ function artefactForCredit(
   kind: string,
   creditAt: string,
   runs: RunHit[],
-): (Pick<SpendMeta, "project_id" | "process_id" | "process_name"> & { runChars?: number; contextChars?: number }) | null {
+):
+  | (Pick<SpendMeta, "project_id" | "process_id" | "process_name"> & {
+      runChars?: number;
+      contextChars?: number;
+    })
+  | null {
   if (!subject.startsWith("u:")) return null;
   if (kind !== "map" && kind !== "outline") return null;
   const userId = subject.slice(2);
@@ -568,17 +571,13 @@ export async function backfillMissingSpend(opts?: {
   const phases = indexPhases(projects);
 
   // Owner / orphaned artefacts: no credit row, and no covering `$:` spend.
-  const unmatchedArtefacts: Array<
-    | { type: "map"; hit: RunHit }
-    | { type: "phase"; hit: PhaseHit }
-  > = [];
+  const unmatchedArtefacts: Array<{ type: "map"; hit: RunHit } | { type: "phase"; hit: PhaseHit }> =
+    [];
   for (const hit of runs) {
     const subject = `$:u:${hit.userId}`;
     const userDollars = dollars.filter((d) => d.subject === subject);
     const key = `${hit.projectId}:map:${hit.processId}`;
-    if (
-      dollarCoversArtefact("map", hit.madeAt, hit.processId, hit.projectId, key, userDollars)
-    ) {
+    if (dollarCoversArtefact("map", hit.madeAt, hit.processId, hit.projectId, key, userDollars)) {
       continue;
     }
     unmatchedArtefacts.push({ type: "map", hit });
@@ -586,9 +585,7 @@ export async function backfillMissingSpend(opts?: {
   for (const hit of phases) {
     const subject = `$:u:${hit.userId}`;
     const userDollars = dollars.filter((d) => d.subject === subject);
-    if (
-      dollarCoversArtefact(hit.kind, hit.madeAt, null, hit.projectId, hit.key, userDollars)
-    ) {
+    if (dollarCoversArtefact(hit.kind, hit.madeAt, null, hit.projectId, hit.key, userDollars)) {
       continue;
     }
     unmatchedArtefacts.push({ type: "phase", hit });
@@ -600,9 +597,7 @@ export async function backfillMissingSpend(opts?: {
   if (useAnthropic && needAnthropic) {
     const times = [
       ...unmatched.map((c) => new Date(c.at).getTime()),
-      ...unmatchedArtefacts.map((a) =>
-        a.type === "map" ? a.hit.madeAt : a.hit.madeAt,
-      ),
+      ...unmatchedArtefacts.map((a) => (a.type === "map" ? a.hit.madeAt : a.hit.madeAt)),
     ];
     const start = new Date(Math.min(...times) - 60_000).toISOString();
     const end = new Date(Math.max(...times) + 5 * 60_000).toISOString();
@@ -660,8 +655,7 @@ export async function backfillMissingSpend(opts?: {
       const hit = item.hit;
       const atIso = new Date(hit.madeAt).toISOString();
       const fromApi = anthropicForAt(atIso, minutes);
-      const est =
-        fromApi ?? estimateFromArtefact("map", hit.runChars, hit.contextChars);
+      const est = fromApi ?? estimateFromArtefact("map", hit.runChars, hit.contextChars);
       const source: BackfillSource = fromApi ? "anthropic-usage" : "artefact-estimate";
       const milli = Math.max(1, Math.round(Math.max(est.usd, 0) * 1000));
       const key = `${hit.projectId}:map:${hit.processId}`;

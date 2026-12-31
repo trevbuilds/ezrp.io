@@ -39,6 +39,7 @@ export function activityLabel(kind: string): string {
     registers: "Listed data and reports",
     tests: "Wrote test scenarios",
     blueprint: "Built a blueprint",
+    future: "Drew a future state map",
     benefits: "Projected benefits",
     lessons: "Shared Library lessons",
     unknowns: "Checked new files for answers",

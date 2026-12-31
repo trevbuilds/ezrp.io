@@ -40,6 +40,7 @@ const TASK_LABELS: Record<AiTaskType, string> = {
   registers: "Data and report registers",
   tests: "Test scenarios",
   blueprint: "Blueprint",
+  future: "Future state map",
   benefits: "Benefits",
   lessons: "Library lessons",
   "multi-doc": "Multi-doc synthesis",

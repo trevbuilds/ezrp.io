@@ -125,6 +125,10 @@ export const MapSchema = z.object({
        * leaves the open “Gaps to validate” count.
        */
       closed: z.boolean().optional(),
+      /** Future state maps only: how the step compares with today. */
+      change: z.enum(["same", "changed", "new"]).optional(),
+      /** Future state maps only: the numbers of today's steps it takes over from. */
+      today: z.array(z.string()).optional(),
     }),
   ),
   /** Maps saved before arrows moved onto the steps. */

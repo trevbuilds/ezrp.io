@@ -99,8 +99,8 @@ export const product: ProductGroup[] = [
       },
       {
         id: "blueprints",
-        name: "Service blueprints and integrations",
-        note: "The same process from the customer's side. And the systems that pass data along it.",
+        name: "Future state, blueprints and integrations",
+        note: "Each process as it could run, beside today. The same process from the customer's side. And the systems that pass data along it.",
       },
     ],
   },

@@ -13,7 +13,7 @@ import {
 } from "@/lib/import/swimlane-layout";
 
 /**
- * A current-state swimlane in the palette of Trev's client maps in Miro:
+ * A swimlane of one process, current or future state, in the palette of Trev's client maps in Miro:
  * sage lane headers, white steps, pink pain points, yellow decisions, empty
  * dashed boxes for gaps, and small purple or green tags for "done by a person" and
  * "done by a system". Drawn as one SVG with fixed colours, so what is on
@@ -52,6 +52,23 @@ export const MAP_COLOURS = {
   sysText: "#0c4a22",
 } as const;
 const C = MAP_COLOURS;
+
+/**
+ * A future state map has blue lane headers, so the two are never mistaken for
+ * each other, and says in words on each step what is new or changed.
+ */
+export const FUTURE_COLOURS = {
+  head: "#b9d5f7",
+  headLine: "#3672b9",
+  body: "#f6f9fd",
+  line: "#cfdcec",
+  box: "#e6f0fc",
+  boxLine: "#3672b9",
+  flag: "#1f4f86",
+  ask: "#f9de6e",
+  askLine: "#f1a93d",
+} as const;
+const F = FUTURE_COLOURS;
 const FONT = "'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Props = {
@@ -66,10 +83,25 @@ type Props = {
   onStep?: (step: PlacedStep, rect: { x: number; y: number; w: number; h: number }) => void;
   /** Widen the lanes to fill the space the map is given. */
   fill?: boolean | undefined;
+  /** Draw it as a future state: blue lanes, with new and changed steps marked. */
+  future?: boolean | undefined;
+  /** Future state only: step ids with a decision still open on them. */
+  open?: ReadonlySet<string> | undefined;
 };
 
 export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
-  { lanes, steps, flows, pendingRows = 0, activeStep, onStep, live = false, fill = false },
+  {
+    lanes,
+    steps,
+    flows,
+    pendingRows = 0,
+    activeStep,
+    onStep,
+    live = false,
+    fill = false,
+    future = false,
+    open,
+  },
   ref,
 ) {
   const [box, room] = useWidth<HTMLDivElement>();
@@ -103,7 +135,7 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         viewBox={`0 0 ${layout.width} ${height}`}
         fontFamily={FONT}
         role="img"
-        aria-label="Current-state swimlane"
+        aria-label={future ? "Future state swimlane" : "Current-state swimlane"}
         className="ezrp-map-svg"
         style={{ display: "block" }}
       >
@@ -129,8 +161,8 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
               width={lw - 1}
               height={height - 1}
               rx={10}
-              fill={C.laneBody}
-              stroke={C.laneLine}
+              fill={future ? F.body : C.laneBody}
+              stroke={future ? F.line : C.laneLine}
             />
             <rect
               x={lane.x + 0.5}
@@ -138,8 +170,8 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
               width={lw - 1}
               height={L.headH}
               rx={9}
-              fill={C.laneHead}
-              stroke={C.laneHeadLine}
+              fill={future ? F.head : C.laneHead}
+              stroke={future ? F.headLine : C.laneHeadLine}
             />
             {wrapClamp(lane.name, chars, 1).map((t) => (
               <text
@@ -181,6 +213,8 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
           <g key={s.id} data-step={s.id} className={anim ? "ezrp-pop" : undefined} {...stagger(i)}>
             <StepShape
               s={s}
+              future={future}
+              open={!!open?.has(s.id)}
               active={activeStep === s.id}
               onClick={
                 onStep
@@ -194,7 +228,12 @@ export const Swimlane = forwardRef<SVGSVGElement, Props>(function Swimlane(
         {layout.flows.map((f) =>
           f.labelAt ? (
             <g key={`l-${f.from}-${f.to}`} className={anim ? "ezrp-fade-late" : undefined}>
-              <FlowLabel text={f.label} at={f.labelAt} align={f.labelAlign} />
+              <FlowLabel
+                text={f.label}
+                at={f.labelAt}
+                align={f.labelAlign}
+                paper={future ? F.body : C.laneBody}
+              />
             </g>
           ) : null,
         )}
@@ -233,17 +272,19 @@ function FlowLabel({
   text,
   at,
   align,
+  paper,
 }: {
   text: string;
   at: [number, number];
   align: "middle" | "start";
+  paper: string;
 }) {
   const t = text.length > 22 ? `${text.slice(0, 21)}…` : text;
   const w = t.length * 6.2 + 10;
   const x = align === "middle" ? at[0] - w / 2 : at[0];
   return (
     <g>
-      <rect x={x} y={at[1] - 9} width={w} height={17} rx={3} fill={C.laneBody} />
+      <rect x={x} y={at[1] - 9} width={w} height={17} rx={3} fill={paper} />
       <text x={x + 5} y={at[1] + 3.5} fontSize={11} fontWeight={600} fill={C.wire}>
         {t}
       </text>
@@ -253,10 +294,14 @@ function FlowLabel({
 
 function StepShape({
   s,
+  future,
+  open,
   active,
   onClick,
 }: {
   s: PlacedStep;
+  future: boolean;
+  open: boolean;
   active: boolean;
   onClick?: (() => void) | undefined;
 }) {
@@ -265,6 +310,13 @@ function StepShape({
   const isPain = !!s.pain && s.kind !== "gap";
   const title = `${s.num}. ${s.title}`;
   const common = { onClick, style: onClick ? { cursor: "pointer" } : undefined };
+  const moved = future && (s.change === "new" || s.change === "changed");
+  const marks = (
+    <>
+      {moved && <Flag x={x + s.w + 9} y={y - 11} text={s.change === "new" ? "NEW" : "CHANGED"} />}
+      {open && <Ask x={x + s.w - (s.kind === "decision" ? 26 : 2)} y={y + s.h - 2} />}
+    </>
+  );
   const focus = active ? { filter: "drop-shadow(0 0 0 #0b5c3f)" } : undefined;
 
   if (s.kind === "decision") {
@@ -291,13 +343,14 @@ function StepShape({
             {t}
           </text>
         ))}
+        {marks}
       </g>
     );
   }
 
   const isGap = s.kind === "gap";
   const gapClosed = isGap && !!s.closed;
-  const fill = gapClosed ? C.gapClosed : isGap ? C.gap : isPain ? C.pain : C.box;
+  const fill = gapClosed ? C.gapClosed : isGap ? C.gap : isPain ? C.pain : moved ? F.box : C.box;
   const stroke = gapClosed
     ? C.gapClosedLine
     : isGap
@@ -306,7 +359,9 @@ function StepShape({
         ? C.painLine
         : s.kind === "end"
           ? C.wire
-          : C.boxLine;
+          : moved
+            ? F.boxLine
+            : C.boxLine;
   const detail = gapClosed
     ? s.detail || "Closed"
     : isGap
@@ -359,6 +414,40 @@ function StepShape({
         </text>
       ))}
       {s.tag && s.doneBy && <Pill x={x - 9} y={y - 11} text={s.tag} kind={s.doneBy} />}
+      {marks}
+    </g>
+  );
+}
+
+/** "NEW" or "CHANGED" on the top right corner of a future step. */
+function Flag({ x, y, text }: { x: number; y: number; text: string }) {
+  const w = text.length * 7 + 14;
+  return (
+    <g>
+      <rect x={x - w} y={y} width={w} height={18} rx={4} fill={F.flag} />
+      <text
+        x={x - w / 2}
+        y={y + 12.8}
+        textAnchor="middle"
+        fontSize={10}
+        fontWeight={700}
+        fill="#ffffff"
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
+
+/** A question mark on a step that hangs on a decision nobody has made. */
+function Ask({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <title>Hangs on a decision still to make</title>
+      <circle cx={x} cy={y} r={10} fill={F.ask} stroke={F.askLine} strokeWidth={1.4} />
+      <text x={x} y={y + 4.6} textAnchor="middle" fontSize={13} fontWeight={700} fill={C.ink}>
+        ?
+      </text>
     </g>
   );
 }
@@ -409,10 +498,36 @@ const tooltip = (s: Step) =>
     s.resolution && `How addressed: ${s.resolution}`,
     s.pain && `Pain point: ${s.pain}`,
     s.strategies && `Strategies / options: ${s.strategies}`,
+    s.today?.length ? `Today: step ${s.today.join(", ")}` : "",
     s.sources.length ? `Source: ${s.sources.join(", ")}` : "",
   ]
     .filter(Boolean)
     .join("\n");
+
+export function FutureLegend() {
+  const item = "inline-flex items-center gap-2";
+  const flag = "rounded bg-[#1f4f86] px-1.5 py-px text-[10px] font-bold text-white";
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#333]">
+      <span className={item}>
+        <i className="inline-block h-4 w-6 rounded border-[1.4px] border-[#b0b0b0] bg-white" />
+        Same as today
+      </span>
+      <span className={item}>
+        <b className={flag}>CHANGED</b> Done differently
+      </span>
+      <span className={item}>
+        <b className={flag}>NEW</b> Not done today
+      </span>
+      <span className={item}>
+        <b className="grid size-4 place-items-center rounded-full border border-[#f1a93d] bg-[#f9de6e] dark:bg-[#f9de6e] text-[11px] text-[#0f2a20]">
+          ?
+        </b>
+        Hangs on a decision
+      </span>
+    </div>
+  );
+}
 
 export function MapLegend() {
   const item = "inline-flex items-center gap-2";
