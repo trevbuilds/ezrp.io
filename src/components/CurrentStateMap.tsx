@@ -1,6 +1,7 @@
 import {
   ChevronDown,
   Download,
+  Pencil,
   FileJson,
   FileSpreadsheet,
   FileText,
@@ -15,6 +16,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { MapEditor } from "@/components/MapEditor";
 import { MapLayers } from "@/components/MapLayers";
 import { pinChatTarget } from "@/components/StepChat";
 import { MapLegend, Swimlane } from "@/components/Swimlane";
@@ -35,12 +37,9 @@ import {
   updatePain,
   updateQuestion,
   updateStep,
+  saveMapStructure,
 } from "@/lib/import/map-edits";
-import {
-  mapEditImpact,
-  regenerateImpact,
-  type ImpactArea,
-} from "@/lib/import/map-impact";
+import { mapEditImpact, regenerateImpact, type ImpactArea } from "@/lib/import/map-impact";
 import {
   asAssumptions,
   asPains,
@@ -66,6 +65,7 @@ import {
   downloadMapPng,
   downloadMapSvg,
   downloadMapXlsx,
+  downloadMapMermaid,
   type MapExport,
 } from "@/lib/map-export";
 
@@ -125,7 +125,14 @@ const slug = (s: string) =>
 
 function rectFromEl(el: Element): AnchorRect {
   const r = el.getBoundingClientRect();
-  return { top: r.top, left: r.left, bottom: r.bottom, right: r.right, width: r.width, height: r.height };
+  return {
+    top: r.top,
+    left: r.left,
+    bottom: r.bottom,
+    right: r.right,
+    width: r.width,
+    height: r.height,
+  };
 }
 
 function rectFromSvg(
@@ -170,6 +177,7 @@ export function CurrentStateMap({
   const session = useSession();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [addingGap, setAddingGap] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [addingAssumption, setAddingAssumption] = useState(false);
   const [impact, setImpact] = useState<{ stepIds: string[]; areas: ImpactArea[] } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -323,9 +331,7 @@ export function CurrentStateMap({
             picked={picked}
             setPicked={setPicked}
             onConfirm={() => {
-              const chosen = impact.areas.filter((a) =>
-                picked.has(a.key + (a.stream ?? "")),
-              );
+              const chosen = impact.areas.filter((a) => picked.has(a.key + (a.stream ?? "")));
               regenerateImpact(chosen);
               setImpact(null);
             }}
@@ -352,8 +358,8 @@ export function CurrentStateMap({
           <Blurb title="How it was made">
             Read from {rows.toLocaleString("en-AU")} rows. Only what the notes say; anything they
             don&rsquo;t is a gap. Click a step to edit it or see the cell it came from. Existing
-            notes and pains stay as the current-state baseline; record how they will be addressed
-            in the future state. A draft, not a requirement: check it with the people in each lane
+            notes and pains stay as the current-state baseline; record how they will be addressed in
+            the future state. A draft, not a requirement: check it with the people in each lane
             before design.
           </Blurb>
         </div>
@@ -361,6 +367,11 @@ export function CurrentStateMap({
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <MapLegend />
+        {canEdit && (
+          <Button type="button" size="sm" className="print:hidden" onClick={() => setEditing(true)}>
+            <Pencil className="size-3.5" /> Edit map
+          </Button>
+        )}
         {!live && (
           <Exports
             svgRef={svgRef}
@@ -403,6 +414,19 @@ export function CurrentStateMap({
           />
         )}
       </div>
+
+      {canEdit && runId && editing && (
+        <MapEditor
+          map={map}
+          onClose={() => setEditing(false)}
+          onSave={(next, changed) => {
+            saveMapStructure(runId, next);
+            setEditing(false);
+            setSelection(null);
+            afterSave(changed);
+          }}
+        />
+      )}
 
       <MapLayers map={map} live={!!live} />
 
@@ -456,7 +480,12 @@ export function CurrentStateMap({
                     }}
                   />
                 ) : (
-                  <Button type="button" size="sm" variant="outline" onClick={() => setAddingGap(true)}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddingGap(true)}
+                  >
                     <Plus className="size-3.5" /> Add a gap
                   </Button>
                 )}
@@ -493,9 +522,7 @@ export function CurrentStateMap({
                   key={i}
                   type="button"
                   className={`rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
-                    w.closed
-                      ? "border-[#7a9280] bg-[#eef3ef]"
-                      : "border-[#ff6464] bg-[#ffc6c6]/40"
+                    w.closed ? "border-[#7a9280] bg-[#eef3ef]" : "border-[#ff6464] bg-[#ffc6c6]/40"
                   } ${
                     selection?.type === "pain" && selection.index === i
                       ? "ring-2 ring-[#0b5c3f] print:ring-0"
@@ -667,11 +694,7 @@ export function CurrentStateMap({
         )}
 
         {(stepRefs.length > 0 || files.length > 0) && (
-          <Section
-            title="References and sources"
-            count={stepRefs.length || undefined}
-            open
-          >
+          <Section title="References and sources" count={stepRefs.length || undefined} open>
             {files.length > 0 && (
               <p className="mb-2 text-sm text-[#4a4a4a]">Built from {files.join(", ")}.</p>
             )}
@@ -1041,18 +1064,15 @@ function StepEditor({
   };
 
   const lockNoteBaseline = step.kind !== "gap" && hadDetail;
-  const showNoteResolution = lockNoteBaseline || !!resolution.trim() || (step.kind === "gap" && hadDetail);
+  const showNoteResolution =
+    lockNoteBaseline || !!resolution.trim() || (step.kind === "gap" && hadDetail);
   const showPainStrategies = hadPain || !!strategies.trim();
 
   return (
     <>
       <PanelHeader
         label={
-          step.kind === "gap"
-            ? step.closed
-              ? `Closed gap ${num}`
-              : `Gap ${num}`
-            : `Step ${num}`
+          step.kind === "gap" ? (step.closed ? `Closed gap ${num}` : `Gap ${num}`) : `Step ${num}`
         }
         sub={`Lane: ${lane}`}
         onClose={onClose}
@@ -1345,10 +1365,7 @@ function PainEditor({
 
   return (
     <>
-      <PanelHeader
-        label={pain.closed ? "Closed pain" : "Where it goes wrong"}
-        onClose={onClose}
-      />
+      <PanelHeader label={pain.closed ? "Closed pain" : "Where it goes wrong"} onClose={onClose} />
       {canEdit && runId ? (
         <div className="mt-3 space-y-3">
           <label className="block text-xs text-[#6b6b6b]">
@@ -1392,12 +1409,7 @@ function PainEditor({
               Save
             </Button>
             {!pain.closed ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => save(true)}
-              >
+              <Button type="button" size="sm" variant="outline" onClick={() => save(true)}>
                 Mark validated — closed
               </Button>
             ) : (
@@ -1690,8 +1702,8 @@ function ImpactPreview({
       >
         <p className="font-semibold text-[#1a1a1a]">Saved</p>
         <p className="mt-1 text-[#4a4a4a]">
-          No downstream impact. Nothing else on this project cites this change or needs
-          regenerating from the updated map.
+          No downstream impact. Nothing else on this project cites this change or needs regenerating
+          from the updated map.
         </p>
         <div className="mt-3">
           <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
@@ -1708,8 +1720,8 @@ function ImpactPreview({
     >
       <p className="font-semibold text-[#1a1a1a]">Saved — how this edit flows on</p>
       <p className="mt-1 text-[#4a4a4a]">
-        Nothing regenerates until you confirm. Tick only the areas you want rebuilt from the
-        updated map.
+        Nothing regenerates until you confirm. Tick only the areas you want rebuilt from the updated
+        map.
       </p>
       <ul className="mt-3 space-y-3">
         {areas.map((a) => {
@@ -1964,6 +1976,14 @@ function Exports({
         title="BPMN 2.0, for process modelling tools"
       >
         <Workflow className="size-3.5" /> BPMN
+      </button>
+      <button
+        type="button"
+        className={btn}
+        onClick={run(downloadMapMermaid)}
+        title="Mermaid text, for wikis and documents that draw it"
+      >
+        <Workflow className="size-3.5" /> Mermaid
       </button>
       <button type="button" className={btn} onClick={run(downloadMapXlsx)}>
         <FileSpreadsheet className="size-3.5" /> Steps (Excel)

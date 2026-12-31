@@ -1,10 +1,4 @@
-import type {
-  MapAssumption,
-  MapPain,
-  MapQuestion,
-  PartialMap,
-  Step,
-} from "./process-map";
+import type { MapAssumption, MapPain, MapQuestion, PartialMap, Step } from "./process-map";
 import {
   asAssumptions,
   asPains,
@@ -231,13 +225,14 @@ export function mergeStepEdits(previous: PartialMap | undefined, next: PartialMa
   for (const edit of edits) {
     const match = matchEditedStep(edit, concrete, used);
     if (!match) {
-      if (!edit.id.startsWith(OWN_GAP) || !next.lanes?.length) continue;
+      if (!(edit.added || edit.id.startsWith(OWN_GAP)) || !next.lanes?.length) continue;
       const lane = (previous?.lanes ?? []).find((l) => l?.id === edit.lane)?.name ?? "";
       const home = next.lanes.find((l) => l?.name && norm(l.name) === norm(lane)) ?? next.lanes[0]!;
       const ids = new Set(concrete.map((s) => s.id));
       const { next: arrows, ...rest } = edit;
       steps.push({
         ...rest,
+        ...(ids.has(rest.id) ? { id: `${OWN_GAP}${rest.id}` } : {}),
         lane: home.id,
         ...(arrows ? { next: arrows.filter((a) => ids.has(a.to)) } : {}),
       });
@@ -256,6 +251,11 @@ export function mergeStepEdits(previous: PartialMap | undefined, next: PartialMa
   return { ...next, steps };
 }
 
+/** Save what the map editor changed, as one step in the history. */
+export function saveMapStructure(runId: string, next: PartialMap) {
+  patchRunMap(runId, "Edited map", () => next);
+}
+
 /** Prefix of the ids given to gaps a person adds. */
 const OWN_GAP = "user-gap-";
 
@@ -267,7 +267,8 @@ function mergePains(previous: PartialMap | undefined, next: PartialMap): Partial
   for (const edit of edits) {
     const free = (p: MapPain) => !used.has(painKey(p));
     let i = pains.findIndex((p) => free(p) && painKey(p) === painKey(edit));
-    if (i < 0) i = closest(pains, free, (p) => alike(`${edit.title} ${edit.text}`, `${p.title} ${p.text}`));
+    if (i < 0)
+      i = closest(pains, free, (p) => alike(`${edit.title} ${edit.text}`, `${p.title} ${p.text}`));
     if (i < 0) {
       // Not in the new drawing, but someone worked on it: keep what they wrote.
       if (edit.strategies || edit.notes) {
@@ -556,10 +557,7 @@ export function updateAssumption(runId: string, index: number, fields: Assumptio
   });
 }
 
-export function addAssumption(
-  runId: string,
-  fields: AssumptionEditFields,
-): number | null {
+export function addAssumption(runId: string, fields: AssumptionEditFields): number | null {
   const text = fields.text.trim();
   if (!text) return null;
   let index: number | null = null;

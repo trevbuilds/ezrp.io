@@ -5,6 +5,7 @@
  * file is and how to use it.
  */
 
+import { toMermaid } from "@/lib/import/mermaid";
 import { BRAND, LOCKUP_SVG_INNER } from "@/lib/brand-assets";
 import { exportMark } from "@/lib/partner";
 import {
@@ -378,6 +379,11 @@ export async function mapFiles(m: MapExport, lean = false): Promise<PackFile[]> 
   return [
     ...files,
     {
+      name: `${base}.mmd`,
+      about: "The map as Mermaid text, for wikis and documents that draw Mermaid.",
+      data: toMermaid(m.map),
+    },
+    {
       name: `${base}-steps.csv`,
       about: "The same steps as plain CSV, for importing into other tools.",
       data: stepsCsv(m),
@@ -416,6 +422,10 @@ export function downloadMapDrawio(m: MapExport) {
 
 export function downloadMapBpmn(m: MapExport) {
   downloadBlob(`${mapBase(m)}.bpmn`, new Blob([mapBpmn(m.map)], { type: "application/xml" }));
+}
+
+export function downloadMapMermaid(m: MapExport) {
+  downloadBlob(`${mapBase(m)}.mmd`, new Blob([toMermaid(m.map)], { type: "text/plain" }));
 }
 
 export function downloadMapCsv(m: MapExport) {
