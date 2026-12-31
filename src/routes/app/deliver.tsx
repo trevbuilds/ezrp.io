@@ -440,7 +440,7 @@ function DeliverPage() {
             aside={
               counts.cutover
                 ? `${counts.cutoverOpen} open · ${counts.cutover}`
-                : "Go-live weekend and stakeholder comms"
+                : "Go-live on a work day and stakeholder comms"
             }
           >
             <BriefLinesPanel
