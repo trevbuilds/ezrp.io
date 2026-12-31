@@ -332,7 +332,7 @@ export function CurrentStateMap({
             setPicked={setPicked}
             onConfirm={() => {
               const chosen = impact.areas.filter((a) => picked.has(a.key + (a.stream ?? "")));
-              regenerateImpact(chosen);
+              void regenerateImpact(chosen);
               setImpact(null);
             }}
             onDismiss={() => setImpact(null)}

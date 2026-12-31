@@ -1756,9 +1756,10 @@ function tally(c: { steps: number; pains: number; gaps: number; roles: number })
 }
 
 /** True when a process already has a finished map (by id, or by the same name). */
-function mapped(runs: MapRun[], p: { id: string; name: string }) {
-  const n = (x: string) =>
-    x
+function mapped(runs: MapRun[], p: { id: string; name?: string }) {
+  // A process that is still streaming in can have no name yet.
+  const n = (x?: string) =>
+    (x ?? "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
