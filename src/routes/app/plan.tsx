@@ -464,7 +464,7 @@ function PlanPage() {
                 aside={
                   brief.cutover.length
                     ? `${brief.cutover.length}`
-                    : "Go-live weekend and stakeholder comms"
+                    : "Go-live on a work day and stakeholder comms"
                 }
               >
                 <BriefLinesPanel

@@ -519,7 +519,7 @@ export const plan: Plan = {
     task(
       "T-20",
       4,
-      "Rehearse the cutover weekend",
+      "Rehearse the cutover",
       "Cutover",
       "Project manager",
       "Programme manager",

@@ -213,7 +213,7 @@ const HINTS: Record<BriefKey, string> = {
   dependencies: "What must land before other work can move",
   analysis:
     "BA initiation, planning and elicitation: workshops, RACI, personas, requirements, change impact",
-  cutover: "Go-live weekend, go/no-go, stakeholder and hypercare comms",
+  cutover: "Go-live on a work day, go/no-go, stakeholder and hypercare comms",
 };
 
 export function BriefLinesPanel({
