@@ -107,7 +107,7 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     packContents(getSession())
       .filter((c) => c.ready)
       .map((c) => c.what),
-  ).toEqual(["Current-state maps", "Deliverables list", "Activity log"]);
+  ).toEqual(["Current-state maps", "Requirements", "Deliverables list", "Activity log"]);
   await startScope();
   await buildPlan();
   const s = getSession();
@@ -173,7 +173,18 @@ test("a finished project hands over its gotchas, tasks and status", async () => 
     packContents(getSession())
       .filter((c) => !c.ready)
       .map((c) => c.what),
-  ).toEqual(["Future state maps", "Test scenarios", "Benefits register", "Change register"]);
+  ).toEqual([
+    "Future state maps",
+    "Test scenarios",
+    "Roles and access",
+    "Configuration",
+    "Training and change",
+    "Cutover and support",
+    "Issues and assumptions",
+    "Business case",
+    "Benefits register",
+    "Change register",
+  ]);
 });
 
 test("the pack's README lists maps once each and says what is still to make", () => {

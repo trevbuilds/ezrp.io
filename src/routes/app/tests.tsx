@@ -1,16 +1,18 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ErrorNote, NeedsMaps, PageHead, Panel } from "@/components/delivery";
+import { box, Chip, Field, SignerBox, useSigner } from "@/components/fields";
+import { PaperTable } from "@/components/PaperPage";
+import { PlanTabs } from "@/components/PlanTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
 import { Versions } from "@/components/Versions";
 import {
   inputsNow,
-  mapRequirements,
   restorePhase,
   stampPhase,
   startTests,
@@ -19,6 +21,25 @@ import {
   testKindLabel,
   type TestScenario,
 } from "@/lib/import/phase2";
+import { tableOf } from "@/lib/import/paper-spec";
+import { paperOf, rowsOf } from "@/lib/import/papers";
+import { registerId, requirementsToTest } from "@/lib/import/requirements";
+import {
+  cycleOf,
+  defectsFor,
+  latest,
+  openDefects,
+  recordRun,
+  RESULTS,
+  resultLabel,
+  runsOf,
+  setCycle,
+  signOff,
+  signOffStale,
+  takeBackSignOff,
+  testTally,
+  undoRun,
+} from "@/lib/import/testing";
 import { getSession, setSession, useSession } from "@/lib/import/session";
 import { stopGenerating } from "@/lib/import/versions";
 
@@ -55,11 +76,20 @@ function Tests() {
   const s = useSession();
   const phase = s.tests;
   const list = (phase.data?.scenarios ?? []).filter((t) => t?.id && t.title);
+  const [result, setResult] = useState<"all" | "todo" | "fail">("all");
   const [priority, setPriority] = useState<"all" | TestScenario["priority"]>("all");
-  const shown = list.filter((t) => priority === "all" || t.priority === priority);
+  const shown = list.filter((t) => {
+    if (priority !== "all" && t.priority !== priority) return false;
+    const r = latest(s, t.id)?.result;
+    return result === "all" || (result === "todo" ? !r : r === "fail" || r === "blocked");
+  });
   const done = s.runs.filter((r) => r.status === "done");
-  const reqs = mapRequirements(s.runs);
-  const covered = new Set(list.flatMap((t) => t.requirements ?? []));
+  const reqs = requirementsToTest(s);
+  const signer = useSigner();
+  const [view, setView] = useState<"scenarios" | "defects">("scenarios");
+  const all = testTally(s, list);
+  const defects = rowsOf(paperOf(s, "defects").data, "defects");
+  const covered = new Set(list.flatMap((t) => (t.requirements ?? []).map(registerId)));
   const uncovered = reqs.filter((r) => !covered.has(r.id));
   const groups = [
     ...done.map((r) => ({ id: r.id, name: r.map.name ?? r.name })),
@@ -70,8 +100,8 @@ function Tests() {
     <div className="space-y-5">
       <PageHead
         eyebrow="Plan"
-        title="Test scenarios"
-        sub="Business acceptance scenarios drawn from your maps and requirements. A first draft: check them with the people who do the work."
+        title="Testing"
+        sub="Business acceptance scenarios drawn from your maps, design decisions and requirements, with the results, defects and sign-off. A first draft: check them with the people who do the work."
         actions={
           list.length > 0 && (
             <Button size="sm" variant="outline" onClick={() => void excel()}>
@@ -80,11 +110,17 @@ function Tests() {
           )
         }
       />
-      <p className="text-sm text-muted-foreground">
-        <Link to="/app/deliverables" className="text-primary underline underline-offset-2">
-          All deliverables
-        </Link>
-      </p>
+      <PlanTabs on="/app/tests" />
+      {(list.length > 0 || defects.length > 0) && (
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <Chip on={view === "scenarios"} n={list.length} onClick={() => setView("scenarios")}>
+            Scenarios and results
+          </Chip>
+          <Chip on={view === "defects"} n={defects.length} onClick={() => setView("defects")}>
+            Defects
+          </Chip>
+        </div>
+      )}
       {phase.status === "done" && (
         <Versions
           what="the test scenarios"
@@ -126,8 +162,41 @@ function Tests() {
           onGenerate={() => void startTests()}
         />
       )}
-      {list.length > 0 && (
+      {view === "defects" && <PaperTable paper="defects" table={tableOf("defects", "defects")!} />}
+      {view === "scenarios" && list.length > 0 && (
         <>
+          <Panel title="Where testing stands" aside={cycleOf(s)}>
+            <p className="text-sm">
+              {all.passed} of {all.of} passed, {all.failed} failed, {all.blocked} blocked,{" "}
+              {all.notRun} not run. {defectCount(openDefects(s).length)}.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 print:hidden">
+              <SignerBox {...signer} label="Tester or approver" />
+              <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                Cycle
+                <input
+                  key={cycleOf(s)}
+                  defaultValue={cycleOf(s)}
+                  onBlur={(e) => {
+                    const v = e.currentTarget.value.trim();
+                    if (v && v !== cycleOf(s)) setCycle(v);
+                  }}
+                  className="w-32 rounded-md border border-border bg-white px-2 py-1 text-[13px] text-foreground"
+                />
+              </label>
+              {(
+                [
+                  ["all", "All results"],
+                  ["todo", "Not run"],
+                  ["fail", "Failed or blocked"],
+                ] as const
+              ).map(([k, l]) => (
+                <Chip key={k} on={result === k} onClick={() => setResult(k)}>
+                  {l}
+                </Chip>
+              ))}
+            </div>
+          </Panel>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             {(["all", ...TEST_PRIORITIES] as const).map((p) => (
               <button
@@ -157,15 +226,21 @@ function Tests() {
             const rows = shown.filter((t) => (known.has(t.map) ? t.map === g.id : g.id === ""));
             return rows.length ? (
               <Panel key={g.id || "scope"} title={g.name} aside={rows.length}>
+                <SignOffLine
+                  id={g.id}
+                  name={g.name}
+                  by={signer.name.trim()}
+                  list={list.filter((t) => (known.has(t.map) ? t.map === g.id : g.id === ""))}
+                />
                 <ul className="divide-y divide-border/70">
                   {rows.map((t) => (
-                    <Row key={t.id} t={t} />
+                    <Row key={t.id} t={t} by={signer.name.trim()} />
                   ))}
                 </ul>
               </Panel>
             ) : null;
           })}
-          {priority === "all" && uncovered.length > 0 && (
+          {priority === "all" && result === "all" && uncovered.length > 0 && (
             <Panel title="Requirements with no scenario yet" aside={uncovered.length}>
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 {uncovered.map((r) => (
@@ -197,49 +272,147 @@ function update(id: string, patch: Partial<TestScenario>) {
   );
 }
 
-const box =
-  "mt-0.5 w-full rounded-md border border-border bg-white px-2 py-1.5 text-[13.5px] text-foreground";
+const defectCount = (n: number) => `${n} defect${n === 1 ? "" : "s"} open`;
 
-/** Saved when you leave the box, so typing never fights a redraw. */
-function Field({
-  label,
-  value,
-  rows,
-  onSave,
+/** The process owner's word that testing is good enough, and the results it was given on. */
+function SignOffLine({
+  id,
+  name,
+  by,
+  list,
 }: {
-  label: string;
-  value: string;
-  rows?: number;
-  onSave: (v: string) => void;
+  id: string;
+  name: string;
+  by: string;
+  list: TestScenario[];
 }) {
-  const props = {
-    defaultValue: value,
-    placeholder: `Add ${label.toLowerCase()}`,
-    className: box,
-    onBlur: (e: { currentTarget: { value: string } }) => {
-      const v = e.currentTarget.value.trim();
-      if (v !== value) onSave(v);
-    },
-  };
+  const s = useSession();
+  const tally = testTally(s, list);
+  const signed = s.testing?.signoff?.[id];
+  const waiting = list.reduce((n, t) => n + defectsFor(s, t.id).length, 0);
   return (
-    <label className="block min-w-0 text-[12px] text-muted-foreground">
-      {label}
-      {rows ? <textarea key={value} {...props} rows={rows} /> : <input key={value} {...props} />}
-    </label>
+    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/70 pb-3 text-[13px]">
+      <span className="text-muted-foreground">
+        {tally.passed} of {tally.of} passed{waiting ? `, ${defectCount(waiting)}` : ""}.
+      </span>
+      {signed ? (
+        <>
+          <span className={signOffStale(signed, tally) ? "text-destructive" : "text-primary"}>
+            Signed off by {signed.by} with {signed.passed} of {signed.of} passed
+            {signOffStale(signed, tally) ? ". Results have changed since." : "."}
+          </span>
+          <button
+            type="button"
+            className="underline underline-offset-2 print:hidden"
+            onClick={() => takeBackSignOff(id, name)}
+          >
+            Take back
+          </button>
+        </>
+      ) : (
+        tally.passed + tally.failed + tally.blocked > 0 && (
+          <button
+            type="button"
+            disabled={!by}
+            title={by ? undefined : "Type who is signing off above"}
+            className="rounded-full border border-border px-3 py-1 font-medium disabled:opacity-50 print:hidden"
+            onClick={() => signOff(id, name, by, tally)}
+          >
+            {tally.passed === tally.of && !waiting
+              ? "Sign off"
+              : `Sign off with ${tally.of - tally.passed} not passed`}
+          </button>
+        )
+      )}
+    </div>
   );
 }
 
-function Row({ t }: { t: TestScenario }) {
+function Results({ t, by }: { t: TestScenario; by: string }) {
+  const s = useSession();
+  const [notes, setNotes] = useState("");
+  const runs = runsOf(s, t.id);
+  return (
+    <div className="mt-3 rounded-lg border border-border/70 p-3">
+      <p className="text-[13px] font-medium">Record a result</p>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={2}
+        aria-label="What was seen"
+        placeholder="What you saw. A failure opens a defect with these words."
+        className={box}
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {RESULTS.map(([r, l]) => (
+          <Button
+            key={r}
+            size="sm"
+            variant="outline"
+            disabled={!by}
+            onClick={() => {
+              recordRun(t, { result: r, by, notes: notes.trim() });
+              setNotes("");
+            }}
+          >
+            {l}
+          </Button>
+        ))}
+        {!by && (
+          <span className="text-[12px] text-muted-foreground">Type the tester's name above.</span>
+        )}
+      </div>
+      {runs.length > 0 && (
+        <ul className="mt-3 space-y-1 text-[13px]">
+          {[...runs].reverse().map((r, i) => (
+            <li key={r.id} className="break-words">
+              <strong className="font-medium">{resultLabel[r.result]}</strong>, {r.cycle},{" "}
+              {new Date(r.at).toLocaleDateString("en-AU")}, {r.by}
+              {r.defect ? `, ${r.defect}` : ""}
+              {r.notes ? `: ${r.notes}` : ""}
+              {i === 0 && (
+                <button
+                  type="button"
+                  className="ml-2 text-muted-foreground underline underline-offset-2"
+                  onClick={() => undoRun(t.id)}
+                >
+                  Take back
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const resultCls = {
+  pass: "bg-primary/10 text-primary",
+  fail: "bg-destructive/10 text-destructive",
+  blocked: "bg-muted text-muted-foreground",
+} as const;
+
+function Row({ t, by }: { t: TestScenario; by: string }) {
+  const last = latest(useSession(), t.id);
   return (
     <li className="py-3">
       <Commentable kind="test_scenario" id={t.id} label={t.title} className="pr-8">
         <p className="text-[14.5px] font-medium">
           <span className="mr-2 font-mono text-[12px] text-muted-foreground">{t.id}</span>
           {t.title}
+          {last && (
+            <span
+              className={`ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] ${resultCls[last.result]}`}
+            >
+              {resultLabel[last.result]}
+            </span>
+          )}
         </p>
       </Commentable>
       <p className="mt-0.5 text-[13px] text-muted-foreground">
         {testKindLabel[t.kind] ?? t.kind} · {t.priority} priority · {t.tester || "Tester to name"}
+        {t.future?.length ? ` · proves future step ${t.future.join(", ")}` : ""}
       </p>
       <details className="mt-1">
         <summary className="cursor-pointer text-[13px] text-primary">Steps and result</summary>
@@ -314,6 +487,7 @@ function Row({ t }: { t: TestScenario }) {
             </div>
           </div>
         </div>
+        <Results t={t} by={by} />
       </details>
     </li>
   );

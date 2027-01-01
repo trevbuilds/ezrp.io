@@ -269,7 +269,8 @@ const busy = (s: Session) =>
   s.tests.status === "working" ||
   s.benefits.status === "working" ||
   Object.values(s.blueprints).some((b) => b.status === "working") ||
-  Object.values(s.futures ?? {}).some((f) => f.status === "working");
+  Object.values(s.futures ?? {}).some((f) => f.status === "working") ||
+  Object.values(s.papers ?? {}).some((p) => p.status === "working");
 
 /** The session minus the person's own files, which never leave the browser. */
 export function snapshot(s: Session): Partial<Session> {

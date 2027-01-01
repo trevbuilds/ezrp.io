@@ -11,10 +11,13 @@ import { Swimlane } from "@/components/Swimlane";
 import { benefitReadme, benefitSheets } from "@/lib/import/benefits";
 import {
   activityBook,
+  caseBook,
   deliverablesBook,
   designBook,
   impactBook,
   packContents,
+  paperBook,
+  requirementsBook,
   scopeBook,
   statusModel,
   testBook,
@@ -25,6 +28,7 @@ import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/im
 import { futureExtras, futureMaps, openSteps, ordered } from "@/lib/import/future-map";
 import { drawable, numberSteps } from "@/lib/import/process-map";
 import { scopeDoc } from "@/lib/import/scope-doc";
+import { PAPER_KEYS, PAPERS } from "@/lib/import/paper-spec";
 import { rfxOf } from "@/lib/import/selection";
 import { demoDoc, rfxDoc, selectionBook, supplierBook } from "@/lib/import/selection-docs";
 import type { Session } from "@/lib/import/session";
@@ -179,6 +183,38 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       about: "Business acceptance scenarios from the maps and requirements, with a result column.",
       forWho: "The test lead and business testers",
       data: await bytes(xlsxBlob(tests.sheets, tests.readme)),
+    });
+
+  const reqs = requirementsBook(s);
+  if (reqs)
+    out.push({
+      path: `2 Scope/${stem("requirements")}.xlsx`,
+      step: "Scope",
+      about: "Every requirement, who agreed it, and the scope, design and tests that meet it.",
+      forWho: "Process owners, the implementer and the test lead",
+      data: await bytes(xlsxBlob(reqs.sheets, reqs.readme)),
+    });
+  for (const k of PAPER_KEYS) {
+    // Defects go out with the test results, in the test workbook.
+    const book = k === "defects" ? null : paperBook(s, k);
+    if (!book) continue;
+    const step = PAPERS[k].eyebrow === "Scope" ? "Scope" : "Plan";
+    out.push({
+      path: `${step === "Scope" ? "2 Scope" : "3 Plan"}/${stem(PAPERS[k].file)}.xlsx`,
+      step,
+      about: PAPERS[k].sub,
+      forWho: PAPERS[k].readers,
+      data: await bytes(xlsxBlob(book.sheets, book.readme)),
+    });
+  }
+  const money = caseBook(s);
+  if (money)
+    out.push({
+      path: `3 Plan/${stem("business-case")}.xlsx`,
+      step: "Plan",
+      about: "What the programme costs and gives back, year by year, from amounts you entered.",
+      forWho: "The sponsor, finance and the board",
+      data: await bytes(xlsxBlob(money.sheets, money.readme)),
     });
 
   if (s.scope.data) {

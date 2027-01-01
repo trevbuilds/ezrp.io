@@ -28,6 +28,8 @@ import {
   type Scope,
 } from "./phase2";
 import { futureInputsNow, futureMaps } from "./future-map";
+import { DRAFTED_PAPERS, PAPERS } from "./paper-spec";
+import { paperInputsNow } from "./papers";
 import { getSession, setSession, type Session } from "./session";
 import { isStale, withCurrent } from "./versions";
 
@@ -491,7 +493,15 @@ export const DEPENDS: Record<ChangeArea, string[]> = {
 
 export type Downstream = {
   name: string;
-  to: "/app/gotchas" | "/app/design" | "/app/plan" | "/app/benefit";
+  to:
+    | "/app/gotchas"
+    | "/app/design"
+    | "/app/plan"
+    | "/app/benefit"
+    | "/app/access"
+    | "/app/config"
+    | "/app/people"
+    | "/app/cutover";
   hash?: string;
   /** Made from inputs that have since changed. */
   stale: boolean;
@@ -533,6 +543,13 @@ export function downstream(s: Session): Downstream[] {
       s.futures[run.id],
       () => futureInputsNow(run.id) ?? "",
       "fs",
+    );
+  for (const k of DRAFTED_PAPERS)
+    add(
+      PAPERS[k].title,
+      `/app/${k}` as "/app/access" | "/app/config" | "/app/people" | "/app/cutover",
+      s.papers?.[k] ?? { data: null, status: "idle" },
+      () => paperInputsNow(k),
     );
   add("Plan", "/app/plan", s.plan, () => inputsNow("plan"));
   add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow);

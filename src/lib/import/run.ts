@@ -42,6 +42,7 @@ type Req = {
     | "tests"
     | "blueprint"
     | "future"
+    | "paper"
     | "benefits"
     | "lessons"
     | "unknowns"

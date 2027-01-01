@@ -21,6 +21,9 @@ import type {
   Tracker,
 } from "./phase2";
 import type { Lessons, SharedRecord } from "@/lib/library/lessons";
+import type { BizCase } from "./business-case";
+import type { Papers } from "./papers";
+import type { Testing } from "./testing";
 import type { Outline, PartialMap } from "./process-map";
 import { projectLetGo } from "./project-epoch";
 import {
@@ -31,6 +34,7 @@ import {
 } from "./scenarios";
 import type { ResponseFiles, ResponseWork } from "./respond";
 import type { SelectionChoices } from "./selection";
+import type { RequirementTrack } from "./requirements";
 import type { FoundAnswer } from "./unknowns";
 import type { Version } from "./versions";
 import type { WatchState } from "./watch";
@@ -155,6 +159,12 @@ export type Session = {
   blueprints: Record<string, Phase<Blueprint>>;
   /** Future state process maps, by the id of the current-state map each one answers. */
   futures: Record<string, Phase<FutureMap>>;
+  /** The documents kept as lists of rows: access, configuration, training, cutover and the logs. */
+  papers?: Papers;
+  /** Test results and sign-offs. */
+  testing?: Testing;
+  /** What it costs and gives back, in dollars people entered. */
+  bizCase?: BizCase;
   /** The benefits register, and what has been measured against it. */
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
@@ -185,6 +195,8 @@ export type Session = {
   brief?: PlanBrief;
   /** The buyer's own choices for the selection pack. One per project, never per scenario. */
   selection?: SelectionChoices;
+  /** Who owns each requirement and who agreed it, by requirement id. */
+  requirementTrack?: Record<string, RequirementTrack>;
   /** Answering a buyer's request. A project holds this or maps, never both. */
   response?: ResponseWork;
   /** The request and the responder's own material. Like workbooks, never saved to the account. */
@@ -296,6 +308,9 @@ export function settle(saved: Session): Session {
       Object.entries(saved.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
     ),
     futures: Object.fromEntries(Object.entries(saved.futures ?? {}).map(([k, v]) => [k, phase(v)])),
+    papers: Object.fromEntries(
+      Object.entries(saved.papers ?? {}).map(([k, v]) => [k, phase(v)]),
+    ) as Papers,
     resources: saved.resources ?? [],
     modulesOut: saved.modulesOut ?? [],
     brief: cleanBrief(saved.brief),
@@ -312,6 +327,9 @@ export function settle(saved: Session): Session {
         Object.entries(sc.blueprints ?? {}).map(([k, v]) => [k, phase(v)]),
       ),
       futures: Object.fromEntries(Object.entries(sc.futures ?? {}).map(([k, v]) => [k, phase(v)])),
+      papers: Object.fromEntries(
+        Object.entries(sc.papers ?? {}).map(([k, v]) => [k, phase(v)]),
+      ) as Papers,
       resources: sc.resources ?? [],
       brief: cleanBrief(sc.brief),
       leftOut: sc.leftOut ?? [],

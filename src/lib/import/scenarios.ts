@@ -39,6 +39,9 @@ import {
 import { sameProject } from "./project-epoch";
 import { asImpacts, asPersonas, asRequirements, asStakeholders, asWorkshops } from "./process-map";
 import type { FutureMap } from "./future-map";
+import type { BizCase } from "./business-case";
+import type { Papers } from "./papers";
+import type { Testing } from "./testing";
 import { getSession, setSession, type DecisionChoice, type MapRun, type Session } from "./session";
 
 export type { BriefKey, BriefLine, DepStatus, PlanBrief } from "./brief";
@@ -85,6 +88,9 @@ export type Scenario = {
   blueprints: Record<string, Phase<Blueprint>>;
   /** Future state process maps, by map id. Missing on scenarios made before them. */
   futures?: Record<string, Phase<FutureMap>>;
+  papers?: Papers;
+  testing?: Testing;
+  bizCase?: BizCase;
   benefits: Phase<Benefits>;
   benefitTrack: Record<string, BenefitTrack>;
   resources: ResourceLine[];
@@ -141,6 +147,9 @@ export function scenarioProjection(s: Session): ScenarioFields {
     tests: s.tests,
     blueprints: s.blueprints ?? {},
     futures: s.futures ?? {},
+    papers: s.papers ?? {},
+    testing: s.testing ?? {},
+    bizCase: s.bizCase ?? {},
     benefits: s.benefits,
     benefitTrack: s.benefitTrack ?? {},
     resources: s.resources ?? [],
@@ -166,6 +175,9 @@ export function projectScenario(sc: Scenario): Partial<Session> {
     tests: sc.tests ?? idle(),
     blueprints: sc.blueprints ?? {},
     futures: sc.futures ?? {},
+    papers: sc.papers ?? {},
+    testing: sc.testing ?? {},
+    bizCase: sc.bizCase ?? {},
     benefits: sc.benefits,
     benefitTrack: sc.benefitTrack ?? {},
     resources: sc.resources ?? [],
@@ -213,6 +225,11 @@ function slimScenario(sc: Scenario): Scenario {
     futures: Object.fromEntries(
       Object.entries(sc.futures ?? {}).map(([k, v]) => [k, slimPhase(v)]),
     ),
+    papers: Object.fromEntries(
+      Object.entries(sc.papers ?? {}).map(([k, v]) => [k, slimPhase(v)]),
+    ) as Papers,
+    testing: deepClone(sc.testing ?? {}),
+    bizCase: deepClone(sc.bizCase ?? {}),
     resources: (sc.resources ?? []).map((r) => ({ ...r })),
     brief: {
       milestones: (sc.brief?.milestones ?? []).map((x) => ({ ...x })),
@@ -327,6 +344,9 @@ const SCENARIO_KEYS: (
   "tests",
   "blueprints",
   "futures",
+  "papers",
+  "testing",
+  "bizCase",
   "benefits",
   "benefitTrack",
   "resources",

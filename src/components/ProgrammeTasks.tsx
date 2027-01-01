@@ -31,6 +31,8 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   taskKey,
+  orderClashes,
+  waitsFor,
   type Plan,
   type PlanTask,
   type TaskPriority,
@@ -667,6 +669,22 @@ function TaskSheet({
               className="w-full rounded-lg border border-border/80 px-3 py-2 text-sm"
             />
           </Field>
+          <Field label="Days of work">
+            <input
+              type="number"
+              min={0}
+              step={0.5}
+              value={tracker.tasks[task.id]?.effort ?? ""}
+              onChange={(e) =>
+                setTask(task.id, {
+                  effort: e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                })
+              }
+              placeholder="Ask whoever does it"
+              className="w-full rounded-lg border border-border/80 px-3 py-2 text-sm"
+            />
+          </Field>
+          <Waits task={task} plan={plan} tracker={tracker} dueOf={dueOf} />
 
           <div>
             <div className="mb-2 flex items-baseline justify-between">
@@ -736,6 +754,80 @@ function TaskSheet({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** What has to finish first, and what is waiting on this. */
+function Waits({
+  task,
+  plan,
+  tracker,
+  dueOf,
+}: {
+  task: PlanTask;
+  plan: Plan;
+  tracker: Tracker;
+  dueOf: (id: string) => string;
+}) {
+  const first = waitsFor(plan, tracker, task.id);
+  const next = plan.tasks.filter((t) =>
+    waitsFor(plan, tracker, t.id).some((x) => x.id === task.id),
+  );
+  const clash = orderClashes(plan, tracker, dueOf).filter((c) => c.task.id === task.id);
+  const picked = new Set(first.map((t) => t.id));
+  const set = (ids: string[]) => setTask(task.id, { after: ids });
+  return (
+    <div className="space-y-1.5 text-sm">
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        Starts after
+      </p>
+      {first.length > 0 && (
+        <ul className="space-y-1">
+          {first.map((t) => (
+            <li key={t.id} className="flex items-start justify-between gap-2">
+              <span className="min-w-0 break-words">
+                {taskKey(plan, t.id)} {t.title}
+              </span>
+              <button
+                type="button"
+                aria-label={`Stop waiting for ${t.title}`}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                onClick={() => set([...picked].filter((x) => x !== t.id))}
+              >
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <select
+        value=""
+        aria-label="Add a task that must finish first"
+        onChange={(e) => e.target.value && set([...picked, e.target.value])}
+        className="w-full rounded-lg border border-border/80 px-3 py-2 text-sm"
+      >
+        <option value="">Add a task that must finish first</option>
+        {plan.tasks
+          .filter((t) => t.id !== task.id && !picked.has(t.id) && t.gate <= task.gate)
+          .map((t) => (
+            <option key={t.id} value={t.id}>
+              {taskKey(plan, t.id)} {t.title}
+            </option>
+          ))}
+      </select>
+      {clash.map((c) => (
+        <p key={c.first.id} className="text-destructive">
+          {c.why === "loop"
+            ? `This and ${taskKey(plan, c.first.id)} wait for each other.`
+            : `Due before ${taskKey(plan, c.first.id)}, which has to finish first.`}
+        </p>
+      ))}
+      {next.length > 0 && (
+        <p className="text-muted-foreground">
+          Waiting on this: {next.map((t) => taskKey(plan, t.id)).join(", ")}
+        </p>
+      )}
+    </div>
   );
 }
 

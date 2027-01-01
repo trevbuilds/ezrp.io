@@ -20,6 +20,7 @@ const KINDS = [
   { id: "tests", label: "Test scenarios" },
   { id: "blueprint", label: "Blueprint" },
   { id: "future", label: "Future state map" },
+  { id: "paper", label: "Programme document" },
   { id: "benefits", label: "Benefits" },
 ] as const;
 

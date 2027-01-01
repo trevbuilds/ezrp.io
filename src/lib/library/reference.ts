@@ -28,6 +28,7 @@ export type ReferenceMode =
   | "tests"
   | "blueprint"
   | "future"
+  | "paper"
   | "benefits"
   | "lessons"
   | "unknowns"
@@ -43,6 +44,20 @@ const PLAN_CORE = [
   "benefits-realisation",
 ];
 
+/** The guides each programme document leans on, whatever is in scope. */
+const PAPER_CORE: Record<string, string[]> = {
+  access: ["sod-and-rbac", "security", "governance"],
+  config: ["general-ledger", "financial-accounting", "master-data-management", "data-models"],
+  people: ["change-impact-and-training", "change-people-and-adoption", "empower-people"],
+  cutover: [
+    "cutover-and-go-live",
+    "cutover-checklist",
+    "hypercare-and-support",
+    "disaster-recovery",
+    "bcp",
+  ],
+};
+
 const LIMIT: Partial<Record<ReferenceMode, { guides: number; chars: number }>> = {
   map: { guides: 2, chars: 5_000 },
   scope: { guides: 8, chars: 12_000 },
@@ -51,6 +66,7 @@ const LIMIT: Partial<Record<ReferenceMode, { guides: number; chars: number }>> =
   connects: { guides: 8, chars: 6_000 },
   blueprint: { guides: 3, chars: 7_000 },
   future: { guides: 2, chars: 6_000 },
+  paper: { guides: 5, chars: 8_000 },
   benefits: { guides: 8, chars: 7_000 },
 };
 
@@ -62,6 +78,7 @@ const RULE: Partial<Record<ReferenceMode, string>> = {
   connects: `These are the hand-offs these areas usually have, from the site's own library. Use them to check for a hand-off the maps imply but don't name. Mark one the maps don't show as agreed: false, with "Not in the notes".`,
   blueprint: `This is published good practice for this value stream, from the site's own library. Use it for the future-state rows. Today's row comes only from the maps.`,
   future: `This is published good practice for this kind of process, from the site's own library. Use it for the future flow. What happens today comes only from the current map.`,
+  paper: `This is what documents of this kind usually cover, from the site's own library. Use it to check nothing usual is missing. It is NOT a source about this organisation: never take a name, number, date or system from it.`,
   benefits: `These are measures that suit the areas these maps touch, from the site's own library. Prefer them where they fit a pain point on a map. Never take a baseline or target number from here.`,
 };
 
@@ -98,7 +115,7 @@ function describe(mode: ReferenceMode, guide: Guide, article: Article | null): s
         checks.map((c) => plainText(c.title)),
       ),
     );
-  if (mode === "gotchas" || mode === "plan") {
+  if (mode === "gotchas" || mode === "plan" || mode === "paper") {
     parts.push(
       list(
         "Often missed:",
@@ -136,7 +153,11 @@ function describe(mode: ReferenceMode, guide: Guide, article: Article | null): s
 export function guidesFor(
   corpus: Corpus,
   mode: ReferenceMode,
-  input: { process?: { name: string; covers: string } | undefined; text: string },
+  input: {
+    process?: { name: string; covers: string } | undefined;
+    paper?: string | undefined;
+    text: string;
+  },
 ): Entry[] {
   const max = LIMIT[mode]?.guides ?? 0;
   if (!max) return [];
@@ -148,6 +169,7 @@ export function guidesFor(
   };
   let slugs: string[];
   if (mode === "plan") slugs = PLAN_CORE;
+  else if (mode === "paper") slugs = PAPER_CORE[input.paper ?? ""] ?? [];
   else if ((mode === "map" || mode === "future") && input.process) {
     // The name says what the process is; what it covers only breaks ties.
     const named = search(corpus.index, input.process.name, 12);
@@ -177,7 +199,11 @@ export function guidesFor(
 export function referenceText(
   corpus: Corpus,
   mode: ReferenceMode,
-  input: { process?: { name: string; covers: string } | undefined; text: string },
+  input: {
+    process?: { name: string; covers: string } | undefined;
+    paper?: string | undefined;
+    text: string;
+  },
 ): string {
   const rule = RULE[mode];
   const limit = LIMIT[mode];
@@ -199,7 +225,11 @@ export function referenceText(
 /** Never let the reference stop a map being drawn. */
 export async function libraryReference(
   mode: ReferenceMode,
-  input: { process?: { name: string; covers: string } | undefined; text: string },
+  input: {
+    process?: { name: string; covers: string } | undefined;
+    paper?: string | undefined;
+    text: string;
+  },
 ): Promise<string> {
   try {
     const { corpus } = await import("./corpus");

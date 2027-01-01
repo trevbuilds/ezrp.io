@@ -30,6 +30,7 @@ export const AI_SPEND_KINDS = new Set([
   "tests",
   "blueprint",
   "future",
+  "paper",
   "benefits",
   "lessons",
   "unknowns",
@@ -74,6 +75,7 @@ const KIND_ESTIMATE: Record<string, { model: string; input: number; output: numb
   plan: { model: SONNET, input: 80_000, output: 5_000 },
   blueprint: { model: SONNET, input: 50_000, output: 3_000 },
   future: { model: SONNET, input: 12_000, output: 5_000 },
+  paper: { model: SONNET, input: 20_000, output: 10_000 },
   benefits: { model: SONNET, input: 45_000, output: 2_500 },
   chat: { model: SONNET, input: 8_000, output: 1_200 },
   "read-file": { model: HAIKU, input: 20_000, output: 800 },
@@ -119,6 +121,7 @@ const PHASE_KINDS = [
   "connects",
   "blueprint",
   "future",
+  "paper",
   "benefits",
   "lessons",
 ] as const;

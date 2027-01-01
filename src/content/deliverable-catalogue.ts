@@ -216,7 +216,23 @@ export type Made =
   | "reports"
   | "plan"
   | "tests"
-  | "cutover"
+  | "roles"
+  | "conflicts"
+  | "limits"
+  | "accounts"
+  | "settings"
+  | "codes"
+  | "training"
+  | "comms"
+  | "adoption"
+  | "runbook"
+  | "gonogo"
+  | "rollback"
+  | "support"
+  | "recovery"
+  | "issues"
+  | "signoff"
+  | "case"
   | "budget"
   | "changes"
   | "selection"
@@ -255,7 +271,20 @@ const MADE_BY_NAME: Record<string, Made> = {
   "Decision and action register": "plan",
   "Change control route and approval thresholds": "changes",
   "Budget including internal effort, backfill and the year after": "budget",
-  "Cutover plan at task level, with owners and durations": "cutover",
+  "Cutover plan at task level, with owners and durations": "runbook",
+  "Conflict matrix in business language": "conflicts",
+  "Role design built against the matrix": "roles",
+  "Chart of accounts and segment design": "accounts",
+  "Reference data and code list standards": "codes",
+  "Go/no-go criteria, agreed before the pressure": "gonogo",
+  "Rollback plan and the point of no return": "rollback",
+  "Hypercare model covering the first period close": "support",
+  "Hypercare exit criteria": "support",
+  "Severity and ticket type rules": "support",
+  "Recovery time and recovery point objectives, business-signed": "recovery",
+  "Manual workarounds for processes that must continue": "recovery",
+  "Training on the process, in a realistic environment": "training",
+  "Adoption measures, tracked after go-live": "adoption",
   "Change impact assessment, role by role": "impacts",
 };
 
@@ -327,13 +356,14 @@ const PROGRAMME: Entry[] = [
     group: G.mobilise,
     stage: "Mobilise",
     draft,
+    made: draft === "business-case" ? "case" : undefined,
     when: "always",
   })),
   ...authored(G.mobilise, "Mobilise", [
     ["Scope statement, with what is out", "Programme sponsor", "governance", "scope"],
     ["Vendor selection pack and scoring", "Procurement lead", "finding-the-one", "selection"],
     ["Stakeholder map", "Change", "change-people-and-adoption", "stakeholders"],
-    ["Issues, assumptions and dependencies log", "Delivery", "actions-and-decisions"],
+    ["Issues, assumptions and dependencies log", "Delivery", "actions-and-decisions", "issues"],
     ["Roles and responsibilities (RACI)", "Delivery", "governance"],
     ["Benefits register with baselines", "Business sponsor", "benefits-realisation", "benefits"],
   ]),
@@ -346,7 +376,7 @@ const PROGRAMME: Entry[] = [
     ["Vendor gotchas to test in demos", "Solution architect", "fit-to-standard", "gotchas"],
     ["Future state process maps", "Process owners", "process-mapping", "futures"],
     ["Future-state service blueprints", "Process owners", "process-mapping", "blueprints"],
-    ["Configuration workbook", "Solution architect", "functional-specifications"],
+    ["Configuration workbook", "Solution architect", "functional-specifications", "settings"],
     ["Technical specifications for any extension", "Technical lead", "technical-specifications"],
   ]),
 
@@ -362,7 +392,7 @@ const PROGRAMME: Entry[] = [
 
   ...from(sub("sod-and-rbac"), G.controls, "Design", "always"),
   ...authored(G.controls, "Design", [
-    ["Delegation of authority matrix", "Chief financial officer", "sod-and-rbac"],
+    ["Delegation of authority matrix", "Chief financial officer", "sod-and-rbac", "limits"],
     ["Privacy and security assessment", "Risk", "security"],
     [
       "STP, super and payroll tax compliance check",
@@ -383,7 +413,7 @@ const PROGRAMME: Entry[] = [
   ...authored(G.test, "Build and test", [
     ["Test strategy and defect severity rules", "Test lead", "testing"],
     ["Test scenarios traced to requirements", "Test lead", "testing", "tests"],
-    ["Business acceptance testing plan and sign-off", "Process owners", "testing"],
+    ["Business acceptance testing plan and sign-off", "Process owners", "testing", "signoff"],
     [
       "Performance test at peak volumes",
       "Technical lead",
@@ -409,8 +439,8 @@ const PROGRAMME: Entry[] = [
 
   ...from(sub("change-people-and-adoption"), G.change, "Build and test", "always"),
   ...authored(G.change, "Build and test", [
-    ["Training plan by role", "Change", "change-impact-and-training"],
-    ["Communications plan", "Change", "change-people-and-adoption"],
+    ["Training plan by role", "Change", "change-impact-and-training", "training"],
+    ["Communications plan", "Change", "change-people-and-adoption", "comms"],
   ]),
 ];
 

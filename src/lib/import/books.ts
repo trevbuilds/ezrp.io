@@ -3,7 +3,18 @@
  * and the whole-project pack download the same file.
  */
 import type { ActivityEntry } from "./activity";
-import { mapRequirements, testKindLabel } from "./phase2";
+import { testKindLabel } from "./phase2";
+import { caseBookReady, caseLines, caseSums, yearsOf } from "./business-case";
+import { PAPER_KEYS, PAPERS, type Field as PaperField, type PaperKey } from "./paper-spec";
+import { clashes, many, paperOf, rowsOf, shown, val } from "./papers";
+import {
+  registerId,
+  requirementCounts,
+  requirementStateLabel,
+  tracedRequirements,
+} from "./requirements";
+import { latest, resultLabel, runsOf, testTally } from "./testing";
+import { originLabel, priorityLabel } from "./selection";
 import {
   deliverables,
   MADE,
@@ -37,6 +48,7 @@ import {
   toIso,
   type Blueprint,
   type BlueprintStage,
+  type TestScenario,
   type DesignDecision,
 } from "@/lib/import/phase2";
 import type { DecisionChoice, Session } from "@/lib/import/session";
@@ -900,6 +912,65 @@ export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
   };
 }
 
+/** Every run, the defects and the sign-offs, once testing has started. */
+function testResultSheets(s: Session, list: TestScenario[]): SheetOut[] {
+  const runs = list.flatMap((t) => runsOf(s, t.id).map((r) => ({ t, r })));
+  const signed = Object.entries(s.testing?.signoff ?? {});
+  const defects = paperBook(s, "defects")?.sheets ?? [];
+  const name = (id: string) => {
+    const r = s.runs.find((x) => x.id === id);
+    return r ? (r.map.name ?? r.name) : "From the scope";
+  };
+  return [
+    ...(runs.length
+      ? [
+          {
+            name: "Results",
+            about: "Every run, in the order it was recorded for each scenario",
+            widths: [9, 40, 16, 12, 12, 22, 10, 50],
+            rows: [
+              ["ID", "Scenario", "Cycle", "Date", "Result", "Run by", "Defect", "Notes"],
+              ...runs.map(({ t, r }) => [
+                t.id,
+                t.title,
+                r.cycle,
+                r.at.slice(0, 10),
+                resultLabel[r.result],
+                r.by,
+                r.defect ?? "",
+                r.notes,
+              ]),
+            ],
+          },
+        ]
+      : []),
+    ...defects,
+    ...(signed.length
+      ? [
+          {
+            name: "Sign-off",
+            about: "Who signed off testing for each process, and the results it was given on",
+            widths: [36, 24, 12, 12, 12, 16],
+            rows: [
+              ["Process", "Signed off by", "Date", "Passed", "Of", "Passed now"],
+              ...signed.map(([id, o]) => [
+                name(id),
+                o.by,
+                o.at.slice(0, 10),
+                o.passed,
+                o.of,
+                testTally(
+                  s,
+                  list.filter((t) => (s.runs.some((r) => r.id === t.map) ? t.map : "") === id),
+                ).passed,
+              ]),
+            ],
+          },
+        ]
+      : []),
+  ];
+}
+
 /** The test scenarios, with a column for the result so testers can run from the file. */
 export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   const list = (s.tests.data?.scenarios ?? []).filter(
@@ -907,7 +978,7 @@ export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   );
   if (!list.length) return null;
   const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
-  const reqs = new Map(mapRequirements(s.runs).map((q) => [q.id, q.text]));
+  const reqs = new Map(tracedRequirements(s).map((q) => [q.id, `${q.ref} ${q.statement}`]));
   return {
     sheets: [
       {
@@ -923,7 +994,10 @@ export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
           ["Expect", "What must be seen to pass."],
           ["Test data", "What to set up first."],
           ["Tester", "The role that runs it."],
-          ["Requirements", "The requirements on the maps it proves."],
+          [
+            "Requirements",
+            "The requirements it proves, with their numbers in the requirements register.",
+          ],
           ["Process", "The current-state map it comes from."],
           ["Result", "Pass, fail or blocked. Filled in by the tester."],
           ["Notes", "Defect reference or what was seen."],
@@ -955,13 +1029,14 @@ export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
             t.expected ?? "",
             t.data ?? "",
             t.tester ?? "",
-            (t.requirements ?? []).map((id) => reqs.get(id) ?? id).join("\n"),
+            (t.requirements ?? []).map((id) => reqs.get(registerId(id)) ?? id).join("\n"),
             mapName.get(t.map) ?? "",
-            "",
-            "",
+            latest(s, t.id) ? resultLabel[latest(s, t.id)!.result] : "",
+            [latest(s, t.id)?.defect, latest(s, t.id)?.notes].filter(Boolean).join(": "),
           ]),
         ],
       },
+      ...testResultSheets(s, list),
     ],
     readme: {
       title: "Test scenarios",
@@ -1001,6 +1076,7 @@ export function packContents(s: Session) {
       ready: !!designBook(s),
       count: 0,
     },
+    { step: "Scope", what: "Requirements", ready: maps > 0, count: 0 },
     { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
     { step: "Scope", what: "Deliverables list", ready: maps > 0, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
@@ -1010,6 +1086,19 @@ export function packContents(s: Session) {
       ready: !!s.tests?.data?.scenarios?.length,
       count: s.tests?.data?.scenarios?.length ?? 0,
     },
+    ...PAPER_KEYS.map((k) => {
+      const count = PAPERS[k].tables.reduce(
+        (n, t) => n + rowsOf(paperOf(s, k).data, t.key).length,
+        0,
+      );
+      return {
+        step: PAPERS[k].eyebrow === "Scope" ? ("Scope" as const) : ("Plan" as const),
+        what: PAPERS[k].title,
+        ready: count > 0,
+        count,
+      };
+    }).filter((x) => x.what !== PAPERS.defects.title),
+    { step: "Plan", what: "Business case", ready: caseBookReady(s), count: 0 },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {
       step: "Benefit",
@@ -1036,4 +1125,257 @@ export function packContents(s: Session) {
       count: s.activity?.length ?? 0,
     },
   ] as const;
+}
+
+/** One document from paper-spec.ts: a sheet for each table, every row that is in. */
+export function paperBook(s: Session, key: PaperKey, areas: Areas = EVERYTHING): Book | null {
+  const spec = PAPERS[key];
+  const data = paperOf(s, key).data;
+  const mapName = new Map(s.runs.map((r) => [r.id, r.map.name ?? r.name]));
+  const made = spec.tables.flatMap((t) => {
+    const rows = rowsOf(data, t.key).filter((r) => areas.inLens(r.map));
+    return rows.length ? [{ t, rows }] : [];
+  });
+  if (!made.length) return null;
+  const wide = (f: PaperField) =>
+    f.kind === "text" || f.kind === "list" || f.kind === "refs" ? 40 : f.kind === "line" ? 28 : 16;
+  const sheets = made.map(({ t, rows }) => ({
+    name: t.name.replace(/[?*:/\\[\]]/g, "").slice(0, 31),
+    about: t.about,
+    columns: [
+      ["ID", "Stays the same when the document is made again."],
+      ...t.fields.map((f): [string, string] => [f.label, f.ask ? "" : "Filled in by your team."]),
+      ...(t.trace
+        ? [["From", "The current-state map and steps it comes from."] as [string, string]]
+        : []),
+      ...(t.agree
+        ? [["Agreed", "Who agreed the row as it reads here, and when."] as [string, string]]
+        : []),
+    ] as [string, string][],
+    widths: [9, ...t.fields.map(wide), ...(t.trace ? [28] : []), ...(t.agree ? [24] : [])],
+    rows: [
+      [
+        "ID",
+        ...t.fields.map((f) => f.label),
+        ...(t.trace ? ["From"] : []),
+        ...(t.agree ? ["Agreed"] : []),
+      ],
+      ...rows.map((r) => [
+        r.id,
+        ...t.fields.map((f) => shown(key, data, f, r)),
+        ...(t.trace
+          ? [
+              [
+                mapName.get(r.map ?? "") ?? "",
+                many(r, "steps").length ? `step ${many(r, "steps").join(", ")}` : "",
+              ]
+                .filter(Boolean)
+                .join(", "),
+            ]
+          : []),
+        ...(t.agree ? [r.agreed ? `${r.agreed.by}, ${r.agreed.at.slice(0, 10)}` : ""] : []),
+      ]),
+    ],
+  }));
+  const clash = key === "access" ? clashes(data) : [];
+  if (clash.length)
+    sheets.push({
+      name: "Clashes to settle",
+      about: "Roles and named people who would hold two duties that should be apart",
+      columns: [
+        ["Who", "The role, or the person across their roles."],
+        ["Roles", "The roles that bring the two duties together."],
+        ["What could go wrong", ""],
+        ["How serious", ""],
+        ["If they can't be split", "The check that would cover it."],
+      ],
+      widths: [28, 36, 40, 14, 44],
+      rows: [
+        ["Who", "Roles", "What could go wrong", "How serious", "If they can't be split"],
+        ...clash.map((c) => [
+          c.who,
+          c.roles.join("\n"),
+          val(c.conflict, "risk"),
+          val(c.conflict, "level"),
+          val(c.conflict, "control"),
+        ]),
+      ],
+    });
+  return {
+    sheets,
+    readme: {
+      title: spec.title,
+      project: s.intake.organisation || "",
+      control: docControl(s, spec.eyebrow === "Scope" ? "scope" : "plan"),
+      summary: spec.sub,
+      stats: made.map(({ t, rows }): [string, number] => [t.name, rows.length]),
+      howTo: [...spec.howTo],
+      notes: [...spec.notes],
+    },
+  };
+}
+
+/** The requirements list with who agreed each one and what meets it. */
+export function requirementsBook(s: Session, areas: Areas = EVERYTHING): Book | null {
+  // The Australian must-haves alone aren't this project's requirements.
+  if (!s.scope.data && !s.runs.some((r) => r.status === "done")) return null;
+  const list = tracedRequirements(s).filter((r) => areas.inLens(r.map));
+  if (!list.length) return null;
+  const counts = requirementCounts(list);
+  const head: [string, string][] = [
+    ["ID", "The same number suppliers and testers see."],
+    ["Requirement", "In full."],
+    ["Area", "The module or process it belongs to."],
+    ["Priority", "Must, should, could, or out."],
+    ["State", "Agreed means a person agreed these words. Changed means the words moved since."],
+    ["Agreed by", ""],
+    ["Owner", "Who answers for it."],
+    ["How to tell it is met", "Acceptance criteria. Drafts are marked until someone checks them."],
+    ["Came from", "Where it started."],
+    ["Process and steps", ""],
+    ["Scope lines", "The scope that covers it."],
+    ["Design decisions", "Decisions about the same steps, and whether each is made."],
+    ["Tests", "The scenarios that prove it."],
+    ["Notes", ""],
+  ];
+  return {
+    sheets: [
+      {
+        name: "Requirements",
+        about: "One row per requirement, traced to scope, design and tests",
+        columns: head,
+        widths: [9, 52, 24, 11, 18, 22, 22, 48, 18, 28, 40, 44, 32, 30],
+        rows: [
+          head.map(([h]) => h),
+          ...list.map((r) => [
+            r.ref,
+            r.statement,
+            r.area,
+            r.priority ? priorityLabel[r.priority] : "",
+            requirementStateLabel[r.status],
+            r.track.agreed ? `${r.track.agreed.by}, ${r.track.agreed.at.slice(0, 10)}` : "",
+            r.track.owner ?? "",
+            `${r.accept.join("\n")}${r.state === "draft" && r.accept.length ? "\n(draft, not checked)" : ""}`,
+            originLabel[r.origin],
+            r.from,
+            r.scope.map((l) => l.text).join("\n"),
+            r.design.map((d) => `${d.question} (${d.made ? "decided" : "open"})`).join("\n"),
+            r.tests.map((t) => `${t.id} ${t.title}`).join("\n"),
+            r.track.note ?? "",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Requirements",
+      project: s.intake.organisation || "",
+      control: docControl(s, "scope"),
+      summary:
+        "Everything the new system has to do, gathered from the maps, the scope, Australian must-haves and what the team added.",
+      stats: [
+        ["Requirements", counts.all],
+        ["Agreed", counts.agreed],
+        ["With no test yet", counts.untested],
+      ],
+      howTo: [
+        "Agree each requirement with the person who owns the process. The record keeps the words they agreed to.",
+        "Anything marked changed has been reworded since, so agree it again.",
+        "Before testing starts, every requirement that is in should have a scenario.",
+      ],
+    },
+  };
+}
+
+/** The business case, once at least one amount has been entered. */
+export function caseBook(s: Session): Book | null {
+  const lines = caseLines(s).filter((l) => !l.gone);
+  const sums = caseSums(s);
+  if (!caseBookReady(s)) return null;
+  const money = (n: number | null | undefined) => (n == null ? "" : Math.round(n));
+  const costs = lines.filter((l) => l.side === "cost");
+  const gains = lines.filter((l) => l.side === "benefit");
+  return {
+    sheets: [
+      {
+        name: "Summary",
+        about: "Year by year. Year 0 is everything before go-live",
+        widths: [34, ...sums.years.map(() => 16)],
+        rows: [
+          ["Australian dollars", ...sums.years.map((y) => `Year ${y.year}`)],
+          ["Costs", ...sums.years.map((y) => money(y.cost))],
+          ["Benefits", ...sums.years.map((y) => money(y.benefit))],
+          ["Net", ...sums.years.map((y) => money(y.net))],
+          ["Net so far", ...sums.years.map((y) => money(y.running))],
+        ],
+      },
+      {
+        name: "Costs",
+        about: "What it takes to build and run",
+        widths: [44, 18, 18, 44],
+        rows: [
+          ["Cost", "Once", "Each year", "Where the amount comes from"],
+          ...costs.map((l) => [l.name, money(l.once), money(l.yearly), l.source ?? ""]),
+          ...(sums.contingency
+            ? [
+                [
+                  `Contingency, ${s.bizCase?.contingency}% of one-off costs`,
+                  money(sums.contingency),
+                  "",
+                  "",
+                ],
+              ]
+            : []),
+        ],
+      },
+      {
+        name: "Benefits",
+        about: "What it gives back",
+        widths: [44, 18, 18, 14, 14, 18, 44],
+        rows: [
+          [
+            "Benefit",
+            "Once",
+            "Each year",
+            "From year",
+            "Counted %",
+            "Comes off a budget",
+            "Where the amount comes from",
+          ],
+          ...gains.map((l) => [
+            l.name,
+            money(l.once),
+            money(l.yearly),
+            l.from ?? 1,
+            l.sure ?? 100,
+            l.cash ? "Yes" : "No",
+            l.source ?? "",
+          ]),
+        ],
+      },
+    ],
+    readme: {
+      title: "Business case",
+      project: s.intake.organisation || "",
+      control: docControl(s, "plan"),
+      summary: `${s.bizCase?.recommendation ? `${s.bizCase.recommendation} ` : ""}Costs and benefits over ${yearsOf(s)} years from go-live, from amounts your team entered.`,
+      stats: [
+        ["Total cost", money(sums.cost)],
+        ["Total benefit", money(sums.benefit)],
+        ["Net", money(sums.net)],
+        ["Lines with no amount yet", sums.missing.length],
+      ],
+      howTo: [
+        "Replace every estimate with a quote, contract or payroll figure, and say where it came from.",
+        "Have finance agree the percentage counted for each benefit before it goes to the board.",
+      ],
+      notes: [
+        "ezrp adds up what your team entered. It doesn't estimate any amount.",
+        ...(sums.missing.length
+          ? [
+              `No amount yet for: ${sums.missing.map((l) => l.name || "an unnamed line").join("; ")}. The totals leave them out.`,
+            ]
+          : []),
+      ],
+    },
+  };
 }

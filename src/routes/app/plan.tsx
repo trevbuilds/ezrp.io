@@ -24,6 +24,7 @@ import {
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ProjectPackButton, TasksCsvButton } from "@/components/ProjectPackButton";
 import { SendToJiraButton } from "@/components/SendToJira";
+import { PlanTabs } from "@/components/PlanTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { useEditLog } from "@/hooks/use-edit-log";
@@ -257,9 +258,6 @@ function PlanPage() {
           }
           actions={
             <>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/app/tests">Test scenarios</Link>
-              </Button>
               {scenarioCount > 1 && (
                 <Button
                   size="sm"
@@ -309,6 +307,7 @@ function PlanPage() {
             </>
           }
         />
+        <PlanTabs on="/app/plan" />
         <ChangeBar area="plan" />
 
         {compare && compare.length > 1 && (

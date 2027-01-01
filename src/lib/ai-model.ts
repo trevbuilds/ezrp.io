@@ -130,6 +130,7 @@ export const AI_TASK_TYPES = [
   "tests",
   "blueprint",
   "future",
+  "paper",
   "benefits",
   "lessons",
   "impact",
