@@ -1,4 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 
 /**
  * A reader's own shelf: guides they saved and private notes on each guide.
@@ -91,4 +94,70 @@ export function useNotedGuides(): string[] {
     () => EMPTY_NOTES,
   );
   return Object.keys(all);
+}
+
+// ------------------------------------------------ saved guides follow the account
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const table = () => (supabase as any).from("saved_guides");
+
+let remote: { userId: string; slugs: string[] } | null = null;
+const EMPTY: string[] = [];
+function setRemote(next: typeof remote) {
+  remote = next;
+  emit();
+}
+
+/**
+ * Saved guides: in this browser when signed out, on the account when signed
+ * in (guides saved before signing in are carried across). If the account's
+ * table isn't there yet the browser copy is used.
+ */
+export function useShelf(): { saved: string[]; toggle: (slug: string) => void } {
+  const auth = useAuth();
+  const userId = auth.status === "signed-in" ? auth.userId : null;
+  const local = useSavedGuides();
+  const mine = useSyncExternalStore(
+    subscribe,
+    () => remote,
+    () => null,
+  );
+
+  useEffect(() => {
+    if (!userId) {
+      if (remote) setRemote(null);
+      return;
+    }
+    if (remote?.userId === userId) return;
+    let live = true;
+    void (async () => {
+      const { data, error } = await table().select("slug").eq("user_id", userId);
+      if (!live || error) return;
+      const have = new Set<string>((data ?? []).map((r: { slug: string }) => r.slug));
+      const carry = read<string[]>(SAVED, []).filter((s) => !have.has(s));
+      if (carry.length) {
+        await table().insert(carry.map((slug) => ({ user_id: userId, slug })));
+        carry.forEach((s) => have.add(s));
+      }
+      if (live) setRemote({ userId, slugs: [...have] });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+
+  const onAccount = !!userId && mine?.userId === userId;
+  const saved = onAccount ? mine!.slugs : userId ? EMPTY : local;
+  const toggle = (slug: string) => {
+    if (!onAccount || !userId) return toggleSavedGuide(slug);
+    const has = mine!.slugs.includes(slug);
+    setRemote({ userId, slugs: has ? mine!.slugs.filter((s) => s !== slug) : [slug, ...mine!.slugs] });
+    void (has
+      ? table().delete().eq("user_id", userId).eq("slug", slug)
+      : table().insert({ user_id: userId, slug })
+    ).then(({ error }: { error: unknown }) => {
+      if (error) setRemote({ userId, slugs: mine!.slugs });
+    });
+  };
+  return { saved: userId && !onAccount ? local : saved, toggle };
 }
