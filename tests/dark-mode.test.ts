@@ -37,6 +37,33 @@ test("every fixed light panel and dark text colour has a dark mode swap", async 
   expect([...missing]).toEqual([]);
 });
 
+test("colours written as oklch have a dark mode swap too", async () => {
+  const missing = new Set<string>();
+  for await (const file of new Glob("src/{components,routes}/**/*.tsx").scan(".")) {
+    if (/admin/i.test(file) || PAPER.test(file)) continue;
+    const src = await Bun.file(file).text();
+    for (const [cls, kind, l] of src.matchAll(
+      /(?<![\w:-])(bg|text)-\[oklch\((0?\.\d+)_[^)\]]*\)\](?:\/\d+)?(?! dark:)/g,
+    )) {
+      const lightness = Number(l);
+      const needs = kind === "bg" ? lightness > 0.9 || lightness < 0.3 : lightness < 0.5;
+      const rule = `.${cls.replace(/[[\]()./]/g, (c) => `\\${c}`)}:not(`;
+      if (needs && !css.includes(rule)) missing.add(cls);
+    }
+  }
+  expect([...missing]).toEqual([]);
+});
+
+test("the systems diagram and the benefit chart draw in colours dark mode can change", async () => {
+  for (const file of ["src/routes/app/design.tsx", "src/routes/app/benefit.tsx"]) {
+    const src = await Bun.file(file).text();
+    expect(src.match(/(?:stroke|fill)="#(?:313131|eee|0d2c1e)"/g)).toBeNull();
+  }
+  const design = await Bun.file("src/routes/app/design.tsx").text();
+  const maps = design.slice(design.indexOf("const BORDER"), design.indexOf("type ConnectView"));
+  expect(maps).not.toContain("oklch(");
+});
+
 test("the blueprint page's own stylesheet keeps its light colours in variables", async () => {
   const sheet = await Bun.file("src/components/service-design.css").text();
   const [tokens, rest] = [

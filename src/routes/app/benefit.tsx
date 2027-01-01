@@ -90,7 +90,7 @@ const STATUS_CLS: Record<BenefitStatus, string> = {
   "Baseline needed": "bg-[#fff1c2] text-[#7a5a00]",
   "Not started": "bg-[#f1f1f1] text-[#5a6860]",
 };
-const LINE = "oklch(0.42 0.095 160)";
+const LINE = "var(--trend)";
 
 function BenefitPage() {
   const s = useSession();
@@ -751,7 +751,7 @@ function BenefitDetail({
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full">
             {ticks.map((v) => (
               <g key={v}>
-                <line x1={44} x2={W - 20} y1={Y(v)} y2={Y(v)} stroke="#eee" />
+                <line x1={44} x2={W - 20} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
                 <text x={4} y={Y(v) + 4} fontSize={11} fill="#888">
                   {round(v)}
                   {b.unit === "%" ? "%" : ""}
@@ -789,7 +789,7 @@ function BenefitDetail({
                   x={X(last.month) + (X(last.month) > W - 140 ? -8 : 8)}
                   y={Y(last.value) - 8}
                   fontSize={12}
-                  fill="#0d2c1e"
+                  fill="currentColor"
                   textAnchor={X(last.month) > W - 140 ? "end" : "start"}
                 >
                   {fmt(last.value, b.unit)}

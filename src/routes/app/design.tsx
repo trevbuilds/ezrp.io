@@ -126,23 +126,24 @@ export const Route = createFileRoute("/app/design")({
   component: DesignPage,
 });
 
+/** Outline and status colours, from service-design.css so dark mode can change them. */
 const BORDER: Record<Disposition, string> = {
-  adopt: "oklch(0.55 0.12 155)",
-  configure: "oklch(0.48 0.07 300)",
-  integrate: "oklch(0.5 0.09 200)",
-  retain: "oklch(0.5 0.1 280)",
-  decide: "oklch(0.72 0.14 80)",
-  retire: "oklch(0.55 0.2 27)",
+  adopt: "var(--edge-adopt)",
+  configure: "var(--edge-configure)",
+  integrate: "var(--edge-integrate)",
+  retain: "var(--edge-retain)",
+  decide: "var(--edge-decide)",
+  retire: "var(--edge-retire)",
 };
 
 /** Soft fills behind compact status chips on the Visual diagram. */
 const FILL: Record<Disposition, string> = {
-  adopt: "oklch(0.95 0.04 155)",
-  configure: "oklch(0.95 0.011 165)",
-  integrate: "oklch(0.95 0.03 200)",
-  retain: "oklch(0.95 0.02 280)",
-  decide: "oklch(0.96 0.05 90)",
-  retire: "oklch(0.95 0.04 27)",
+  adopt: "var(--ok-soft)",
+  configure: "var(--accent-soft)",
+  integrate: "var(--teal-soft)",
+  retain: "var(--violet-soft)",
+  decide: "var(--warn-soft)",
+  retire: "var(--bad-soft)",
 };
 
 type ConnectView = "visual" | "detail";
@@ -806,7 +807,7 @@ function Wire({
             markerUnits="userSpaceOnUse"
             orient="auto-start-reverse"
           >
-            <path d="M0 1L10 5L0 9z" fill="#313131" />
+            <path d="M0 1L10 5L0 9z" fill="currentColor" />
           </marker>
         </defs>
         <line
@@ -814,7 +815,7 @@ function Wire({
           y1="6"
           x2="99"
           y2="6"
-          stroke="#313131"
+          stroke="currentColor"
           strokeWidth="1.6"
           vectorEffect="non-scaling-stroke"
           strokeDasharray={dashed ? "6 5" : undefined}
@@ -827,8 +828,8 @@ function Wire({
 }
 
 function SysBox({ x, compact }: { x: SystemNode; compact?: boolean }) {
-  const c = BORDER[x.disposition] ?? "#999";
-  const fill = FILL[x.disposition] ?? "#f5f5f5";
+  const c = BORDER[x.disposition] ?? "var(--border)";
+  const fill = FILL[x.disposition] ?? "var(--chip)";
   const status = dispositionLabel[x.disposition] ?? x.disposition;
   const tip = [x.role, x.note].filter(Boolean).join(" — ");
   if (compact) {
