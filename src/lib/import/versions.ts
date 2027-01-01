@@ -2,7 +2,7 @@ import { logActivity, trackOwn, type ActivityArea } from "./activity";
 import { parsePartialJson } from "./partial-json";
 import { StoppedError, streamJson, TooLongError } from "./run";
 import { onProjectReset, sameProject } from "./project-epoch";
-import { getSession, type Intake, type Session } from "./session";
+import { getSession, isReadOnly, refuseChange, type Intake, type Session } from "./session";
 
 /**
  * Generated work is made once and kept. Each output remembers a fingerprint
@@ -273,6 +273,10 @@ export async function generate<T, R = T>(opts: {
   set: (p: Kept<T>) => void;
   parse?: (raw: R) => T;
 }): Promise<boolean> {
+  if (isReadOnly()) {
+    refuseChange();
+    return false;
+  }
   const s = getSession();
   // Nothing is written once this tab has moved to another project.
   const here = sameProject();

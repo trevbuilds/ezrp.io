@@ -8,7 +8,13 @@
  * never saved, only what was made from them.
  *
  * The browser talks to the table directly; row level security limits every
- * operation to the owner's rows (see supabase/migrations).
+ * operation to the owner's rows and the ones shared with them, by role (see
+ * supabase/migrations).
+ *
+ * A project can be open in two places, on one account or several. Each save
+ * names the version it started from, so a save that finds a newer one puts the
+ * two together (merge.ts) instead of wiping it out, and an open tab looks for
+ * newer versions as it goes.
  */
 
 import type { QueryClient } from "@tanstack/react-query";
@@ -17,22 +23,28 @@ import { useSyncExternalStore } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthState } from "@/lib/auth";
+import type { ShareRole } from "@/lib/sharing";
 import {
   logActivity,
   withActivity,
   type ActivityArea,
   type ActivityKind,
 } from "@/lib/import/activity";
+import { merge3 } from "@/lib/import/merge";
+import { ensureScenarios, SCENARIO_KEYS } from "@/lib/import/scenarios";
 import {
   emptySession,
   getSession,
   resetSession,
+  isReadOnly,
+  setReadOnly,
   setSession,
   settle,
   subscribeSession,
   type ProjectMeta,
   type Session,
 } from "@/lib/import/session";
+import { hash } from "@/lib/import/versions";
 
 export type SavedProject = {
   id: string;
@@ -42,20 +54,25 @@ export type SavedProject = {
   meta: ProjectMeta;
   createdAt: string;
   updatedAt: string;
+  ownerId: string;
+  /** What this person may do with it, when somebody else shared it. */
+  role?: ShareRole;
 };
 
 export const projectsKey = (userId: string) => ["saved-projects", userId] as const;
 
 // Untyped until Lovable regenerates the Database type from the schema.
-const table = () => (supabase as unknown as SupabaseClient).from("saved_projects");
+const db = () => supabase as unknown as SupabaseClient;
+const table = () => db().from("saved_projects");
 
-const COLUMNS = "id,name,data,created_at,updated_at";
+const COLUMNS = "id,name,data,created_at,updated_at,user_id";
 // Stage signals are small jsonb paths. The list must not pull maps.
 const LIST_COLUMNS = [
   "id",
   "name",
   "created_at",
   "updated_at",
+  "user_id",
   "meta:data->project",
   "scope_status:data->scope->>status",
   "plan_status:data->plan->>status",
@@ -130,7 +147,32 @@ function toProject(row: unknown): SavedProject {
     meta,
     createdAt: String(value["created_at"]),
     updatedAt: String(value["updated_at"]),
+    ownerId: String(value["user_id"] ?? ""),
   };
+}
+
+/** The signed-in person's role on each project shared with them. */
+async function myRoles(projectId?: string, me = userId): Promise<Map<string, ShareRole>> {
+  if (!me) return new Map();
+  let query = db()
+    .from("project_members")
+    .select("project_id,role")
+    .eq("user_id", me)
+    .is("removed_at", null);
+  if (projectId) query = query.eq("project_id", projectId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return new Map(
+    ((data ?? []) as { project_id: string; role: ShareRole }[]).map((m) => [m.project_id, m.role]),
+  );
+}
+
+/** Adds the person's role to a project that isn't theirs. */
+async function withRole(project: SavedProject): Promise<SavedProject> {
+  if (project.ownerId === userId) return project;
+  const role = (await myRoles(project.id)).get(project.id);
+  // No role to be found means no right to change it, whatever the reason.
+  return { ...project, role: role ?? "view" };
 }
 
 /** The list for "My work": each project's title and dates, not the whole thing. */
@@ -140,7 +182,13 @@ export async function listProjects(): Promise<SavedProject[]> {
     .order("updated_at", { ascending: false })
     .limit(100);
   if (error) throw error;
-  return (data ?? []).map(toProject);
+  const list = (data ?? []).map(toProject);
+  // The list can be asked for a moment before this file hears who signed in.
+  const auth = getAuthState();
+  const me = userId ?? (auth.status === "signed-in" ? auth.userId : "");
+  if (list.every((p) => p.ownerId === me)) return list;
+  const roles = await myRoles(undefined, me);
+  return list.map((p) => (p.ownerId === me ? p : { ...p, role: roles.get(p.id) ?? "view" }));
 }
 
 async function fetchProject(id: string): Promise<SavedProject> {
@@ -149,9 +197,11 @@ async function fetchProject(id: string): Promise<SavedProject> {
   return toProject(data);
 }
 
-async function latestProject(): Promise<SavedProject | null> {
+/** Their own latest: a shared one opens only when they choose it. */
+async function latestProject(owner: string): Promise<SavedProject | null> {
   const { data, error } = await table()
     .select(COLUMNS)
+    .eq("user_id", owner)
     .order("updated_at", { ascending: false })
     .limit(10);
   if (error) throw error;
@@ -280,7 +330,16 @@ export function snapshot(s: Session): Partial<Session> {
 
 // ---------------------------------------------------------------- which row this tab writes to
 
-type Link = { user: string; id: string };
+type Link = {
+  user: string;
+  id: string;
+  /** Set when somebody else shared it with this person. */
+  role?: ShareRole;
+  /** The saved version this tab's work started from: the row's updated_at. */
+  rev?: string;
+  /** A fingerprint of that version as this tab holds it, to tell if there is anything to save. */
+  sum?: string;
+};
 const LINK_KEY = "ezrp-project-link-v1";
 const RESTORED_KEY = "ezrp-project-restored-v1";
 
@@ -295,8 +354,9 @@ function readLink(): Link | null {
 }
 
 let link: Link | null = readLink();
+const locks = (l: Link | null) => l?.role === "view" || l?.role === "approve";
 
-function setLink(next: Link | null) {
+function setLink(next: Link | null, quiet = false) {
   link = next;
   try {
     if (next) sessionStorage.setItem(LINK_KEY, JSON.stringify(next));
@@ -304,10 +364,53 @@ function setLink(next: Link | null) {
   } catch {
     /* storage full or blocked: the link just won't survive a reload */
   }
-  notify();
+  setReadOnly(locks(next));
+  if (!quiet) notify();
 }
 
 export const currentProjectId = () => link?.id ?? null;
+
+/** The open project, as far as sharing goes. */
+export type OpenProject = {
+  id: string;
+  /** Missing when it is the person's own. */
+  role?: ShareRole;
+  /** False until it has been saved once: there is nothing to share before that. */
+  saved: boolean;
+};
+let openNow: { from: Link | null; value: OpenProject | null } = { from: null, value: null };
+const readOpen = (): OpenProject | null => {
+  if (openNow.from !== link) {
+    const was = openNow.value;
+    const value = link
+      ? { id: link.id, saved: !!link.rev, ...(link.role ? { role: link.role } : {}) }
+      : null;
+    openNow = {
+      from: link,
+      value:
+        was && value && was.id === value.id && was.role === value.role && was.saved === value.saved
+          ? was
+          : value,
+    };
+  }
+  return openNow.value;
+};
+export const useOpenProject = () => useSyncExternalStore(onChange, readOpen, () => null);
+
+// ---------------------------------------------------------------- something the person should know
+
+let word: string | null = null;
+export const useProjectNotice = () =>
+  useSyncExternalStore(
+    onChange,
+    () => word,
+    () => null,
+  );
+export function setProjectNotice(next: string | null) {
+  if (word === next) return;
+  word = next;
+  notify();
+}
 
 // ---------------------------------------------------------------- save status
 
@@ -315,6 +418,10 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 let status: SaveStatus = "idle";
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
+function onChange(l: () => void) {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+}
 function setStatus(next: SaveStatus) {
   if (status === next) return;
   status = next;
@@ -323,10 +430,7 @@ function setStatus(next: SaveStatus) {
 
 export function useProjectSaveStatus(): SaveStatus {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    onChange,
     () => status,
     () => "idle",
   );
@@ -346,13 +450,146 @@ export function attachProjectQueryClient(client: QueryClient) {
 }
 
 function schedule(delay = 1500) {
+  if (isReadOnly()) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void save(), delay);
 }
 
+const plain = (v: unknown) => JSON.parse(JSON.stringify(v)) as Record<string, unknown>;
+const bodyNow = () => JSON.stringify(snapshot(getSession()));
+
+/** What is on screen is the saved version `rev`. */
+function settled(body: string, rev: string) {
+  lastSaved = body;
+  const isNew = !link?.rev;
+  if (link) setLink({ ...link, rev, sum: hash(body) }, !isNew);
+}
+
+/** How a person is looking at a project. Nobody else's choice of view moves theirs. */
+const OWN_VIEW = ["lens", "zoom", "activeScenarioId"];
+
+/**
+ * A saved project with everything in its one place: the open scenario's fields
+ * sit both in the list and at the top, and putting two copies together has to
+ * happen once, in the list.
+ */
+function spread(data: Record<string, unknown>, seed?: unknown): Record<string, unknown> {
+  const out = { ...data };
+  const list = out["scenarios"] as { id: string }[] | undefined;
+  if (!list?.length) {
+    // Saved before scenarios: its one future gets the id this tab gave it.
+    const made = plain(
+      snapshot(ensureScenarios({ ...emptySession(), ...(data as Partial<Session>) })),
+    );
+    const first = (made["scenarios"] as { id: string }[])[0]!;
+    const known = (seed as { scenarios?: { id: string }[] } | undefined)?.scenarios?.[0]?.id;
+    out["scenarios"] = [{ ...first, ...(known ? { id: known } : {}) }];
+  }
+  for (const k of SCENARIO_KEYS) delete out[k];
+  return out;
+}
+
+/** Puts two copies of a project together. `base` is the one both started from. */
+export function mergeProjects(
+  base: unknown,
+  mine: Partial<Session>,
+  theirs: Partial<Session>,
+): { data: Partial<Session>; clashes: string[] } {
+  const m = plain(mine);
+  const b = base ? plain(base) : undefined;
+  const t = plain(theirs);
+  for (const k of OWN_VIEW) {
+    if (k in m) t[k] = m[k];
+    else delete t[k];
+  }
+  const { data, clashes } = merge3(b && spread(b, m), spread(m), spread(t, m));
+  const log = data["activity"] as { at: string }[] | undefined;
+  if (log) data["activity"] = [...log].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+  const whole = ensureScenarios({ ...emptySession(), ...(data as Partial<Session>) });
+  return { data: plain(snapshot(whole)) as Partial<Session>, clashes };
+}
+
+/** The project is gone, or is no longer shared with this person. */
+class NoAccess extends Error {}
+
+type Put = { data: Partial<Session>; rev: string; clashes: string[]; merged: boolean };
+
+/**
+ * Writes a project, starting from the version `from`. If somebody has saved
+ * since, theirs is read, the two are put together and that is written instead.
+ */
+async function put(to: Link, data: Partial<Session>, base: unknown): Promise<Put> {
+  let rev = to.rev;
+  const clashes: string[] = [];
+  let merged = false;
+  for (let tries = 0; tries < 5; tries++) {
+    const row = { name: projectTitle(data), data };
+    if (rev) {
+      const { data: done, error } = await table()
+        .update(row)
+        .eq("id", to.id)
+        .eq("updated_at", rev)
+        .select("updated_at")
+        .maybeSingle();
+      if (error) throw error;
+      if (done) return { data, rev: String(done["updated_at"]), clashes, merged };
+    } else {
+      const { data: done, error } = await table()
+        .insert({ id: to.id, ...row })
+        .select("updated_at")
+        .single();
+      if (!error) return { data, rev: String(done["updated_at"]), clashes, merged };
+      if (error.code !== "23505") throw error;
+    }
+    const { data: found, error } = await table().select(COLUMNS).eq("id", to.id).maybeSingle();
+    if (error) throw error;
+    if (!found) {
+      if (to.role || !rev) throw new NoAccess("This project can't be opened any more");
+      rev = undefined; // purged while open here: keep the work
+      continue;
+    }
+    const theirs = toProject(found);
+    const both = mergeProjects(base, data, theirs.data);
+    clashes.push(...both.clashes);
+    base = theirs.data;
+    data = both.data;
+    rev = theirs.updatedAt;
+    merged = true;
+  }
+  throw new Error("Couldn't save: the project keeps changing");
+}
+
+/** Puts a newer version on screen, keeping what has been done here since `sent`. */
+function show(sent: unknown, next: Partial<Session>, rev: string) {
+  const now = snapshot(getSession());
+  const clean = JSON.stringify(now) === JSON.stringify(sent);
+  const both = mergeProjects(clean ? next : sent, clean ? next : now, next).data as Record<
+    string,
+    unknown
+  >;
+  for (const k of OWN_VIEW) both[k] = (now as Record<string, unknown>)[k];
+  const patch: Record<string, unknown> = { ...both };
+  for (const k of Object.keys(now)) if (!(k in both)) patch[k] = undefined;
+  const locked = isReadOnly();
+  setReadOnly(false);
+  setSession(patch as Partial<Session>);
+  setReadOnly(locked);
+  settled(clean ? bodyNow() : JSON.stringify(next), rev);
+}
+
+/** The person was taken off the project, or it was deleted. */
+function letGo() {
+  setLink(null);
+  lastSaved = null;
+  resetSession();
+  setStatus("idle");
+  setProjectNotice("That project is no longer shared with you, so it has been closed here.");
+  if (userId) void queryClient?.invalidateQueries({ queryKey: projectsKey(userId) });
+}
+
 async function save(): Promise<void> {
   timer = null;
-  if (!userId) return;
+  if (!userId || isReadOnly()) return;
   // An account waiting to be deleted saves nothing new.
   const auth = getAuthState();
   if (auth.status === "signed-in" && auth.deletionRequestedAt) return;
@@ -371,21 +608,40 @@ async function save(): Promise<void> {
   const data = snapshot(s);
   const body = JSON.stringify(data);
   if (link?.user === userId && body === lastSaved) return;
-  if (!link || link.user !== userId) setLink({ user: userId, id: crypto.randomUUID() });
-  const id = link!.id;
+  if (!link || link.user !== userId) {
+    setLink({ user: userId, id: crypto.randomUUID() });
+    lastSaved = null;
+  }
+  const to = link!;
   const owner = userId;
   setStatus("saving");
   saving = (async () => {
     try {
-      const { error } = await table().upsert(
-        { id, name: projectTitle(data), data },
-        { onConflict: "id" },
-      );
-      if (error) throw error;
-      lastSaved = body;
+      const done = await put(to, data, lastSaved ? JSON.parse(lastSaved) : undefined);
+      if (link?.id === to.id) {
+        if (done.merged) {
+          show(data, done.data, done.rev);
+          const n = done.clashes.length;
+          if (n) {
+            logActivity(
+              "merged",
+              "Project",
+              `Saved over ${n === 1 ? "a change" : `${n} changes`} somebody else made to the same thing at the same time`,
+              done.clashes.join("\n"),
+            );
+            setProjectNotice(
+              `Somebody else changed ${n === 1 ? "the same thing" : `${n} of the same things`} while you were working. Your version was kept. The activity log lists where.`,
+            );
+          }
+        } else settled(body, done.rev);
+      }
       setStatus("saved");
       void queryClient?.invalidateQueries({ queryKey: projectsKey(owner) });
     } catch (error) {
+      if (error instanceof NoAccess) {
+        if (link?.id === to.id) letGo();
+        return;
+      }
       console.error(error);
       setStatus("error");
       schedule(15_000);
@@ -394,6 +650,47 @@ async function save(): Promise<void> {
     }
   })();
   await saving;
+}
+
+/**
+ * Looks for a newer version of the open project: somebody else's save, or this
+ * person's from another device. Also notices a role that has changed.
+ */
+export async function refreshProject(): Promise<void> {
+  const at = link;
+  if (!userId || !at?.rev || at.user !== userId || saving || timer) return;
+  if (busy(getSession())) return;
+  const moved = () => link?.id !== at.id || !!saving || !!timer;
+  try {
+    if (at.role) {
+      const role = (await myRoles(at.id)).get(at.id);
+      if (moved()) return;
+      if (!role) return letGo();
+      if (role !== at.role) setLink({ ...link!, role });
+    }
+    const { data: head, error } = await table().select("updated_at").eq("id", at.id).maybeSingle();
+    if (error || moved()) return;
+    if (!head) {
+      if (at.role) letGo();
+      return;
+    }
+    if (String(head["updated_at"]) === link!.rev) return;
+    if (!isReadOnly() && bodyNow() !== lastSaved) return void (await save());
+    const project = await fetchProject(at.id);
+    if (moved() || busy(getSession())) return;
+    // Something was typed while that was read: saving puts the two together.
+    if (!isReadOnly() && bodyNow() !== lastSaved) return schedule();
+    show(snapshot(getSession()), project.data, project.updatedAt);
+  } catch (error) {
+    console.error(error); // offline, most likely: the next look will do
+  }
+}
+
+/** Saves now, and says whether there is a saved project to share. */
+export async function saveForSharing(): Promise<string | null> {
+  if (timer) clearTimeout(timer);
+  await save();
+  return link?.rev ? link.id : null;
 }
 
 /** Push any pending change now, e.g. when the tab is being hidden. */
@@ -406,7 +703,8 @@ export function flushProject() {
 
 /** Put a saved project into this tab and carry on saving to it. */
 export async function openProject(id: string): Promise<void> {
-  const project = await fetchProject(id);
+  const project = await withRole(await fetchProject(id));
+  setProjectNotice(null);
   load(project);
 }
 
@@ -419,33 +717,36 @@ function keepBeforeLeaving() {
   if (timer) clearTimeout(timer);
   timer = null;
   const auth = getAuthState();
-  if (!userId || (auth.status === "signed-in" && auth.deletionRequestedAt)) return;
+  if (!userId || isReadOnly()) return;
+  if (auth.status === "signed-in" && auth.deletionRequestedAt) return;
   const now = getSession();
   if (!hasWork(now)) return;
   const data = snapshot(settle(now));
   if (link?.user === userId && JSON.stringify(data) === lastSaved) return;
   const owner = userId;
-  const id = link?.user === owner ? link.id : crypto.randomUUID();
+  const to: Link = link?.user === owner ? link : { user: owner, id: crypto.randomUUID() };
+  const base = link?.user === owner && lastSaved ? (JSON.parse(lastSaved) as unknown) : undefined;
   const before = saving ?? Promise.resolve();
-  void before.then(async () => {
-    const { error } = await table().upsert(
-      { id, name: projectTitle(data), data },
-      { onConflict: "id" },
-    );
-    if (error) console.error(error);
-    else void queryClient?.invalidateQueries({ queryKey: projectsKey(owner) });
-  });
+  void before
+    .then(() => put(to, data, base))
+    .then(() => queryClient?.invalidateQueries({ queryKey: projectsKey(owner) }))
+    .catch((error) => console.error(error));
 }
 
 function load(project: SavedProject) {
   if (!userId) return;
   if (link?.id !== project.id) keepBeforeLeaving();
   const data = { ...project.data, workbooks: [], excluded: [] } as Partial<Session>;
-  setLink({ user: userId, id: project.id });
+  setLink(null, true); // also lifts a read-only hold left by the last project
   resetSession();
   setSession(data);
   setSession((s) => settle(s));
-  lastSaved = JSON.stringify(snapshot(getSession()));
+  setLink({
+    user: userId,
+    id: project.id,
+    ...(project.role ? { role: project.role } : {}),
+  });
+  settled(bodyNow(), project.updatedAt);
   setStatus("saved");
 }
 
@@ -521,7 +822,12 @@ export async function setProjectUser(next: string | null) {
     setStatus("idle");
     return;
   }
-  if (link && link.user !== next) setLink(null);
+  if (link && link.user !== next) {
+    // Somebody else's project, shared with the last person here, isn't this one's to keep.
+    const shared = !!link.role;
+    setLink(null);
+    if (shared) resetSession();
+  }
   unsubscribe ??= subscribeSession(() => schedule());
 
   const s = getSession();
@@ -533,14 +839,20 @@ export async function setProjectUser(next: string | null) {
     /* ignore */
   }
   if (hasWork(s)) {
-    schedule(300);
+    const body = bodyNow();
+    if (link?.rev && (link.sum === hash(body) || isReadOnly())) {
+      // Nothing changed here since the last save, so only look for news.
+      lastSaved = body;
+      setStatus("saved");
+      void refreshProject();
+    } else schedule(300);
     return;
   }
   if (restored) return;
   const auth = getAuthState();
   if (auth.status === "signed-in" && auth.deletionRequestedAt) return;
   try {
-    const project = link ? await fetchProject(link.id) : await latestProject();
+    const project = link ? await withRole(await fetchProject(link.id)) : await latestProject(next);
     // Only if the tab is still empty and the same person is still signed in.
     if (project && userId === next && !hasWork(getSession())) load(project);
   } catch (error) {

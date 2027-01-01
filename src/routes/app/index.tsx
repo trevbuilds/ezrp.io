@@ -36,6 +36,7 @@ const PREVIEW_PROJECTS: SavedProject[] = [
     meta: {},
     createdAt: "2026-11-02T00:00:00.000Z",
     updatedAt: "2026-12-08T00:00:00.000Z",
+    ownerId: "",
   },
   {
     id: "preview-2",
@@ -44,6 +45,7 @@ const PREVIEW_PROJECTS: SavedProject[] = [
     meta: {},
     createdAt: "2026-10-12T00:00:00.000Z",
     updatedAt: "2026-12-05T00:00:00.000Z",
+    ownerId: "",
   },
   {
     id: "preview-3",
@@ -55,6 +57,7 @@ const PREVIEW_PROJECTS: SavedProject[] = [
     meta: {},
     createdAt: "2026-09-20T00:00:00.000Z",
     updatedAt: "2026-11-28T00:00:00.000Z",
+    ownerId: "",
   },
   {
     id: "preview-4",
@@ -63,6 +66,7 @@ const PREVIEW_PROJECTS: SavedProject[] = [
     meta: {},
     createdAt: "2026-08-04T00:00:00.000Z",
     updatedAt: "2026-11-18T00:00:00.000Z",
+    ownerId: "",
   },
   {
     id: "preview-5",
@@ -71,6 +75,7 @@ const PREVIEW_PROJECTS: SavedProject[] = [
     meta: {},
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-11-02T00:00:00.000Z",
+    ownerId: "",
   },
 ];
 

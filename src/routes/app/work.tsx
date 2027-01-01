@@ -21,6 +21,7 @@ import {
   type SavedProject,
   setArchived,
 } from "@/lib/saved-projects";
+import { roleLabel } from "@/lib/sharing";
 import { deleteScope, type SavedScope } from "@/lib/saved-scopes";
 import { formatDay, purgeDate, RETENTION_DAYS } from "@/lib/account";
 import { InfoTip } from "@/components/InfoTip";
@@ -474,6 +475,7 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const current = currentProjectId() === project.id;
+  const shared = project.role;
 
   const open = async () => {
     setBusy(true);
@@ -537,6 +539,11 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
                 {project.meta.phase}
               </span>
             )}
+            {shared && (
+              <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground">
+                Shared with you, {roleLabel[shared].toLowerCase()}
+              </span>
+            )}
             {current && (
               <span className="rounded border border-primary/45 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase text-primary">
                 Working on this
@@ -579,21 +586,26 @@ function ProjectRow({ project, userId }: { project: SavedProject; userId: string
               >
                 {busy ? "Opening\u2026" : "Open"}
               </button>
-              <button
-                type="button"
-                onClick={() => void archive(!project.meta.archived)}
-                disabled={busy}
-                className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-60"
-              >
-                {project.meta.archived ? "Bring back" : "Archive"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:border-destructive hover:text-destructive"
-              >
-                Delete
-              </button>
+              {/* Only the owner can put a project away. */}
+              {!shared && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void archive(!project.meta.archived)}
+                    disabled={busy}
+                    className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+                  >
+                    {project.meta.archived ? "Bring back" : "Archive"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(true)}
+                    className="rounded border border-border px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition hover:border-destructive hover:text-destructive"
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>

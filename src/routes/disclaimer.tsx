@@ -279,9 +279,23 @@ function TrustPage() {
 
           <Section id="access">
             <p>
-              A saved project can be opened only by the account that made it, and by the
-              administrators who run the service, who can open saved projects to support and fix the
-              product. Administrators are a short named list.
+              A saved project can be opened by the account that made it, by the people that account
+              shares it with, and by the administrators who run the service, who can open saved
+              projects to support and fix the product. Administrators are a short named list.
+            </p>
+            <p>
+              Only the owner can share a project. Each person is given one role: view, approve or
+              edit. The database enforces the role on every read and write, not only the page. An
+              invitation is a link that works once, for one email address, for 14 days, and we keep
+              only a one-way fingerprint of it. Taking somebody off ends their access straight away,
+              though it can't take back anything they already downloaded.
+            </p>
+            <p>
+              People on a project see all of it, including quotes from your notes, the activity log
+              and one another's names and email addresses. An approval is recorded with the
+              signed-in account and our server's time, and can't be edited or removed in the
+              product. It stays with the project, under the name and email it was made with, if that
+              person is taken off or deletes their account.
             </p>
           </Section>
 
@@ -292,7 +306,10 @@ function TrustPage() {
             </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>Single sign-on with SAML, and sign-in with a Microsoft work account.</li>
-              <li>Sharing a project with a team, with roles for who can view, edit and approve.</li>
+              <li>
+                Team accounts owned by an organisation. Projects are shared one at a time, by the
+                person who made them, and the people invited sign in with Google.
+              </li>
               <li>
                 A tamper-proof audit log held on our servers. Each project keeps an activity log you
                 can export, but it is a working record kept with the project.

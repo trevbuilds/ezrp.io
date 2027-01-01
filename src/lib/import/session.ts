@@ -381,8 +381,82 @@ export function getSession(): Session {
   return state;
 }
 
+/**
+ * A project shared with this person to look at, or to approve, can't be
+ * changed from here. Everything that changes a project comes through
+ * setSession, so this is the one place that has to say no. The database says
+ * no as well.
+ */
+let readOnly = restoredLock();
+/** How many times a change has been turned away, so the page can say why. */
+let refused = 0;
+/** How a person is looking at a project, which changes nothing in it. */
+const VIEW_KEYS = new Set<string>(["lens", "zoom", "activity", "activityDropped"]);
+
+/** After a reload, held from the first moment (the link is saved-projects.ts's). */
+function restoredLock(): boolean {
+  try {
+    const raw =
+      typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("ezrp-project-link-v1");
+    const role = raw ? (JSON.parse(raw) as { role?: string }).role : undefined;
+    return role === "view" || role === "approve";
+  } catch {
+    return false;
+  }
+}
+
+export const isReadOnly = () => readOnly;
+export function setReadOnly(on: boolean) {
+  if (readOnly === on) return;
+  readOnly = on;
+  refused = 0;
+  for (const l of listeners) l();
+}
+export function refuseChange() {
+  if (!readOnly) return;
+  refused++;
+  for (const l of listeners) l();
+}
+export const useReadOnly = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => readOnly,
+    () => false,
+  );
+export const useRefused = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => refused,
+    () => 0,
+  );
+
+function allowed(patch: Partial<Session>): boolean {
+  if (Object.keys(patch).every((k) => VIEW_KEYS.has(k))) return true;
+  // Looking at another scenario swaps the page over to it and changes none of them.
+  const ids = (list: Scenario[] | undefined) => (list ?? []).map((x) => x.id).join();
+  return (
+    !!patch.activeScenarioId &&
+    patch.activeScenarioId !== state.activeScenarioId &&
+    ids(patch.scenarios) === ids(state.scenarios)
+  );
+}
+
 export function setSession(update: Partial<Session> | ((s: Session) => Partial<Session>)) {
-  const patch = typeof update === "function" ? update(state) : update;
+  let patch = typeof update === "function" ? update(state) : update;
+  if (readOnly) {
+    if (!allowed(patch)) {
+      const now = state as unknown as Record<string, unknown>;
+      const changes = Object.entries(patch).some(
+        ([k, v]) => v !== now[k] && JSON.stringify(v) !== JSON.stringify(now[k]),
+      );
+      // Later, because a page can ask for this while it is being drawn.
+      if (changes) queueMicrotask(refuseChange);
+      return;
+    }
+    const { activity: _a, activityDropped: _d, ...rest } = patch;
+    if (!Object.keys(rest).length) return;
+    patch = rest;
+  }
   let next: Session = { ...state, ...patch };
   // Explicit scenarios writes (create / switch / rename) are already complete.
   // Other edits update the active projection, then sync back into the list.

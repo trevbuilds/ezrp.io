@@ -1,5 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Check, CircleDashed, FileText, Plug, X } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Check,
+  CircleDashed,
+  FileText,
+  Plug,
+  Users,
+  X,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { ActivityLog } from "@/components/ActivityLog";
@@ -19,7 +28,12 @@ import { setSession, useSession, type ProjectMeta } from "@/lib/import/session";
 import { useAuth } from "@/lib/auth";
 import { putMapBack, removeSource } from "@/lib/import/run";
 import { packContents } from "@/lib/import/books";
-import { archiveOpenProject, projectTitle, useProjectSaveStatus } from "@/lib/saved-projects";
+import {
+  archiveOpenProject,
+  projectTitle,
+  useOpenProject,
+  useProjectSaveStatus,
+} from "@/lib/saved-projects";
 
 export const Route = createFileRoute("/app/project")({
   head: () => ({
@@ -129,6 +143,7 @@ function ProjectPage() {
   const partner = usePartner();
   const user = useAuth().status === "signed-in";
   const status = useProjectSaveStatus();
+  const role = useOpenProject()?.role;
   const done = s.runs.filter((r) => r.status === "done");
   const hasWork = s.outline !== null || done.length > 0;
   const meta = s.project ?? {};
@@ -207,17 +222,32 @@ function ProjectPage() {
           eyebrow="Project"
           title={projectTitle(s)}
           sub={
-            user
-              ? status === "error"
-                ? "Couldn't save just now. Retrying."
-                : "Everything here saves to your account as you change it."
-              : "Kept in this tab only. Sign in to save it to your account."
+            role === "view" || role === "approve"
+              ? "Shared with you to read. Only its editors can change it."
+              : user
+                ? status === "error"
+                  ? "Couldn't save just now. Retrying."
+                  : "Everything here saves to your account as you change it."
+                : "Kept in this tab only. Sign in to save it to your account."
           }
           actions={
-            <Button size="sm" variant="outline" onClick={() => archiveOpenProject(!meta.archived)}>
-              {meta.archived ? <ArchiveRestore /> : <Archive />}
-              {meta.archived ? "Bring back from archive" : "Archive project"}
-            </Button>
+            <>
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/app/sharing">
+                  <Users /> Sharing and approvals
+                </Link>
+              </Button>
+              {!role && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => archiveOpenProject(!meta.archived)}
+                >
+                  {meta.archived ? <ArchiveRestore /> : <Archive />}
+                  {meta.archived ? "Bring back from archive" : "Archive project"}
+                </Button>
+              )}
+            </>
           }
         />
 
