@@ -77,10 +77,10 @@ function BuildIndex() {
         )}
 
         <section className="mt-10">
-          <p className="label-xs">Deliverables</p>
+          <p className="label-xs">Starter drafts</p>
           <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
-            Drafts. With a scope, each deliverable generates a first draft you can copy as markdown;
-            without one, you still get the inputs and outline.
+            Drafts. With a scope, each one generates a first draft you can copy as markdown; without
+            one, you still get the inputs and outline.
           </p>
           <div className="mt-3 space-y-2">
             {deliverables.map((item) => {

@@ -7,7 +7,7 @@
 /** Whether a pack can be bought today. */
 export const OPEN = false;
 
-/** Credits one process uses from first notes to benefits. */
+/** Credits one process uses from first notes to benefits, without the `extras`. */
 export const PROCESS = 14;
 
 export type Plan = {
@@ -89,12 +89,17 @@ export const steps: [string, number][] = [
   ["Benefits register", 1],
 ];
 
+/** Drafts outside that count: each is one credit, and only when you ask for it. */
+export const extras =
+  "Future state maps, data and report lists, test scenarios, roles and access, configuration, training and cutover are 1 credit each, and only when you ask for them.";
+
 /** Rows of the comparison: a tick for everyone unless a row says otherwise. */
 export const everyone = [
   "Process maps with a source for every step",
   "Scope with fit, gaps and integrations",
   "Selection pack",
   "Programme plan through five gates",
+  "Testing, training and cutover lists",
   "Change control and versions",
   "Benefits register",
   "Word, Excel and PowerPoint exports",

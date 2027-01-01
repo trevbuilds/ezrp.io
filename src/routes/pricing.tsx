@@ -19,7 +19,7 @@ import {
   TEXT_LINK,
   WRAP,
 } from "@/components/site/parts";
-import { everyone, OPEN, plans, PROCESS, steps, type Plan } from "@/content/pricing";
+import { everyone, extras, OPEN, plans, PROCESS, steps, type Plan } from "@/content/pricing";
 
 const TITLE = "Pricing · Easy Resource Planning";
 const ABOUT =
@@ -235,6 +235,9 @@ function Pricing() {
               <span>One process, start to finish</span>
               <span className="tabular-nums">{PROCESS} credits</span>
             </div>
+            <p className="border-t border-border py-4 text-[14.5px] text-muted-foreground">
+              {extras}
+            </p>
           </div>
         </section>
 

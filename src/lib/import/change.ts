@@ -484,6 +484,14 @@ export const DEPENDS: Record<ChangeArea, string[]> = {
     "Service blueprints",
     "How it connects",
     "Integrations",
+    "Requirements",
+    "Data migration",
+    "Reports",
+    "Roles and access",
+    "Configuration",
+    "Training and change",
+    "Testing",
+    "Cutover and support",
     "Plan",
     "Benefits register",
   ],
@@ -496,6 +504,7 @@ export type Downstream = {
   to:
     | "/app/gotchas"
     | "/app/design"
+    | "/app/tests"
     | "/app/plan"
     | "/app/benefit"
     | "/app/access"
@@ -544,6 +553,8 @@ export function downstream(s: Session): Downstream[] {
       () => futureInputsNow(run.id) ?? "",
       "fs",
     );
+  add("Data migration and reports", "/app/design", s.registers, () => inputsNow("registers"), "dm");
+  add("Test scenarios", "/app/tests", s.tests, () => inputsNow("tests"));
   for (const k of DRAFTED_PAPERS)
     add(
       PAPERS[k].title,

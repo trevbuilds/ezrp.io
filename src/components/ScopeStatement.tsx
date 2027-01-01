@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { exportStem } from "@/lib/xlsx-write";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ChangeBar } from "@/components/ChangeControl";
-import { ErrorNote, NextBanner, PageHead } from "@/components/delivery";
+import { ErrorNote, PageHead } from "@/components/delivery";
 import { PublishToConfluenceButton } from "@/components/PublishToConfluence";
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { baselineOf } from "@/lib/import/change";
 import { useLens } from "@/lib/import/lens";
 import {
@@ -147,7 +147,7 @@ export function ScopeStatement() {
       hash: "statement",
     },
     {
-      name: "Fit-gap register",
+      name: "Fit and gap",
       what: "Every scope line, the step it comes from, and how well a standard ERP fits it.",
       who: "For vendor demos and the partner's own fit-gap",
       state: scopeState,
@@ -156,7 +156,7 @@ export function ScopeStatement() {
       search: { view: "fit" },
     },
     {
-      name: "Gotchas and vendor questions",
+      name: "Gotchas",
       what: "What usually trips teams up on your steps, and what to ask before you commit.",
       who: "For vendor selection and design workshops",
       state: stateOf(s.gotchas, () => inputsNow("gotchas")),
@@ -164,13 +164,24 @@ export function ScopeStatement() {
       to: "/app/gotchas",
     },
     {
-      name: "Future state maps",
-      what: "Each process as it could run, beside how it runs today, with what changes and what to decide.",
-      who: "For process owners and the people in each lane",
-      state: futures.length === 0 ? "none" : futureStale ? "stale" : "ready",
-      count: `${futures.length} of ${s.runs.filter((r) => r.status === "done").length} processes`,
+      name: "How it connects",
+      what: "The new ERP and every system around it, with what happens to each one.",
+      who: "For the solution architect and enterprise architecture",
+      state: stateOf(s.connects, () => inputsNow("connects")),
+      count: s.connects.data ? `${systems.length} systems` : "",
       to: "/app/design",
-      search: { tab: "fs" },
+      hash: "ctx",
+    },
+    {
+      name: "Integrations",
+      what: "One row per hand-off between systems: what moves, the pattern, the decision.",
+      who: "For integration design and the test plan",
+      state: stateOf(s.connects, () => inputsNow("connects")),
+      count: s.connects.data
+        ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
+        : "",
+      to: "/app/design",
+      hash: "ig",
     },
     {
       name: "Service blueprints",
@@ -182,24 +193,13 @@ export function ScopeStatement() {
       hash: "bp",
     },
     {
-      name: "Context diagram",
-      what: "The new ERP and every system around it, with what happens to each one.",
-      who: "For the solution architect and enterprise architecture",
-      state: stateOf(s.connects, () => inputsNow("connects")),
-      count: s.connects.data ? `${systems.length} systems` : "",
+      name: "Future state",
+      what: "Each process as it could run, beside how it runs today, with what changes and what to decide.",
+      who: "For process owners and the people in each lane",
+      state: futures.length === 0 ? "none" : futureStale ? "stale" : "ready",
+      count: `${futures.length} of ${s.runs.filter((r) => r.status === "done").length} processes`,
       to: "/app/design",
-      hash: "ctx",
-    },
-    {
-      name: "Integration register",
-      what: "One row per hand-off between systems: what moves, the pattern, the decision.",
-      who: "For integration design and the test plan",
-      state: stateOf(s.connects, () => inputsNow("connects")),
-      count: s.connects.data
-        ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
-        : "",
-      to: "/app/design",
-      hash: "ig",
+      search: { tab: "fs" },
     },
     {
       name: "Selection pack",
@@ -255,10 +255,10 @@ export function ScopeStatement() {
             </>
           )
         }
-        sub={`Scope produces ${deliverables.length} deliverables from your ${done.length} map${done.length === 1 ? "" : "s"}. ${readyCount} of ${deliverables.length} ready.`}
+        sub={`Built from your ${done.length} map${done.length === 1 ? "" : "s"}. ${readyCount} of the ${deliverables.length} things Scope makes are ready.`}
       />
 
-      <ScopeTabs on="statement" />
+      <StageTabs on="statement" />
 
       <ChangeBar area="scope" />
 
@@ -511,15 +511,7 @@ export function ScopeStatement() {
         </div>
       )}
 
-      {scope && !working && (
-        <NextBanner
-          title="Next: the fit and gap, line by line"
-          sub="Check each line's first-pass fit, then the gotchas, blueprints and integrations."
-          to="/app/scope"
-          label="Open fit and gap"
-          search={{ view: "fit" }}
-        />
-      )}
+      {scope && !working && <NextPage from="statement" />}
     </div>
   );
 }

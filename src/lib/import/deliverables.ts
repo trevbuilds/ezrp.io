@@ -17,7 +17,10 @@ import {
   type Entry,
   type Made,
   type Signal,
+  type Stage,
 } from "@/content/deliverable-catalogue";
+
+import { placeAt, type StageId } from "@/lib/journey";
 
 import type { Session } from "./session";
 
@@ -186,8 +189,6 @@ export function deliverables(s: Session, inArea: InArea = ANY): Deliverable[] {
   });
 }
 
-export type MadeState = "made" | "not-made" | "typed";
-
 /** Where ezrp makes each thing, and whether this project has it yet. */
 export const MADE: Record<
   Made,
@@ -254,7 +255,7 @@ export const MADE: Record<
     issues: paper("issues", "issues", "assumptions", "questions"),
     signoff: {
       to: "/app/tests",
-      label: "Testing",
+      label: "Testing sign-off",
       ready: (s) => Object.keys(s.testing?.signoff ?? {}).length > 0,
     },
     case: { to: "/app/business-case", label: "Business case", ready: (s) => caseBookReady(s) },
@@ -310,6 +311,101 @@ export const MADE: Record<
     },
   };
 })();
+
+/** Written before any scope exists, so they belong with the mapping work. */
+const BEFORE_SCOPE = /^(Business analysis plan|Workshop plan)$/;
+
+/**
+ * The stage of the journey a deliverable is produced in. Where ezrp makes it,
+ * that is the stage its page sits in, so the list and the tabs always agree.
+ */
+export function stageOf(d: Entry): StageId {
+  if (d.made) {
+    const { to, search } = MADE[d.made];
+    const at = placeAt(to, search);
+    if (at) return at.stage.id;
+  }
+  if (d.group.startsWith("Your sector")) return "scope";
+  if (d.stage === "Mobilise") return BEFORE_SCOPE.test(d.name) ? "map" : "plan";
+  return "deliver";
+}
+
+/**
+ * The catalogue names about seventy owners. People look for their own part of
+ * the programme, so each one rolls up to a dozen roles; a shared one counts
+ * for both. First match wins, so the narrower roles come first.
+ */
+export const ROLE_GROUPS = [
+  ["Sponsor", /sponsor/],
+  ["Programme manager", /pmo|portfolio|project manager|^delivery$|resource management/],
+  ["Business analyst", /business analyst/],
+  ["Change lead", /^change/],
+  ["Test lead", /^test/],
+  ["Data lead", /^data|records/],
+  [
+    "Solution architect and IT",
+    /architect|integration|technical|technology|system owner|product owner|support lead|hr systems/,
+  ],
+  ["Risk and compliance", /risk|security|health and safety/],
+  ["People and payroll", /payroll|^hr|head of hr/],
+  ["Finance", /financ|accounts payable|treasury|credit control|commercial/],
+  ["Sales and service", /sales|marketing|customer|pricing|^service/],
+  [
+    "Operations and supply",
+    /operations|maintenance|asset|engineering|inventory|warehouse|logistics|procurement|quality/,
+  ],
+  ["Process and business owners", /owner|business/],
+] as const satisfies readonly (readonly [string, RegExp])[];
+export type RoleGroup = (typeof ROLE_GROUPS)[number][0];
+
+/** Names that hold an "and" but are one job. */
+const ONE_JOB = /^(Health and safety manager)$/;
+
+export function rolesOf(owner: string): RoleGroup[] {
+  const parts = ONE_JOB.test(owner) ? [owner] : owner.split(/ and |, /);
+  const found = parts.map((p) => ROLE_GROUPS.find(([, words]) => words.test(p.toLowerCase()))?.[0]);
+  return [...new Set(found.map((r) => r ?? "Process and business owners"))];
+}
+
+/** Who makes it: ezrp already has, ezrp can, or the person writes it. */
+export const BY = { made: "Made in ezrp", tomake: "ezrp can make it", yours: "Yours to write" };
+export type By = keyof typeof BY;
+export const byOf = (s: Session, d: Entry): By =>
+  !d.made ? "yours" : MADE[d.made].ready(s) ? "made" : "tomake";
+
+export type Filters = {
+  stage?: StageId | undefined;
+  /** Needed unless it says otherwise. */
+  show?: NeedState | "all" | undefined;
+  role?: RoleGroup | undefined;
+  due?: Stage | undefined;
+  work?: string | undefined;
+  by?: By | undefined;
+  q?: string | undefined;
+};
+
+/** Whether a deliverable passes the filters. `skip` leaves one out, for counting its choices. */
+export function passes(s: Session, d: Deliverable, f: Filters, skip?: keyof Filters): boolean {
+  const on = (k: keyof Filters) => k !== skip && f[k];
+  const show = f.show ?? "needed";
+  if (skip !== "show" && show !== "all" && d.state !== show) return false;
+  if (on("stage") && stageOf(d) !== f.stage) return false;
+  if (on("role") && !rolesOf(d.owner).includes(f.role!)) return false;
+  if (on("due") && d.stage !== f.due) return false;
+  if (on("work") && d.group !== f.work) return false;
+  if (on("by") && byOf(s, d) !== f.by) return false;
+  if (on("q")) {
+    const text = `${d.name} ${d.owner} ${d.ownerName} ${d.group}`.toLowerCase();
+    if (
+      !f
+        .q!.toLowerCase()
+        .split(/\s+/)
+        .every((w) => text.includes(w))
+    )
+      return false;
+  }
+  return true;
+}
 
 export const tally = (list: Deliverable[]) => ({
   needed: list.filter((d) => d.state === "needed").length,

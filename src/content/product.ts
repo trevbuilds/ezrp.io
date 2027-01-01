@@ -207,6 +207,16 @@ export const product: ProductGroup[] = [
         name: "Deliverable templates",
         note: "Business case, investment decision brief, project management plan, business analysis plan and more.",
       },
+      {
+        id: "golive",
+        name: "Testing, cutover and training",
+        note: "Test scenarios with results and sign-off. The steps to go live. Who needs to learn what, and when.",
+      },
+      {
+        id: "setup",
+        name: "Data, reports, roles and settings",
+        note: "What to move, which reports to keep, who can do what, and the settings to agree.",
+      },
     ],
   },
   {

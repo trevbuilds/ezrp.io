@@ -3,14 +3,8 @@ import { docControl } from "@/lib/import/doc-control";
 import { ArrowRight, Download, Presentation, Printer } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 
-import {
-  GateStepper,
-  NeedsMaps,
-  NextBanner,
-  PageHead,
-  Panel,
-  WorkstreamMatrix,
-} from "@/components/delivery";
+import { GateStepper, NeedsMaps, PageHead, Panel, WorkstreamMatrix } from "@/components/delivery";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { ChangeBar } from "@/components/ChangeControl";
 import {
   BriefLinesPanel,
@@ -245,7 +239,7 @@ function DeliverPage() {
       <div className="ezrp-stream w-full max-w-none space-y-4 px-4 py-4 md:px-6 print:hidden">
         <PageHead
           eyebrow="Deliver"
-          title={`${name}: plan and tracker`}
+          title={`${name}: tracker`}
           sub={
             <>
               Built from {done.length} maps, {s.scope.data?.lines?.length ?? 0} scope lines and{" "}
@@ -295,6 +289,7 @@ function DeliverPage() {
             </>
           }
         />
+        <StageTabs on="tracker" />
         <ChangeBar area="deliver" />
 
         <GateStepper plan={plan} tracker={tr} dates={gates} here={here} />
@@ -317,8 +312,9 @@ function DeliverPage() {
           <Kpi label="Open risks" value={`${openRisks.length}${high ? ` · ${high} high` : ""}`}>
             {noOwner ? `${noOwner} without a named person yet` : "Every risk has a named person"}
           </Kpi>
-          <Kpi label="Decisions waiting" value={`${decisions.length}`}>
-            {overdue ? `${overdue} past their due date` : "None overdue"}
+          <Kpi label="Decisions waiting this gate" value={`${decisions.length}`}>
+            {overdue ? `${overdue} past their due date` : "None overdue"} ·{" "}
+            {allDecisions.filter((t) => decisionStatusOf(tr, t.id) === "Open").length} open in all
           </Kpi>
         </div>
 
@@ -494,12 +490,7 @@ function DeliverPage() {
           </Panel>
         )}
 
-        <NextBanner
-          title="Next: prove the benefits"
-          sub="Each benefit traces back to a pain point on your maps, with a measure, a baseline, a target and an owner, tracked from go-live."
-          to="/app/benefit"
-          label="Track the benefits"
-        />
+        <NextPage from="tracker" />
       </div>
 
       <StatusReportDeck model={report} />

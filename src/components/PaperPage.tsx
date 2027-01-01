@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ErrorNote, NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { Chip, Field, Pick, SignerBox, useSigner } from "@/components/fields";
+import { NextPage } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
@@ -149,6 +150,10 @@ export function PaperPage({
             </div>
             {extras?.(table.key, phase.data)}
             <PaperTable key={table.key} paper={paper} table={table} />
+            {(paper === "access" ||
+              paper === "config" ||
+              paper === "people" ||
+              paper === "cutover") && <NextPage from={paper} />}
           </>
         )}
       </div>

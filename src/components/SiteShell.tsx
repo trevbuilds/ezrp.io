@@ -33,6 +33,7 @@ import {
 import { logActivity } from "@/lib/import/activity";
 import { openPath } from "@/lib/portfolio-stage";
 import { getSession, setSession, useReadOnly, useSession } from "@/lib/import/session";
+import { JOURNEY, placeAt, type StageId } from "@/lib/journey";
 import { roleLabel } from "@/lib/sharing";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
@@ -235,59 +236,27 @@ function Header({
 
 function Journey() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const query = useRouterState({ select: (state) => state.location.searchStr });
+  const hash = useRouterState({ select: (state) => state.location.hash });
   const picks = useStoredPicks();
   const pick = useStoredPick();
   const s = useSession();
   const scenario = s.activeScenarioId;
   // Visitors have a shorter header, so the names fit sooner than they do for members.
   const guest = useAuth().status !== "signed-in";
-  const steps = [
-    {
-      n: 1,
-      label: "Map",
-      to: "/app/map",
-      on: pathname.startsWith("/app/map"),
-      done: s.runs.some((r) => r.status === "done"),
-    },
-    {
-      n: 2,
-      label: "Scope",
-      to: "/app/scope",
-      on:
-        pathname.startsWith("/app/scope") ||
-        pathname.startsWith("/app/gotchas") ||
-        pathname.startsWith("/app/select") ||
-        pathname.startsWith("/app/deliverables") ||
-        ["/app/requirements", "/app/access", "/app/config"].includes(pathname) ||
-        pathname.startsWith("/app/design"),
-      done: s.scope.status === "done",
-    },
-    {
-      n: 3,
-      label: "Plan",
-      to: "/app/plan",
-      on:
-        pathname.startsWith("/app/plan") ||
-        pathname.startsWith("/app/build") ||
-        pathname.startsWith("/app/tests") ||
-        ["/app/people", "/app/cutover", "/app/issues", "/app/business-case"].includes(pathname),
-      done: s.plan.status === "done",
-    },
-    {
-      n: 4,
-      label: "Deliver",
-      to: "/app/deliver",
-      on: pathname === "/app/deliver" || pathname.startsWith("/app/deliver/"),
-      done: false,
-    },
-    {
-      n: 5,
-      label: "Benefit",
-      to: "/app/benefit",
-      on: pathname.startsWith("/app/benefit"),
-      done: false,
-    },
-  ] as const;
+  const done: Partial<Record<StageId, boolean>> = {
+    map: s.runs.some((r) => r.status === "done"),
+    scope: s.scope.status === "done",
+    plan: s.plan.status === "done",
+  };
+  const here = placeAt(pathname, Object.fromEntries(new URLSearchParams(query)), hash)?.stage.id;
+  const steps = JOURNEY.map((stage, i) => ({
+    n: i + 1,
+    label: stage.label,
+    to: stage.to as "/app/map" | "/app/scope" | "/app/plan" | "/app/deliver" | "/app/benefit",
+    on: stage.id === here,
+    done: !!done[stage.id],
+  }));
   const fromMaps = s.runs.length > 0;
   return (
     <nav aria-label="Main" className="flex items-center gap-1 lg:min-w-0">

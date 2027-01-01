@@ -74,42 +74,6 @@ export function Panel({
   );
 }
 
-export function NextBanner({
-  title,
-  sub,
-  to,
-  label,
-  search,
-}: {
-  title: string;
-  sub: string;
-  to:
-    | "/app/scope"
-    | "/app/gotchas"
-    | "/app/design"
-    | "/app/select"
-    | "/app/plan"
-    | "/app/deliver"
-    | "/app/benefit";
-  label: string;
-  /** Only for /scope: open the fit and gap view rather than the scope statement. */
-  search?: { view: "fit" };
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[oklch(0.19_0.03_165)] px-5 py-3.5 text-[#f2f6f3] print:hidden">
-      <div>
-        <p className="font-display text-lg">{title}</p>
-        <p className="text-sm text-[#f2f6f3]/75">{sub}</p>
-      </div>
-      <Button asChild>
-        <Link to={to} {...(search ? { search } : {})}>
-          {label} <ArrowRight />
-        </Link>
-      </Button>
-    </div>
-  );
-}
-
 export function Working({ text }: { text: string }) {
   return <Activity text={text} />;
 }

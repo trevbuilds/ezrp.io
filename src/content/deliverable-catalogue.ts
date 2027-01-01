@@ -14,6 +14,15 @@ import { artefactsBySubModule, artefactsByTopic, type Artefact } from "./build";
 export const STAGES = ["Mobilise", "Design", "Build and test", "Cut over", "Run"] as const;
 export type Stage = (typeof STAGES)[number];
 
+/** The plan's gate each stage ends at, so the list and the plan use the same words. */
+export const GATE_OF: Record<Stage, string> = {
+  Mobilise: "Mobilise",
+  Design: "Design signed off",
+  "Build and test": "Built and tested",
+  "Cut over": "Ready to cut over",
+  Run: "Benefits owned",
+};
+
 /** Things a project's own material can say, each with the words that say it. */
 export const SIGNALS = {
   ledger: {
@@ -517,4 +526,40 @@ const PROCESS: Entry[] = PROCESS_GROUPS.flatMap(([group, subs, topics]) => [
   ...topics.flatMap((t) => from(own(t), group, "Design", TOPIC_SIGNALS[t] ?? [], t)),
 ]);
 
-export const CATALOGUE: Entry[] = [...PROGRAMME, ...PROCESS];
+/**
+ * Entries whose sub-module's usual stage is too early or too late for them.
+ * Each is due when something else first needs it: what a request to suppliers
+ * is built from belongs to Mobilise, rules the build has to follow belong to
+ * Design, and how support will run is agreed before go-live, not after.
+ */
+const DUE: Record<string, Stage> = {
+  "Current-state process maps": "Mobilise",
+  "Requirements register": "Mobilise",
+  "Fit and gap register": "Mobilise",
+  "Vendor gotchas to test in demos": "Mobilise",
+  "Cleansing plan with an owner per data domain": "Mobilise",
+  "Named business owner accountable for adoption": "Mobilise",
+  "Communications plan": "Mobilise",
+  "Change impact assessment, role by role": "Design",
+  "Training plan by role": "Design",
+  "Integration pattern standard and when to use each": "Design",
+  "Migration strategy: what moves, what is archived, what is left": "Design",
+  "Reconciliation totals, agreed before the first load": "Design",
+  "Test strategy and defect severity rules": "Design",
+  "Environments and release plan": "Design",
+  "Recovery time and recovery point objectives, business-signed": "Design",
+  "Retention schedule by record type": "Design",
+  "Legacy interface, report and login inventory": "Design",
+  "Parallel run plan and acceptance criteria": "Build and test",
+  "Training on the process, in a realistic environment": "Cut over",
+  "Hypercare exit criteria": "Cut over",
+  "Severity and ticket type rules": "Cut over",
+  "Support model and handover pack": "Cut over",
+  "Searchable archive with tested lookups": "Cut over",
+  "Adoption measures, tracked after go-live": "Run",
+};
+
+export const CATALOGUE: Entry[] = [...PROGRAMME, ...PROCESS].map((e) => ({
+  ...e,
+  stage: DUE[e.name] ?? e.stage,
+}));

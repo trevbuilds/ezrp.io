@@ -609,7 +609,7 @@ export const plan: Plan = {
       level: "medium",
       owner: "Programme manager",
       from: "Constraint: nothing goes live in June or July",
-      mitigation: "Finish finance testing before the end of May",
+      mitigation: "Hold finance testing until August, after the year-end close",
     },
     {
       id: "R-05",
@@ -638,7 +638,7 @@ export const plan: Plan = {
         ref: `Step ${stepNos("pay-supplier", ["fix"])[0]}`,
         text: "About one in five scans is fixed by hand",
       },
-      { label: "Requirement", ref: "S-01", text: "Invoices are captured once and never retyped" },
+      { label: "Scope line", ref: "S-01", text: "Invoices are captured once and never retyped" },
       { label: "Design", ref: "T-11", text: "Set up invoice capture" },
       { label: "Test", ref: "T-12", text: "Test capture on 400 real invoices" },
       { label: "Cutover", ref: "T-20", text: "Capture is part of the cutover rehearsal" },

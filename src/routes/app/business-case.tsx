@@ -3,7 +3,7 @@ import { FileSpreadsheet, Plus } from "lucide-react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { Field, Pick } from "@/components/fields";
-import { PlanTabs } from "@/components/PlanTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +76,7 @@ function Case() {
           )
         }
       />
-      <PlanTabs on="/app/business-case" />
+      <StageTabs on="case" />
       <Panel title={`Over ${yearsOf(s)} years from go-live`}>
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           <Sum label="Total cost" value={any ? fmtAud(sums.cost) : "Not entered"} />
@@ -221,6 +221,7 @@ function Case() {
           </ul>
         </details>
       )}
+      <NextPage from="case" />
     </>
   );
 }
