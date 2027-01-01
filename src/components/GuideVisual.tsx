@@ -13,7 +13,7 @@ import { plainText, type Article } from "@/content/article";
 import { ancestorsOf, childrenOf, type Guide } from "@/content/guides";
 import { tint, type JobId } from "@/content/jobs";
 
-/** Guides whose "steps" are a set of things, so no arrow is drawn between them. */
+/** Guides whose "steps" are a set of things, shown by "Inside" and not as a path. */
 const UNORDERED = new Set(["atlas", "guides"]);
 
 const SHOWN = 6;
@@ -52,9 +52,9 @@ export function GuideVisual({ guide, article }: { guide: Guide; article: Article
       </h2>
 
       <div className="mt-4 space-y-3">
-        {steps.length > 0 && (
+        {steps.length > 0 && ordered && (
           <Block title={caption}>
-            <Flow steps={steps} ordered={ordered} />
+            <Flow steps={steps} />
           </Block>
         )}
 
@@ -120,30 +120,22 @@ const ACROSS = 4;
  * across, round the end and back again, so it never breaks or scrolls sideways.
  * Rows are the same height, which is what lets each line land on the next icon.
  */
-function Flow({
-  steps,
-  ordered,
-}: {
-  steps: Array<{ title: string; href: string | null }>;
-  ordered: boolean;
-}) {
+function Flow({ steps }: { steps: Array<{ title: string; href: string | null }> }) {
   return (
     <ol className="grid auto-rows-fr grid-cols-1 px-1 sm:grid-cols-4 sm:px-5">
       {steps.map((s, i) => {
         const row = Math.floor(i / ACROSS);
         const back = row % 2 === 1;
         const col = back ? ACROSS - 1 - (i % ACROSS) : i % ACROSS;
-        const next = ordered && i < steps.length - 1;
+        const next = i < steps.length - 1;
         const turns = i % ACROSS === ACROSS - 1;
         const inner = (
           <>
             <span className="relative z-10 shrink-0 rounded-full bg-card p-1 ring-1 ring-border transition group-hover:ring-2 group-hover:ring-primary">
               <Badge words={s.title} i={i} large />
-              {ordered && (
-                <span className="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full border border-border bg-card font-mono text-[0.6875rem] font-semibold text-foreground">
-                  {i + 1}
-                </span>
-              )}
+              <span className="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full border border-border bg-card font-mono text-[0.6875rem] font-semibold text-foreground">
+                {i + 1}
+              </span>
             </span>
             <span className="min-w-0 text-[0.875rem] font-semibold leading-snug sm:px-1.5 sm:text-center sm:text-[0.8125rem]">
               {s.title}
