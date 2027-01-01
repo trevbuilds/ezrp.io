@@ -296,13 +296,13 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       });
   }
 
-  // 5 Benefit
+  // The register is agreed in Plan; its readings are added after go-live.
   const benefits = (s.benefits.data?.benefits ?? []).filter((b) => b?.id && b.title);
   if (s.benefits.data && benefits.length) {
     const data = { ...s.benefits.data, benefits };
     out.push({
-      path: `5 Benefit/${stem("benefits")}.xlsx`,
-      step: "Benefit",
+      path: `3 Plan/${stem("benefits")}.xlsx`,
+      step: "Plan",
       about:
         "The benefits register: baseline, target, owner and readings for each benefit, traced back to the pain it fixes.",
       forWho: "Benefit owners and the sponsor",

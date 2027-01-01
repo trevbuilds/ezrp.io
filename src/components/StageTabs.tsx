@@ -36,7 +36,7 @@ function useCounts(): Partial<Record<PageId, number>> {
     rp: (s.registers.data?.reports ?? []).filter(inView).length,
     access: rowsOf(paperOf(s, "access").data, "roles").length,
     tests: (s.tests.data?.scenarios ?? []).filter((t) => t?.id).length,
-    benefits: (s.benefits.data?.benefits ?? []).filter((b) => b?.id).length,
+    register: (s.benefits.data?.benefits ?? []).filter((b) => b?.id).length,
   };
 }
 

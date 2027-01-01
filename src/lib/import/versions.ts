@@ -355,7 +355,7 @@ export async function generate<T, R = T>(opts: {
         : opts.mode === "plan"
           ? "/app/plan"
           : opts.mode === "benefits"
-            ? "/app/benefit"
+            ? "/app/benefit?view=plan"
             : DESIGN_TAB[opts.mode]
               ? `/app/design?tab=${DESIGN_TAB[opts.mode]}`
               : opts.mode === "tests"

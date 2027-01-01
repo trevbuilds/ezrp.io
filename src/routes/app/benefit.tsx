@@ -3,7 +3,7 @@ import { docControl } from "@/lib/import/doc-control";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { StageTabs } from "@/components/StageTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { DownloadEverything, ProjectPackButton } from "@/components/ProjectPackButton";
 import { Commentable } from "@/components/StepChat";
@@ -44,14 +44,17 @@ import { benefitsInputsNow } from "@/lib/import/benefits";
 import { fmtShort, restorePhase, stampPhase } from "@/lib/import/phase2";
 
 /**
- * Step 5, Benefit: every benefit traced from a pain point on a map, with a
- * measure, baseline, target and owner, tracked month by month from go-live.
+ * Every benefit traced from a pain point on a map. In Plan (`?view=plan`) the
+ * register is drafted and agreed, ready for the business case. In Benefit the
+ * same register is tracked month by month from go-live.
  * Follows the 09 mock-up.
  */
 type BenefitSearch = {
   scenario?: string | undefined;
   /** Selected benefit id. */
   b?: string | undefined;
+  /** "plan" is the register as agreed in Plan; otherwise the page tracks it. */
+  view?: "plan" | undefined;
 };
 
 export const Route = createFileRoute("/app/benefit")({
@@ -61,6 +64,7 @@ export const Route = createFileRoute("/app/benefit")({
     return {
       ...(scenario ? { scenario } : {}),
       ...(b ? { b } : {}),
+      ...(search["view"] === "plan" ? { view: "plan" as const } : {}),
     };
   },
   head: () => ({
@@ -112,27 +116,33 @@ function BenefitPage() {
     null;
   const setPicked = (id: string | null) => {
     void navigate({
-      search: (prev) => withSearch({ scenario: prev.scenario, b: prev.b }, { b: id ?? null }),
+      search: (prev) =>
+        withSearch({ scenario: prev.scenario, b: prev.b, view: prev.view }, { b: id ?? null }),
       resetScroll: false,
     });
   };
   const sel = benefits.find((b) => b.id === picked) ?? benefits[0];
 
+  const planning = search.view === "plan";
+
+  // Drafted in Plan only. Opening the tracking page never spends a credit.
   useEffect(() => {
+    if (!planning) return;
     if (s.benefits.status === "idle" && !s.benefits.stopped && done.length) void startBenefits();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [planning]);
 
   const statuses = benefits.map((b) => statusOfBenefit(b, track[b.id]));
   const pains = benefits.filter((b) => !(b.steps ?? []).some((x) => x.startsWith("G"))).length;
   const gaps = benefits.length - pains;
   const owners = benefits.filter((b) => track[b.id]?.who?.trim()).length;
   const baselines = benefits.filter((b) => baselineOf(b, track[b.id]) != null).length;
+  const targets = benefits.filter((b) => targetOf(b, track[b.id]) != null).length;
   const good = statuses.filter((x) => x === "On track" || x === "Realised").length;
   const behind = statuses.filter((x) => x === "Behind").length;
   const attention = benefits.filter((b) => {
     const st = statusOfBenefit(b, track[b.id]);
-    return st === "Behind" || st === "Baseline needed";
+    return (!planning && st === "Behind") || st === "Baseline needed";
   });
 
   const exportRegister = () =>
@@ -156,13 +166,13 @@ function BenefitPage() {
         ) : (
           <>
             <PageHead
-              eyebrow="Benefit"
-              title="Prove the benefits"
+              eyebrow={planning ? "Plan" : "Benefit"}
+              title={planning ? "Benefits register" : "Track benefits"}
               sub={
                 <>
-                  Every benefit starts from a pain point on your maps, and has a measure, a
-                  baseline, a target and an owner. Track them from go-live until they are business
-                  as usual.{" "}
+                  {planning
+                    ? "Every benefit starts from a pain point on your maps. Agree its measure, baseline, target and owner here, then put a value on it in the business case."
+                    : "Record a reading for each benefit from go-live until it is business as usual. The baselines and targets are the ones agreed in Plan."}{" "}
                   {nowMonth < 0
                     ? `Go-live is planned for ${live.toLocaleDateString("en-AU", { month: "long", year: "numeric" })}.`
                     : nowMonth === 0
@@ -197,7 +207,7 @@ function BenefitPage() {
               }
             />
 
-            <StageTabs on="benefits" />
+            <StageTabs on={planning ? "register" : "benefits"} />
 
             {s.benefits.status === "error" && (
               <ErrorNote
@@ -210,15 +220,25 @@ function BenefitPage() {
                 text="Tracing benefits from the pain points on your maps…"
                 phase={s.benefits}
                 onStop={() => stopGenerating("benefits")}
-                reads={`${done.length} maps, the scope and the plan`}
+                reads={`${done.length} maps and the scope`}
               />
             )}
-            {s.benefits.status === "idle" && s.benefits.stopped && (
+            {!planning && !benefits.length && !working && (
+              <div className="rounded-xl border border-dashed border-border p-6 text-sm">
+                <p>There are no benefits to track yet. They are drafted and agreed in Plan.</p>
+                <Button asChild size="sm" className="mt-3">
+                  <Link to="/app/benefit" search={{ view: "plan" }}>
+                    Open the benefits register <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {planning && s.benefits.status === "idle" && s.benefits.stopped && (
               <GenerateCard what="the benefits" onGenerate={() => void startBenefits()} />
             )}
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Tile label="Benefits tracked" value={`${benefits.length}`}>
+              <Tile label={planning ? "Benefits" : "Benefits tracked"} value={`${benefits.length}`}>
                 {pains} fix{pains === 1 ? "es" : ""} a pain point, {gaps} close
                 {gaps === 1 ? "s" : ""} a gap
               </Tile>
@@ -230,9 +250,15 @@ function BenefitPage() {
               <Tile label="Baselines set" value={`${baselines}`} of={benefits.length} bar>
                 {benefits.length - baselines} with no number yet. Check each one before cutover.
               </Tile>
-              <Tile label="On track or realised" value={`${good}`} of={benefits.length}>
-                {behind} behind · next review {nextReview(live)}
-              </Tile>
+              {planning ? (
+                <Tile label="Targets set" value={`${targets}`} of={benefits.length} bar>
+                  The business case counts on these
+                </Tile>
+              ) : (
+                <Tile label="On track or realised" value={`${good}`} of={benefits.length}>
+                  {behind} behind · next review {nextReview(live)}
+                </Tile>
+              )}
             </div>
 
             {benefits.length > 0 && (
@@ -241,8 +267,8 @@ function BenefitPage() {
                   <h2 className="text-base font-semibold">
                     Benefits register{" "}
                     <span className="text-sm font-normal text-muted-foreground">
-                      baseline from your maps · owners are roles until you name people · pick a row
-                      to record readings
+                      baseline from your maps · owners are roles until you name people
+                      {planning ? "" : " · pick a row to record readings"}
                     </span>
                   </h2>
                   <Versions
@@ -270,8 +296,12 @@ function BenefitPage() {
                         <th className="py-2 pr-3 font-normal">Baseline</th>
                         <th className="py-2 pr-3 font-normal">Target</th>
                         <th className="py-2 pr-3 font-normal">Owner</th>
-                        <th className="py-2 pr-3 font-normal">Trend</th>
-                        <th className="py-2 pr-3 font-normal">Status</th>
+                        {!planning && (
+                          <>
+                            <th className="py-2 pr-3 font-normal">Trend</th>
+                            <th className="py-2 pr-3 font-normal">Status</th>
+                          </>
+                        )}
                         <th className="py-2 font-normal">Comes from</th>
                       </tr>
                     </thead>
@@ -368,29 +398,35 @@ function BenefitPage() {
                                 className="mt-1 w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-[12px] text-muted-foreground hover:border-border focus:border-border focus:bg-white"
                               />
                             </td>
-                            <td className="py-3 pr-3">
-                              <Spark b={b} t={t} />
-                            </td>
-                            <td className="py-3 pr-3">
-                              <select
-                                value={t?.status ?? ""}
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={(e) => {
-                                  const v = e.target.value as BenefitStatus | "";
-                                  setBenefitStatus(b.id, v || null);
-                                }}
-                                aria-label={`Status of ${b.id}`}
-                                title={t?.status ? "Set by hand" : "Worked out from the readings"}
-                                className={`rounded-full border-0 px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
-                              >
-                                <option value="">{derivedStatus(b, t)} (auto)</option>
-                                {BENEFIT_STATUSES.map((x) => (
-                                  <option key={x} value={x}>
-                                    {x}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
+                            {!planning && (
+                              <>
+                                <td className="py-3 pr-3">
+                                  <Spark b={b} t={t} />
+                                </td>
+                                <td className="py-3 pr-3">
+                                  <select
+                                    value={t?.status ?? ""}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onChange={(e) => {
+                                      const v = e.target.value as BenefitStatus | "";
+                                      setBenefitStatus(b.id, v || null);
+                                    }}
+                                    aria-label={`Status of ${b.id}`}
+                                    title={
+                                      t?.status ? "Set by hand" : "Worked out from the readings"
+                                    }
+                                    className={`rounded-full border-0 px-2 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`}
+                                  >
+                                    <option value="">{derivedStatus(b, t)} (auto)</option>
+                                    {BENEFIT_STATUSES.map((x) => (
+                                      <option key={x} value={x}>
+                                        {x}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
+                              </>
+                            )}
                             <td className="py-3">
                               <StepChips
                                 steps={b.steps ?? []}
@@ -411,7 +447,7 @@ function BenefitPage() {
               <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-[minmax(0,1fr)_20rem]">
                 <div className="space-y-3">
                   <PainToPayoff benefits={benefits} sel={sel?.id} onPick={setPicked} />
-                  {sel && (
+                  {sel && !planning && (
                     <BenefitDetail key={sel.id} b={sel} t={track[sel.id]} nowMonth={nowMonth} />
                   )}
                 </div>
@@ -425,7 +461,7 @@ function BenefitPage() {
                     </h2>
                     {attention.length === 0 && (
                       <p className="mt-2 text-sm text-muted-foreground">
-                        Nothing behind right now.
+                        {planning ? "Every benefit has a baseline." : "Nothing behind right now."}
                       </p>
                     )}
                     <ul className="mt-2 divide-y divide-[#eef1ef]">
@@ -459,11 +495,13 @@ function BenefitPage() {
               </div>
             )}
 
-            {benefits.length > 0 && <ReviewRhythm nowMonth={nowMonth} />}
+            {benefits.length > 0 && !planning && <ReviewRhythm nowMonth={nowMonth} />}
 
-            {benefits.length > 0 && <ShareLessons />}
+            {benefits.length > 0 && !planning && <ShareLessons />}
 
-            {benefits.length > 0 && (
+            {planning && !working && <NextPage from="register" />}
+
+            {benefits.length > 0 && !planning && (
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[oklch(0.19_0.03_165)] px-6 py-5 text-[#f2f6f3]">
                 <div>
                   <p className="font-display text-xl">Close the loop</p>

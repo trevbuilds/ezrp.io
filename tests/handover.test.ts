@@ -205,7 +205,7 @@ test("the pack's README lists maps once each and says what is still to make", ()
   expect(readme).toContain("- `1 Map/Procure to pay/`: 1 maps");
   expect(readme).not.toContain("a.svg");
   expect(readme).toContain("| `2 Scope/scope.xlsx` | About \\| this | Someone |");
-  expect(readme).toContain("- Benefits register: not made yet (Benefit).");
+  expect(readme).toContain("- Benefits register: not made yet (Plan).");
 });
 
 test("exports say whether they are a draft or the agreed baseline", async () => {

@@ -1117,7 +1117,7 @@ export function packContents(s: Session) {
     { step: "Plan", what: "Business case", ready: caseBookReady(s), count: 0 },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {
-      step: "Benefit",
+      step: "Plan",
       what: "Benefits register",
       ready: !!s.benefits.data?.benefits?.length,
       count: 0,
