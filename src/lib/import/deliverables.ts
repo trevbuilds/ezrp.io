@@ -306,7 +306,8 @@ export const MADE: Record<
     selection: { to: "/app/select", label: "Selection pack", ready: (s) => !!s.scope.data },
     benefits: {
       to: "/app/benefit",
-      label: "Benefits",
+      search: { view: "plan" },
+      label: "Benefits register",
       ready: (s) => !!s.benefits.data?.benefits?.length,
     },
   };
@@ -327,7 +328,8 @@ export function stageOf(d: Entry): StageId {
   }
   if (d.group.startsWith("Your sector")) return "scope";
   if (d.stage === "Mobilise") return BEFORE_SCOPE.test(d.name) ? "map" : "plan";
-  return "deliver";
+  // What happens after go-live sits with proving the benefits.
+  return d.stage === "Run" ? "benefit" : "deliver";
 }
 
 /**

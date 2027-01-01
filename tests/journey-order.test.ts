@@ -13,6 +13,7 @@ import {
   stageOf,
 } from "@/lib/import/deliverables";
 import { emptySession, type Session } from "@/lib/import/session";
+import { portfolioStage } from "@/lib/portfolio-stage";
 import { JOURNEY, nextAfter, placeAt, STAGE_IDS, type PageId } from "@/lib/journey";
 
 const sample = () => ({ ...emptySession(), ...sampleSession() }) as Session;
@@ -38,7 +39,8 @@ test("a page comes after the pages it is made from", () => {
   after("gotchas", "fit");
   after("fs", "ctx", "ig", "bp");
   after("select", "requirements");
-  after("case", "plan");
+  after("case", "plan", "register");
+  after("benefits", "register", "cutover");
   after("config", "dm", "rp");
   after("cutover", "tests");
 });
@@ -49,6 +51,8 @@ test("old addresses still open the right page", () => {
   expect(placeAt("/app/design")?.page?.id).toBe("bp");
   expect(placeAt("/app/scope", { view: "fit" })?.page?.id).toBe("fit");
   expect(placeAt("/app/tests/")?.stage.id).toBe("deliver");
+  expect(placeAt("/app/benefit")?.page?.id).toBe("benefits");
+  expect(placeAt("/app/benefit", { view: "plan", b: "B-01" })?.stage.id).toBe("plan");
   expect(placeAt("/app/deliverables")).toBeNull();
   expect(placeAt("/guides")).toBeNull();
 });
@@ -101,4 +105,14 @@ test("Excel follows the filters", () => {
   const rows = book.sheets.flatMap((x) => x.rows.slice(1));
   expect(rows.length).toBeGreaterThan(0);
   expect(new Set(rows.map((r) => r[0]))).toEqual(new Set(["Map"]));
+});
+
+test("drafting benefits keeps a project in Plan, and a reading moves it to Benefit", () => {
+  const benefits = {
+    status: "done",
+    data: { objectives: [], benefits: [] },
+  } as Session["benefits"];
+  expect(portfolioStage({ benefits, benefitTrack: { "B-01": { who: "Priya" } } })).toBe("Plan");
+  const benefitTrack = { "B-01": { readings: [{ month: 1, value: 3 }] } };
+  expect(portfolioStage({ benefits, benefitTrack })).toBe("Benefit");
 });

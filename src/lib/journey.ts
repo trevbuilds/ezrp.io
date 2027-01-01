@@ -7,7 +7,8 @@
  *
  * The order follows what each page is made from: integrations come before the
  * future state that names their systems, testing before the cutover that runs
- * its scenarios, the plan before the business case that prices its team.
+ * its scenarios, the plan and the
+ * benefits before the business case that puts a value on both.
  */
 
 export const STAGE_IDS = ["map", "scope", "plan", "deliver", "benefit"] as const;
@@ -26,6 +27,7 @@ export type PageId =
   | "requirements"
   | "select"
   | "plan"
+  | "register"
   | "case"
   | "people"
   | "tracker"
@@ -201,6 +203,14 @@ export const JOURNEY: readonly JourneyStage[] = [
             about: "Gates, tasks, owners, dates, risks and the team, built from the scope.",
           },
           {
+            id: "register",
+            label: "Benefits register",
+            to: "/app/benefit",
+            search: { view: "plan" },
+            about:
+              "What the programme should give back: a measure, baseline, target and owner for each benefit, agreed before the business case puts a value on it.",
+          },
+          {
             id: "case",
             label: "Business case",
             to: "/app/business-case",
@@ -306,10 +316,10 @@ export const JOURNEY: readonly JourneyStage[] = [
         pages: [
           {
             id: "benefits",
-            label: "Benefits",
+            label: "Track benefits",
             to: "/app/benefit",
             about:
-              "Each benefit with its measure, baseline, target and owner, tracked from go-live.",
+              "Readings against the baseline and target agreed in Plan, from go-live until it is business as usual.",
           },
         ],
       },

@@ -512,7 +512,7 @@ export type Downstream = {
     | "/app/people"
     | "/app/cutover";
   /** Which tab of that page, for the pages that have them. */
-  search?: { tab: string };
+  search?: Record<string, string>;
   /** Made from inputs that have since changed. */
   stale: boolean;
 };
@@ -525,36 +525,30 @@ export function downstream(s: Session): Downstream[] {
     to: Downstream["to"],
     p: Parameters<typeof isStale>[0],
     now: () => string,
-    tab?: string,
+    search?: Record<string, string>,
   ) => {
     if (!p?.data || p.status !== "done") return;
-    out.push({ name, to, ...(tab ? { search: { tab } } : {}), stale: isStale(p, now()) });
+    out.push({ name, to, ...(search ? { search } : {}), stale: isStale(p, now()) });
   };
   add("Gotchas", "/app/gotchas", s.gotchas, () => inputsNow("gotchas"));
-  add(
-    "How it connects and integrations",
-    "/app/design",
-    s.connects,
-    () => inputsNow("connects"),
-    "ctx",
-  );
+  add("How it connects and integrations", "/app/design", s.connects, () => inputsNow("connects"), {
+    tab: "ctx",
+  });
   for (const [stream, p] of Object.entries(s.blueprints))
-    add(
-      `Service blueprint: ${stream}`,
-      "/app/design",
-      p,
-      () => inputsNow("blueprint", stream),
-      "bp",
-    );
+    add(`Service blueprint: ${stream}`, "/app/design", p, () => inputsNow("blueprint", stream), {
+      tab: "bp",
+    });
   for (const { run, name } of futureMaps(s))
     add(
       `Future state map: ${name}`,
       "/app/design",
       s.futures[run.id],
       () => futureInputsNow(run.id) ?? "",
-      "fs",
+      { tab: "fs" },
     );
-  add("Data migration and reports", "/app/design", s.registers, () => inputsNow("registers"), "dm");
+  add("Data migration and reports", "/app/design", s.registers, () => inputsNow("registers"), {
+    tab: "dm",
+  });
   add("Test scenarios", "/app/tests", s.tests, () => inputsNow("tests"));
   for (const k of DRAFTED_PAPERS)
     add(
@@ -564,7 +558,7 @@ export function downstream(s: Session): Downstream[] {
       () => paperInputsNow(k),
     );
   add("Plan", "/app/plan", s.plan, () => inputsNow("plan"));
-  add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow);
+  add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow, { view: "plan" });
   return out;
 }
 
