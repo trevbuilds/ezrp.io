@@ -188,6 +188,7 @@ test("a map's workbook carries the answers and requirements, not only the steps"
     "The supervisor",
     "",
     "Answered",
+    "People and handovers",
   ]);
   expect(names).not.toContain("Assumptions");
 });

@@ -32,6 +32,7 @@ import {
 } from "@/lib/xlsx-write";
 import { mapBpmn, mapDrawio } from "@/lib/map-diagram";
 import { downloadBlob, zipBlob } from "@/lib/zip-write";
+import { byCategory } from "./import/question-groups";
 
 export type MapExport = {
   svg: SVGSVGElement;
@@ -383,15 +384,18 @@ export function layerSheets(m: Pick<MapExport, "map" | "nums">): SheetOut[] {
     {
       name: "Questions",
       about: "What someone still has to ask to finish the map, with the answers so far",
-      widths: [60, 60, 36, 12],
+      widths: [60, 60, 36, 12, 24],
       rows: [
-        ["Question", "Answer", "Notes", "Status"],
-        ...asQuestions(map.openQuestions).map((q) => [
-          q.text,
-          q.answer ?? "",
-          q.notes ?? "",
-          (q.status ?? "open").replace(/^./, (c) => c.toUpperCase()),
-        ]),
+        ["Question", "Answer", "Notes", "Status", "Category"],
+        ...byCategory(asQuestions(map.openQuestions), (q) => q.text).flatMap((g) =>
+          g.items.map((q) => [
+            q.text,
+            q.answer ?? "",
+            q.notes ?? "",
+            (q.status ?? "open").replace(/^./, (c) => c.toUpperCase()),
+            g.category,
+          ]),
+        ),
       ],
     },
     {

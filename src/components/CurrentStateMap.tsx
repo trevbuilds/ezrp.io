@@ -42,6 +42,7 @@ import {
   type PartialMap,
   type Step,
 } from "@/lib/import/process-map";
+import { byCategory } from "@/lib/import/question-groups";
 import { useSession } from "@/lib/import/session";
 import { flowOrder, layoutMap, type PlacedStep } from "@/lib/import/swimlane-layout";
 import type { Version } from "@/lib/import/versions";
@@ -637,46 +638,56 @@ export function CurrentStateMap({
                 Click a question to address or answer it, and keep notes with the map.
               </p>
             )}
-            <ul className="grid gap-2 md:grid-cols-2">
-              {questions.map((q, i) => (
-                <li key={i}>
-                  <button
-                    type="button"
-                    className={`w-full rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
-                      (q.status ?? "open") === "answered"
-                        ? "border-[#7a9280] bg-[#eef3ef]"
-                        : (q.status ?? "open") === "addressed"
-                          ? "border-[#53b287] bg-[#f1f6f3]"
-                          : "border-[#d1d9d4] bg-white"
-                    } ${
-                      selection?.type === "question" && selection.index === i
-                        ? "ring-2 ring-[#0b5c3f] print:ring-0"
-                        : "hover:border-[#53b287]"
-                    }`}
-                    onClick={(e) =>
-                      setSelection({
-                        type: "question",
-                        index: i,
-                        anchor: rectFromEl(e.currentTarget),
-                      })
-                    }
-                  >
-                    <p>{q.text}</p>
-                    <span className="mt-1 block text-xs capitalize text-[#6b6b6b]">
-                      {q.status ?? "open"}
-                      {q.answer && (
-                        <span className="normal-case">
-                          <span className="print:hidden">
-                            {` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}`}
-                          </span>
-                          <span className="hidden print:inline">{` · ${q.answer}`}</span>
+            {byCategory(
+              questions.map((q, i) => ({ q, i })),
+              (x) => x.q.text,
+            ).map((g) => (
+              <div key={g.category} className="mt-3 first:mt-0">
+                <h4 className="mb-1.5 break-after-avoid text-xs font-semibold uppercase tracking-wide text-[#2d483b]">
+                  {g.category} <span className="font-normal text-[#6b6b6b]">{g.items.length}</span>
+                </h4>
+                <ul className="grid gap-2 md:grid-cols-2">
+                  {g.items.map(({ q, i }) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        className={`w-full rounded-lg border p-3 text-left text-sm transition print:cursor-default ${
+                          (q.status ?? "open") === "answered"
+                            ? "border-[#7a9280] bg-[#eef3ef]"
+                            : (q.status ?? "open") === "addressed"
+                              ? "border-[#53b287] bg-[#f1f6f3]"
+                              : "border-[#d1d9d4] bg-white"
+                        } ${
+                          selection?.type === "question" && selection.index === i
+                            ? "ring-2 ring-[#0b5c3f] print:ring-0"
+                            : "hover:border-[#53b287]"
+                        }`}
+                        onClick={(e) =>
+                          setSelection({
+                            type: "question",
+                            index: i,
+                            anchor: rectFromEl(e.currentTarget),
+                          })
+                        }
+                      >
+                        <p>{q.text}</p>
+                        <span className="mt-1 block text-xs capitalize text-[#6b6b6b]">
+                          {q.status ?? "open"}
+                          {q.answer && (
+                            <span className="normal-case">
+                              <span className="print:hidden">
+                                {` · ${q.answer.slice(0, 80)}${q.answer.length > 80 ? "…" : ""}`}
+                              </span>
+                              <span className="hidden print:inline">{` · ${q.answer}`}</span>
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </Section>
         )}
 
