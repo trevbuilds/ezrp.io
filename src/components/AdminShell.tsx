@@ -16,6 +16,7 @@ type Item = {
     | "/admin/activity"
     | "/admin/usage"
     | "/admin/harvest"
+    | "/admin/feedback"
     | "/admin/models";
   label: string;
   exact?: boolean;
@@ -48,6 +49,7 @@ const NAV: Item[] = [
       { id: "seeds", label: "Seed list" },
     ],
   },
+  { to: "/admin/feedback", label: "Guide feedback" },
   { to: "/admin/models", label: "Models" },
 ];
 

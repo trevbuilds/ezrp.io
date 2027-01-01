@@ -260,9 +260,15 @@ export function StepChatBody({
   extra,
   placeholder,
   submitLabel,
+  about,
+  starterLines,
   className = "",
 }: {
   step: Step;
+  /** A guide the questions are about, so "this" means that guide. */
+  about?: { slug: string; topic: string };
+  /** Starter questions to show in place of the step's own. */
+  starterLines?: string[];
   /** Shown in a page rather than the floating panel. */
   inlined?: boolean;
   title?: string;
@@ -342,7 +348,8 @@ export function StepChatBody({
   const add = (...more: ChatLine[]) => setLines(step, (cur) => [...cur, ...more]);
 
   const withPin = (message: string) => {
-    if (!focused) return message;
+    if (!focused)
+      return about ? `About the guide "${about.topic}" (guide:${about.slug}): ${message}` : message;
     const kindLabel = KINDS[focused.kind]?.label ?? focused.kind;
     return `About ${kindLabel} "${focused.label}" (${focused.kind}:${focused.id}): ${message}`;
   };
@@ -609,7 +616,9 @@ export function StepChatBody({
   };
 
   const showStarters =
-    lines.length <= 1 && starters[step].length > 0 && (step === "library" || hasWork);
+    lines.length <= 1 &&
+    (starterLines ?? starters[step]).length > 0 &&
+    (step === "library" || hasWork);
 
   return (
     <div className={`flex min-h-0 flex-col ${className}`}>
@@ -727,7 +736,7 @@ export function StepChatBody({
         {showStarters && (
           <div className="mt-3 space-y-1.5">
             <p className="text-xs text-muted-foreground">Try</p>
-            {starters[step].map((q) => (
+            {(starterLines ?? starters[step]).map((q) => (
               <button
                 key={q}
                 type="button"
