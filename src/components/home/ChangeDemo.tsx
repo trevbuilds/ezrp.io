@@ -26,50 +26,51 @@ const GATES: [string, number, number, number, number][] = [
  * The impact assessment, in the same six parts the app asks for on a change
  * request. Sample figures for a made-up programme.
  */
-const IMPACT: { what: string; icon: LucideIcon; hue: JobId; value: string; note: string }[] = [
-  {
-    what: "Schedule",
-    icon: CalendarClock,
-    hue: "plan",
-    value: "+14 days",
-    note: "Go-live moves from 1 June to 15 June",
-  },
-  {
-    what: "Cost",
-    icon: CircleDollarSign,
-    hue: "scope",
-    value: "+A$18,000",
-    note: "Partner days in Design and in Build and test",
-  },
-  {
-    what: "Effort",
-    icon: Hammer,
-    hue: "choose",
-    value: "+12 days",
-    note: "Design adds bank account verification. Test adds last month’s suppliers",
-  },
-  {
-    what: "Benefits",
-    icon: TrendingUp,
-    hue: "benefits",
-    value: "B-01 starts later",
-    note: "Fewer invoices fixed by hand begins two weeks later. The target stays",
-  },
-  {
-    what: "Risk",
-    icon: ShieldCheck,
-    hue: "map",
-    value: "Lower",
-    note: "A payment to the wrong account is caught before it leaves",
-  },
-  {
-    what: "If not made",
-    icon: TriangleAlert,
-    hue: "change",
-    value: "Checked by hand",
-    note: "Bank details keep being checked in the bank portal, one supplier at a time",
-  },
-];
+export const IMPACT: { what: string; icon: LucideIcon; hue: JobId; value: string; note: string }[] =
+  [
+    {
+      what: "Schedule",
+      icon: CalendarClock,
+      hue: "plan",
+      value: "+14 days",
+      note: "Go-live moves from 1 June to 15 June",
+    },
+    {
+      what: "Cost",
+      icon: CircleDollarSign,
+      hue: "scope",
+      value: "+A$18,000",
+      note: "Partner days in Design and in Build and test",
+    },
+    {
+      what: "Effort",
+      icon: Hammer,
+      hue: "choose",
+      value: "+12 days",
+      note: "Design adds bank account verification. Test adds last month’s suppliers",
+    },
+    {
+      what: "Benefits",
+      icon: TrendingUp,
+      hue: "benefits",
+      value: "B-01 starts later",
+      note: "Fewer invoices fixed by hand begins two weeks later. The target stays",
+    },
+    {
+      what: "Risk",
+      icon: ShieldCheck,
+      hue: "map",
+      value: "Lower",
+      note: "A payment to the wrong account is caught before it leaves",
+    },
+    {
+      what: "If not made",
+      icon: TriangleAlert,
+      hue: "change",
+      value: "Checked by hand",
+      note: "Bank details keep being checked in the bank portal, one supplier at a time",
+    },
+  ];
 
 /** A made-up programme showing one change request moving the plan. */
 export function ChangeDemo() {
