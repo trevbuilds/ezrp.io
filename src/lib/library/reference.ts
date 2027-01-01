@@ -27,6 +27,7 @@ export type ReferenceMode =
   | "registers"
   | "tests"
   | "blueprint"
+  | "future"
   | "benefits"
   | "lessons"
   | "unknowns"
@@ -49,6 +50,7 @@ const LIMIT: Partial<Record<ReferenceMode, { guides: number; chars: number }>> =
   plan: { guides: 6, chars: 8_000 },
   connects: { guides: 8, chars: 6_000 },
   blueprint: { guides: 3, chars: 7_000 },
+  future: { guides: 2, chars: 6_000 },
   benefits: { guides: 8, chars: 7_000 },
 };
 
@@ -59,6 +61,7 @@ const RULE: Partial<Record<ReferenceMode, string>> = {
   plan: `This is what plans of this kind usually miss, from the site's own library. Use it to check the plan's testing, data, cutover, change and benefits work. Every task must still fit this programme.`,
   connects: `These are the hand-offs these areas usually have, from the site's own library. Use them to check for a hand-off the maps imply but don't name. Mark one the maps don't show as agreed: false, with "Not in the notes".`,
   blueprint: `This is published good practice for this value stream, from the site's own library. Use it for the future-state rows. Today's row comes only from the maps.`,
+  future: `This is published good practice for this kind of process, from the site's own library. Use it for the future flow. What happens today comes only from the current map.`,
   benefits: `These are measures that suit the areas these maps touch, from the site's own library. Prefer them where they fit a pain point on a map. Never take a baseline or target number from here.`,
 };
 
@@ -70,7 +73,7 @@ function describe(mode: ReferenceMode, guide: Guide, article: Article | null): s
   const parts = [`## ${guide.topic}${au}`];
   const checks = article ? mapChecksOf(article) : [];
   const flow = guide.workflow.length ? `Usual flow: ${guide.workflow.join(" > ")}` : "";
-  if (mode === "map" || mode === "blueprint") {
+  if (mode === "map" || mode === "blueprint" || mode === "future") {
     if (flow) parts.push(flow);
     parts.push(
       list(
@@ -79,7 +82,7 @@ function describe(mode: ReferenceMode, guide: Guide, article: Article | null): s
       ),
     );
   }
-  if (mode === "scope" || mode === "blueprint")
+  if (mode === "scope" || mode === "blueprint" || mode === "future")
     parts.push(
       list(
         "Usual scope lines [fit]:",
@@ -145,7 +148,7 @@ export function guidesFor(
   };
   let slugs: string[];
   if (mode === "plan") slugs = PLAN_CORE;
-  else if (mode === "map" && input.process) {
+  else if ((mode === "map" || mode === "future") && input.process) {
     // The name says what the process is; what it covers only breaks ties.
     const named = search(corpus.index, input.process.name, 12);
     const covers = new Map(

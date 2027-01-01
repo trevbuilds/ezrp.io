@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, Loader2, RotateCcw, X } from "lucide-re
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CurrentStateMap } from "@/components/CurrentStateMap";
+import { StatePill } from "@/components/StatePill";
 import { Activity, StepsMark } from "@/components/Activity";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
@@ -1550,9 +1551,12 @@ function MapSummary({ run, onOpen }: { run: MapRun; onOpen?: () => void }) {
       <div className="p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              {m.valueStream || "Process"}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatePill state="current" />
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                {m.valueStream || "Process"}
+              </p>
+            </div>
             <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em]">
               {m.name ?? run.name}
             </h3>
@@ -1756,9 +1760,10 @@ function tally(c: { steps: number; pains: number; gaps: number; roles: number })
 }
 
 /** True when a process already has a finished map (by id, or by the same name). */
-function mapped(runs: MapRun[], p: { id: string; name: string }) {
-  const n = (x: string) =>
-    x
+function mapped(runs: MapRun[], p: { id: string; name?: string }) {
+  // A process that is still streaming in can have no name yet.
+  const n = (x?: string) =>
+    (x ?? "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
       .trim();

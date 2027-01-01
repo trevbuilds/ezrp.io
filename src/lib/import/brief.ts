@@ -32,7 +32,7 @@ export type PlanBrief = {
    * requirements packs, assumptions reviews, change-impact follow-ups.
    */
   analysis: BriefLine[];
-  /** Cutover weekend work, go/no-go, stakeholder and go-live communications. */
+  /** Cutover work, go/no-go, stakeholder and go-live communications. */
   cutover: BriefLine[];
 };
 

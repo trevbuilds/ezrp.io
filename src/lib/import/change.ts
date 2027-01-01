@@ -27,6 +27,7 @@ import {
   type Plan,
   type Scope,
 } from "./phase2";
+import { futureInputsNow, futureMaps } from "./future-map";
 import { getSession, setSession, type Session } from "./session";
 import { isStale, withCurrent } from "./versions";
 
@@ -477,6 +478,7 @@ export function pending(s: Session): Pending {
 export const DEPENDS: Record<ChangeArea, string[]> = {
   scope: [
     "Gotchas",
+    "Future state maps",
     "Service blueprints",
     "How it connects",
     "Integrations",
@@ -523,6 +525,14 @@ export function downstream(s: Session): Downstream[] {
       p,
       () => inputsNow("blueprint", stream),
       "bp",
+    );
+  for (const { run, name } of futureMaps(s))
+    add(
+      `Future state map: ${name}`,
+      "/app/design",
+      s.futures[run.id],
+      () => futureInputsNow(run.id) ?? "",
+      "fs",
     );
   add("Plan", "/app/plan", s.plan, () => inputsNow("plan"));
   add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow);

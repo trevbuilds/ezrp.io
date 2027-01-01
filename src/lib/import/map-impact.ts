@@ -10,6 +10,7 @@ import {
   startScope,
   stepNumbers,
 } from "./phase2";
+import { futureInputsNow, startFuture } from "./future-map";
 import { getSession } from "./session";
 import { isStale, type Kept } from "./versions";
 
@@ -20,17 +21,31 @@ import { isStale, type Kept } from "./versions";
  */
 
 export type ImpactArea = {
-  key: "scope" | "gotchas" | "plan" | "connects" | "registers" | "tests" | "blueprint" | "benefits";
+  key:
+    | "scope"
+    | "gotchas"
+    | "plan"
+    | "connects"
+    | "registers"
+    | "tests"
+    | "blueprint"
+    | "future"
+    | "benefits";
   label: string;
   stream?: string;
   /** Already out of date vs the edited maps (or never fingerprinted). */
   stale: boolean;
   /** Human lines that cite this map / the edited step numbers. */
   citations: string[];
-  regenerate: () => void;
+  regenerate: () => Promise<unknown>;
 };
 
-function citesSteps(refs: string[] | undefined, labels: Set<string>, mapId: string, mapField: string) {
+function citesSteps(
+  refs: string[] | undefined,
+  labels: Set<string>,
+  mapId: string,
+  mapField: string,
+) {
   if (mapField !== mapId) return false;
   if (!labels.size) return true;
   if (!refs?.length) return true;
@@ -63,15 +78,11 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
   if (!run) return [];
   const stream = run.map.valueStream || "Other";
   const nums = stepNumbers(run.map);
-  const labels = new Set(
-    editedStepIds.map((id) => nums.get(id)).filter((n): n is string => !!n),
-  );
+  const labels = new Set(editedStepIds.map((id) => nums.get(id)).filter((n): n is string => !!n));
   const out: ImpactArea[] = [];
 
   if (s.scope.data && s.scope.status === "done") {
-    const lines = s.scope.data.lines.filter((l) =>
-      citesSteps(l.steps, labels, runId, l.map),
-    );
+    const lines = s.scope.data.lines.filter((l) => citesSteps(l.steps, labels, runId, l.map));
     const stale = needsReview(s.scope, inputsNow("scope"));
     if (stale || lines.length) {
       out.push({
@@ -79,15 +90,13 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Scope",
         stale,
         citations: lines.slice(0, 6).map((l) => l.text),
-        regenerate: () => void startScope(),
+        regenerate: () => startScope(),
       });
     }
   }
 
   if (s.gotchas.data && s.gotchas.status === "done") {
-    const items = s.gotchas.data.gotchas.filter((g) =>
-      citesSteps(g.steps, labels, runId, g.map),
-    );
+    const items = s.gotchas.data.gotchas.filter((g) => citesSteps(g.steps, labels, runId, g.map));
     const stale = needsReview(s.gotchas, inputsNow("gotchas"));
     if (stale || items.length) {
       out.push({
@@ -95,7 +104,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Gotchas",
         stale,
         citations: items.slice(0, 6).map((g) => g.title),
-        regenerate: () => void startGotchas(),
+        regenerate: () => startGotchas(),
       });
     }
   }
@@ -111,16 +120,15 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Systems and integrations",
         stale,
         citations: ints.slice(0, 6).map((i) => i.what),
-        regenerate: () => void startConnects(),
+        regenerate: () => startConnects(),
       });
     }
   }
 
   if (s.registers.data && s.registers.status === "done") {
-    const rows = [
-      ...(s.registers.data.objects ?? []),
-      ...(s.registers.data.reports ?? []),
-    ].filter((x) => citesSteps(x.steps, labels, runId, x.map));
+    const rows = [...(s.registers.data.objects ?? []), ...(s.registers.data.reports ?? [])].filter(
+      (x) => citesSteps(x.steps, labels, runId, x.map),
+    );
     const stale = needsReview(s.registers, inputsNow("registers"));
     if (stale || rows.length) {
       out.push({
@@ -128,7 +136,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Data and reports",
         stale,
         citations: rows.slice(0, 6).map((x) => x.name),
-        regenerate: () => void startRegisters(),
+        regenerate: () => startRegisters(),
       });
     }
   }
@@ -144,7 +152,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Test scenarios",
         stale,
         citations: rows.slice(0, 6).map((x) => x.title),
-        regenerate: () => void startTests(),
+        regenerate: () => startTests(),
       });
     }
   }
@@ -159,7 +167,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         citations: [
           "The plan was built from earlier maps. Regenerating rebuilds tasks and risks from the current maps, scope and gotchas.",
         ],
-        regenerate: () => void startPlan(),
+        regenerate: () => startPlan(),
       });
     }
   }
@@ -173,18 +181,28 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: `Future-state blueprint (${stream})`,
         stream,
         stale,
-        citations: [
-          "This value stream's blueprint was built from earlier maps for this stream.",
-        ],
-        regenerate: () => void startBlueprint(stream),
+        citations: ["This value stream's blueprint was built from earlier maps for this stream."],
+        regenerate: () => startBlueprint(stream),
+      });
+    }
+  }
+
+  const future = s.futures[runId];
+  if (future?.data && future.status === "done") {
+    const now = futureInputsNow(runId);
+    if (now && needsReview(future, now)) {
+      out.push({
+        key: "future",
+        label: "Future state map",
+        stale: true,
+        citations: ["Its comparison with today was made from this map before the change."],
+        regenerate: () => startFuture(runId),
       });
     }
   }
 
   if (s.benefits.data && s.benefits.status === "done") {
-    const items = s.benefits.data.benefits.filter((b) =>
-      citesSteps(b.steps, labels, runId, b.map),
-    );
+    const items = s.benefits.data.benefits.filter((b) => citesSteps(b.steps, labels, runId, b.map));
     const stale = needsReview(s.benefits, benefitsInputsNow());
     if (stale || items.length) {
       out.push({
@@ -192,7 +210,7 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
         label: "Benefits",
         stale,
         citations: items.slice(0, 6).map((b) => b.title),
-        regenerate: () => void startBenefits(),
+        regenerate: () => startBenefits(),
       });
     }
   }
@@ -201,6 +219,19 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
 }
 
 /** Regenerate every area in the preview the person confirmed. */
-export function regenerateImpact(areas: ImpactArea[]) {
-  for (const a of areas) a.regenerate();
+/**
+ * Each stage is built from the one before it, so they run in that order. Run
+ * all at once, the later ones are made from the old scope and are out of date
+ * again the moment the new scope lands.
+ */
+const STAGES: ImpactArea["key"][][] = [
+  ["scope"],
+  ["gotchas", "connects", "registers", "tests"],
+  ["plan"],
+  ["blueprint", "future", "benefits"],
+];
+
+export async function regenerateImpact(areas: ImpactArea[]) {
+  for (const stage of STAGES)
+    await Promise.allSettled(areas.filter((a) => stage.includes(a.key)).map((a) => a.regenerate()));
 }

@@ -209,6 +209,7 @@ export type Made =
   | "impacts"
   | "stakeholders"
   | "blueprints"
+  | "futures"
   | "context"
   | "integrations"
   | "migration"
@@ -343,6 +344,7 @@ const PROGRAMME: Entry[] = [
     ["Requirements register", "Business analyst", "functional-specifications", "requirements"],
     ["Fit and gap register", "Solution architect", "fit-to-standard", "fit"],
     ["Vendor gotchas to test in demos", "Solution architect", "fit-to-standard", "gotchas"],
+    ["Future state process maps", "Process owners", "process-mapping", "futures"],
     ["Future-state service blueprints", "Process owners", "process-mapping", "blueprints"],
     ["Configuration workbook", "Solution architect", "functional-specifications"],
     ["Technical specifications for any extension", "Technical lead", "technical-specifications"],

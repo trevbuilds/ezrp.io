@@ -22,6 +22,7 @@ import {
 import { registerSheets } from "@/lib/import/change";
 import { projectDeck, statusDeck } from "@/lib/import/decks";
 import { cleanPlan, dueDates, gateDates, planReadme, planSheets } from "@/lib/import/phase2";
+import { futureExtras, futureMaps, openSteps, ordered } from "@/lib/import/future-map";
 import { drawable, numberSteps } from "@/lib/import/process-map";
 import { scopeDoc } from "@/lib/import/scope-doc";
 import { rfxOf } from "@/lib/import/selection";
@@ -48,13 +49,27 @@ export type PackEntry = {
   data: string | Uint8Array;
 };
 
+/** Where future state maps sit in the zip, beside the rest of Scope. */
+const FUTURE_DIR = "Future state maps";
+const folder = (stream: string) => stream.replace(/[\\/:*?"<>|]+/g, " ").trim();
+
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 
 /** The swimlane as the site draws it, made off screen for a map that isn't open. */
-function drawMap(map: MapExport["map"]): SVGSVGElement | null {
+function drawMap(
+  map: MapExport["map"],
+  future?: { open: ReadonlySet<string> },
+): SVGSVGElement | null {
   const { lanes, steps, flows } = drawable(map);
   if (!steps.length) return null;
-  const markup = renderToStaticMarkup(createElement(Swimlane, { lanes, steps, flows }));
+  const markup = renderToStaticMarkup(
+    createElement(Swimlane, {
+      lanes,
+      steps,
+      flows,
+      ...(future ? { future: true, open: future.open } : {}),
+    }),
+  );
   return new DOMParser().parseFromString(markup, "text/html").querySelector("svg");
 }
 
@@ -81,7 +96,7 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       files: sources,
       preparedAt: run.madeAt ?? s.startedAt ?? asOf.toISOString(),
     };
-    const stream = (run.map.valueStream || "Other").replace(/[\\/:*?"<>|]+/g, " ").trim();
+    const stream = folder(run.map.valueStream || "Other");
     for (const f of await mapFiles(m, true))
       out.push({
         path: `1 Map/${stream}/${f.name}`,
@@ -123,6 +138,28 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       forWho: "Solution architect and future-state design workshops",
       data: await bytes(xlsxBlob(design.sheets, design.readme)),
     });
+
+  for (const { run, stream, data, madeAt } of futureMaps(s)) {
+    const svg = drawMap(data.map, { open: openSteps(s, run, data) });
+    if (!svg) continue;
+    const m: MapExport = {
+      svg,
+      map: data.map,
+      ...ordered(data.map),
+      organisation: org,
+      files: [],
+      preparedAt: madeAt ?? asOf.toISOString(),
+      future: futureExtras(s, run, data),
+    };
+    for (const f of await mapFiles(m, true))
+      out.push({
+        path: `2 Scope/${FUTURE_DIR}/${folder(stream)}/${f.name}`,
+        step: "Scope",
+        about: f.about,
+        forWho: "Process owners and future-state design workshops",
+        data: f.data,
+      });
+  }
 
   const list = deliverablesBook(s);
   if (list)
@@ -333,8 +370,26 @@ export function packReadme(s: Session, entries: PackEntry[], asOf = new Date()):
       "",
     );
   }
+  const isFuture = (e: PackEntry) => e.path.startsWith(`2 Scope/${FUTURE_DIR}/`);
+  const futures = entries.filter((e) => isFuture(e) && e.path.endsWith(".png"));
+  if (futures.length) {
+    const folders = [...new Set(futures.map((e) => e.path.split("/").slice(0, 3).join("/")))];
+    lines.push(
+      "## Future state maps",
+      "",
+      `${futures.length} future state map${futures.length === 1 ? "" : "s"}, each a good-practice starting point to lay beside the current-state map of the same process. The same five files as above, with the changes from today and the decisions to make in the \`-steps.xlsx\` file.`,
+      "",
+      ...folders.map((f) => {
+        const n = futures.filter((e) => e.path.startsWith(`${f}/`)).length;
+        return `- \`${f}/\`: ${n} map${n === 1 ? "" : "s"}`;
+      }),
+      "",
+      "Current-state files start with `current-state-map` after your organisation's name and have green lane headers. Future state files say `future-state-map` and have blue ones.",
+      "",
+    );
+  }
   for (const step of steps) {
-    const rows = entries.filter((e) => e.step === step && step !== "Map");
+    const rows = entries.filter((e) => e.step === step && step !== "Map" && !isFuture(e));
     if (!rows.length) continue;
     lines.push(
       `## ${step === "Project" ? "Across the project" : step}`,

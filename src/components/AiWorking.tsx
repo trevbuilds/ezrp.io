@@ -66,6 +66,13 @@ function generating(
     ...Object.entries(s.blueprints).map(
       ([k, v]) => [v, `Drafting the ${k} blueprint`] as [Kept<unknown>, string],
     ),
+    ...Object.values(s.futures ?? {}).map(
+      (v) =>
+        [v, `Drawing the future state of ${v.data?.map.name ?? "a process"}`] as [
+          Kept<unknown>,
+          string,
+        ],
+    ),
   ];
   for (const [p, what] of steps) if (p?.status === "working") return { what, phase: p };
   if (sources.working)

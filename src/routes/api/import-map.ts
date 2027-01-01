@@ -1,10 +1,4 @@
-import {
-  costUsd,
-  mergeUsage,
-  resolveModel,
-  usageToSpendMeta,
-  type Usage,
-} from "@/lib/ai-model";
+import { costUsd, mergeUsage, resolveModel, usageToSpendMeta, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -19,6 +13,7 @@ import {
   planJsonSchema,
   scopeJsonSchema,
 } from "@/lib/import/phase2";
+import { futureJsonSchema } from "@/lib/import/future-map";
 import { benefitsJsonSchema } from "@/lib/import/benefits";
 import { lessonsJsonSchema } from "@/lib/library/lessons";
 import { layersJsonSchema, mapJsonSchema, outlineJsonSchema } from "@/lib/import/process-map";
@@ -95,6 +90,7 @@ const Body = z.object({
     "registers",
     "tests",
     "blueprint",
+    "future",
     "benefits",
     "lessons",
     "unknowns",
@@ -243,11 +239,14 @@ Around the diagram:
 - notCovered: what is out of scope or not in the sources.
 - openQuestions: what someone would need to ask to finish the map, one question each.`;
 
-const LAYERS_TASK = (p: {
-  id: string;
-  name: string;
-  covers: string;
-}, drawn: string) => `The current-state map for one process, "${p.name}" (id "${p.id}"), is already drawn from these sources. What the sources say about it: ${p.covers}
+const LAYERS_TASK = (
+  p: {
+    id: string;
+    name: string;
+    covers: string;
+  },
+  drawn: string,
+) => `The current-state map for one process, "${p.name}" (id "${p.id}"), is already drawn from these sources. What the sources say about it: ${p.covers}
 
 The map as drawn:
 <map>
@@ -389,6 +388,22 @@ The future-state rows are GENERIC GOOD PRACTICE for "${stream}" in a modern clou
 - decide: the real-world steps the organisation must take to settle its own future state for this stream, in order, 4 to 6. These happen with people, not in this tool: for example confirm the current state with the people who do the work, agree design principles, run a future-state workshop per stage, make the design decisions, check them against the vendor's standard in a demonstration or sandbox, sign off. step: verb-led, at most 10 words. who: the roles to involve, from the maps where they fit. output: what it produces, at most 8 words.
 - decisions: 4 to 8 design decisions this stream needs, most important first. stage: the stage name it belongs to. question: the decision as a question, at most 14 words ("Should invoices be read by the ERP's own capture, or by Kofax?"). recommendation: what we would recommend from what the maps show, at most 18 words, phrased as a recommendation to test ("Start from the ERP's standard capture; keep Kofax only if volumes justify it"). why: at most 20 words, citing what the maps show. map and steps: where on the maps the evidence is, or empty when it rests on good practice alone. confidence: "high" when the maps clearly support it, "medium" when partly, "low" when it is mostly good practice.`;
 
+const FUTURE_TASK = (
+  name: string,
+) => `Draw a best-practice future state process map for "${name}", so this organisation can see it beside its current-state map and decide what to adopt.
+
+The flow is GENERIC GOOD PRACTICE for this kind of process in a modern cloud ERP, as it typically runs in well-run organisations. Do not derive it from the current map, and do not fix today's pain one step at a time: a future state is a design choice the organisation makes, not a tidy version of today. Draw the flow first as good practice would have it, then compare. The current map is used for three things only: what happens today beside each future step, what stops, and the recommendations. Use the organisation's own role names for lanes where the role exists, so people can find themselves. Name a system by what it is ("ERP", "Bank") unless the input says it stays. Keep to the start and finish of the current map, so the two can be laid side by side.
+
+Where a sensible design depends on a choice, draw the option you would recommend and list the choice under decisions. Where the input lists decisions they have made differently, draw their answer, not yours. Never state a limit, tolerance, amount or timeframe as this organisation's rule: say "within the agreed limit" and make the limit a decision.
+
+- basis: one sentence saying what the flow is based on ("Typical good practice for paying supplier invoices in a cloud ERP, before your own design decisions").
+- whatThisIs: one or two sentences on how the process runs in this version and what is different about it.
+- lanes: 2 to 6, in the order they first act. id short kebab-case. name: the role, team or outside party. sub: at most 5 words. kind: role, team, system or external. Give the ERP its own lane only when it does a run of steps by itself.
+- steps: 7 to 18, in flow order. id short kebab-case, unique. lane: a lane id. kind: "start" for the first, "end" for each finish, "decision" for a question with more than one way out, "wait" for a real wait, else "task". title: at most 6 words, verb first; a decision is a question. detail: at most 9 words. doneBy: "system" when it happens without a person, "person" when someone does it, "" for a decision or an end. tag: the system or role that does it, at most 3 words, or "". change: "same" when today already works this way, "changed" when the same work is done differently, "new" when nothing on the current map does it. next: where the work goes, by step id, with a short label on each way out of a decision; [] on an end. Every step but the start is reached from another. today: the numbers of the current steps or gaps it takes over from, exactly as given ("4", "G1"); when change is "new", only a gap it closes, else [].
+- stops: what people do today that this flow no longer needs. steps: the current step or gap numbers. what: at most 9 words. why: at most 16 words. Every current step should be either under some future step's today or here. Return [] when nothing stops.
+- decisions: 2 to 6 choices this flow hangs on, most important first. step: the id of the future step it decides. question: at most 14 words. When the blueprint for the value stream already asks the same thing, copy its question word for word. recommendation: at most 18 words, as something to test. why: at most 20 words, citing what the current map shows. confidence: "high" when the map clearly supports it, "medium" when partly, "low" when it is mostly good practice.
+- decide: 3 to 5 real-world steps to turn this draft into their own future state, in order. These happen with people, not in this tool: walk both maps with the people in each lane, settle the decisions, try the flow in the vendor's standard set-up, sign it off. step: verb-led, at most 10 words. who: the roles to involve, from the map. output: at most 8 words.`;
+
 /**
  * Lessons for the shared Library. Unlike every other mode, nothing here may
  * describe the organisation: the output is read by other organisations.
@@ -438,7 +453,9 @@ const BENEFITS_TASK = `Write the benefits register: what this programme is for, 
   - objective: one of the objectives above, word for word.
   - howMeasured: where the number will come from after go-live ("ERP match report, monthly"), at most 8 words.`;
 
-const UNKNOWNS_TASK = (list: string) => `These sources have just been added to a project whose current-state maps already exist. The project does not yet know the things listed below. Find the ones these sources answer.
+const UNKNOWNS_TASK = (
+  list: string,
+) => `These sources have just been added to a project whose current-state maps already exist. The project does not yet know the things listed below. Find the ones these sources answer.
 
 <unknowns>
 ${list}
@@ -549,8 +566,7 @@ async function handle(request: Request): Promise<Response> {
     stream,
     projectId,
     idempotencyKey,
-  } =
-    parsed.data;
+  } = parsed.data;
   const { spendAllowance, recordSpend } = await import("@/lib/allowance.server");
   const artefact = {
     ...(projectId ? { projectId } : {}),
@@ -657,7 +673,8 @@ async function handle(request: Request): Promise<Response> {
   // What the site's own guides say about this work: a checklist, never evidence.
   const { libraryReference } = await import("@/lib/library/reference");
   const rfx = mode === "rfx-read" || mode === "rfx-answer";
-  const reference = rfx || mode === "criteria" ? "" : await libraryReference(mode, { process: proc, text });
+  const reference =
+    rfx || mode === "criteria" ? "" : await libraryReference(mode, { process: proc, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -676,17 +693,17 @@ async function handle(request: Request): Promise<Response> {
           ? OUTLINE_TASK
           : mode === "unknowns"
             ? UNKNOWNS_TASK(drawn ?? "")
-          : mode === "rfx-read"
-            ? RFX_READ_TASK
-          : mode === "rfx-answer"
-            ? RFX_ANSWER_TASK(drawn ?? "")
-          : mode === "criteria"
-            ? CRITERIA_TASK
-          : !proc
-            ? ""
-            : mode === "layers"
-              ? LAYERS_TASK(proc, drawn ?? "")
-              : reference + MAP_TASK(proc, others),
+            : mode === "rfx-read"
+              ? RFX_READ_TASK
+              : mode === "rfx-answer"
+                ? RFX_ANSWER_TASK(drawn ?? "")
+                : mode === "criteria"
+                  ? CRITERIA_TASK
+                  : !proc
+                    ? ""
+                    : mode === "layers"
+                      ? LAYERS_TASK(proc, drawn ?? "")
+                      : reference + MAP_TASK(proc, others),
     },
   ];
   const phase =
@@ -697,6 +714,7 @@ async function handle(request: Request): Promise<Response> {
     mode === "registers" ||
     mode === "tests" ||
     mode === "blueprint" ||
+    mode === "future" ||
     mode === "benefits" ||
     mode === "lessons";
   const phaseContent = [
@@ -716,15 +734,17 @@ async function handle(request: Request): Promise<Response> {
               ? CONNECTS_TASK
               : mode === "registers"
                 ? REGISTERS_TASK
-              : mode === "tests"
-                ? TESTS_TASK
-              : mode === "blueprint"
-                ? BLUEPRINT_TASK(stream ?? "the main value stream")
-                : mode === "benefits"
-                  ? BENEFITS_TASK
-                  : mode === "lessons"
-                    ? LESSONS_TASK
-                    : PLAN_TASK(context?.golive ?? "")),
+                : mode === "tests"
+                  ? TESTS_TASK
+                  : mode === "blueprint"
+                    ? BLUEPRINT_TASK(stream ?? "the main value stream")
+                    : mode === "future"
+                      ? FUTURE_TASK(proc?.name ?? "this process")
+                      : mode === "benefits"
+                        ? BENEFITS_TASK
+                        : mode === "lessons"
+                          ? LESSONS_TASK
+                          : PLAN_TASK(context?.golive ?? "")),
     },
   ];
   const schema =
@@ -732,33 +752,35 @@ async function handle(request: Request): Promise<Response> {
       ? outlineJsonSchema
       : mode === "unknowns"
         ? unknownsJsonSchema
-      : mode === "rfx-read"
-        ? rfxReadJsonSchema
-      : mode === "rfx-answer"
-        ? rfxAnswerJsonSchema
-      : mode === "criteria"
-        ? criteriaJsonSchema
-      : mode === "scope"
-        ? scopeJsonSchema
-        : mode === "gotchas"
-          ? gotchasJsonSchema
-          : mode === "plan"
-            ? planJsonSchema
-            : mode === "connects"
-              ? connectsJsonSchema
-              : mode === "registers"
-                ? registersJsonSchema
-              : mode === "tests"
-                ? testsJsonSchema
-              : mode === "blueprint"
-                ? blueprintJsonSchema
-                : mode === "benefits"
-                  ? benefitsJsonSchema
-                  : mode === "lessons"
-                    ? lessonsJsonSchema
-                    : mode === "layers"
-                      ? layersJsonSchema
-                      : mapJsonSchema;
+        : mode === "rfx-read"
+          ? rfxReadJsonSchema
+          : mode === "rfx-answer"
+            ? rfxAnswerJsonSchema
+            : mode === "criteria"
+              ? criteriaJsonSchema
+              : mode === "scope"
+                ? scopeJsonSchema
+                : mode === "gotchas"
+                  ? gotchasJsonSchema
+                  : mode === "plan"
+                    ? planJsonSchema
+                    : mode === "connects"
+                      ? connectsJsonSchema
+                      : mode === "registers"
+                        ? registersJsonSchema
+                        : mode === "tests"
+                          ? testsJsonSchema
+                          : mode === "blueprint"
+                            ? blueprintJsonSchema
+                            : mode === "future"
+                              ? futureJsonSchema
+                              : mode === "benefits"
+                                ? benefitsJsonSchema
+                                : mode === "lessons"
+                                  ? lessonsJsonSchema
+                                  : mode === "layers"
+                                    ? layersJsonSchema
+                                    : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -779,11 +801,11 @@ async function handle(request: Request): Promise<Response> {
         ? RFX_SYSTEM
         : mode === "criteria"
           ? CRITERIA_SYSTEM
-        : mode === "lessons"
-          ? LESSONS_SYSTEM
-          : phase
-            ? PHASE_SYSTEM
-            : SYSTEM,
+          : mode === "lessons"
+            ? LESSONS_SYSTEM
+            : phase
+              ? PHASE_SYSTEM
+              : SYSTEM,
       messages: [{ role: "user", content: phase ? phaseContent : content }],
       output_config: {
         effort: mode === "outline" ? "low" : "medium",
@@ -875,23 +897,13 @@ async function handle(request: Request): Promise<Response> {
         if (stopReason === "max_tokens") {
           // Keep what was written: the client saves the part that came through.
           // Record spend before signalling the client — after close the isolate may freeze.
-          await recordSpend(
-            allowed.meter,
-            mode,
-            costUsd(model, usage),
-            spendDetail(model, usage),
-          );
+          await recordSpend(allowed.meter, mode, costUsd(model, usage), spendDetail(model, usage));
           send({ type: "error", code: "too_long", message: TOO_LONG[mode] ?? TOO_LONG["other"]! });
           return;
         }
         // Persist Claude $ + tokens while the response is still open. Doing this
         // after controller.close() dropped nearly every map/outline/OCR row.
-        await recordSpend(
-          allowed.meter,
-          mode,
-          costUsd(model, usage),
-          spendDetail(model, usage),
-        );
+        await recordSpend(allowed.meter, mode, costUsd(model, usage), spendDetail(model, usage));
         send({ type: "done", stopReason, usage });
       } catch (err) {
         console.error("import-map failed", err);

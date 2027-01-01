@@ -114,6 +114,8 @@ export const MapSchema = z.object({
        * so a redraw can re-apply the change.
        */
       edited: z.boolean().optional(),
+      /** Put there in the map editor, so a redraw carries it over. */
+      added: z.boolean().optional(),
       /** Title before the first edit, used to match after a redraw renumbers ids. */
       wasTitle: z.string().optional(),
       /** This task used to be a gap the person filled during validation. */
@@ -123,6 +125,10 @@ export const MapSchema = z.object({
        * leaves the open “Gaps to validate” count.
        */
       closed: z.boolean().optional(),
+      /** Future state maps only: how the step compares with today. */
+      change: z.enum(["same", "changed", "new"]).optional(),
+      /** Future state maps only: the numbers of today's steps it takes over from. */
+      today: z.array(z.string()).optional(),
     }),
   ),
   /** Maps saved before arrows moved onto the steps. */
@@ -270,9 +276,7 @@ export type PartialMap = Partial<ProcessMap>;
 const normKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Coerce AI strings and edited objects into one shape. */
-export function asQuestions(
-  raw: ProcessMap["openQuestions"] | undefined | null,
-): MapQuestion[] {
+export function asQuestions(raw: ProcessMap["openQuestions"] | undefined | null): MapQuestion[] {
   return (raw ?? [])
     .map((q): MapQuestion | null => {
       if (typeof q === "string") {
@@ -299,12 +303,12 @@ export function openQuestionsOn(
 }
 
 export function asPains(raw: ProcessMap["whereItGoesWrong"] | undefined | null): MapPain[] {
-  return (raw ?? []).filter((p): p is MapPain => !!p && typeof p.title === "string" && !!p.title.trim());
+  return (raw ?? []).filter(
+    (p): p is MapPain => !!p && typeof p.title === "string" && !!p.title.trim(),
+  );
 }
 
-export function asAssumptions(
-  raw: ProcessMap["assumptions"] | undefined | null,
-): MapAssumption[] {
+export function asAssumptions(raw: ProcessMap["assumptions"] | undefined | null): MapAssumption[] {
   return (raw ?? []).filter(
     (a): a is MapAssumption => !!a && typeof a.text === "string" && !!a.text.trim(),
   );

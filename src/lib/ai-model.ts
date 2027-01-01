@@ -40,10 +40,7 @@ export const AVAILABLE_MODELS = [HAIKU, SONNET, OPUS, FABLE] as const;
 export type AvailableModel = (typeof AVAILABLE_MODELS)[number];
 
 /** Cool brand names on the product surface (API ids stay Claude). */
-export const MODEL_BRANDS: Record<
-  AvailableModel,
-  { brand: string; blurb: string }
-> = {
+export const MODEL_BRANDS: Record<AvailableModel, { brand: string; blurb: string }> = {
   [HAIKU]: { brand: "Zippy", blurb: "Quick, light and cheap" },
   [SONNET]: { brand: "Sharp", blurb: "Maps, outlines, most programme work" },
   [OPUS]: { brand: "Atlas", blurb: "Hard edge cases and tough reasoning" },
@@ -97,10 +94,7 @@ export function brandWithUnderlying(id: AvailableModel | string): string {
  * Auto without a task: "Auto · resolves per job".
  * Auto with a task: "Auto → Sharp · claude-sonnet-5-5".
  */
-export function selectionWithUnderlying(
-  choice: ModelChoice,
-  task?: string | null,
-): string {
+export function selectionWithUnderlying(choice: ModelChoice, task?: string | null): string {
   if (choice === "auto") {
     const resolved = underlyingModelId("auto", task);
     if (resolved) return `Auto → ${brandWithUnderlying(resolved)}`;
@@ -135,6 +129,7 @@ export const AI_TASK_TYPES = [
   "registers",
   "tests",
   "blueprint",
+  "future",
   "benefits",
   "lessons",
   "impact",
@@ -263,9 +258,7 @@ export function modelFor(mode: string): string {
 }
 
 function taskKey(mode: string): AiTaskType {
-  return (AI_TASK_TYPES as readonly string[]).includes(mode)
-    ? (mode as AiTaskType)
-    : "default";
+  return (AI_TASK_TYPES as readonly string[]).includes(mode) ? (mode as AiTaskType) : "default";
 }
 
 export function effectiveModel(config: AiModelConfig, mode: string): string {
@@ -290,7 +283,11 @@ function defaultConfig(): AiModelConfig {
   };
 }
 
-function parseConfig(raw: unknown, updatedAt: string | null, source: AiModelConfig["source"]): AiModelConfig {
+function parseConfig(
+  raw: unknown,
+  updatedAt: string | null,
+  source: AiModelConfig["source"],
+): AiModelConfig {
   const base = defaultConfig();
   base.updatedAt = updatedAt;
   base.source = source;
@@ -302,7 +299,11 @@ function parseConfig(raw: unknown, updatedAt: string | null, source: AiModelConf
   const byTask = o["byTask"];
   if (byTask && typeof byTask === "object") {
     for (const [k, v] of Object.entries(byTask as Record<string, unknown>)) {
-      if ((AI_TASK_TYPES as readonly string[]).includes(k) && typeof v === "string" && isAvailableModel(v)) {
+      if (
+        (AI_TASK_TYPES as readonly string[]).includes(k) &&
+        typeof v === "string" &&
+        isAvailableModel(v)
+      ) {
         base.byTask[k as AiTaskType] = v;
       }
     }
@@ -335,9 +336,7 @@ export async function loadAiModelConfig(): Promise<AiModelConfig> {
       return cfg;
     }
     const row = data as { value?: unknown; updated_at?: string } | null;
-    const cfg = row
-      ? parseConfig(row.value, row.updated_at ?? null, "db")
-      : defaultConfig();
+    const cfg = row ? parseConfig(row.value, row.updated_at ?? null, "db") : defaultConfig();
     cache = { at: Date.now(), config: cfg };
     return cfg;
   } catch (err) {
@@ -399,7 +398,9 @@ export function isHeavyChat(message: string): boolean {
   const m = message.trim();
   if (m.length > 200) return true;
   if ((m.match(/\?/g)?.length ?? 0) > 1) return true;
-  return /\b(change|add|remove|delete|split|move|rename|redraw|regenerate|rewrite|merge|replace|set|update|compare|why|explain|plan)\b/i.test(m);
+  return /\b(change|add|remove|delete|split|move|rename|redraw|regenerate|rewrite|merge|replace|set|update|compare|why|explain|plan)\b/i.test(
+    m,
+  );
 }
 
 export async function resolveModel(
@@ -410,9 +411,7 @@ export async function resolveModel(
   if (envPick) return envPick;
   // Auto: quick, simple chat stays on Zippy; heavier asks step up to Sharp.
   const autoPick = () =>
-    mode === "chat" && opts?.message && isHeavyChat(opts.message)
-      ? SONNET
-      : autoModelFor(mode);
+    mode === "chat" && opts?.message && isHeavyChat(opts.message) ? SONNET : autoModelFor(mode);
 
   if (opts?.userId) {
     const choice = await loadUserModelChoice(opts.userId);
