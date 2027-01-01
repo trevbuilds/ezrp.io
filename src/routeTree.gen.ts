@@ -41,6 +41,7 @@ import { Route as WorkRouteImport } from './routes/work'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
+import { Route as AdminFeedbackRouteImport } from './routes/admin.feedback'
 import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminHarvestRouteImport } from './routes/admin.harvest'
 import { Route as AdminLiveRouteImport } from './routes/admin.live'
@@ -262,6 +263,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminActivityRoute = AdminActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFeedbackRoute = AdminFeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFunnelRoute = AdminFunnelRouteImport.update({
@@ -603,6 +609,7 @@ export interface FileRoutesByFullPath {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
@@ -697,6 +704,7 @@ export interface FileRoutesByTo {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
@@ -791,6 +799,7 @@ export interface FileRoutesById {
   '/work': typeof WorkRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/feedback': typeof AdminFeedbackRoute
   '/admin/funnel': typeof AdminFunnelRoute
   '/admin/harvest': typeof AdminHarvestRoute
   '/admin/live': typeof AdminLiveRoute
@@ -888,6 +897,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/feedback'
     | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
@@ -982,6 +992,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/feedback'
     | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
@@ -1075,6 +1086,7 @@ export interface FileRouteTypes {
     | '/work'
     | '/.well-known/oauth-protected-resource'
     | '/admin/activity'
+    | '/admin/feedback'
     | '/admin/funnel'
     | '/admin/harvest'
     | '/admin/live'
@@ -1447,6 +1459,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/admin/activity'
       preLoaderRoute: typeof AdminActivityRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/feedback': {
+      id: '/admin/feedback'
+      path: '/feedback'
+      fullPath: '/admin/feedback'
+      preLoaderRoute: typeof AdminFeedbackRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/funnel': {
@@ -1909,6 +1928,7 @@ const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
+  AdminFeedbackRoute: typeof AdminFeedbackRoute
   AdminFunnelRoute: typeof AdminFunnelRoute
   AdminHarvestRoute: typeof AdminHarvestRoute
   AdminLiveRoute: typeof AdminLiveRoute
@@ -1920,6 +1940,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
+  AdminFeedbackRoute: AdminFeedbackRoute,
   AdminFunnelRoute: AdminFunnelRoute,
   AdminHarvestRoute: AdminHarvestRoute,
   AdminLiveRoute: AdminLiveRoute,

@@ -12,6 +12,7 @@ import {
   ReadNext,
 } from "@/components/GuideConnections";
 import { GuideVisual } from "@/components/GuideVisual";
+import { GuideActions, GuideAsk, GuideFeedback, GuideNotes } from "@/components/GuideWiki";
 import { SiteShell } from "@/components/SiteShell";
 import { loadArticle } from "@/content/article-loader";
 import { sourcesOf, type Article } from "@/content/article";
@@ -106,7 +107,14 @@ function GuidePage() {
       ? [{ id: "data-in-and-out", label: "Data in and out" }]
       : []),
     ...(sourceCount ? [{ id: "sources", label: "Sources" }] : []),
+    { id: "ask", label: "Ask about this guide" },
+    { id: "my-notes", label: "My notes" },
+    { id: "suggest-edit", label: "Suggest an edit" },
   ];
+  // Sections a reader can point a suggestion at.
+  const editable = contents.filter(
+    (c) => !["ask", "my-notes", "suggest-edit", "at-a-glance"].includes(c.id),
+  );
   const toc = (
     <ul className="space-y-2 border-l border-border text-[0.8125rem] leading-snug">
       {contents.map((c) => (
@@ -189,6 +197,7 @@ function GuidePage() {
                 View scope ({basket.length})
               </Link>
             )}
+            <GuideActions guide={guide} />
           </div>
 
           <GuideSteps guide={guide} article={article} />
@@ -210,6 +219,9 @@ function GuidePage() {
           <Implied guide={guide} basket={basket} inScope={inScope} />
           <FieldTested slug={guide.slug} />
           {split?.sources && <ArticleBody article={split.sources} />}
+          <GuideAsk guide={guide} />
+          <GuideNotes guide={guide} />
+          <GuideFeedback guide={guide} sections={editable} />
           <ReadNext guide={guide} />
 
           <footer className="mt-10 border-t border-border pt-5 print:hidden">
