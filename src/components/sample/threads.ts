@@ -38,7 +38,7 @@ export const THREADS: Thread[] = [
       scope: { text: "Captured once and never retyped", ref: "S-01" },
       plan: { text: "Test on 400 real invoices", ref: "T-12" },
       deliver: { text: "Test passed: 18 of 400 needed a fix", ref: "T-12" },
-      benefit: { text: "One in five becomes one in fourteen", ref: "B-01" },
+      benefit: { text: "One in five becomes one in twenty", ref: "B-01" },
     },
   },
   {
