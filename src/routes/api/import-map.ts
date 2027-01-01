@@ -1,3 +1,4 @@
+import { DRAFTED_PAPERS, isPaper, paperJsonSchema, paperTask } from "@/lib/import/paper-spec";
 import { costUsd, mergeUsage, resolveModel, usageToSpendMeta, type Usage } from "@/lib/ai-model";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -91,6 +92,7 @@ const Body = z.object({
     "tests",
     "blueprint",
     "future",
+    "paper",
     "benefits",
     "lessons",
     "unknowns",
@@ -303,6 +305,7 @@ const SCOPE_TASK = `Work out the scope these maps pull in.
 - title: a short name for the programme, from the maps ("Finance systems renewal").
 - modules: the ERP modules the maps need, named the way a practitioner would (Purchasing, Payables, Supplier management, General ledger, Cash management, Fixed assets, Expenses, Receivables, Billing, Projects, Payroll, Budgeting). id short kebab-case. why: one line on which maps pull it in. Usually 3 to 9.
 - lines: the scope lines. Each is a capability the new system must provide, written as an outcome ("Payment files reach the bank with no manual file handling"), at most 14 words. module: a module id above. map: the map id it comes from. steps: the step numbers or gap ids it covers ("4", "5", "G1"). fit: a first-pass judgement from general ERP knowledge, not vendor-specific: "standard" when modern ERPs do this out of the box, "configure" when it needs rules or set-up, "gap" when it usually needs an extension, a third-party product or a process change, "validate" when the maps leave it open (gaps) so it can't be judged yet. todo: one short line on what to do about it, or "" when it fits as standard. Cover every step with a pain point and every gap. Usually 4 to 10 lines per module.
+- When the input has "Design decisions made", they win: word the scope lines to the decision, set fit by it, and never ask again for what is settled. When it has "Future state maps", add a line for any capability a changed or new future step needs that no other line covers, and write none for work it says stops. Cite the step numbers on the current map that the future step takes over from, never the "F" numbers.
 - outside: what the maps touch but the programme probably leaves alone ("stays": a system that stays, with its interface) or hasn't decided ("undecided": a value stream with no map yet). Up to 4.`;
 
 const GOTCHAS_TASK = (vendor: string) => `${
@@ -323,7 +326,7 @@ const PLAN_TASK = (
 }
 
 - name: the programme name.
-- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Each gotcha ends by saying in square brackets whether a published source was found: never call a gotcha sourced, documented or confirmed by a vendor unless it says one was found. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Business analysis is not process-only: fold BA initiation, planning and elicitation into the programme stages. In gate 1 (Mobilise), Process and design must include at least: agree a business analysis plan, confirm the stakeholder RACI from the maps, draft personas for the heavily affected roles, run (or schedule) the elicitation workshops the maps name, capture draft requirements and assumptions for each project, and revalidate the current-state maps with the people in each lane. Gate 2 continues BA work: requirements baselined and traced, workshop decisions logged, design sign-off per area. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5. Use map stakeholder, persona, impact, workshop and requirement ids in from when they exist ("Payables · stakeholder st-ap", "Workshop ws-3").
+- tasks: 30 to 60 tasks across the gates and the six workstreams (Process and design, Data, Integrations, Testing, Change and training, Cutover). Each is a deliverable or a decision, verb-led, at most 12 words ("Agree approval rules for invoices with no purchase order"). gate: 1 to 5. owner: a role, never a person's name ("Financial controller", "AP team leader", "Implementation partner"), using the roles on the maps where they fit. role: the delivery role that does the work, from the list (a business analyst writes requirements and runs workshops, a solution architect owns the design across systems, a functional consultant configures the ERP, developers build extensions and reports, integration developers build interfaces, the data migration lead owns extract, cleanse and load, testers plan and run tests, the change lead owns impacts, stakeholders and comms, trainers build and run training, the business owner makes decisions and signs off, the project and programme managers own plans, gates and cutover). project: the value stream the task belongs to, exactly as named under "Projects", or "Programme" for work that spans them (mobilisation, governance, cutover, programme-wide change). after: ids of up to 3 tasks that must finish before this one can start, each in the same gate or an earlier one, only where the work truly can't start without them, else []. kind: "decision" for a choice someone must make, "test" for a test, else "task". from: where it comes from, short ("Payables · Steps 4–7", "Gotcha: bank files", "Gap G1", "Gate 2"). Every gap and every gotcha becomes at least one task. Each gotcha ends by saying in square brackets whether a published source was found: never call a gotcha sourced, documented or confirmed by a vendor unless it says one was found. Every integration becomes a design task (gate 2) and a test (gate 3) in the Integrations workstream, citing its id ("I-03"), and every open system decision becomes a decision task at gate 1 or 2. Every future-state design decision becomes a decision task at gate 2, and the future-state workshops that settle them are tasks at gate 1 or 2. Business analysis is not process-only: fold BA initiation, planning and elicitation into the programme stages. In gate 1 (Mobilise), Process and design must include at least: agree a business analysis plan, confirm the stakeholder RACI from the maps, draft personas for the heavily affected roles, run (or schedule) the elicitation workshops the maps name, capture draft requirements and assumptions for each project, and revalidate the current-state maps with the people in each lane. Gate 2 continues BA work: requirements baselined and traced, workshop decisions logged, design sign-off per area. Change management runs through every gate in the Change and training workstream, at least two tasks per gate: gate 1 a change impact assessment from the maps (who is affected in each project and how much), a stakeholder map and a change champion network; gate 2 change impacts agreed per project, a communications plan and a training needs analysis by role; gate 3 training materials, train-the-trainer and a business readiness assessment; gate 4 end-user training complete, readiness criteria in the go/no-go, cutover communications and the support model; gate 5 adoption measures tracked, reinforcement and feedback from hypercare. Include design sign-off per area in gate 2, test cycles in gate 3, cutover rehearsal and go/no-go in gate 4, and benefits ownership and hypercare in gate 5. Use map stakeholder, persona, impact, workshop and requirement ids in from when they exist ("Payables · stakeholder st-ap", "Workshop ws-3").
 - Constraints: when the input lists constraints, the plan must respect them. Put nothing that needs the business (testing, training, cutover, go-live) inside a blackout period; size the work to the people available and say where it doesn't fit; when a fixed date or a legacy end date is tight, plan for it (earlier decisions, parallel streams, a contingency) and raise it as a risk. shaped: one entry per constraint given, saying in one line how it shaped the plan ("Go-live moved before July so it misses end of financial year"). Return [] when no constraints are given.
 - risks: 4 to 8, from the pain points, gaps, gotchas and constraints. level, owner (a role), from, mitigation (one line).
 - thread: follow the most important pain point forward to go-live, so a reader sees how one sentence in an interview turns into a cutover check. source: the map and step it starts from. steps: exactly five, labelled "Pain point", "Requirement", "Design", "Test", "Cutover", each with a short ref (the step, a scope line id, a task id) and one line of text.`;
@@ -333,6 +336,7 @@ const CONNECTS_TASK = `Show how the new ERP connects to everything around it, th
 - systems: every system, tool, bank, portal or significant spreadsheet the maps name, other than the ledger being replaced if it is clearly going (include that too, as "retire"). Leave out the new ERP itself. id short kebab-case. name: the organisation's own name for it. role: a few words on what it does for them ("Project portfolio tool", "Bank", "Invoice reader"). side: "in" when it mainly sends to the ERP, "out" when it mainly receives from it. disposition: your first-pass call from general ERP practice and what the maps show: "adopt" when the ERP's standard module should replace it, "integrate" when it stays and connects, "retain" when it stays with little or no change to the hand-off, "retire" when it goes and its history moves across, "decide" when it could go either way (say why in note). note: one short line (what the call depends on, or what happens to its data). Usually 6 to 14.
 - standards: one line on the configuration standards the ERP core needs set once (chart of accounts, approval rules, tolerances, roles), in their terms.
 - integrations: one per hand-off between a system and the ERP (or between two systems when the maps show it matters). id "I-01", "I-02" and so on. from and to: system ids, or "erp" for the new ERP. what: what moves, in their words. label: the same in at most 4 words, for the diagram arrow. today: how it works now, from the maps, one short line ("Re-keyed by Finance"), or "Not in the notes". pattern: a likely pattern in plain words ("Daily file", "Event, both ways", "Nightly extract"). disposition: as for systems. dispositionNote: at most 5 words ("Decide: ERP capture or keep"), or "". agreed: true when the maps make the need for this hand-off plain, false when it hangs on a decision. frequency: how often it should run in the new set-up, in at most 6 words ("Daily", "On approval"). volume: only a number the notes state, with its unit ("About 2,000 a month"); otherwise "Not in the notes". Never estimate one. owner: the role that answers for it working, never a person's name. failure: how a failed or repeated message should be noticed and who fixes it, at most 15 words. map and steps: where it shows on the maps. decision: when it hangs on a decision, the question to put to the implementer; otherwise "". Cover every system above.
+- When the input has "Design decisions made", set each system's and hand-off's disposition by them and leave decision empty where one settles it. When it has "Future state maps", include the hand-offs those flows need.
 - blocking: one or two sentences naming the decisions (by integration id) that must be made before design can be signed off, or "" if none.
 - extensions: the non-standard modules, meaning capability beyond the ERP's standard core that the scope or maps call for. Include the vendor's separately licensed add-ons (planning and budgeting, expenses, advanced procurement and the like), third-party apps that plug into the ERP, and custom builds or extensions for gaps the standard can't meet. id "X-01", "X-02" and so on. name: plain words ("Planning and budgeting", "Invoice capture"). kind: "addon" for the vendor's own extra module, "partner" for a third-party app, "custom" for a built extension or report, "decide" when it could go either way. why: one short line naming the requirement, gap or system it answers, in their terms. Don't repeat the standard modules in scope. Usually 2 to 8; [] when nothing goes beyond standard.
 - layers: the architecture layers that run across the ERP and the systems around it, the way a solution architect draws them. Usually Integration (middleware, file transfer, APIs), Identity and access, Data and reporting, and Documents and content; add Workflow or portals only when the maps show it. id "L-01" and so on. name: the layer ("Integration layer"). what: one line on what it does for this organisation. parts: the ids from systems that sit in this layer; if the layer needs a tool not named on the maps, add a plain description ending in "(decide)", e.g. "Integration platform (decide)". note: the decision it hangs on, or "". Usually 3 to 6.`;
@@ -340,7 +344,9 @@ const CONNECTS_TASK = `Show how the new ERP connects to everything around it, th
 const REGISTERS_TASK = `List the data the new ERP has to be given, and the reports people rely on, the way a data migration lead and a reporting lead would start their two registers.
 
 - objects: one per kind of record the move has to deal with: master records (suppliers, customers, employees, chart of accounts, assets), open items (unpaid invoices, open orders, leave balances), balances, history, and settings or code lists. Cover everything the maps and scope touch. id "D-01", "D-02" and so on. name: plain words, the organisation's own where they have one. kind: master, open, balance, history or reference. source: where it lives today, naming the system or spreadsheet on the maps, or "Not in the notes". treatment: your first-pass call: "migrate" (load into the new ERP), "archive" (keep readable outside it), "leave" (don't take it) or "decide". history: what range to take, in at most 12 words ("Active suppliers and anyone paid in two years"), as a suggestion from general practice. volume: only a number the notes state, with its unit; otherwise "Not in the notes". Never estimate one. owner: the business role that answers for its quality and cleansing, never a person's name. cleansing: the quality problem the maps show, in one short line, or "Not in the notes". check: how to prove it arrived right, at most 15 words ("Count and total open amount agree to the old ledger"). decision: the question to settle, or "". map and steps: where it shows on the maps. Usually 8 to 18.
-- reports: every report, extract, dashboard, statutory return or reporting spreadsheet the maps name, then any that the scope plainly needs. id "R-01", "R-02" and so on. name: the organisation's own name for it where it has one. audience: the role that reads or receives it. frequency: as the notes state it, or the usual one. today: how it is produced now, from the maps, in one short line, or "Not in the notes" (say so for one the maps don't show). data: the records it draws on, at most 10 words. action: "keep" (stays as it is, outside the ERP), "rebuild" (same need, produced by the new set-up), "retire" (no longer needed, and why is in decision), "new" (not produced today) or "decide". delivery: where it should come from, one of "ERP standard report", "ERP built report", "Reporting tool or warehouse", "Spreadsheet" or "Decide". owner: the role that answers for its definition. decision: the question to settle, or "". map and steps: where it shows on the maps, or "" and [] when it doesn't. Usually 8 to 20.`;
+- reports: every report, extract, dashboard, statutory return or reporting spreadsheet the maps name, then any that the scope plainly needs. id "R-01", "R-02" and so on. name: the organisation's own name for it where it has one. audience: the role that reads or receives it. frequency: as the notes state it, or the usual one. today: how it is produced now, from the maps, in one short line, or "Not in the notes" (say so for one the maps don't show). data: the records it draws on, at most 10 words. action: "keep" (stays as it is, outside the ERP), "rebuild" (same need, produced by the new set-up), "retire" (no longer needed, and why is in decision), "new" (not produced today) or "decide". delivery: where it should come from, one of "ERP standard report", "ERP built report", "Reporting tool or warehouse", "Spreadsheet" or "Decide". owner: the role that answers for its definition. decision: the question to settle, or "". map and steps: where it shows on the maps, or "" and [] when it doesn't. Usually 8 to 20.
+
+When the input has "Design decisions made", follow them in treatment, history, action and delivery, and leave decision empty where one settles it. When it has "Future state maps", include the data and reports those flows need, and retire a report whose work stops.`;
 
 const TESTS_TASK = `Write the test scenarios a test lead would start this programme with, so the business can prove the new ERP does its real work before go-live.
 
@@ -356,7 +362,10 @@ A scenario is one piece of work with a result someone can check, run by the peop
 - data: the test data needed, at most 15 words.
 - tester: the business role that runs it, from the maps where they fit. Never a person's name.
 - requirements: ids copied exactly from the requirements list that this scenario proves, or [].
-- map and steps: the map id and the step numbers or gap ids it comes from, or "" and [] when it comes from the scope alone.
+- map and steps: the map id and the step numbers or gap ids it comes from, or "" and [] when it comes from the scope alone. Always the numbers on the current map, never the "F" numbers.
+- future: the "F" numbers of the future state steps it walks through, for a process with a future state map; otherwise [].
+
+The tests prove the NEW way of working. Where a process is listed under "Future state maps", write its scenarios for that future flow from start to finish, and never test work it says stops. Where it is not, test the outcome the current map needs. Follow every line under "Design decisions made", and write at least one scenario that proves each decision that changes how work is done.
 
 Cover every map. Usually 15 to 40 scenarios.`;
 
@@ -451,7 +460,9 @@ const BENEFITS_TASK = `Write the benefits register: what this programme is for, 
   - map, steps: the map id and step numbers or gap ids it comes from. pain: that pain point or gap in at most 10 words.
   - capability: the capability in scope that delivers it, at most 10 words. capabilityRef: the scope line id or integration id ("SL-14", "I-02"), or "".
   - objective: one of the objectives above, word for word.
-  - howMeasured: where the number will come from after go-live ("ERP match report, monthly"), at most 8 words.`;
+  - howMeasured: where the number will come from after go-live ("ERP match report, monthly"), at most 8 words.
+
+A benefit is the difference between today and the new way. The baseline is always today's, from the current maps. When the input has "Design decisions made" or "Future state maps", claim only what those changes would deliver, name the change in capability, and drop a benefit the decisions rule out.`;
 
 const UNKNOWNS_TASK = (
   list: string,
@@ -647,6 +658,9 @@ async function handle(request: Request): Promise<Response> {
         recordSpend(ok.meter, mode, costUsd(impactModel, usage), spendDetail(impactModel, usage)),
     });
   }
+  if (mode === "paper" && !(isPaper(stream) && DRAFTED_PAPERS.includes(stream))) {
+    return Response.json({ message: "Pick a document to write." }, { status: 400 });
+  }
   if (mode === "map" && !proc) {
     return Response.json({ message: "Pick a process to map." }, { status: 400 });
   }
@@ -674,7 +688,9 @@ async function handle(request: Request): Promise<Response> {
   const { libraryReference } = await import("@/lib/library/reference");
   const rfx = mode === "rfx-read" || mode === "rfx-answer";
   const reference =
-    rfx || mode === "criteria" ? "" : await libraryReference(mode, { process: proc, text });
+    rfx || mode === "criteria"
+      ? ""
+      : await libraryReference(mode, { process: proc, paper: stream, text });
   // The notes block is identical across the outline call and every map
   // call, so it is cached once and reused.
   const content = [
@@ -715,6 +731,7 @@ async function handle(request: Request): Promise<Response> {
     mode === "tests" ||
     mode === "blueprint" ||
     mode === "future" ||
+    mode === "paper" ||
     mode === "benefits" ||
     mode === "lessons";
   const phaseContent = [
@@ -740,11 +757,13 @@ async function handle(request: Request): Promise<Response> {
                     ? BLUEPRINT_TASK(stream ?? "the main value stream")
                     : mode === "future"
                       ? FUTURE_TASK(proc?.name ?? "this process")
-                      : mode === "benefits"
-                        ? BENEFITS_TASK
-                        : mode === "lessons"
-                          ? LESSONS_TASK
-                          : PLAN_TASK(context?.golive ?? "")),
+                      : mode === "paper" && isPaper(stream)
+                        ? paperTask(stream)
+                        : mode === "benefits"
+                          ? BENEFITS_TASK
+                          : mode === "lessons"
+                            ? LESSONS_TASK
+                            : PLAN_TASK(context?.golive ?? "")),
     },
   ];
   const schema =
@@ -774,13 +793,15 @@ async function handle(request: Request): Promise<Response> {
                             ? blueprintJsonSchema
                             : mode === "future"
                               ? futureJsonSchema
-                              : mode === "benefits"
-                                ? benefitsJsonSchema
-                                : mode === "lessons"
-                                  ? lessonsJsonSchema
-                                  : mode === "layers"
-                                    ? layersJsonSchema
-                                    : mapJsonSchema;
+                              : mode === "paper" && isPaper(stream)
+                                ? paperJsonSchema(stream)
+                                : mode === "benefits"
+                                  ? benefitsJsonSchema
+                                  : mode === "lessons"
+                                    ? lessonsJsonSchema
+                                    : mode === "layers"
+                                      ? layersJsonSchema
+                                      : mapJsonSchema;
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

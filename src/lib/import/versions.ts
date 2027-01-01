@@ -46,6 +46,10 @@ export function basisOf(s: Session): string[] {
   if (g) out.push(`Gotchas carried: ${g}`);
   const ints = s.connects.data?.integrations?.length;
   if (ints) out.push(`Integrations: ${ints}`);
+  const decided = Object.keys(s.decisionChoice ?? {}).length;
+  if (decided) out.push(`Design decisions made: ${decided}`);
+  const futures = Object.values(s.futures ?? {}).filter((p) => p.data).length;
+  if (futures) out.push(`Future state maps: ${futures}`);
   for (const [k, v] of Object.entries(s.constraints ?? {})) add(`Constraint (${k})`, v);
   return out;
 }
@@ -209,6 +213,7 @@ type Mode =
   | "tests"
   | "blueprint"
   | "future"
+  | "paper"
   | "benefits"
   | "lessons";
 
@@ -221,6 +226,7 @@ const LOGGED: Record<Mode, { area: ActivityArea; what: string }> = {
   tests: { area: "Plan", what: "the test scenarios" },
   blueprint: { area: "Scope", what: "the service blueprint" },
   future: { area: "Scope", what: "the future state map" },
+  paper: { area: "Plan", what: "" },
   plan: { area: "Plan", what: "the plan" },
   benefits: { area: "Benefit", what: "the benefits register" },
   lessons: { area: "Benefit", what: "the lessons for the Library" },
@@ -241,7 +247,9 @@ export function logOutput(
     stopped: "Stopped generating",
   }[kind];
   if (kind === "generated" && (mode === "scope" || mode === "plan")) trackOwn(mode);
-  logActivity(kind, area, `${verb} ${what}${stream ? ` for ${stream}` : ""}`, detail);
+  // A document is named by itself: "Generated the cutover and support plan".
+  const named = mode === "paper" ? stream : `${what}${stream ? ` for ${stream}` : ""}`;
+  logActivity(kind, area, `${verb} ${named}`, detail);
 }
 
 /**
@@ -320,11 +328,13 @@ export async function generate<T, R = T>(opts: {
                   ? "data and report registers"
                   : opts.mode === "tests"
                     ? "test scenarios"
-                    : opts.mode === "benefits"
-                      ? "benefits"
-                      : opts.mode === "lessons"
-                        ? "lessons"
-                        : "draft";
+                    : opts.mode === "paper"
+                      ? (opts.label ?? "document").replace(/^the /, "")
+                      : opts.mode === "benefits"
+                        ? "benefits"
+                        : opts.mode === "lessons"
+                          ? "lessons"
+                          : "draft";
   const draftHref =
     opts.mode === "scope" || opts.mode === "gotchas"
       ? "/app/scope"
@@ -336,7 +346,9 @@ export async function generate<T, R = T>(opts: {
             ? "/app/design"
             : opts.mode === "tests"
               ? "/app/tests"
-              : "/app/map";
+              : opts.mode === "paper" && opts.stream
+                ? `/app/${opts.stream}`
+                : "/app/map";
   try {
     const final = await streamJson(
       {

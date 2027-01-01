@@ -4,6 +4,7 @@
  * proposal only names things the step has, with values it allows).
  */
 import { BENEFIT_STATUSES } from "./benefits";
+import { PAPER_KEYS, PAPERS, rowKind, type Field as PaperField } from "./paper-spec";
 import {
   DATA_TREATMENTS,
   DISPOSITIONS,
@@ -21,7 +22,13 @@ export const STEPS = [
   "scope",
   "gotchas",
   "design",
+  "requirements",
+  "access",
+  "config",
   "tests",
+  "people",
+  "cutover",
+  "issues",
   "plan",
   "deliver",
   "benefit",
@@ -35,7 +42,13 @@ export const stepLabel: Record<Step, string> = {
   scope: "Scope",
   gotchas: "Vendor gotchas",
   design: "Future state",
-  tests: "Test scenarios",
+  requirements: "Requirements",
+  access: PAPERS.access.title,
+  config: PAPERS.config.title,
+  tests: "Testing",
+  people: PAPERS.people.title,
+  cutover: PAPERS.cutover.title,
+  issues: PAPERS.issues.title,
   plan: "Plan",
   deliver: "Deliver",
   benefit: "Benefits",
@@ -57,7 +70,14 @@ export function stepOf(pathname: string): Step {
         gotchas: "gotchas",
         design: "design",
         deliverables: "scope",
+        requirements: "requirements",
+        access: "access",
+        config: "config",
         tests: "tests",
+        people: "people",
+        cutover: "cutover",
+        issues: "issues",
+        "business-case": "plan",
         plan: "plan",
         deliver: "deliver",
         benefit: "benefit",
@@ -78,10 +98,47 @@ export type KindSpec = {
   remove?: boolean;
 };
 
+/** How the chat may fill a field of a programme document. Lists and links go as text. */
+const paperField = (f: PaperField): FieldSpec =>
+  f.kind === "pick"
+    ? (f.options ?? []).map(([v]) => v)
+    : f.kind === "date" || f.kind === "number"
+      ? f.kind
+      : "text";
+
+/** Every row of every programme document, straight from its description. */
+const PAPER_KINDS: Record<string, KindSpec> = Object.fromEntries(
+  PAPER_KEYS.flatMap((k) =>
+    PAPERS[k].tables.map((t) => [
+      rowKind(k, t.key),
+      {
+        label: t.one.replace(/^an? /, "").replace(/^./, (c) => c.toUpperCase()),
+        steps: [k === "defects" ? "tests" : k],
+        fields: Object.fromEntries(t.fields.map((f) => [f.key, paperField(f)])),
+        add: true,
+        remove: true,
+      } satisfies KindSpec,
+    ]),
+  ),
+);
+
 const GATE_NUMBERS = ["1", "2", "3", "4", "5"] as const;
 const YES_NO = ["yes", "no"] as const;
 
 export const KINDS: Record<string, KindSpec> = {
+  ...PAPER_KINDS,
+  requirement: {
+    label: "Requirement",
+    steps: ["requirements"],
+    fields: {
+      statement: "text",
+      accept: "text",
+      priority: ["must", "should", "could", "out"],
+      owner: "text",
+      note: "text",
+    },
+    add: true,
+  },
   scope_line: {
     label: "Scope line",
     steps: ["scope"],
@@ -237,7 +294,7 @@ export const KINDS: Record<string, KindSpec> = {
   },
   project: {
     label: "Project",
-    steps: ["project", "map", "scope", "gotchas", "design", "plan", "deliver", "benefit"],
+    steps: STEPS.filter((x) => x !== "library" && x !== "tests"),
     fields: { name: "text", description: "text", sponsor: "text", phase: "text" },
   },
 };

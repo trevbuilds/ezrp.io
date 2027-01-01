@@ -139,7 +139,19 @@ const WEB_ADD_INTENT =
 // ---------------------------------------------------------------- one conversation per step
 
 const intro: Record<Step, string> = {
-  tests: "Ask about the test scenarios, or tell me what to change.",
+  requirements:
+    "Ask about the requirements, or reword one, set its priority or add one that's missing. Nothing changes until you say Do it.",
+  access:
+    "Ask about roles, conflicts and approval limits, or tell us what to change. Nothing changes until you say Do it.",
+  config:
+    "Ask about the chart of accounts and settings, or record what you decided. Nothing changes until you say Do it.",
+  tests: "Ask about the test scenarios and defects, or tell me what to change.",
+  people:
+    "Ask about who is affected, the training or the messages, or tell us what to change. Nothing changes until you say Do it.",
+  cutover:
+    "Ask about the runbook, the go or no-go or early support, or tell us what moved. Nothing changes until you say Do it.",
+  issues:
+    "Add an issue, assumption or question, or say what happened to one. Nothing changes until you say Do it.",
   map: "Answer a question below, or tell us what's wrong or missing, and we'll redraw.",
   scope:
     "Ask about the scope, or tell us what to change: a line's fit, what's in or out, a module. Nothing changes until you say Do it.",
@@ -158,7 +170,16 @@ const intro: Record<Step, string> = {
 };
 
 const starters: Record<Step, string[]> = {
+  requirements: [
+    "Which requirements has nobody agreed?",
+    "Add a requirement for two-factor sign-in",
+  ],
+  access: ["Which roles clash?", "The finance manager approves supplier bank changes"],
+  config: ["Which settings block the build?", "We decided on a five-digit natural account"],
   tests: ["Which scenarios matter most?", "What is missing for payments?"],
+  people: ["Who is affected most?", "Add a drop-in session in the first week"],
+  cutover: ["What can't be undone once it starts?", "Mark the supplier load as done"],
+  issues: ["Which issues are overdue?", "Log an issue: the bank hasn't sent the file format"],
   map: [],
   scope: [
     "Take payroll out of scope, we're keeping it as is",
@@ -789,7 +810,13 @@ export function StepChatBody({
 }
 
 const placeholders: Record<Step, string> = {
+  requirements: 'Ask, or ask for a change: "make R-004 a must"',
+  access: 'Ask, or ask for a change: "add a payroll approver role"',
+  config: 'Ask, or ask for a change: "cost centres stay at four digits"',
   tests: "Make T-03 high priority",
+  people: 'Ask, or ask for a change: "train payroll two weeks earlier"',
+  cutover: 'Ask, or tell us what moved: "RB-04 is done"',
+  issues: 'Ask, or add one: "the test system is down"',
   map: 'Add a fact, or ask for a change: "remove the safety files"',
   scope: 'Ask, or ask for a change: "payroll stays as is"',
   gotchas: 'Ask, or ask for a change: "carry the tax gotcha as a risk"',

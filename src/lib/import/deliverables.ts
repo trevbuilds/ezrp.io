@@ -6,6 +6,9 @@
  * nothing and gives the same answer each time. Every switched-on entry says
  * which words did it, and the person can overrule any of them.
  */
+import { caseBookReady } from "./business-case";
+import { PAPERS, type PaperKey } from "./paper-spec";
+import { paperOf, rowsOf } from "./papers";
 import { dialUps } from "@/content/context";
 import {
   CATALOGUE,
@@ -198,7 +201,14 @@ export const MADE: Record<
       | "/app/changes"
       | "/app/select"
       | "/app/benefit"
-      | "/app/tests";
+      | "/app/tests"
+      | "/app/requirements"
+      | "/app/access"
+      | "/app/config"
+      | "/app/people"
+      | "/app/cutover"
+      | "/app/issues"
+      | "/app/business-case";
     search?: Record<string, string>;
     label: string;
     ready: (s: Session) => boolean;
@@ -206,6 +216,12 @@ export const MADE: Record<
 > = (() => {
   const mapped = (s: Session) => s.runs.filter((r) => r.status === "done");
   const tab = (t: string) => ({ to: "/app/design" as const, search: { tab: t } });
+  const paper = (key: Exclude<PaperKey, "defects">, ...tables: string[]) => ({
+    to: `/app/${key}` as const,
+    search: { tab: tables[0]! },
+    label: PAPERS[key].title,
+    ready: (s: Session) => tables.some((t) => rowsOf(paperOf(s, key).data, t).length > 0),
+  });
   return {
     scope: { to: "/app/scope", label: "Scope statement", ready: (s) => !!s.scope.data },
     fit: {
@@ -217,10 +233,31 @@ export const MADE: Record<
     gotchas: { to: "/app/gotchas", label: "Gotchas", ready: (s) => !!s.gotchas.data },
     maps: { to: "/app/map", label: "Maps", ready: (s) => mapped(s).length > 0 },
     requirements: {
-      to: "/app/map",
-      label: "Maps",
-      ready: (s) => mapped(s).some((r) => !!r.map.requirements?.length),
+      to: "/app/requirements",
+      label: "Requirements",
+      ready: (s) => mapped(s).some((r) => !!r.map.requirements?.length) || !!s.scope.data,
     },
+    roles: paper("access", "roles"),
+    conflicts: paper("access", "conflicts"),
+    limits: paper("access", "limits"),
+    accounts: paper("config", "segments"),
+    settings: paper("config", "settings"),
+    codes: paper("config", "codes"),
+    training: paper("people", "training"),
+    comms: paper("people", "comms"),
+    adoption: paper("people", "adoption"),
+    runbook: paper("cutover", "runbook"),
+    gonogo: paper("cutover", "criteria"),
+    rollback: paper("cutover", "rollback"),
+    support: paper("cutover", "support"),
+    recovery: paper("cutover", "recovery"),
+    issues: paper("issues", "issues", "assumptions", "questions"),
+    signoff: {
+      to: "/app/tests",
+      label: "Testing",
+      ready: (s) => Object.keys(s.testing?.signoff ?? {}).length > 0,
+    },
+    case: { to: "/app/business-case", label: "Business case", ready: (s) => caseBookReady(s) },
     impacts: {
       to: "/app/map",
       label: "Maps",
@@ -259,7 +296,6 @@ export const MADE: Record<
       label: "Test scenarios",
       ready: (s) => !!s.tests?.data?.scenarios?.length,
     },
-    cutover: { to: "/app/plan", label: "Plan", ready: (s) => !!s.brief?.cutover?.length },
     budget: { to: "/app/plan", label: "Plan", ready: (s) => !!s.resources?.length },
     changes: {
       to: "/app/changes",

@@ -71,6 +71,7 @@ export type GenerationKind =
   | "tests"
   | "blueprint"
   | "future"
+  | "paper"
   | "benefits"
   | "lessons"
   | "unknowns"
@@ -103,6 +104,7 @@ export const COSTS: Record<GenerationKind, number> = {
   tests: 1,
   blueprint: 1,
   future: 1,
+  paper: 1,
   benefits: 1,
   lessons: 1,
   unknowns: 1,

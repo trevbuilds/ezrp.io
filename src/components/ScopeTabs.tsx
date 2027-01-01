@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ChangeBar } from "@/components/ChangeControl";
 import { clearLens, setZoom, toggleLens, useLens } from "@/lib/import/lens";
+import { paperOf, rowsOf } from "@/lib/import/papers";
+import { included, requirements } from "@/lib/import/selection";
 import { useSession } from "@/lib/import/session";
 
 /**
@@ -20,6 +22,9 @@ export type ScopeTab =
   | "ig"
   | "dm"
   | "rp"
+  | "requirements"
+  | "access"
+  | "config"
   | "select";
 
 /** One line on what the open tab is for, so the page above the bar can stay short. */
@@ -34,6 +39,12 @@ const ABOUT: Record<ScopeTab, string> = {
     "What usually trips teams up, checked against your steps. Choose how each one carries into the plan.",
   bp: "Future state per value stream: what people do and feel, what happens behind the scenes, and the system behind each stage.",
   ctx: "The new ERP in the middle and every system it touches, with what happens to each one.",
+  requirements:
+    "Everything the new system has to do, in one list: who agreed it, and the scope, design and tests that meet it.",
+  access:
+    "Who can do what, which duties to keep apart, and who approves how much. General control practice to agree, not your audit policy.",
+  config:
+    "The chart of accounts, settings and code lists your finance lead and implementer have to agree.",
   select:
     "What to send suppliers and how to judge them, built from your maps and scope. You set every weight and give every score.",
   ig: "One row per hand-off between systems: what moves, how often, who owns it, what happens when it fails and the decision it needs.",
@@ -64,6 +75,8 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
   const reports = (s.registers.data?.reports ?? []).filter(
     (r) => r?.id && lens.inLens(r.map),
   ).length;
+  const reqs = useMemo(() => included(requirements(s)).length, [s]);
+  const roles = rowsOf(paperOf(s, "access").data, "roles").length;
   const top = useHeaderHeight();
   const nav = useRef<HTMLElement>(null);
   // On a phone the bar scrolls sideways: bring the open tab into view.
@@ -135,11 +148,11 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
           {inner}
         </Link>
       );
-    if (id === "select")
+    if (id === "select" || id === "requirements" || id === "access" || id === "config")
       return (
         <Link
           key={id}
-          to="/app/select"
+          to={`/app/${id}`}
           className={cls}
           aria-current={on === id ? "page" : undefined}
         >
@@ -178,6 +191,7 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
       >
         {tab("statement", "Scope statement", 0)}
         {tab("deliverables", "Deliverables", 0, true)}
+        {tab("requirements", "Requirements", reqs, true)}
         {tab("fs", "Future state", futures, true)}
         {tab("fit", "Fit and gap", lines)}
         {tab("gotchas", "Gotchas", gotchas)}
@@ -186,6 +200,8 @@ export function ScopeTabs({ on, zoom = false }: { on: ScopeTab; zoom?: boolean }
         {tab("ig", "Integrations", ints, true)}
         {tab("dm", "Data migration", objects, true)}
         {tab("rp", "Reports", reports, true)}
+        {tab("access", "Roles and access", roles, true)}
+        {tab("config", "Configuration", 0, true)}
         {tab("select", "Selection pack", 0, true)}
       </nav>
       {on !== "select" && lens.streams.length > 1 && (

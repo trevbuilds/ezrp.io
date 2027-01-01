@@ -49,6 +49,7 @@ export type ActivityKind =
   | "stopped"
   | "sources-checked"
   | "chat-edit"
+  | "row-edited"
   | "baselined"
   | "baseline-restored"
   | "change-raised"

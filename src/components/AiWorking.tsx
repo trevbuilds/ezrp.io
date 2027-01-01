@@ -8,6 +8,7 @@ import { useSourceRun, type SourceRun } from "@/lib/import/gotcha-sources";
 import { useImpactRun, type ImpactRun } from "@/lib/import/impact-run";
 import { useCriteriaRun, type CriteriaRun } from "@/lib/import/criteria";
 import { useRespondRun, type RespondRun } from "@/lib/import/respond";
+import { PAPERS, type PaperKey } from "@/lib/import/paper-spec";
 import { useSession, type Session } from "@/lib/import/session";
 import { stopAll, type Kept } from "@/lib/import/versions";
 
@@ -69,6 +70,13 @@ function generating(
     ...Object.values(s.futures ?? {}).map(
       (v) =>
         [v, `Drawing the future state of ${v.data?.map.name ?? "a process"}`] as [
+          Kept<unknown>,
+          string,
+        ],
+    ),
+    ...Object.entries(s.papers ?? {}).map(
+      ([k, v]) =>
+        [v, (PAPERS[k as PaperKey]?.working ?? "Writing").replace("…", "")] as [
           Kept<unknown>,
           string,
         ],

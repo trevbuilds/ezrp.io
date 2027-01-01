@@ -39,6 +39,10 @@ import {
   type ScopeLine,
 } from "./phase2";
 import { sourceCheckOf, sourceLine } from "./gotcha-sources";
+import { PAPERS, rowKind, type PaperKey } from "./paper-spec";
+import { addRow, many, paperOf, rowsOf, setRow, startPaper, val, type Row } from "./papers";
+import { setRequirementTrack } from "./requirements";
+import { addOwn, requirements, setDetail, setPriority, type Priority } from "./selection";
 import { getSession, setSession, type Session } from "./session";
 import { doSteer, mapNames, type Steer } from "./steer";
 import { CONSTRAINT_KEYS, KINDS, stepLabel, type Edit, type Step } from "./step-chat-spec";
@@ -67,6 +71,26 @@ const MAX = 22000;
 function lines<T>(items: T[] | undefined, row: (x: T, i: number) => string | null): string {
   const out = (items ?? []).map(row).filter(Boolean) as string[];
   return out.length ? out.join("\n") : "(none)";
+}
+
+/** A document's rows, every field named, with the ids a proposal may use. */
+function paperContext(s: Session, key: PaperKey, id: (kind: string, x: string) => string): string {
+  const data = paperOf(s, key).data;
+  return PAPERS[key].tables
+    .map(
+      (t) =>
+        `# ${t.name} (kind ${rowKind(key, t.key)})\n${lines(
+          rowsOf(data, t.key),
+          (r) =>
+            `- ${id(rowKind(key, t.key), r.id)}${r.agreed ? " [agreed]" : ""} | ${t.fields
+              .flatMap((f) => {
+                const v = f.kind === "refs" ? many(r, f.key).join(", ") : cut(val(r, f.key), 110);
+                return v ? [`${f.key}: ${v}`] : [];
+              })
+              .join(" | ")}`,
+        )}`,
+    )
+    .join("\n");
 }
 
 /** The step's current data as compact text, and the ids in it, as "kind:id". */
@@ -114,8 +138,24 @@ export function stepContext(step: Step, s: Session): { text: string; ids: string
       body = `# Systems (id | name | role | disposition | note)\n${lines(c?.systems, (x) => (x?.id ? `- ${id("system", x.id)} | ${x.name} | ${cut(x.role, 60)} | ${x.disposition} | ${cut(x.note, 100)}` : null))}\n# Integrations (id | from -> to | what | disposition | decision | frequency | volume | owner | on failure)\n${lines(c?.integrations, (i) => (i?.id ? `- ${id("integration", i.id)} | ${i.from} -> ${i.to} | ${cut(i.what, 100)} | ${i.disposition} | ${cut(i.decision, 100)} | ${cut(i.frequency, 40)} | ${cut(i.volume, 40)} | ${cut(i.owner, 40)} | ${cut(i.failure, 100)}` : null))}\n# Data to move (id | name | source | treatment | history | owner)\n${lines(s.registers.data?.objects, (o) => (o?.id ? `- ${id("data_object", o.id)} | ${cut(o.name, 80)} | ${cut(o.source, 60)} | ${o.treatment} | ${cut(o.history, 100)} | ${cut(o.owner, 40)}` : null))}\n# Reports (id | name | audience | action | delivery | owner)\n${lines(s.registers.data?.reports, (r) => (r?.id ? `- ${id("report", r.id)} | ${cut(r.name, 80)} | ${cut(r.audience, 40)} | ${r.action} | ${cut(r.delivery, 40)} | ${cut(r.owner, 40)}` : null))}\n# Future-state blueprints, by value stream\n${bps.length ? bps.join("\n") : "(none yet)"}`;
       break;
     }
+    case "access":
+    case "config":
+    case "people":
+    case "cutover":
+    case "issues":
+      body = paperContext(s, step, id);
+      break;
+    case "requirements":
+      body = `# Requirements (id | number | priority | agreed by | owner | statement)\n${lines(
+        requirements(s),
+        (r) => {
+          const t = s.requirementTrack?.[r.id];
+          return `- ${id("requirement", r.id)} | ${r.ref} | ${r.priority || "not set"} | ${t?.agreed?.by ?? "nobody"} | ${t?.owner ?? ""} | ${cut(r.statement, 160)}`;
+        },
+      )}`;
+      break;
     case "tests": {
-      body = `# Test scenarios (id | priority | kind | tester | title | expected)\n${lines(s.tests.data?.scenarios, (t) => (t?.id ? `- ${id("test_scenario", t.id)} | ${t.priority} | ${t.kind} | ${cut(t.tester, 40)} | ${cut(t.title, 100)} | ${cut(t.expected, 120)}` : null))}`;
+      body = `${paperContext(s, "defects", id)}\n# Test scenarios (id | priority | kind | tester | title | expected)\n${lines(s.tests.data?.scenarios, (t) => (t?.id ? `- ${id("test_scenario", t.id)} | ${t.priority} | ${t.kind} | ${cut(t.tester, 40)} | ${cut(t.title, 100)} | ${cut(t.expected, 120)}` : null))}`;
       break;
     }
     case "plan":
@@ -228,7 +268,13 @@ function nameOf(kind: string, id: string, s: Session): string {
     const x = xs?.find((y) => y?.id === id);
     return x ? f(x) : id;
   };
+  for (const key of Object.keys(PAPERS) as PaperKey[])
+    for (const t of PAPERS[key].tables)
+      if (rowKind(key, t.key) === kind)
+        return find(rowsOf(paperOf(s, key).data, t.key), (r) => val(r, t.title) || r.id);
   switch (kind) {
+    case "requirement":
+      return find(requirements(s), (r) => r.statement);
     case "scope_line":
       return find(s.scope.data?.lines, (l) => l.text);
     case "scope_module":
@@ -262,6 +308,12 @@ function nameOf(kind: string, id: string, s: Session): string {
   }
 }
 
+/** The field that names a row of a programme document. */
+const paperTitles = (kind: string) =>
+  (Object.keys(PAPERS) as PaperKey[]).flatMap((k) =>
+    PAPERS[k].tables.filter((t) => rowKind(k, t.key) === kind).map((t) => t.title),
+  );
+
 export type EditLine = { verb: string; what: string; detail: string };
 
 /** Plain lines for the confirm card: "Change · Task: Map AP approvals · status → Done". */
@@ -271,7 +323,10 @@ export function describeEdits(edits: Edit[]): EditLine[] {
     const label = KINDS[e.kind]?.label ?? e.kind;
     const detail = e.fields.map((f) => `${f.name} → ${f.value || "(blank)"}`).join("; ");
     if (e.op === "add") {
-      const title = e.fields.find((f) => ["text", "title", "name"].includes(f.name))?.value ?? "";
+      const title =
+        e.fields.find((f) =>
+          ["text", "title", "name", "statement", ...paperTitles(e.kind)].includes(f.name),
+        )?.value ?? "";
       return { verb: "Add", what: `${label}: ${title}`, detail };
     }
     const what = `${label}: ${nameOf(e.kind, e.id, s)}`;
@@ -437,6 +492,72 @@ function applyTests(edits: Edit[], summary: string) {
   setSession({ tests: edited(p, { scenarios }, summary) });
 }
 
+/** Rows of a programme document. The version before is kept, and agreed rows reopen if reworded. */
+function applyPaper(key: PaperKey, edits: Edit[], summary: string) {
+  const mine = edits.flatMap((e) => {
+    const t = PAPERS[key].tables.find((x) => rowKind(key, x.key) === e.kind);
+    return t ? [{ e, t }] : [];
+  });
+  if (!mine.length) return;
+  const p = paperOf(getSession(), key);
+  if (p.data)
+    setSession((cur) => ({
+      papers: { ...cur.papers, [key]: edited(p, p.data, summary) },
+    }));
+  for (const { e, t } of mine) {
+    if (e.op === "remove") {
+      setRow(key, t.key, e.id, { gone: true });
+      continue;
+    }
+    const row: Partial<Row> = {};
+    for (const { name, value } of e.fields) {
+      const f = t.fields.find((x) => x.key === name);
+      if (!f) continue;
+      const known = new Set(rowsOf(paperOf(getSession(), key).data, f.of ?? "").map((r) => r.id));
+      row[name] =
+        f.kind === "refs"
+          ? value.split(/[\s,;]+/).filter((x) => known.has(x))
+          : f.kind === "list"
+            ? value
+                .split(/\n|;/)
+                .map((x) => x.trim())
+                .filter(Boolean)
+            : value;
+    }
+    if (e.op === "add") addRow(key, t.key, row);
+    else setRow(key, t.key, e.id, row);
+  }
+}
+
+function applyRequirements(edits: Edit[]) {
+  for (const e of edits) {
+    if (e.kind !== "requirement") continue;
+    if (e.op === "add") {
+      addOwn(get(e, "statement") ?? "");
+      continue;
+    }
+    const r = requirements(getSession()).find((x) => x.id === e.id);
+    if (!r) continue;
+    const statement = get(e, "statement")?.trim();
+    const accept = get(e, "accept");
+    if (statement || accept !== undefined)
+      setDetail(r, {
+        ...(statement ? { statement } : {}),
+        ...(accept !== undefined
+          ? {
+              accept: accept
+                .split(/\n|;/)
+                .map((x) => x.trim())
+                .filter(Boolean),
+            }
+          : {}),
+      });
+    if (has(e, "priority")) setPriority(e.id, get(e, "priority") as Priority);
+    if (has(e, "owner")) setRequirementTrack(e.id, { owner: get(e, "owner") ?? "" });
+    if (has(e, "note")) setRequirementTrack(e.id, { note: get(e, "note") ?? "" });
+  }
+}
+
 const TRACK_TASK = ["status", "who", "due"];
 const TRACK_RISK = ["who", "closed"];
 
@@ -546,8 +667,7 @@ function applyBenefits(edits: Edit[], summary: string) {
     }
     // The page shows the tracked number once there is one, so change that too.
     const now = d.benefits.find((b) => b.id === e.id);
-    if (now && has(e, "baselineValue"))
-      setBenefitTrack(e.id, { baselineValue: now.baselineValue });
+    if (now && has(e, "baselineValue")) setBenefitTrack(e.id, { baselineValue: now.baselineValue });
     if (now && has(e, "targetValue")) setBenefitTrack(e.id, { targetValue: now.targetValue });
     if (has(e, "who") || has(e, "status"))
       setSession((cur) => ({
@@ -583,7 +703,13 @@ const LOG_AREA: Partial<Record<Step, ActivityArea>> = {
   scope: "Scope",
   gotchas: "Scope",
   design: "Scope",
+  requirements: "Scope",
+  access: "Scope",
+  config: "Scope",
   tests: "Plan",
+  people: "Plan",
+  cutover: "Plan",
+  issues: "Plan",
   plan: "Plan",
   deliver: "Deliver",
   benefit: "Benefit",
@@ -619,8 +745,18 @@ function applyAll(step: Step, edits: Edit[]) {
   else if (step === "design") {
     applyDesign(rest, summary);
     applyRegisters(rest, summary);
-  }
-  else if (step === "tests") applyTests(rest, summary);
+  } else if (step === "tests") {
+    applyTests(rest, summary);
+    applyPaper("defects", rest, summary);
+  } else if (step === "requirements") applyRequirements(rest);
+  else if (
+    step === "access" ||
+    step === "config" ||
+    step === "people" ||
+    step === "cutover" ||
+    step === "issues"
+  )
+    applyPaper(step, rest, summary);
   else if (step === "plan" || step === "deliver") applyPlan(rest, summary);
   else if (step === "benefit") applyBenefits(rest, summary);
 }
@@ -660,6 +796,12 @@ function regenerate(step: Step, stream: string): string {
         ? "Working out the integrations, data and reports again with that."
         : "Working out the systems and integrations again with that.";
     }
+    case "access":
+    case "config":
+    case "people":
+    case "cutover":
+      void startPaper(step);
+      return `Writing ${PAPERS[step].what} again with that. Rows you agreed or added stay as they are.`;
     case "tests":
       void startTests();
       return "Writing the test scenarios again with that.";

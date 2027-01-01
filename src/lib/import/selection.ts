@@ -86,6 +86,9 @@ export type Requirement = {
   evidence: string;
   /** The published obligation, for Australian must-haves. */
   source?: { label: string; url: string };
+  /** The map it comes from and the numbers of the steps or gaps on it. */
+  map?: string;
+  steps?: string[];
 };
 
 export const originLabel: Record<Requirement["origin"], string> = {
@@ -173,6 +176,8 @@ export function requirements(s: Session): Requirement[] {
       text: l.text,
       area: modules.get(l.module) ?? l.module,
       origin: "scope",
+      map: l.map,
+      steps,
       from: [m?.name ?? l.map, stepList(steps)].filter(Boolean).join(", "),
       work: steps.flatMap((n) => {
         const st = m?.byNum.get(n);
@@ -191,6 +196,8 @@ export function requirements(s: Session): Requirement[] {
         text: q.text,
         area: m.name,
         origin: "notes",
+        map: r.id,
+        steps: step?.num ? [step.num] : [],
         from: [m.name, step?.num ? stepList([step.num]) : ""].filter(Boolean).join(", "),
         work: step ? [step.work] : [],
         evidence: [...new Set(q.sources?.length ? q.sources : (step?.sources ?? []))].join("; "),

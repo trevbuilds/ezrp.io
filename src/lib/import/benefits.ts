@@ -5,7 +5,7 @@
  * recorded month by month from go-live.
  */
 
-import { digestMaps, fitLabel, gateDates, mapsForAi, type Phase } from "./phase2";
+import { digestMaps, digestSettled, fitLabel, gateDates, mapsForAi, type Phase } from "./phase2";
 import type { Readme, SheetOut } from "@/lib/xlsx-write";
 import { getSession, setSession, type Session } from "./session";
 import { steadyIds } from "./stable-ids";
@@ -119,7 +119,7 @@ export function benefitsText(s: Session, maps = digestMaps): string {
     .filter((i) => i?.id)
     .map((i) => `- [${i.id}] ${i.what}`)
     .join("\n");
-  return `${maps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}`;
+  return `${maps(s.runs)}\n\n# Scope lines\n${lines}${ints ? `\n\n# Integrations\n${ints}` : ""}${digestSettled(s)}`;
 }
 
 export const benefitsInputsNow = () => {

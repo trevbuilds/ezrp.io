@@ -254,6 +254,7 @@ function Journey() {
         pathname.startsWith("/app/gotchas") ||
         pathname.startsWith("/app/select") ||
         pathname.startsWith("/app/deliverables") ||
+        ["/app/requirements", "/app/access", "/app/config"].includes(pathname) ||
         pathname.startsWith("/app/design"),
       done: s.scope.status === "done",
     },
@@ -261,9 +262,11 @@ function Journey() {
       n: 3,
       label: "Plan",
       to: "/app/plan",
-      on: pathname.startsWith("/app/plan") ||
+      on:
+        pathname.startsWith("/app/plan") ||
         pathname.startsWith("/app/build") ||
-        pathname.startsWith("/app/tests"),
+        pathname.startsWith("/app/tests") ||
+        ["/app/people", "/app/cutover", "/app/issues", "/app/business-case"].includes(pathname),
       done: s.plan.status === "done",
     },
     {

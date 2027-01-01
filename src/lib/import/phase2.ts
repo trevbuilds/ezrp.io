@@ -6,6 +6,7 @@
  * point back to the step it came from.
  */
 
+import { digestRequirementChanges, requirementsToTest } from "./requirements";
 import { checkGotchaSources, dropSourceCheck, sourceCheckOf, sourceLine } from "./gotcha-sources";
 import { asPains, asRequirements, drawable, numberSteps, type PartialMap } from "./process-map";
 import { sameProject } from "./project-epoch";
@@ -231,6 +232,8 @@ export type PlanTask = {
   role?: Role;
   /** The value stream (project) it belongs to, or "Programme" for work across all of them. */
   project?: string;
+  /** Ids of the tasks that must finish before it starts. Older plans don't have it. */
+  after?: string[];
 };
 export type PlanRisk = {
   id: string;
@@ -283,6 +286,10 @@ export type TaskTrack = {
   choice?: string;
   priority?: TaskPriority;
   comments?: TaskComment[];
+  /** Days of work, as the person doing it judges. */
+  effort?: number | null;
+  /** Ids of the tasks that must finish first, in place of the plan's own. */
+  after?: string[];
 };
 export type RiskTrack = {
   who?: string;
@@ -348,6 +355,7 @@ export const planJsonSchema = obj({
       from: str,
       role: en(ROLES),
       project: str,
+      after: strs,
     }),
   ),
   risks: arr(
@@ -689,6 +697,8 @@ export type TestScenario = {
   requirements: string[];
   map: string;
   steps: string[];
+  /** Steps of the future state map it walks through ("F3"). Missing on scenarios made before those. */
+  future?: string[];
 };
 export type TestPack = { scenarios: TestScenario[] };
 
@@ -707,6 +717,7 @@ export const testsJsonSchema = obj({
       requirements: strs,
       map: str,
       steps: strs,
+      future: strs,
     }),
   ),
 });
@@ -893,7 +904,7 @@ const order = (n: string) => (n.startsWith("G") ? 1000 + Number(n.slice(1)) : Nu
 
 // Both digests also run while the step they read is being written, to tell
 // whether later steps are out of date, so any field may still be missing.
-function digestScope(scope: Partial<Scope>, modulesOut: string[] = []): string {
+export function digestScope(scope: Partial<Scope>, modulesOut: string[] = []): string {
   const left = new Set(modulesOut);
   const mods = new Map(
     (scope.modules ?? []).filter((m) => m?.id && !left.has(m.id)).map((m) => [m.id, m.name]),
@@ -1077,28 +1088,30 @@ function runPhase<T>(key: PhaseKey, parse?: (raw: T) => T) {
  * already made stays up to date; what is sent uses mapsForAi.
  */
 export const inputText = {
-  scope: (s: Session, maps = digestMaps) => maps(s.runs),
+  scope: (s: Session, maps = digestMaps) => `${maps(s.runs)}${digestSettled(s)}`,
   gotchas: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
   connects: (s: Session, maps = digestMaps) =>
-    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}`,
+    `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}${digestSettled(s)}`,
   registers: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Systems around the ERP\n${
       (s.connects.data?.systems ?? [])
         .filter((x) => x?.name)
         .map((x) => `- ${x.name} (${x.role}): ${dispositionLabel[x.disposition] ?? x.disposition}`)
         .join("\n") || "(not worked out yet)"
-    }`,
+    }${digestSettled(s)}`,
+  // The fingerprint keeps the requirements as the maps word them, so tests made
+  // before the register existed stay up to date. The whole register is sent.
   tests: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(not worked out yet)"}\n\n# Requirements (id: text)\n${
-      mapRequirements(s.runs)
+      (maps === digestMaps ? mapRequirements(s.runs) : requirementsToTest(s))
         .map((q) => `- ${q.id}: ${q.text}`)
         .join("\n") || "(none on the maps)"
     }\n\n# Integrations and system decisions\n${digestConnects(s.connects.data) || "(not worked out yet)"}${
       s.registers?.data
         ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
         : ""
-    }`,
+    }${digestSettled(s)}`,
   plan: (s: Session, maps = digestMaps) =>
     `${maps(s.runs)}\n\n# Scope\n${s.scope.data ? digestScope(s.scope.data, s.modulesOut) : "(none)"}\n\n# Gotchas to carry into the plan\n${
       digestGotchas(
@@ -1113,8 +1126,20 @@ export const inputText = {
         ? `\n\n# Data to move and reports\n${digestRegisters(s.registers.data)}`
         : ""
     }${
-      digestDesign(s) ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}` : ""
-    }${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
+      digestDesign(s)
+        ? maps === digestMaps
+          ? `\n\n# Future-state design decisions still to make\n${digestDesign(s)}`
+          : [
+              ["# Design decisions made: plan to build these, not to decide them", "made"] as const,
+              ["# Design decisions still to make", "open"] as const,
+            ]
+              .map(([head, which]) => {
+                const text = digestDesign(s, which);
+                return text ? `\n\n${head}\n${text}` : "";
+              })
+              .join("")
+        : ""
+    }${digestFutures(s) ? `\n\n# Future state maps: plan the work to get from today to these\n${digestFutures(s)}` : ""}${digestConstraints(s.constraints) ? `\n\n# Constraints the plan must respect\n${digestConstraints(s.constraints)}` : ""}\n\n# Projects (value streams)\n${valueStreams(s.runs).join(", ")}`,
   blueprint: (s: Session, stream: string, maps = digestMaps) => {
     const scope = s.scope.data;
     const ids = new Set(streamMaps(s.runs, stream).map((r) => r.id));
@@ -1249,9 +1274,13 @@ export function designDecisions(s: DesignWork): { stream: string; d: DesignDecis
   return out;
 }
 
-function digestDesign(s: Session): string {
+function digestDesign(s: Session, which: "all" | "made" | "open" = "all"): string {
   const choices = s.decisionChoice ?? {};
   return designDecisions(s)
+    .filter(
+      ({ stream, d }) =>
+        which === "all" || (which === "made") === !!choices[decisionKey(stream, d)],
+    )
     .map(({ stream, d }) => {
       const choice = choices[decisionKey(stream, d)];
       const picked =
@@ -1265,7 +1294,50 @@ function digestDesign(s: Session): string {
     .join("\n");
 }
 
-function digestConnects(c: Connects | null): string {
+/**
+ * The finished future state maps, each step with its own number ("F3") and the
+ * current step it takes over from. Generic good practice until the people who
+ * own the process sign it off, and it says so.
+ */
+export function digestFutures(s: DesignWork): string {
+  return s.runs
+    .flatMap((run) => {
+      const p = s.futures?.[run.id];
+      if (run.status !== "done" || p?.status !== "done" || !p.data) return [];
+      const map = p.data.map;
+      const nums = stepNumbers(map);
+      const lanes = new Map((map.lanes ?? []).map((l) => [l.id, l.name]));
+      const steps = (map.steps ?? [])
+        .filter((x) => x?.id && x.title)
+        .map((x) => ({ x, n: nums.get(x.id) ?? "?" }))
+        .sort((a, b) => order(a.n) - order(b.n))
+        .map(
+          ({ x, n }) =>
+            `  F${n} [${lanes.get(x.lane) ?? x.lane}${x.tag ? `, ${x.tag}` : ""}] ${x.title}${
+              x.detail ? ` (${x.detail})` : ""
+            }; ${x.change ?? "changed"}${x.today?.length ? `; takes over from today's ${x.today.join(", ")}` : ""}`,
+        );
+      const stops = (p.data.stops ?? []).map(
+        (x) => `  STOPS today's ${(x.steps ?? []).join(", ")}: ${x.what}`,
+      );
+      return [
+        `## Future state of ${run.map.name ?? run.name} (map id "${run.id}")\n${[...steps, ...stops].join("\n")}`,
+      ];
+    })
+    .join("\n\n");
+}
+
+/** What the design has settled so far, or "" so work made before any of it stays up to date. */
+export function digestSettled(s: Session): string {
+  const made = digestDesign(s, "made");
+  const futures = digestFutures(s);
+  const asked = digestRequirementChanges(s);
+  return `${asked ? `\n\n# Requirements the team added, reworded or left out (these win over the maps: cover what was added, use the new wording, drop what was left out)\n${asked}` : ""}${made ? `\n\n# Design decisions made\n${made}` : ""}${
+    futures ? `\n\n# Future state maps\n${futures}` : ""
+  }`;
+}
+
+export function digestConnects(c: Connects | null): string {
   if (!c) return "";
   const names = new Map((c.systems ?? []).map((x) => [x.id, x.name]));
   const nm = (id: string) => names.get(id) ?? (id === "erp" ? "ERP" : id);
@@ -1301,7 +1373,7 @@ function digestConnects(c: Connects | null): string {
   return `${systems}\n${ints}${exts ? `\n${exts}` : ""}${layers ? `\n${layers}` : ""}${c.blocking ? `\nBlocking: ${c.blocking}` : ""}`;
 }
 
-function digestRegisters(r: Registers): string {
+export function digestRegisters(r: Registers): string {
   const objects = (r.objects ?? [])
     .filter((o) => o?.id && o.name)
     .map(
@@ -1518,6 +1590,41 @@ export function dueDates(
     });
   }
   return out;
+}
+
+/** The tasks this one waits for: what people set, else what the plan says. */
+export function waitsFor(plan: Plan, tr: Tracker, id: string): PlanTask[] {
+  const ids = tr.tasks[id]?.after ?? plan.tasks.find((t) => t.id === id)?.after ?? [];
+  const pick = new Set(ids.filter((x) => x !== id));
+  return plan.tasks.filter((t) => pick.has(t.id));
+}
+
+export type OrderClash = { task: PlanTask; first: PlanTask; why: "dates" | "loop" };
+
+/** Tasks due before something they wait for, and tasks that wait for each other. */
+export function orderClashes(plan: Plan, tr: Tracker, dueOf: (id: string) => string): OrderClash[] {
+  const before = new Map(plan.tasks.map((t) => [t.id, waitsFor(plan, tr, t.id)]));
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>();
+    const queue = [from];
+    while (queue.length) {
+      const id = queue.pop()!;
+      if (id === to) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...(before.get(id) ?? []).map((x) => x.id));
+    }
+    return false;
+  };
+  return plan.tasks.flatMap((task) =>
+    before.get(task.id)!.flatMap((first): OrderClash[] => {
+      if (reaches(first.id, task.id)) return [{ task, first, why: "loop" }];
+      const [a, b] = [dueOf(first.id), dueOf(task.id)];
+      return a && b && a > b && statusOf(tr, task.id) !== "Done"
+        ? [{ task, first, why: "dates" }]
+        : [];
+    }),
+  );
 }
 
 export const statusOf = (tr: Tracker, id: string): TaskStatus =>
@@ -1766,8 +1873,10 @@ export function planSheets(
         ["Status", "As tracked in ezrp."],
         ["Comments", "How many comments the task has in ezrp."],
         ["Comes from", "The scope line, gotcha, integration or map step that created the task."],
+        ["Days of work", "As judged by the person doing it. Blank until someone sets it."],
+        ["Starts after", "The tasks that must finish first."],
       ],
-      widths: [10, 54, 20, 20, 22, 20, 12, 12, 14, 10, 30],
+      widths: [10, 54, 20, 20, 22, 20, 12, 12, 14, 10, 30, 12, 24],
       rows: [
         [
           "Key",
@@ -1781,6 +1890,8 @@ export function planSheets(
           "Status",
           "Comments",
           "Comes from",
+          "Days of work",
+          "Starts after",
         ],
         ...plan.tasks.map((t) => [
           taskKey(plan, t.id),
@@ -1794,6 +1905,10 @@ export function planSheets(
           statusOf(tr, t.id),
           (tr.tasks[t.id]?.comments ?? []).length,
           t.from,
+          tr.tasks[t.id]?.effort ?? "",
+          waitsFor(plan, tr, t.id)
+            .map((x) => taskKey(plan, x.id))
+            .join(", "),
         ]),
       ] as (string | number)[][],
     },
