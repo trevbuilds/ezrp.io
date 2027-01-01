@@ -196,7 +196,7 @@ export function Journey() {
         ref={track}
         style={pinned ? { height: `calc(100vh + ${STAGES.length * 50}vh)` } : undefined}
       >
-        <div className={pinned ? "sticky top-0 flex h-screen flex-col pb-8 pt-20" : ""}>
+        <div className={pinned ? "sticky top-0 flex h-screen flex-col pb-8 pt-16" : ""}>
           <SectionHead id="journey" title="Notes in. Benefits out.">
             One sample project, in the order the work happens. Each stage builds on the last.
           </SectionHead>
@@ -241,10 +241,10 @@ export function Journey() {
           </ol>
           <div
             className={`grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:items-center ${
-              pinned ? "mt-6 min-h-0 flex-1 grid-rows-1" : "mt-10 md:mt-14"
+              pinned ? "mt-6 min-h-0 flex-1 grid-rows-1 min-[1200px]:mx-[calc((100%-min(94vw,1500px))/2)]" : "mt-10 md:mt-14"
             }`}
           >
-            <div key={stage.id} className="scene-in pt-2">
+            <div key={stage.id} className="scene-in pt-2 min-[1800px]:[zoom:1.25]">
               <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
                 {stage.title}
               </h3>
@@ -282,7 +282,7 @@ export function Journey() {
               <div
                 className="flex h-full flex-col overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-40px),transparent)]"
               >
-                <div key={stage.id} className="scene-in my-auto pb-10">
+                <div key={stage.id} className="scene-in my-auto pb-10 min-[1800px]:[zoom:1.25]">
                   {stage.picture}
                 </div>
               </div>

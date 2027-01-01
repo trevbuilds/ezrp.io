@@ -19,7 +19,7 @@ const OPENS_ON: Record<string, string> = {
 };
 
 /** Tall enough to read a whole lane, short enough to leave the page's heading in view. */
-const PANE = "lg:h-[clamp(560px,calc(100vh-250px),860px)]";
+const PANE = "lg:h-[clamp(560px,calc(100vh-250px),980px)]";
 
 const MAPS = sampleMaps.map((m) => {
   const flows = m.steps.flatMap((s) => (s.next ?? []).map((n) => ({ from: s.id, ...n })));
@@ -224,7 +224,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
         >
           <div
             className={`w-max min-w-full [zoom:.68] sm:[zoom:.8] xl:[zoom:.86] ${
-              big ? "min-[1700px]:[zoom:1.1]" : "min-[1500px]:[zoom:1]"
+              big ? "min-[1700px]:[zoom:1.1]" : "min-[1500px]:[zoom:1] min-[2000px]:[zoom:1.25]"
             }`}
           >
             <Swimlane
