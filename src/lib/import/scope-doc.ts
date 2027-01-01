@@ -9,6 +9,7 @@ import type { Block, Doc } from "@/lib/docx-write";
 import { longDate } from "@/lib/xlsx-write";
 import { CONSTRAINT_FIELDS, fitLabel, FITS, integrationOpen, valueStreams } from "./phase2";
 import { openQuestionsOn } from "./process-map";
+import { byCategory } from "./question-groups";
 import type { Session } from "./session";
 
 const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
@@ -135,7 +136,10 @@ export function scopeDoc(
 
   if (asks.length) {
     blocks.push({ kind: "h2", text: "Questions the maps leave open" });
-    for (const q of asks) blocks.push({ kind: "bullet", text: `${q.text} (${q.mapName})` });
+    for (const g of byCategory(asks, (q) => q.text)) {
+      blocks.push({ kind: "p", lead: `${g.category} (${g.items.length})`, text: "", keep: true });
+      for (const q of g.items) blocks.push({ kind: "bullet", text: `${q.text} (${q.mapName})` });
+    }
   }
 
   blocks.push({ kind: "h1", text: "Assumptions and constraints" });

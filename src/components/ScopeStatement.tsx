@@ -24,6 +24,7 @@ import {
 } from "@/lib/import/phase2";
 import { futureInputsNow, futureMaps } from "@/lib/import/future-map";
 import { openQuestionsOn } from "@/lib/import/process-map";
+import { byCategory } from "@/lib/import/question-groups";
 import { included, requirements, weightsSet } from "@/lib/import/selection";
 import { getSession, useSession } from "@/lib/import/session";
 import { isStale, stopGenerating, type Kept } from "@/lib/import/versions";
@@ -435,12 +436,35 @@ export function ScopeStatement() {
                   text="future-state design decision"
                   many="future-state design decisions"
                 />
-                <Settle
-                  n={asks.length}
-                  to="/app/map"
-                  text="question the maps leave open"
-                  many="questions the maps leave open"
-                />
+                {asks.length > 0 && (
+                  <li>
+                    <Link to="/app/map" className="hover:text-primary">
+                      <b>{asks.length}</b>{" "}
+                      {asks.length === 1
+                        ? "question the maps leave open"
+                        : "questions the maps leave open"}{" "}
+                      →
+                    </Link>
+                    <div className="mt-1.5 space-y-1">
+                      {byCategory(asks, (q) => q.text).map((g) => (
+                        <details key={g.category} className="rounded-md border border-border px-3">
+                          <summary className="cursor-pointer py-1.5">
+                            {g.category}{" "}
+                            <span className="text-muted-foreground">{g.items.length}</span>
+                          </summary>
+                          <ul className="space-y-1.5 pb-2 pl-4">
+                            {g.items.map((q) => (
+                              <li key={`${q.mapId}-${q.text}`} className="list-disc">
+                                {q.text}{" "}
+                                <span className="text-muted-foreground">({q.mapName})</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ))}
+                    </div>
+                  </li>
+                )}
                 {!undecided.length &&
                   !asks.length &&
                   !decideFirst.length &&
