@@ -237,7 +237,6 @@ function Header({
 function Journey() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const query = useRouterState({ select: (state) => state.location.searchStr });
-  const hash = useRouterState({ select: (state) => state.location.hash });
   const picks = useStoredPicks();
   const pick = useStoredPick();
   const s = useSession();
@@ -249,7 +248,7 @@ function Journey() {
     scope: s.scope.status === "done",
     plan: s.plan.status === "done",
   };
-  const here = placeAt(pathname, Object.fromEntries(new URLSearchParams(query)), hash)?.stage.id;
+  const here = placeAt(pathname, Object.fromEntries(new URLSearchParams(query)))?.stage.id;
   const steps = JOURNEY.map((stage, i) => ({
     n: i + 1,
     label: stage.label,

@@ -905,12 +905,11 @@ function Card({ children }: { children: ReactNode }) {
 export function StepChat() {
   const pathname = useLocation({ select: (l: { pathname: string }) => l.pathname });
   const search = useLocation({ select: (l: { searchStr: string }) => l.searchStr });
-  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
   const step = stepOf(pathname);
   // The button names the page itself, so it always matches the tab that is open.
   const page = pathname.startsWith("/app/deliverables")
     ? { label: "Deliverables" }
-    : placeAt(pathname, Object.fromEntries(new URLSearchParams(search)), hash)?.page;
+    : placeAt(pathname, Object.fromEntries(new URLSearchParams(search)))?.page;
   const [open, setOpen] = useState(false);
   const inlineCount = useInlineCount();
   const focused = useChatPin();

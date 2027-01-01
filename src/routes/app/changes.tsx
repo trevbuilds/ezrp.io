@@ -193,7 +193,7 @@ function ChangesPage() {
                 <li key={d.name}>
                   <Link
                     to={d.to}
-                    {...(d.hash ? { hash: d.hash } : {})}
+                    {...(d.search ? { search: d.search as never } : {})}
                     className="flex items-center justify-between gap-2 rounded-lg border border-[oklch(0.8_0.1_80)] bg-[oklch(0.97_0.04_85)] px-3 py-2 text-sm hover:border-primary"
                   >
                     <span>{d.name}</span>

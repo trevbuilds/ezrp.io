@@ -249,9 +249,7 @@ function Deliverables() {
               ezrp has made {made} and can make {canMake} more; {shown.length - made - canMake}{" "}
               {shown.length - made - canMake === 1 ? "is" : "are"} yours to write.
               {standard.length > 0 &&
-                ` ${standard.length === shown.length ? "All" : standard.length} of them ${
-                  standard.length === 1 ? "is" : "are"
-                } standard on any ERP programme.`}
+                ` ${standard.length === shown.length ? "Every one" : standard.length} ${standard.length === shown.length || standard.length === 1 ? "is" : "are"} needed on any ERP programme.`}
             </>
           )}
         </p>
@@ -301,7 +299,7 @@ const FIELD =
   "mt-0.5 w-full min-w-0 rounded-md border border-border bg-white px-2 py-1.5 text-[13.5px] text-foreground";
 
 const Small = ({ n }: { n: number }) => (
-  <span className="ml-1.5 font-mono text-[11px] opacity-70">{n}</span>
+  <span className="ml-1 font-mono text-[11px] opacity-70"> {n}</span>
 );
 
 function Pick({

@@ -160,13 +160,23 @@ function DesignPage() {
   const s = useSession();
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
+  // Old links named the tab after a #. Other parts of the page rewrite the
+  // address as it loads, so remember the name and move it to `?tab=`.
+  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
+  const [legacy] = useState(() => optDesignTab({ tab: hash }));
+  useEffect(() => {
+    if (!search.tab && legacy)
+      void navigate({
+        search: (prev) => ({ ...prev, tab: legacy }),
+        replace: true,
+        resetScroll: false,
+      });
+  }, [search.tab, search.scenario, search.stream, legacy, navigate]);
   useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const lens = useLens();
   const streams = lens.shown;
-  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
-  // Prefer `?tab=`; keep legacy `#ctx` / `#ig` hashes working.
-  const on: DesignTabId = search.tab ?? (hash === "ctx" || hash === "ig" ? hash : "bp");
+  const on: DesignTabId = search.tab ?? legacy ?? "bp";
   const stream =
     (search.stream && streams.includes(search.stream) ? search.stream : null) ?? streams[0] ?? "";
   const connectView: ConnectView = search.view ?? "visual";

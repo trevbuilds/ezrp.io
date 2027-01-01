@@ -111,7 +111,7 @@ export function StageTabs({
                 >
                   {p.label}
                   {count(p) > 0 && (
-                    <small className="ml-1 font-mono text-[11px] opacity-70">{count(p)}</small>
+                    <small className="font-mono text-[11px] opacity-70"> {count(p)}</small>
                   )}
                 </Link>
               ))}

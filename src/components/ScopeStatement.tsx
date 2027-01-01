@@ -85,7 +85,7 @@ type Deliverable = {
   state: State;
   count: string;
   to: "/app/scope" | "/app/gotchas" | "/app/design" | "/app/select" | "/app/changes";
-  search?: { view: "fit" } | { tab: "fs" };
+  search?: { view: "fit" } | { tab: "fs" | "bp" | "ctx" | "ig" };
   hash?: string;
 };
 
@@ -170,7 +170,7 @@ export function ScopeStatement() {
       state: stateOf(s.connects, () => inputsNow("connects")),
       count: s.connects.data ? `${systems.length} systems` : "",
       to: "/app/design",
-      hash: "ctx",
+      search: { tab: "ctx" },
     },
     {
       name: "Integrations",
@@ -181,7 +181,7 @@ export function ScopeStatement() {
         ? `${ints.length} integrations · ${ints.filter(integrationOpen).length} to decide`
         : "",
       to: "/app/design",
-      hash: "ig",
+      search: { tab: "ig" },
     },
     {
       name: "Service blueprints",
@@ -190,7 +190,7 @@ export function ScopeStatement() {
       state: bps.length === 0 ? "none" : bpStale ? "stale" : "ready",
       count: streams.length ? `${bps.length} of ${streams.length} value streams` : "",
       to: "/app/design",
-      hash: "bp",
+      search: { tab: "bp" },
     },
     {
       name: "Future state",
@@ -425,14 +425,14 @@ export function ScopeStatement() {
                 <Settle
                   n={intDecisions.length}
                   to="/app/design"
-                  hash="ig"
+                  tab="ig"
                   text="integration decision"
                   many="integration decisions"
                 />
                 <Settle
                   n={toDesign}
                   to="/app/design"
-                  hash="bp"
+                  tab="bp"
                   text="future-state design decision"
                   many="future-state design decisions"
                 />
@@ -519,20 +519,20 @@ export function ScopeStatement() {
 function Settle({
   n,
   to,
-  hash,
+  tab,
   text,
   many,
 }: {
   n: number;
   to: "/app/map" | "/app/gotchas" | "/app/design";
-  hash?: string;
+  tab?: string;
   text: string;
   many: string;
 }) {
   if (!n) return null;
   return (
     <li>
-      <Link to={to} {...(hash ? { hash } : {})} className="hover:text-primary">
+      <Link to={to} {...(tab ? { search: { tab } as never } : {})} className="hover:text-primary">
         <b>{n}</b> {n === 1 ? text : many} →
       </Link>
     </li>

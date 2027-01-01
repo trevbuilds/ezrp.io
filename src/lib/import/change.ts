@@ -511,7 +511,8 @@ export type Downstream = {
     | "/app/config"
     | "/app/people"
     | "/app/cutover";
-  hash?: string;
+  /** Which tab of that page, for the pages that have them. */
+  search?: { tab: string };
   /** Made from inputs that have since changed. */
   stale: boolean;
 };
@@ -524,10 +525,10 @@ export function downstream(s: Session): Downstream[] {
     to: Downstream["to"],
     p: Parameters<typeof isStale>[0],
     now: () => string,
-    hash?: string,
+    tab?: string,
   ) => {
     if (!p?.data || p.status !== "done") return;
-    out.push({ name, to, ...(hash ? { hash } : {}), stale: isStale(p, now()) });
+    out.push({ name, to, ...(tab ? { search: { tab } } : {}), stale: isStale(p, now()) });
   };
   add("Gotchas", "/app/gotchas", s.gotchas, () => inputsNow("gotchas"));
   add(
