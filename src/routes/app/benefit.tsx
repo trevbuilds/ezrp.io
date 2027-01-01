@@ -3,6 +3,7 @@ import { docControl } from "@/lib/import/doc-control";
 import { ArrowRight, Download, Plus, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { StageTabs } from "@/components/StageTabs";
 import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { DownloadEverything, ProjectPackButton } from "@/components/ProjectPackButton";
 import { Commentable } from "@/components/StepChat";
@@ -196,6 +197,8 @@ function BenefitPage() {
               }
             />
 
+            <StageTabs on="benefits" />
+
             {s.benefits.status === "error" && (
               <ErrorNote
                 text={s.benefits.error ?? "Couldn't work out the benefits."}
@@ -216,16 +219,16 @@ function BenefitPage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label="Benefits tracked" value={`${benefits.length}`}>
-                From {pains} pain point{pains === 1 ? "" : "s"} and {gaps} gap
-                {gaps === 1 ? "" : "s"}
+                {pains} fix{pains === 1 ? "es" : ""} a pain point, {gaps} close
+                {gaps === 1 ? "s" : ""} a gap
               </Tile>
               <Tile label="Owners named" value={`${owners}`} of={benefits.length} bar>
                 {owners === benefits.length && owners > 0
                   ? "Every benefit has one owner"
                   : "Name a person for each role below"}
               </Tile>
-              <Tile label="Baselines captured" value={`${baselines}`} of={benefits.length} bar>
-                {benefits.length - baselines} still to measure before cutover
+              <Tile label="Baselines set" value={`${baselines}`} of={benefits.length} bar>
+                {benefits.length - baselines} with no number yet. Check each one before cutover.
               </Tile>
               <Tile label="On track or realised" value={`${good}`} of={benefits.length}>
                 {behind} behind · next review {nextReview(live)}
@@ -495,7 +498,7 @@ function nextReview(live: Date): string {
   for (let m = 3; m <= 36; m += 3) {
     const d = new Date(live);
     d.setMonth(d.getMonth() + m);
-    if (d > now) return fmtShort(d);
+    if (d > now) return `${fmtShort(d)} ${d.getFullYear()}`;
   }
   return "not set";
 }
@@ -895,7 +898,7 @@ function ReviewRhythm({ nowMonth }: { nowMonth: number }) {
       <h2 className="text-lg font-semibold">
         Review rhythm{" "}
         <span className="text-sm font-normal text-muted-foreground">
-          set at gate 5, Benefits owned
+          agreed by gate 5, Benefits owned
         </span>
       </h2>
       <div className="mt-3 grid gap-3 md:grid-cols-4">

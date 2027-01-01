@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { NeedsMaps, NextBanner, PageHead, Panel } from "@/components/delivery";
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { FoundAnswers, StillUnknown } from "@/components/Unknowns";
 import { Button } from "@/components/ui/button";
@@ -145,7 +145,7 @@ function Pack() {
           </>
         }
       />
-      <ScopeTabs on="select" />
+      <StageTabs on="select" />
       <FoundAnswers />
       {!s.scope.data && (
         <p className="rounded-lg border border-border bg-white p-4 text-sm">
@@ -296,12 +296,7 @@ function Pack() {
         </Panel>
       </div>
 
-      <NextBanner
-        title="Next: the plan"
-        sub="Turn the scope into gates, tasks and owners."
-        to="/app/plan"
-        label="Open the plan"
-      />
+      <NextPage from="select" />
     </div>
   );
 }

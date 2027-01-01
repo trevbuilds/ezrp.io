@@ -3,8 +3,8 @@ import { Download } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Commentable } from "@/components/StepChat";
-import { ErrorNote, NextBanner, PageHead, stepIndex, StepChips } from "@/components/delivery";
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { ErrorNote, PageHead, stepIndex, StepChips } from "@/components/delivery";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { scopeBook } from "@/lib/import/books";
 import { useLens } from "@/lib/import/lens";
 import { Button } from "@/components/ui/button";
@@ -189,7 +189,8 @@ export function MapsScope() {
   return (
     <div className="space-y-4">
       <PageHead
-        title="What your maps pull into scope"
+        eyebrow="Scope"
+        title="Fit and gap"
         sub="Every scope line exists because of a step, a pain point or a gap on one of your maps. Nothing is here just because an ERP happens to include it."
         actions={
           lines.length > 0 && (
@@ -215,7 +216,7 @@ export function MapsScope() {
         }
       />
 
-      <ScopeTabs on="fit" />
+      <StageTabs on="fit" />
 
       {s.scope.status === "error" && (
         <ErrorNote
@@ -321,22 +322,7 @@ export function MapsScope() {
         </section>
       )}
 
-      {!working && lines.length > 0 && (
-        <NextBanner
-          title={
-            vendor
-              ? `Next: gotchas to check on ${vendor}`
-              : "Next: the questions to put to every vendor"
-          }
-          sub={
-            vendor
-              ? "You named a system, so we check your steps against its common trouble spots."
-              : "No system chosen yet, so the gotchas stay vendor-neutral."
-          }
-          to="/app/gotchas"
-          label="See the gotchas"
-        />
-      )}
+      {!working && lines.length > 0 && <NextPage from="fit" />}
     </div>
   );
 }

@@ -484,6 +484,14 @@ export const DEPENDS: Record<ChangeArea, string[]> = {
     "Service blueprints",
     "How it connects",
     "Integrations",
+    "Requirements",
+    "Data migration",
+    "Reports",
+    "Roles and access",
+    "Configuration",
+    "Training and change",
+    "Testing",
+    "Cutover and support",
     "Plan",
     "Benefits register",
   ],
@@ -496,13 +504,15 @@ export type Downstream = {
   to:
     | "/app/gotchas"
     | "/app/design"
+    | "/app/tests"
     | "/app/plan"
     | "/app/benefit"
     | "/app/access"
     | "/app/config"
     | "/app/people"
     | "/app/cutover";
-  hash?: string;
+  /** Which tab of that page, for the pages that have them. */
+  search?: { tab: string };
   /** Made from inputs that have since changed. */
   stale: boolean;
 };
@@ -515,10 +525,10 @@ export function downstream(s: Session): Downstream[] {
     to: Downstream["to"],
     p: Parameters<typeof isStale>[0],
     now: () => string,
-    hash?: string,
+    tab?: string,
   ) => {
     if (!p?.data || p.status !== "done") return;
-    out.push({ name, to, ...(hash ? { hash } : {}), stale: isStale(p, now()) });
+    out.push({ name, to, ...(tab ? { search: { tab } } : {}), stale: isStale(p, now()) });
   };
   add("Gotchas", "/app/gotchas", s.gotchas, () => inputsNow("gotchas"));
   add(
@@ -544,6 +554,8 @@ export function downstream(s: Session): Downstream[] {
       () => futureInputsNow(run.id) ?? "",
       "fs",
     );
+  add("Data migration and reports", "/app/design", s.registers, () => inputsNow("registers"), "dm");
+  add("Test scenarios", "/app/tests", s.tests, () => inputsNow("tests"));
   for (const k of DRAFTED_PAPERS)
     add(
       PAPERS[k].title,

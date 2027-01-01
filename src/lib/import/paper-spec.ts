@@ -49,7 +49,7 @@ export type Paper = {
   title: string;
   /** In a sentence: "the roles and access design". */
   what: string;
-  eyebrow: "Scope" | "Plan" | "Deliver";
+  eyebrow: "Plan" | "Deliver";
   sub: string;
   file: string;
   /** Who the workbook is for. */
@@ -81,7 +81,7 @@ export const PAPERS: Record<PaperKey, Paper> = {
     key: "access",
     title: "Roles and access",
     what: "the roles and access design",
-    eyebrow: "Scope",
+    eyebrow: "Deliver",
     sub: "Who can do what in the new system, which duties one person should not hold together, and who can approve how much. A draft from your maps and good practice for your auditors and process owners to settle.",
     file: "roles-and-access",
     readers: "Process owners, internal audit and the security lead",
@@ -286,7 +286,7 @@ Never state a dollar limit, a threshold or a policy the input doesn't give. Wher
     key: "config",
     title: "Configuration",
     what: "the configuration workbook",
-    eyebrow: "Scope",
+    eyebrow: "Deliver",
     sub: "The chart of accounts, the settings someone has to choose and the code lists, ready for your finance lead and implementer to fill in and agree.",
     file: "configuration-workbook",
     readers: "The finance lead and the implementer",
@@ -1110,7 +1110,7 @@ Work from the systems, integrations, data, reports, test scenarios, plan and con
     key: "defects",
     title: "Defects",
     what: "the defect log",
-    eyebrow: "Plan",
+    eyebrow: "Deliver",
     sub: "What failed in testing, how serious it is, who is fixing it and whether it passed the second time.",
     file: "defects",
     readers: "The test lead and the implementer",

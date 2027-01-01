@@ -2,17 +2,10 @@ import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react
 import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
-import {
-  ErrorNote,
-  NeedsMaps,
-  NextBanner,
-  PageHead,
-  stepIndex,
-  StepChips,
-} from "@/components/delivery";
+import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { BasisBanner, DecideSteps, DecisionTable } from "@/components/design-decisions";
 import { FutureState } from "@/components/FutureState";
-import { ScopeTabs, type ScopeTab } from "@/components/ScopeTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { Commentable } from "@/components/StepChat";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
@@ -71,6 +64,7 @@ import {
   type DesignTabId,
 } from "@/lib/import/programme-url";
 import { setSession, useSession } from "@/lib/import/session";
+import { placeOf } from "@/lib/journey";
 import { downloadXlsx, exportStem, type SheetOut } from "@/lib/xlsx-write";
 import { Versions } from "@/components/Versions";
 import { AiWorking, GenerateCard } from "@/components/AiWorking";
@@ -166,13 +160,23 @@ function DesignPage() {
   const s = useSession();
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
+  // Old links named the tab after a #. Other parts of the page rewrite the
+  // address as it loads, so remember the name and move it to `?tab=`.
+  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
+  const [legacy] = useState(() => optDesignTab({ tab: hash }));
+  useEffect(() => {
+    if (!search.tab && legacy)
+      void navigate({
+        search: (prev) => ({ ...prev, tab: legacy }),
+        replace: true,
+        resetScroll: false,
+      });
+  }, [search.tab, search.scenario, search.stream, legacy, navigate]);
   useProgrammeScenario(search.scenario);
   const done = s.runs.filter((r) => r.status === "done");
   const lens = useLens();
   const streams = lens.shown;
-  const hash = useLocation({ select: (l: { hash: string }) => l.hash });
-  // Prefer `?tab=`; keep legacy `#ctx` / `#ig` hashes working.
-  const on: ScopeTab = search.tab ?? (hash === "ctx" || hash === "ig" ? hash : "bp");
+  const on: DesignTabId = search.tab ?? legacy ?? "bp";
   const stream =
     (search.stream && streams.includes(search.stream) ? search.stream : null) ?? streams[0] ?? "";
   const connectView: ConnectView = search.view ?? "visual";
@@ -228,8 +232,8 @@ function DesignPage() {
   const big = lens.zoom === "big" && streams.length > 1;
 
   useEffect(() => {
-    // The Future state tab doesn't need the blueprint, so it doesn't pay for one.
-    if (!stream || big || on === "fs") return;
+    // Only the blueprints tab needs a blueprint, so no other tab pays for one.
+    if (!stream || big || on !== "bp") return;
     // The blueprint is drawn on top of the systems view, so that comes first.
     // Made together, the blueprint was out of date the moment the systems landed.
     const { status, stopped } = s.connects;
@@ -237,7 +241,7 @@ function DesignPage() {
     const bp = s.blueprints[stream];
     if (!bp || (bp.status === "idle" && !bp.stopped)) void startBlueprint(stream);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream, big, on === "fs", s.connects.status]);
+  }, [stream, big, on === "bp", s.connects.status]);
 
   const info = useMemo(() => stepIndex(s.runs), [s.runs]);
   const bp = stream ? s.blueprints[stream] : undefined;
@@ -287,10 +291,8 @@ function DesignPage() {
         ) : (
           <>
             <PageHead
-              eyebrow={on === "fs" ? "Scope" : `Scope · ${stream || "Service design"}`}
-              title={
-                on === "fs" ? "Decide how the work will run" : "Design the service, then the system"
-              }
+              eyebrow={placeOf(on).stage.label}
+              title={placeOf(on).page.label}
               sub={`Built from your ${done.length} maps${s.scope.data ? " and the scope" : ""}. Every cell traces back to a step, a pain point or a gap. Click any cell to edit it. The decisions you make here go into your plan.`}
               actions={
                 <>
@@ -309,7 +311,7 @@ function DesignPage() {
               }
             />
             <div className="h-3" />
-            <ScopeTabs on={on} zoom={on === "bp"} />
+            <StageTabs on={on} zoom={on === "bp"} />
 
             {/* ---------------------------------------------------------- future state maps */}
             {on === "fs" && (
@@ -584,12 +586,7 @@ function DesignPage() {
 
             {s.connects.status === "done" && (
               <div className="mt-6">
-                <NextBanner
-                  title="Next: the plan"
-                  sub="Every integration, decision and moment that matters becomes a task, a test or a risk across the five gates."
-                  to="/app/plan"
-                  label="Build the plan"
-                />
+                <NextPage from={on} />
               </div>
             )}
           </>

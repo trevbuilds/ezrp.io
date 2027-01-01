@@ -104,6 +104,7 @@ export function approvables(s: Session): Approvable[] {
     add("Plan and delivery", `${here}case`, `Business case${note}`, "/app/business-case", [
       lines,
       caseSums(s),
+      s.bizCase?.recommendation ?? "",
     ]);
   return out;
 }

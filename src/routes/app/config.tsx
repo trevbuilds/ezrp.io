@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { StageTabs } from "@/components/StageTabs";
 import { PaperPage } from "@/components/PaperPage";
 import { PAPERS } from "@/lib/import/paper-spec";
 
@@ -19,7 +19,7 @@ function Page() {
       paper="config"
       tab={tab}
       onTab={(t) => void navigate({ search: { tab: t }, replace: true })}
-      nav={<ScopeTabs on="config" />}
+      nav={<StageTabs on="config" />}
     />
   );
 }

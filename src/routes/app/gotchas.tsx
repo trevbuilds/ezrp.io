@@ -2,16 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
-import {
-  ErrorNote,
-  NeedsMaps,
-  NextBanner,
-  PageHead,
-  stepIndex,
-  StepChips,
-} from "@/components/delivery";
+import { ErrorNote, NeedsMaps, PageHead, stepIndex, StepChips } from "@/components/delivery";
 import { GotchaSource, SourceSummary } from "@/components/GotchaSources";
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { Commentable } from "@/components/StepChat";
 import { useLens } from "@/lib/import/lens";
 import { SiteShell } from "@/components/SiteShell";
@@ -143,7 +136,7 @@ function GotchasPage() {
           <>
             <PageHead
               eyebrow="Scope"
-              title={vendor ? `Gotchas to check on ${vendor}` : "Questions to put to every vendor"}
+              title={vendor ? `Gotchas: ${vendor}` : "Gotchas"}
               sub={
                 vendor
                   ? `You're heading to ${vendor}. These are the places where the way you work today tends to collide with how the system works, tied to the step each one affects.`
@@ -201,7 +194,7 @@ function GotchasPage() {
               }
             />
 
-            <ScopeTabs on="gotchas" />
+            <StageTabs on="gotchas" />
 
             <div className="rounded-xl border border-[#ffdc4a] bg-[#fff6b6]/60 px-4 py-2.5 text-sm">
               <b>General advice.</b> Each gotcha says what is typical, not what your contract or
@@ -377,14 +370,7 @@ function GotchasPage() {
               </aside>
             </div>
 
-            {!working && gotchas.length > 0 && (
-              <NextBanner
-                title="Next: design the service"
-                sub="Service blueprints for each value stream, how the new system connects to everything around it, and the integration register."
-                to="/app/design"
-                label="See the blueprints"
-              />
-            )}
+            {!working && gotchas.length > 0 && <NextPage from="gotchas" />}
           </>
         )}
       </div>

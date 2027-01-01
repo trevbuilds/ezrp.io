@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { Chip, Field, Pick, SignerBox, useSigner } from "@/components/fields";
-import { ScopeTabs } from "@/components/ScopeTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { logActivity } from "@/lib/import/activity";
@@ -117,7 +117,7 @@ function Requirements() {
           </Button>
         }
       />
-      <ScopeTabs on="requirements" />
+      <StageTabs on="requirements" />
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         {SHOW.map(([k, l]) => (
           <Chip key={k} on={show === k} n={n[k]} onClick={() => setShow(k)}>
@@ -177,6 +177,7 @@ function Requirements() {
           </Panel>
         );
       })}
+      <NextPage from="requirements" />
     </>
   );
 }

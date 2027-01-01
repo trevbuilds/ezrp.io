@@ -7,7 +7,6 @@ import {
   ErrorNote,
   GateStepper,
   NeedsMaps,
-  NextBanner,
   PageHead,
   Panel,
   WorkstreamMatrix,
@@ -24,7 +23,7 @@ import {
 import { ProgrammeTasks } from "@/components/ProgrammeTasks";
 import { ProjectPackButton, TasksCsvButton } from "@/components/ProjectPackButton";
 import { SendToJiraButton } from "@/components/SendToJira";
-import { PlanTabs } from "@/components/PlanTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { useEditLog } from "@/hooks/use-edit-log";
@@ -307,7 +306,7 @@ function PlanPage() {
             </>
           }
         />
-        <PlanTabs on="/app/plan" />
+        <StageTabs on="plan" />
         <ChangeBar area="plan" />
 
         {compare && compare.length > 1 && (
@@ -495,14 +494,7 @@ function PlanPage() {
               </SectionAnchor>
             </PlanSectionShell>
 
-            {!working && (
-              <NextBanner
-                title="Next: run it"
-                sub="Deliver tracks where you are, what's at risk and what's waiting on a decision, gate by gate."
-                to="/app/deliver"
-                label="Start delivering"
-              />
-            )}
+            {!working && <NextPage from="plan" />}
           </>
         )}
       </div>
