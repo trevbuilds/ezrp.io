@@ -73,7 +73,11 @@ export type ActivityKind =
   | "impact-assessed"
   | "impact-noted"
   | "impact-dismissed"
-  | "impact-restored";
+  | "impact-restored"
+  | "shared"
+  | "share-changed"
+  | "share-removed"
+  | "merged";
 
 export type ActivityEntry = {
   id: string;

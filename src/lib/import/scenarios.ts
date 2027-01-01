@@ -326,7 +326,8 @@ export function ensureScenarios(s: Session): Session {
   };
 }
 
-const SCENARIO_KEYS: (
+/** The open scenario's fields, which also sit at the top of the session. */
+export const SCENARIO_KEYS: (
   keyof Scenario | "resources" | "decisionChoice" | "modulesOut" | "brief" | "scopeNotes"
 )[] = [
   "scope",

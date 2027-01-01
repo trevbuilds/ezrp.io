@@ -69,6 +69,7 @@ import { Route as AppDesignRouteImport } from './routes/app/design'
 import { Route as AppGotchasRouteImport } from './routes/app/gotchas'
 import { Route as AppIncomingRouteImport } from './routes/app/incoming'
 import { Route as AppIssuesRouteImport } from './routes/app/issues'
+import { Route as AppJoinRouteImport } from './routes/app/join'
 import { Route as AppMapRouteImport } from './routes/app/map'
 import { Route as AppPeopleRouteImport } from './routes/app/people'
 import { Route as AppPlanRouteImport } from './routes/app/plan'
@@ -78,6 +79,7 @@ import { Route as AppRequirementsRouteImport } from './routes/app/requirements'
 import { Route as AppRespondRouteImport } from './routes/app/respond'
 import { Route as AppScopeRouteImport } from './routes/app/scope'
 import { Route as AppSelectRouteImport } from './routes/app/select'
+import { Route as AppSharingRouteImport } from './routes/app/sharing'
 import { Route as AppTestsRouteImport } from './routes/app/tests'
 import { Route as AppWorkRouteImport } from './routes/app/work'
 import { Route as BuildIndexRouteImport } from './routes/build/index'
@@ -402,6 +404,11 @@ const AppIssuesRoute = AppIssuesRouteImport.update({
   path: '/app/issues',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppJoinRoute = AppJoinRouteImport.update({
+  id: '/app/join',
+  path: '/app/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppMapRoute = AppMapRouteImport.update({
   id: '/app/map',
   path: '/app/map',
@@ -445,6 +452,11 @@ const AppScopeRoute = AppScopeRouteImport.update({
 const AppSelectRoute = AppSelectRouteImport.update({
   id: '/app/select',
   path: '/app/select',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppSharingRoute = AppSharingRouteImport.update({
+  id: '/app/sharing',
+  path: '/app/sharing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppTestsRoute = AppTestsRouteImport.update({
@@ -618,6 +630,7 @@ export interface FileRoutesByFullPath {
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
   '/app/issues': typeof AppIssuesRoute
+  '/app/join': typeof AppJoinRoute
   '/app/map': typeof AppMapRoute
   '/app/people': typeof AppPeopleRoute
   '/app/plan': typeof AppPlanRoute
@@ -627,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/sharing': typeof AppSharingRoute
   '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
@@ -709,6 +723,7 @@ export interface FileRoutesByTo {
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
   '/app/issues': typeof AppIssuesRoute
+  '/app/join': typeof AppJoinRoute
   '/app/map': typeof AppMapRoute
   '/app/people': typeof AppPeopleRoute
   '/app/plan': typeof AppPlanRoute
@@ -718,6 +733,7 @@ export interface FileRoutesByTo {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/sharing': typeof AppSharingRoute
   '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
@@ -802,6 +818,7 @@ export interface FileRoutesById {
   '/app/gotchas': typeof AppGotchasRoute
   '/app/incoming': typeof AppIncomingRoute
   '/app/issues': typeof AppIssuesRoute
+  '/app/join': typeof AppJoinRoute
   '/app/map': typeof AppMapRoute
   '/app/people': typeof AppPeopleRoute
   '/app/plan': typeof AppPlanRoute
@@ -811,6 +828,7 @@ export interface FileRoutesById {
   '/app/respond': typeof AppRespondRoute
   '/app/scope': typeof AppScopeRoute
   '/app/select': typeof AppSelectRoute
+  '/app/sharing': typeof AppSharingRoute
   '/app/tests': typeof AppTestsRoute
   '/app/work': typeof AppWorkRoute
   '/build/$slug': typeof BuildSlugRoute
@@ -897,6 +915,7 @@ export interface FileRouteTypes {
     | '/app/gotchas'
     | '/app/incoming'
     | '/app/issues'
+    | '/app/join'
     | '/app/map'
     | '/app/people'
     | '/app/plan'
@@ -906,6 +925,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/sharing'
     | '/app/tests'
     | '/app/work'
     | '/build/$slug'
@@ -988,6 +1008,7 @@ export interface FileRouteTypes {
     | '/app/gotchas'
     | '/app/incoming'
     | '/app/issues'
+    | '/app/join'
     | '/app/map'
     | '/app/people'
     | '/app/plan'
@@ -997,6 +1018,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/sharing'
     | '/app/tests'
     | '/app/work'
     | '/build/$slug'
@@ -1080,6 +1102,7 @@ export interface FileRouteTypes {
     | '/app/gotchas'
     | '/app/incoming'
     | '/app/issues'
+    | '/app/join'
     | '/app/map'
     | '/app/people'
     | '/app/plan'
@@ -1089,6 +1112,7 @@ export interface FileRouteTypes {
     | '/app/respond'
     | '/app/scope'
     | '/app/select'
+    | '/app/sharing'
     | '/app/tests'
     | '/app/work'
     | '/build/$slug'
@@ -1167,6 +1191,7 @@ export interface RootRouteChildren {
   AppGotchasRoute: typeof AppGotchasRoute
   AppIncomingRoute: typeof AppIncomingRoute
   AppIssuesRoute: typeof AppIssuesRoute
+  AppJoinRoute: typeof AppJoinRoute
   AppMapRoute: typeof AppMapRoute
   AppPeopleRoute: typeof AppPeopleRoute
   AppPlanRoute: typeof AppPlanRoute
@@ -1176,6 +1201,7 @@ export interface RootRouteChildren {
   AppRespondRoute: typeof AppRespondRoute
   AppScopeRoute: typeof AppScopeRoute
   AppSelectRoute: typeof AppSelectRoute
+  AppSharingRoute: typeof AppSharingRoute
   AppTestsRoute: typeof AppTestsRoute
   AppWorkRoute: typeof AppWorkRoute
   BuildSlugRoute: typeof BuildSlugRoute
@@ -1619,6 +1645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIssuesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/join': {
+      id: '/app/join'
+      path: '/app/join'
+      fullPath: '/app/join'
+      preLoaderRoute: typeof AppJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/map': {
       id: '/app/map'
       path: '/app/map'
@@ -1680,6 +1713,13 @@ declare module '@tanstack/react-router' {
       path: '/app/select'
       fullPath: '/app/select'
       preLoaderRoute: typeof AppSelectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/sharing': {
+      id: '/app/sharing'
+      path: '/app/sharing'
+      fullPath: '/app/sharing'
+      preLoaderRoute: typeof AppSharingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/tests': {
@@ -1944,6 +1984,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppGotchasRoute: AppGotchasRoute,
   AppIncomingRoute: AppIncomingRoute,
   AppIssuesRoute: AppIssuesRoute,
+  AppJoinRoute: AppJoinRoute,
   AppMapRoute: AppMapRoute,
   AppPeopleRoute: AppPeopleRoute,
   AppPlanRoute: AppPlanRoute,
@@ -1953,6 +1994,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRespondRoute: AppRespondRoute,
   AppScopeRoute: AppScopeRoute,
   AppSelectRoute: AppSelectRoute,
+  AppSharingRoute: AppSharingRoute,
   AppTestsRoute: AppTestsRoute,
   AppWorkRoute: AppWorkRoute,
   BuildSlugRoute: BuildSlugRoute,

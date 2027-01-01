@@ -8,6 +8,8 @@ import type { Constraints } from "./phase2";
 import { mergeMapEdits, pushMapSnapshot, restoreMapVersion } from "./map-edits";
 import {
   getSession,
+  isReadOnly,
+  refuseChange,
   pickedSheets,
   setSession,
   updateRun,
@@ -158,6 +160,10 @@ export async function streamJson(
   onThinking?: (text?: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
+  if (isReadOnly()) {
+    refuseChange();
+    throw new StoppedError();
+  }
   const own = new AbortController();
   let stalled = false;
   let reader: ReadableStreamDefaultReader<string> | null = null;

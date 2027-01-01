@@ -27,17 +27,20 @@ import {
   projectsKey,
   projectTitle,
   startNewProject,
+  useOpenProject,
   useProjectSaveStatus,
 } from "@/lib/saved-projects";
 import { logActivity } from "@/lib/import/activity";
 import { openPath } from "@/lib/portfolio-stage";
-import { getSession, setSession, useSession } from "@/lib/import/session";
+import { getSession, setSession, useReadOnly, useSession } from "@/lib/import/session";
+import { roleLabel } from "@/lib/sharing";
 import { StepChat } from "./StepChat";
 import { GeneratingBar } from "./AiWorking";
 import { NotificationsBell } from "./NotificationsBell";
 import { PrintMasthead } from "./PrintMasthead";
 import { ProgrammeSearch } from "./ProgrammeSearch";
 import { ScenarioPicker } from "./ScenarioBar";
+import { ShareBar } from "./ShareBar";
 import { SignInButton } from "./SignInButton";
 import { LogoMark } from "./Logo";
 import { SiteFooter } from "./site/SiteFooter";
@@ -225,6 +228,7 @@ function Header({
       </div>
       <DeletionBar />
       {showProjectBar && <ProjectBar wide={wide} />}
+      <ShareBar />
     </header>
   );
 }
@@ -519,11 +523,15 @@ function ProjectBar({ wide }: { wide: boolean }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const readOnly = useReadOnly();
+  const role = useOpenProject()?.role;
   if (!hasWork(s)) return null;
   const title = projectTitle(s);
-  const saved = !user
-    ? "Not saved: sign in to keep it"
-    : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
+  const saved = readOnly
+    ? ""
+    : !user
+      ? "Not saved: sign in to keep it"
+      : { idle: "", saving: "Saving…", saved: "Saved", error: "Couldn't save, retrying" }[status];
   const rename = () => {
     const name = draft.trim();
     const before = s.project?.name?.trim() ?? "";
@@ -591,18 +599,20 @@ function ProjectBar({ wide }: { wide: boolean }) {
                 {title}
               </Link>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setDraft(s.project?.name ?? title);
-                setEditing(true);
-              }}
-              className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white hover:text-foreground"
-              title="Rename this project"
-              aria-label="Rename this project"
-            >
-              <Pencil className="size-3.5" />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(s.project?.name ?? title);
+                  setEditing(true);
+                }}
+                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white hover:text-foreground"
+                title="Rename this project"
+                aria-label="Rename this project"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+            )}
             <span className="hidden h-4 w-px shrink-0 bg-border sm:block" aria-hidden />
             {/* One scenario signal: chips + tools beside the project name, above exports. */}
             <ScenarioPicker className="min-w-0" />
@@ -621,6 +631,15 @@ function ProjectBar({ wide }: { wide: boolean }) {
         {!editing && (
           <>
             <span className="ml-auto hidden shrink-0 text-muted-foreground lg:inline">{saved}</span>
+            {user && !pathname.startsWith("/app/sharing") && (
+              <Link
+                to="/app/sharing"
+                className="shrink-0 underline underline-offset-2"
+                title="Who can open this project, and what they have approved"
+              >
+                {role ? roleLabel[role] : "Share"}
+              </Link>
+            )}
             {!pathname.startsWith("/app/project") && (
               <Link
                 to="/app/project"
@@ -708,7 +727,7 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
                   ? "Open now"
                   : switching === p.id
                     ? "Opening…"
-                    : `Updated ${new Date(p.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`}
+                    : `Updated ${new Date(p.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}${p.role ? ` · shared with you, ${roleLabel[p.role].toLowerCase()}` : ""}`}
               </span>
             </span>
           </DropdownMenuItem>
@@ -721,6 +740,9 @@ function ProjectSwitcher({ userId, title }: { userId: string; title: string }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/app/project">Settings and sources</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/app/sharing">Sharing and approvals</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/app/work">All projects, archived and deleted</Link>
