@@ -3,6 +3,7 @@ import { ChevronRight, Search } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { NewInLibrary } from "@/components/FieldLessons";
+import { MyLibrary } from "@/components/GuideWiki";
 import { SiteShell } from "@/components/SiteShell";
 import { PageHead, WRAP } from "@/components/site/parts";
 import { parsePicks, serialisePicks } from "@/content/scope";
@@ -254,6 +255,7 @@ function GuideLibrary() {
           </div>
         )}
 
+        {!hasFilter && <MyLibrary />}
         {!hasFilter && <NewInLibrary />}
 
         {picks.length > 0 && (

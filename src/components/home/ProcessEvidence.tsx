@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { OpenSample } from "@/components/sample/OpenSample";
@@ -18,6 +18,9 @@ const OPENS_ON: Record<string, string> = {
   "pay-crew": "rules",
 };
 
+/** Tall enough to read a whole lane, short enough to leave the page's heading in view. */
+const PANE = "lg:h-[clamp(560px,calc(100vh-250px),980px)]";
+
 const MAPS = sampleMaps.map((m) => {
   const flows = m.steps.flatMap((s) => (s.next ?? []).map((n) => ({ from: s.id, ...n })));
   return { ...m, flows, order: flowOrder(m.steps, flows).order };
@@ -34,6 +37,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
   const [mapId, setMapId] = useState(MAPS[0]!.id);
   const [stepId, setStepId] = useState(OPENS_ON[MAPS[0]!.id]!);
   const [line, setLine] = useState<Line | null>(null);
+  const [big, setBig] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const cited = useRef<HTMLTableRowElement>(null);
@@ -119,6 +123,26 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
     first.current = false;
   }, [reveal, mapId]);
 
+  // Expanded: the whole window, Escape to leave, and the page behind stays put.
+  useEffect(() => {
+    if (!big) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setBig(false);
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.body.style.overflow = was;
+      window.removeEventListener("keydown", esc);
+    };
+  }, [big]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      reveal(false);
+      draw();
+    }, 60);
+    return () => clearTimeout(t);
+  }, [big, reveal, draw]);
+
   const pickMap = (id: string) => {
     setMapId(id);
     setStepId(OPENS_ON[id] ?? MAPS.find((m) => m.id === id)!.order[0]!.id);
@@ -140,7 +164,11 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
   return (
     <div
       ref={frame}
-      className="relative overflow-hidden rounded-[6px] border border-foreground/20 bg-card shadow-[0_40px_80px_-48px_rgba(15,45,34,.45)]"
+      className={`overflow-hidden border border-foreground/20 bg-card ${
+        big
+          ? "fixed inset-2 z-[60] flex flex-col rounded-[10px] shadow-[0_0_0_100vmax_rgba(15,20,18,.55)] md:inset-4"
+          : "relative rounded-[6px] shadow-[0_40px_80px_-48px_rgba(15,45,34,.45)]"
+      }`}
     >
       <div className="flex items-stretch justify-between border-b border-border">
         <div
@@ -171,17 +199,34 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
         >
           Use your own notes
         </button>
+        <button
+          type="button"
+          onClick={() => setBig((b) => !b)}
+          aria-pressed={big}
+          className="hidden shrink-0 items-center gap-2 border-l border-border px-5 text-[14.5px] font-medium hover:bg-muted lg:flex"
+        >
+          {big ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4" />}
+          {big ? "Close" : "Expand"}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] ${
+          big ? "min-h-0 flex-1 overflow-y-auto lg:grid-rows-1 lg:overflow-hidden" : ""
+        }`}
+      >
         <div
           ref={view}
           tabIndex={0}
           role="region"
           aria-label={`Map: ${map.name}. Scrolls.`}
-          className="h-[400px] overflow-auto bg-white p-3 lg:h-[600px]"
+          className={`h-[400px] overflow-auto bg-white p-3 ${big ? "lg:h-full" : PANE}`}
         >
-          <div className="w-max min-w-full [zoom:.68] sm:[zoom:.8] xl:[zoom:.86]">
+          <div
+            className={`w-max min-w-full [zoom:.68] sm:[zoom:.8] xl:[zoom:.86] ${
+              big ? "min-[1700px]:[zoom:1.1]" : "min-[1500px]:[zoom:1] min-[2000px]:[zoom:1.25]"
+            }`}
+          >
             <Swimlane
               key={mapId}
               lanes={map.lanes}
@@ -193,7 +238,7 @@ export function ProcessEvidence({ onOwnNotes }: { onOwnNotes: () => void }) {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col border-t border-border bg-card lg:h-[600px] lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <div className={`flex min-w-0 flex-col border-t border-border bg-card ${big ? "lg:h-full" : PANE} lg:overflow-y-auto lg:border-l lg:border-t-0`}>
           <div className="flex items-start justify-between gap-4 p-5 pb-4 lg:p-6 lg:pb-5">
             <div className="min-w-0" aria-live="polite">
               <p className="text-[14px] text-muted-foreground">

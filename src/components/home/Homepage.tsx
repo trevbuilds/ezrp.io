@@ -889,12 +889,12 @@ export function Homepage() {
             Click a step on the sample map. See the words behind it, and what they became in scope,
             plan and benefits.
           </SectionHead>
-          <div className="mt-10 md:mt-14">
+          <div className="mt-10 min-[1400px]:mx-[calc((100%-min(96vw,1900px))/2)] md:mt-14">
             <ProcessEvidence onOwnNotes={chooseFiles} />
           </div>
         </section>
         <Lit id="once" backdrop={<Aurora />}>
-          Your sessions go in once. Maps, scope, plan and benefits all come out of the same project.
+          Spend your hours on judgement, not transcription. Your notes become first-draft maps, scope, plan and benefits, each line traced to what your people said.
         </Lit>
         <Connections />
         <TraceTable />

@@ -11,20 +11,13 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { OpenSample } from "@/components/sample/OpenSample";
 import { THREADS } from "@/components/sample/threads";
-import { LOGOS } from "@/components/site/logos";
 import { Arrow, CARD, GO, PRIMARY, SectionHead } from "@/components/site/parts";
 import { usePinned, useTrack } from "@/components/site/scroll";
-import { Swimlane } from "@/components/Swimlane";
 import { block, jobs, tint, type JobId } from "@/content/jobs";
-import { sampleMaps } from "@/content/sample-project/maps";
-import { interviews, sampleWorkbook } from "@/content/sample-project/notes";
 
-import { ChangePanel } from "./ChangeDemo";
-import { DocSheet } from "./Deliverables";
+import { IMPACT } from "./ChangeDemo";
 
-const first = sampleMaps[0]!;
 const scans = THREADS[0]!;
-const DOC = { scope: "scope", choose: "register", plan: "plan", benefits: "benefits" } as const;
 
 /** A person, as a small coloured disc. Who they are is said in words beside it. */
 export function Face({ hue, className = "size-7" }: { hue: JobId; className?: string }) {
@@ -36,46 +29,6 @@ export function Face({ hue, className = "size-7" }: { hue: JobId; className?: st
     >
       <UserRound className="size-[58%]" strokeWidth={2.2} />
     </span>
-  );
-}
-
-const HUES: JobId[] = ["choose", "benefits", "plan", "scope"];
-const SAID = ["inbox", "scan", "bsb"].map((id) => interviews.find((i) => i.id === id)!);
-
-/** Stage one: the interview notes as they came, each line with who said it. */
-function NotesSheet() {
-  const roles = [...new Set(SAID.map((s) => s.who))];
-  return (
-    <div className="rounded-[12px] bg-white text-[#16181a] shadow-[0_1px_12px_rgba(0,0,0,.06)]">
-      <p className="flex items-center gap-2.5 border-b border-[#e8e8ed] px-5 py-3.5 text-[14px] font-medium">
-        <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0" fill={LOGOS.excel.hex}>
-          <path d={LOGOS.excel.d} />
-        </svg>
-        <span className="truncate">{sampleWorkbook.fileName}</span>
-      </p>
-      <ul>
-        {SAID.map((s, n) => (
-          <li
-            key={s.id}
-            className="grid grid-cols-[28px_minmax(0,1fr)] gap-3.5 border-b border-[#e8e8ed] px-5 py-4 last:border-0"
-          >
-            <Face hue={HUES[roles.indexOf(s.who) % HUES.length]!} />
-            <div>
-              <p className="text-[12.5px] text-[#5b616b]">
-                {s.who}, on {s.area.toLowerCase()}
-              </p>
-              <p
-                className={`mt-1 text-[15.5px] leading-[1.45] ${
-                  n === 1 ? "rounded-[4px] bg-[var(--marker)] px-1.5 py-0.5" : ""
-                }`}
-              >
-                “{s.said}”
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -111,6 +64,154 @@ function Trail() {
   );
 }
 
+/**
+ * Every stage from here is one big card about one thing: the sentence about
+ * scans fixed by hand, as it turns up in each document. The small line on top
+ * says where it came from, so each stage visibly grows out of the one before.
+ */
+function Big({ from, tag, children }: { from: string; tag?: string; children: ReactNode }) {
+  return (
+    <div className="rounded-[16px] bg-white p-6 text-[#16181a] shadow-[0_2px_24px_rgba(0,0,0,.08)] md:p-8">
+      <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-[#5b616b]">
+        <span className="font-medium text-[#16181a]">{from}</span>
+        {tag && <span className="tabular-nums">· {tag}</span>}
+      </p>
+      <div className="mt-4">{children}</div>
+    </div>
+  );
+}
+
+const BIG =
+  "text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[34px]";
+
+function Chip({ hue, children }: { hue: JobId; children: ReactNode }) {
+  return (
+    <span style={tint(hue)} className="rounded-full px-3 py-1 text-[13px] font-medium">
+      {children}
+    </span>
+  );
+}
+
+const SCAN = scans.says.notes;
+
+function MapBig() {
+  return (
+    <Big from="From the notes" tag="Interviews, cell C3">
+      <div className="grid gap-3">
+        <p className="rounded-[10px] border border-[#d8dae0] px-4 py-3 text-[15px] font-medium">
+          2. Read the invoice in
+        </p>
+        <span aria-hidden className="ml-6 h-4 w-px bg-[#16181a]/30" />
+        <p style={tint("change")} className="rounded-[10px] px-4 py-4">
+          <span className="block text-[20px] font-semibold tracking-[-0.02em] md:text-[24px]">
+            3. Check and fix the scan
+          </span>
+          <span className="mt-0.5 block text-[14px] opacity-90">About 1 in 5 fixed by hand</span>
+        </p>
+      </div>
+    </Big>
+  );
+}
+
+function NotesBig() {
+  return (
+    <Big from="Said in the interview" tag={SCAN.ref}>
+      <p className={BIG}>
+        <span className="rounded-[4px] bg-[var(--marker)] px-1.5 py-0.5 [box-decoration-break:clone]">
+          {SCAN.text}
+        </span>
+      </p>
+      <p className="mt-4 text-[14px] text-[#5b616b]">Accounts payable officer</p>
+    </Big>
+  );
+}
+
+function ScopeBig() {
+  return (
+    <Big from="Carried into the scope" tag="S-01">
+      <p className={BIG}>{scans.says.scope.text}</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Chip hue="scope">Needs configuring</Chip>
+        <Chip hue="change">From step 3</Chip>
+      </div>
+    </Big>
+  );
+}
+
+function SelectionBig() {
+  return (
+    <Big from="Carried into the selection pack" tag="S-01 becomes a requirement">
+      <p className={BIG}>A shortlist can be asked the same question.</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {[
+          "Requirements register",
+          "Tender request",
+          "Demo scripts",
+          "Scoring sheet, left blank",
+        ].map((t) => (
+          <Chip key={t} hue="choose">
+            {t}
+          </Chip>
+        ))}
+      </div>
+    </Big>
+  );
+}
+
+function PlanBig() {
+  return (
+    <Big from="Carried into the plan" tag="T-12 · Built and tested">
+      <p className={BIG}>{scans.says.plan.text}</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Chip hue="plan">Accounts payable team leader</Chip>
+        <Chip hue="scope">From S-01</Chip>
+      </div>
+    </Big>
+  );
+}
+
+function ChangeBig() {
+  const top = IMPACT.slice(0, 3);
+  return (
+    <Big from="A change arrives" tag="Verify the bank account before paying">
+      <p className={BIG}>See what it does to the plan before anyone agrees.</p>
+      <ul className="mt-5 grid grid-cols-3 gap-2.5">
+        {top.map((t) => (
+          <li key={t.what} style={tint(t.hue)} className="rounded-[12px] px-3 py-3">
+            <span className="block text-[12.5px] opacity-90">{t.what}</span>
+            <span className="mt-1 block text-[18px] font-semibold tracking-[-0.02em] md:text-[22px]">
+              {t.value}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Big>
+  );
+}
+
+function BenefitsBig() {
+  return (
+    <Big from="Carried into the benefits" tag="B-01">
+      <p className={BIG}>Fewer invoices fixed by hand</p>
+      <p className="mt-5 flex items-baseline gap-3 tabular-nums">
+        <span className="text-[44px] font-semibold tracking-[-0.04em] text-[#5b616b] md:text-[60px]">
+          20%
+        </span>
+        <span aria-hidden className="text-[28px] text-[#5b616b]">
+          →
+        </span>
+        <span
+          style={{ color: "var(--job-benefits)" }}
+          className="text-[44px] font-semibold tracking-[-0.04em] md:text-[60px]"
+        >
+          5%
+        </span>
+      </p>
+      <p className="mt-1 text-[13px] text-[#5b616b]">Today, and the target once it is live</p>
+    </Big>
+  );
+}
+
 type Stage = {
   id: string;
   name: string;
@@ -138,19 +239,9 @@ const STAGES: Stage[] = [
       "Nothing to fill in or reformat first",
       "Each line keeps who said it, where the notes record that",
     ],
-    picture: <NotesSheet />,
+    picture: <NotesBig />,
   },
-  fromJob(
-    "map",
-    "Map",
-    <div className="w-max rounded-[10px] bg-white p-3 shadow-[0_1px_12px_rgba(0,0,0,.06)] [zoom:.7]">
-      <Swimlane
-        lanes={first.lanes}
-        steps={first.steps}
-        flows={first.steps.flatMap((s) => (s.next ?? []).map((n) => ({ from: s.id, ...n })))}
-      />
-    </div>,
-  ),
+  fromJob("map", "Map", <MapBig />),
   {
     id: "trail",
     name: "Trail",
@@ -163,11 +254,11 @@ const STAGES: Stage[] = [
     ],
     picture: <Trail />,
   },
-  fromJob("scope", "Scope", <DocSheet id={DOC.scope} />),
-  fromJob("choose", "Selection", <DocSheet id={DOC.choose} />),
-  fromJob("plan", "Plan", <DocSheet id={DOC.plan} />),
-  fromJob("change", "Change", <ChangePanel />),
-  fromJob("benefits", "Benefits", <DocSheet id={DOC.benefits} />),
+  fromJob("scope", "Scope", <ScopeBig />),
+  fromJob("choose", "Selection", <SelectionBig />),
+  fromJob("plan", "Plan", <PlanBig />),
+  fromJob("change", "Change", <ChangeBig />),
+  fromJob("benefits", "Benefits", <BenefitsBig />),
 ];
 
 /**
@@ -196,7 +287,7 @@ export function Journey() {
         ref={track}
         style={pinned ? { height: `calc(100vh + ${STAGES.length * 50}vh)` } : undefined}
       >
-        <div className={pinned ? "sticky top-0 flex h-screen flex-col justify-center pt-16" : ""}>
+        <div className={pinned ? "sticky top-0 flex h-screen flex-col pb-8 pt-16" : ""}>
           <SectionHead id="journey" title="Notes in. Benefits out.">
             One sample project, in the order the work happens. Each stage builds on the last.
           </SectionHead>
@@ -240,11 +331,13 @@ export function Journey() {
             )}
           </ol>
           <div
-            className={`grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] ${
-              pinned ? "mt-8" : "mt-10 md:mt-14"
+            className={`grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:items-center ${
+              pinned
+                ? "mt-6 max-h-[640px] min-h-0 flex-1 grid-rows-1 min-[1800px]:max-h-[860px] min-[1200px]:mx-[calc((100%-min(94vw,1500px))/2)]"
+                : "mt-10 md:mt-14"
             }`}
           >
-            <div key={stage.id} className="scene-in min-h-[372px] pt-2">
+            <div key={stage.id} className="scene-in pt-2 min-[1800px]:[zoom:1.25]">
               <h3 className="text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] md:text-[32px]">
                 {stage.title}
               </h3>
@@ -277,10 +370,12 @@ export function Journey() {
             </div>
             <div
               style={block(stage.hue)}
-              className={`order-first h-[min(580px,calc(100vh-430px))] overflow-hidden rounded-[20px] transition-colors duration-500 lg:order-none ${stage.id === "change" ? "p-5" : "p-10"}`}
+              className={`order-first ${pinned ? "h-full min-h-0" : "h-[min(580px,calc(100vh-430px))]"} overflow-hidden rounded-[20px] transition-colors duration-500 lg:order-none ${stage.id === "change" ? "p-5" : "p-10"}`}
             >
-              <div key={stage.id} className="scene-in">
-                {stage.picture}
+              <div className="flex h-full flex-col overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-40px),transparent)]">
+                <div key={stage.id} className="scene-in my-auto pb-10 min-[1800px]:[zoom:1.5]">
+                  {stage.picture}
+                </div>
               </div>
             </div>
           </div>
