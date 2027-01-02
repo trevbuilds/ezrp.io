@@ -1,11 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileSpreadsheet, Plus } from "lucide-react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { Field, Pick } from "@/components/fields";
-import { PlanTabs } from "@/components/PlanTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
+import { baselineOf, targetText } from "@/lib/import/benefits";
 import {
   addCaseLine,
   caseLines,
@@ -76,7 +77,7 @@ function Case() {
           )
         }
       />
-      <PlanTabs on="/app/business-case" />
+      <StageTabs on="case" />
       <Panel title={`Over ${yearsOf(s)} years from go-live`}>
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           <Sum label="Total cost" value={any ? fmtAud(sums.cost) : "Not entered"} />
@@ -179,7 +180,15 @@ function Case() {
           >
             {side === "benefit" && !s.benefits.data && (
               <p className="mb-2 text-sm text-muted-foreground">
-                Work out your benefits on the Benefit step and each one appears here to value.
+                Draft your{" "}
+                <Link
+                  to="/app/benefit"
+                  search={{ view: "plan" }}
+                  className="text-primary underline underline-offset-2"
+                >
+                  benefits register
+                </Link>{" "}
+                first and each benefit appears here to value.
               </p>
             )}
             <ul className="divide-y divide-border/70">
@@ -221,6 +230,7 @@ function Case() {
           </ul>
         </details>
       )}
+      <NextPage from="case" />
     </>
   );
 }
@@ -235,13 +245,26 @@ function Sum({ label, value }: { label: string; value: string }) {
 }
 
 function Line({ l, team }: { l: CaseLine; team: number }) {
+  const s = useSession();
   const set = (patch: Partial<CaseLine>) => setCaseLine(l, patch);
+  const b = l.benefit && s.benefits.data?.benefits.find((x) => x.id === l.benefit);
+  const track = b ? s.benefitTrack[b.id] : undefined;
+  const base = b ? baselineOf(b, track) : null;
   return (
     <li className="space-y-2 py-3">
       {l.id.startsWith("own:") ? (
         <Field label="Name" value={l.name} onSave={(v) => set({ name: v })} />
       ) : (
         <p className="break-words text-[14.5px] font-medium">{l.name}</p>
+      )}
+      {b && (
+        <p className="break-words text-[13px] text-muted-foreground">
+          {b.measure}. Today:{" "}
+          {base == null
+            ? "no baseline yet"
+            : `${base}${b.unit === "%" ? "%" : ` ${b.unit}`}`.trim()}
+          . Target: {targetText(b, track) || "not set"}.
+        </p>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field

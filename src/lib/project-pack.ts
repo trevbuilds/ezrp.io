@@ -168,8 +168,8 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
   const list = deliverablesBook(s);
   if (list)
     out.push({
-      path: `2 Scope/${stem("deliverables")}.xlsx`,
-      step: "Scope",
+      path: `${stem("deliverables")}.xlsx`,
+      step: "Project",
       about: "What this programme has to produce, with why, who owns it and when it is due.",
       forWho: "The sponsor and programme manager, before the plan is baselined",
       data: await bytes(xlsxBlob(list.sheets, list.readme)),
@@ -178,8 +178,8 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
   const tests = testBook(s);
   if (tests)
     out.push({
-      path: `3 Plan/${stem("test-scenarios")}.xlsx`,
-      step: "Plan",
+      path: `4 Deliver/${stem("test-scenarios")}.xlsx`,
+      step: "Deliver",
       about: "Business acceptance scenarios from the maps and requirements, with a result column.",
       forWho: "The test lead and business testers",
       data: await bytes(xlsxBlob(tests.sheets, tests.readme)),
@@ -198,9 +198,9 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
     // Defects go out with the test results, in the test workbook.
     const book = k === "defects" ? null : paperBook(s, k);
     if (!book) continue;
-    const step = PAPERS[k].eyebrow === "Scope" ? "Scope" : "Plan";
+    const step = PAPERS[k].eyebrow;
     out.push({
-      path: `${step === "Scope" ? "2 Scope" : "3 Plan"}/${stem(PAPERS[k].file)}.xlsx`,
+      path: `${step === "Deliver" ? "4 Deliver" : "3 Plan"}/${stem(PAPERS[k].file)}.xlsx`,
       step,
       about: PAPERS[k].sub,
       forWho: PAPERS[k].readers,
@@ -296,13 +296,13 @@ export async function packEntries(s: Session, asOf = new Date()): Promise<PackEn
       });
   }
 
-  // 5 Benefit
+  // The register is agreed in Plan; its readings are added after go-live.
   const benefits = (s.benefits.data?.benefits ?? []).filter((b) => b?.id && b.title);
   if (s.benefits.data && benefits.length) {
     const data = { ...s.benefits.data, benefits };
     out.push({
-      path: `5 Benefit/${stem("benefits")}.xlsx`,
-      step: "Benefit",
+      path: `3 Plan/${stem("benefits")}.xlsx`,
+      step: "Plan",
       about:
         "The benefits register: baseline, target, owner and readings for each benefit, traced back to the pain it fixes.",
       forWho: "Benefit owners and the sponsor",

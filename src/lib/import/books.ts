@@ -20,10 +20,15 @@ import {
   MADE,
   NEED_STATES,
   needLabel,
+  rolesOf,
+  stageOf,
   tally,
+  type Deliverable,
   type InArea,
   type NeedState,
 } from "./deliverables";
+import { GATE_OF } from "@/content/deliverable-catalogue";
+import { stageById } from "@/lib/journey";
 import { docControl } from "./doc-control";
 import type { Assessment, ImpactState } from "./impact";
 import { sourceCheckOf, type SourceCheck } from "./gotcha-sources";
@@ -848,11 +853,17 @@ export function impactBook(s: Session): Book | null {
   };
 }
 
-/** What the pack would hold right now, without building any file: for showing what's ready. */
-/** The deliverables list as this project stands: what is needed, why, and who owns it. */
-export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
+/**
+ * The deliverables list as this project stands: what is needed, why, and who
+ * owns it. `keep` narrows it to what the page's filters show.
+ */
+export function deliverablesBook(
+  s: Session,
+  inArea?: InArea,
+  keep: (d: Deliverable) => boolean = () => true,
+): Book | null {
   if (!s.runs.some((r) => r.status === "done")) return null;
-  const list = deliverables(s, inArea);
+  const list = deliverables(s, inArea).filter(keep);
   const counts = tally(list);
   const rows = (state: NeedState): SheetOut => ({
     name: needLabel[state],
@@ -862,27 +873,31 @@ export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
       no: "Left out, with the reason, so nobody has to ask",
     }[state],
     columns: [
-      ["Area", "The part of the programme it belongs to."],
+      ["Stage", "The stage of the journey it is produced in."],
+      ["Work area", "The part of the programme it belongs to."],
       ["Deliverable", "The thing that has to exist, not the activity."],
+      ["Role", "Who usually writes it."],
       ["Owner", "A named owner where you gave one, otherwise the usual role."],
-      ["Due", "The stage it is needed by."],
+      ["Due by", "The gate it has to be ready for."],
       ["In ezrp", "Where ezrp makes it, and whether this project has it yet."],
       ["Why", "The rule or the words in your own material that put it here."],
     ],
-    widths: [30, 62, 26, 16, 30, 70],
+    widths: [12, 30, 62, 28, 26, 20, 30, 70],
     rows: [
-      ["Area", "Deliverable", "Owner", "Due", "In ezrp", "Why"],
+      ["Stage", "Work area", "Deliverable", "Role", "Owner", "Due by", "In ezrp", "Why"],
       ...list
         .filter((d) => d.state === state)
         .map((d) => [
+          stageById(stageOf(d)).label,
           d.group,
           d.name,
+          rolesOf(d.owner).join(", "),
           d.ownerName || d.owner,
-          d.stage,
+          GATE_OF[d.stage],
           d.made
             ? `${MADE[d.made].label}: ${MADE[d.made].ready(s) ? "made" : "not made yet"}`
             : d.draft
-              ? "Starting draft in Build"
+              ? "Starter draft to copy"
               : "",
           d.state === d.suggestedState
             ? d.why
@@ -904,7 +919,7 @@ export function deliverablesBook(s: Session, inArea?: InArea): Book | null {
         ["Not needed", counts.no],
       ],
       howTo: [
-        "Start with Needed: name an owner for each and agree the stage it is due.",
+        "Start with Needed: name an owner for each and agree the gate it is due by.",
         "Settle every line under Suggested as in or out.",
         "Check Not needed once; the reason beside each says what was missing from your material.",
       ],
@@ -1057,6 +1072,7 @@ export function testBook(s: Session, areas: Areas = EVERYTHING): Book | null {
   };
 }
 
+/** What the pack would hold right now, without building any file: for showing what's ready. */
 export function packContents(s: Session) {
   const maps = s.runs.filter((r) => r.status === "done").length;
   const plan = cleanPlan(s.plan.data);
@@ -1078,10 +1094,10 @@ export function packContents(s: Session) {
     },
     { step: "Scope", what: "Requirements", ready: maps > 0, count: 0 },
     { step: "Scope", what: "Selection pack", ready: !!s.scope.data, count: 0 },
-    { step: "Scope", what: "Deliverables list", ready: maps > 0, count: 0 },
+    { step: "Project", what: "Deliverables list", ready: maps > 0, count: 0 },
     { step: "Plan", what: "Plan, risks and task import", ready: !!plan?.tasks.length, count: 0 },
     {
-      step: "Plan",
+      step: "Deliver",
       what: "Test scenarios",
       ready: !!s.tests?.data?.scenarios?.length,
       count: s.tests?.data?.scenarios?.length ?? 0,
@@ -1092,7 +1108,7 @@ export function packContents(s: Session) {
         0,
       );
       return {
-        step: PAPERS[k].eyebrow === "Scope" ? ("Scope" as const) : ("Plan" as const),
+        step: PAPERS[k].eyebrow,
         what: PAPERS[k].title,
         ready: count > 0,
         count,
@@ -1101,7 +1117,7 @@ export function packContents(s: Session) {
     { step: "Plan", what: "Business case", ready: caseBookReady(s), count: 0 },
     { step: "Deliver", what: "Status pack", ready: !!plan?.tasks.length, count: 0 },
     {
-      step: "Benefit",
+      step: "Plan",
       what: "Benefits register",
       ready: !!s.benefits.data?.benefits?.length,
       count: 0,
@@ -1206,7 +1222,7 @@ export function paperBook(s: Session, key: PaperKey, areas: Areas = EVERYTHING):
     readme: {
       title: spec.title,
       project: s.intake.organisation || "",
-      control: docControl(s, spec.eyebrow === "Scope" ? "scope" : "plan"),
+      control: docControl(s, "plan"),
       summary: spec.sub,
       stats: made.map(({ t, rows }): [string, number] => [t.name, rows.length]),
       howTo: [...spec.howTo],

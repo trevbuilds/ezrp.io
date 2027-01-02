@@ -162,6 +162,11 @@ export function ChangeBar({ area, compact = false }: { area: ChangeArea; compact
             <Lock /> Baseline {LABEL[base]}
           </Button>
         )}
+        {!compact && (
+          <Link to="/app/changes" className="underline underline-offset-2">
+            Change control
+          </Link>
+        )}
         <BaselineDialog area={base} open={open} onOpenChange={setOpen} />
       </div>
     );

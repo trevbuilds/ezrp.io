@@ -25,13 +25,12 @@ function phaseOn(phase: { data?: unknown; status?: string } | null | undefined):
 /**
  * Furthest stage with real work, for the portfolio column and for Continue.
  * The list query does not include maps. A done or in-progress scope, plan,
- * delivery tracker or benefits register is enough; Map is only the fallback.
+ * delivery tracker or benefit reading is enough; Map is only the fallback.
  */
 export function portfolioStage(data: Partial<Session>): PortfolioStage {
   if (data.response) return "Response";
-  if (phaseOn(data.benefits) || (data.benefitTrack && Object.keys(data.benefitTrack).length > 0)) {
-    return "Benefit";
-  }
+  // The register is drafted in Plan, so only a reading taken shows benefits being tracked.
+  if (Object.values(data.benefitTrack ?? {}).some((t) => t?.readings?.length)) return "Benefit";
   const tracker = data.tracker;
   if (
     tracker &&
@@ -39,7 +38,7 @@ export function portfolioStage(data: Partial<Session>): PortfolioStage {
   ) {
     return "Deliver";
   }
-  if (phaseOn(data.plan)) return "Plan";
+  if (phaseOn(data.plan) || phaseOn(data.benefits)) return "Plan";
   if (phaseOn(data.scope)) return "Scope";
   return "Map";
 }

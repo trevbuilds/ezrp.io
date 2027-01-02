@@ -226,9 +226,13 @@ export function mapEditImpact(runId: string, editedStepIds: string[]): ImpactAre
  */
 const STAGES: ImpactArea["key"][][] = [
   ["scope"],
-  ["gotchas", "connects", "registers", "tests"],
+  ["gotchas", "connects"],
+  ["blueprint"],
+  ["future"],
+  ["registers"],
+  ["tests"],
   ["plan"],
-  ["blueprint", "future", "benefits"],
+  ["benefits"],
 ];
 
 export async function regenerateImpact(areas: ImpactArea[]) {

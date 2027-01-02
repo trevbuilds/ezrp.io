@@ -9,6 +9,7 @@ import { Activity, StepsMark } from "@/components/Activity";
 import { DropZone } from "@/components/DropZone";
 import { ProcessOverview, sharedRoles } from "@/components/ProcessOverview";
 import { SignInButton } from "@/components/SignInButton";
+import { StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { ImpactOffer } from "@/components/Impacts";
 import { FoundAnswers } from "@/components/Unknowns";
@@ -1273,7 +1274,7 @@ function Results({ s }: { s: Session }) {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="font-display text-2xl font-semibold tracking-[-0.024em]">
-            {running ? "Drawing your maps" : "Your current-state maps"}
+            {running ? "Drawing your maps" : "Your current state maps"}
           </h1>
           <p className="text-sm text-muted-foreground">
             {running
@@ -1303,6 +1304,8 @@ function Results({ s }: { s: Session }) {
           </div>
         )}
       </div>
+
+      <StageTabs on="maps" />
 
       {held}
       {nudge}

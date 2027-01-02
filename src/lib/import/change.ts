@@ -484,6 +484,14 @@ export const DEPENDS: Record<ChangeArea, string[]> = {
     "Service blueprints",
     "How it connects",
     "Integrations",
+    "Requirements",
+    "Data migration",
+    "Reports",
+    "Roles and access",
+    "Configuration",
+    "Training and change",
+    "Testing",
+    "Cutover and support",
     "Plan",
     "Benefits register",
   ],
@@ -496,13 +504,15 @@ export type Downstream = {
   to:
     | "/app/gotchas"
     | "/app/design"
+    | "/app/tests"
     | "/app/plan"
     | "/app/benefit"
     | "/app/access"
     | "/app/config"
     | "/app/people"
     | "/app/cutover";
-  hash?: string;
+  /** Which tab of that page, for the pages that have them. */
+  search?: Record<string, string>;
   /** Made from inputs that have since changed. */
   stale: boolean;
 };
@@ -515,35 +525,31 @@ export function downstream(s: Session): Downstream[] {
     to: Downstream["to"],
     p: Parameters<typeof isStale>[0],
     now: () => string,
-    hash?: string,
+    search?: Record<string, string>,
   ) => {
     if (!p?.data || p.status !== "done") return;
-    out.push({ name, to, ...(hash ? { hash } : {}), stale: isStale(p, now()) });
+    out.push({ name, to, ...(search ? { search } : {}), stale: isStale(p, now()) });
   };
   add("Gotchas", "/app/gotchas", s.gotchas, () => inputsNow("gotchas"));
-  add(
-    "How it connects and integrations",
-    "/app/design",
-    s.connects,
-    () => inputsNow("connects"),
-    "ctx",
-  );
+  add("How it connects and integrations", "/app/design", s.connects, () => inputsNow("connects"), {
+    tab: "ctx",
+  });
   for (const [stream, p] of Object.entries(s.blueprints))
-    add(
-      `Service blueprint: ${stream}`,
-      "/app/design",
-      p,
-      () => inputsNow("blueprint", stream),
-      "bp",
-    );
+    add(`Service blueprint: ${stream}`, "/app/design", p, () => inputsNow("blueprint", stream), {
+      tab: "bp",
+    });
   for (const { run, name } of futureMaps(s))
     add(
       `Future state map: ${name}`,
       "/app/design",
       s.futures[run.id],
       () => futureInputsNow(run.id) ?? "",
-      "fs",
+      { tab: "fs" },
     );
+  add("Data migration and reports", "/app/design", s.registers, () => inputsNow("registers"), {
+    tab: "dm",
+  });
+  add("Test scenarios", "/app/tests", s.tests, () => inputsNow("tests"));
   for (const k of DRAFTED_PAPERS)
     add(
       PAPERS[k].title,
@@ -552,7 +558,7 @@ export function downstream(s: Session): Downstream[] {
       () => paperInputsNow(k),
     );
   add("Plan", "/app/plan", s.plan, () => inputsNow("plan"));
-  add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow);
+  add("Benefits register", "/app/benefit", s.benefits, benefitsInputsNow, { view: "plan" });
   return out;
 }
 

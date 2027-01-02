@@ -21,6 +21,7 @@ import {
   readMessage,
   type Proposal,
 } from "@/lib/import/step-chat";
+import { placeAt } from "@/lib/journey";
 import { KINDS, stepLabel, stepOf, type Step } from "@/lib/import/step-chat-spec";
 
 /**
@@ -903,7 +904,12 @@ function Card({ children }: { children: ReactNode }) {
 /** The chat on every page: a button bottom right that opens it for the step you're on. */
 export function StepChat() {
   const pathname = useLocation({ select: (l: { pathname: string }) => l.pathname });
+  const search = useLocation({ select: (l: { searchStr: string }) => l.searchStr });
   const step = stepOf(pathname);
+  // The button names the page itself, so it always matches the tab that is open.
+  const page = pathname.startsWith("/app/deliverables")
+    ? { label: "Deliverables" }
+    : placeAt(pathname, Object.fromEntries(new URLSearchParams(search)))?.page;
   const [open, setOpen] = useState(false);
   const inlineCount = useInlineCount();
   const focused = useChatPin();
@@ -922,7 +928,8 @@ export function StepChat() {
 
   if (inlineCount > 0) return null;
 
-  const what = step === "library" ? "Ask the library" : `Ask or change · ${stepLabel[step]}`;
+  const what =
+    step === "library" ? "Ask the library" : `Ask or change · ${page?.label ?? stepLabel[step]}`;
   return (
     <>
       <button

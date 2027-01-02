@@ -29,7 +29,9 @@ export const Route = createFileRoute("/app/build/$slug")({
   },
   head: ({ loaderData }) => {
     const deliverable = loaderData?.deliverable as Deliverable | undefined;
-    const title = deliverable ? `${deliverable.name} — Build — EZRP` : "Build — EZRP";
+    const title = deliverable
+      ? `${deliverable.name} · Starter draft · ezrp`
+      : "Starter drafts · ezrp";
     const description = deliverable?.summary ?? "A build deliverable and the inputs it needs.";
     return {
       meta: [
@@ -60,11 +62,13 @@ function DeliverablePage() {
     <SiteShell>
       <article className="mx-auto max-w-3xl px-5 pt-12">
         <nav className="label-xs flex flex-wrap items-center gap-2">
-          <Link to="/app/build" search={{ pick: search.pick }} className="hover:text-foreground">
-            Build
+          <Link to="/app/deliverables" className="hover:text-foreground">
+            Deliverables
           </Link>
           <span>/</span>
-          <span>Deliverable</span>
+          <Link to="/app/build" search={{ pick: search.pick }} className="hover:text-foreground">
+            Starter drafts
+          </Link>
         </nav>
 
         <div className="mt-4 flex flex-wrap items-baseline gap-3">

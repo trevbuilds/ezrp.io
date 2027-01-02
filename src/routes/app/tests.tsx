@@ -6,7 +6,7 @@ import { AiWorking, GenerateCard } from "@/components/AiWorking";
 import { ErrorNote, NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { box, Chip, Field, SignerBox, useSigner } from "@/components/fields";
 import { PaperTable } from "@/components/PaperPage";
-import { PlanTabs } from "@/components/PlanTabs";
+import { NextPage, StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Commentable } from "@/components/StepChat";
 import { Button } from "@/components/ui/button";
@@ -99,7 +99,7 @@ function Tests() {
   return (
     <div className="space-y-5">
       <PageHead
-        eyebrow="Plan"
+        eyebrow="Deliver"
         title="Testing"
         sub="Business acceptance scenarios drawn from your maps, design decisions and requirements, with the results, defects and sign-off. A first draft: check them with the people who do the work."
         actions={
@@ -110,7 +110,7 @@ function Tests() {
           )
         }
       />
-      <PlanTabs on="/app/tests" />
+      <StageTabs on="tests" />
       {(list.length > 0 || defects.length > 0) && (
         <div className="flex flex-wrap gap-2 print:hidden">
           <Chip on={view === "scenarios"} n={list.length} onClick={() => setView("scenarios")}>
@@ -251,6 +251,7 @@ function Tests() {
           )}
         </>
       )}
+      <NextPage from="tests" />
     </div>
   );
 }

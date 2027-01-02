@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { NeedsMaps, PageHead, Panel } from "@/components/delivery";
 import { AssessmentCard, day, ImpactLine, ImpactOffer } from "@/components/Impacts";
+import { StageTabs } from "@/components/StageTabs";
 import { SiteShell } from "@/components/SiteShell";
 import { Button } from "@/components/ui/button";
 import { FoundAnswers } from "@/components/Unknowns";
@@ -72,7 +73,7 @@ function IncomingPage() {
     <SiteShell>
       <div className="mx-auto max-w-[1200px] space-y-6 px-5 py-8 md:px-8">
         <PageHead
-          eyebrow="Project"
+          eyebrow="Map"
           title="New material"
           sub="What has landed in the places this project watches, and what each piece changes in your saved work. Assessing one uses an AI credit, and one more when it is also checked for answers to your open questions. Your maps, scope and plan never change from here."
           actions={
@@ -96,6 +97,7 @@ function IncomingPage() {
             </>
           }
         />
+        <StageTabs on="incoming" />
 
         <ImpactLine />
         <ImpactOffer />

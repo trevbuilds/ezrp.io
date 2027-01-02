@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { PlanTabs } from "@/components/PlanTabs";
+import { StageTabs } from "@/components/StageTabs";
 import { paperExtras } from "@/components/PaperExtras";
 import { PaperPage } from "@/components/PaperPage";
 import { PAPERS } from "@/lib/import/paper-spec";
@@ -20,7 +20,7 @@ function Page() {
       paper="issues"
       tab={tab}
       onTab={(t) => void navigate({ search: { tab: t }, replace: true })}
-      nav={<PlanTabs on="/app/issues" />}
+      nav={<StageTabs on="issues" />}
       extras={paperExtras}
     />
   );

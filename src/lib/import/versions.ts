@@ -252,6 +252,14 @@ export function logOutput(
   logActivity(kind, area, `${verb} ${named}`, detail);
 }
 
+/** The tab each design step's work opens on. */
+const DESIGN_TAB: Partial<Record<Mode, string>> = {
+  connects: "ctx",
+  blueprint: "bp",
+  future: "fs",
+  registers: "dm",
+};
+
 /**
  * Runs one AI step and keeps what came before. If it fails, the previous
  * version stays on screen with the error beside it. Stopping puts the
@@ -340,19 +348,21 @@ export async function generate<T, R = T>(opts: {
                           ? "lessons"
                           : "draft";
   const draftHref =
-    opts.mode === "scope" || opts.mode === "gotchas"
+    opts.mode === "scope"
       ? "/app/scope"
-      : opts.mode === "plan" || opts.mode === "connects"
-        ? "/app/plan"
-        : opts.mode === "benefits"
-          ? "/app/benefit"
-          : opts.mode === "blueprint" || opts.mode === "registers" || opts.mode === "future"
-            ? "/app/design"
-            : opts.mode === "tests"
-              ? "/app/tests"
-              : opts.mode === "paper" && opts.stream
-                ? `/app/${opts.stream}`
-                : "/app/map";
+      : opts.mode === "gotchas"
+        ? "/app/gotchas"
+        : opts.mode === "plan"
+          ? "/app/plan"
+          : opts.mode === "benefits"
+            ? "/app/benefit?view=plan"
+            : DESIGN_TAB[opts.mode]
+              ? `/app/design?tab=${DESIGN_TAB[opts.mode]}`
+              : opts.mode === "tests"
+                ? "/app/tests"
+                : opts.mode === "paper" && opts.stream
+                  ? `/app/${opts.stream}`
+                  : "/app/map";
   try {
     const final = await streamJson(
       {
