@@ -103,7 +103,7 @@ export const listGuideFeedback = createServerFn({ method: "GET" })
       .eq("status", data.status)
       .order("created_at", { ascending: false })
       .limit(300);
-    if (error) throw new Error(error.message);
+    if (error) return { rows: [] as FeedbackRow[] };
     return { rows: (rows ?? []) as FeedbackRow[] };
   });
 
@@ -119,6 +119,94 @@ export const setGuideFeedbackStatus = createServerFn({ method: "POST" })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabaseAdmin as any)
       .from("guide_feedback")
+      .update({ status: data.status })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Whether the tables behind the wiki tools exist yet; the forms stay hidden until they do. */
+let readyCache: { at: number; value: { feedback: boolean; comments: boolean } } | null = null;
+export const guideWikiReady = createServerFn({ method: "GET" }).handler(async () => {
+  if (readyCache && Date.now() - readyCache.at < 60_000) return readyCache.value;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const has = async (table: string) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabaseAdmin as any).from(table).select("id", { head: true, count: "exact" }).limit(1);
+    return !error;
+  };
+  const [feedback, comments] = await Promise.all([has("guide_feedback"), has("guide_comments")]);
+  readyCache = { at: Date.now(), value: { feedback, comments } };
+  return readyCache.value;
+});
+
+export type CommentRow = {
+  id: string;
+  created_at: string;
+  slug: string;
+  user_id: string;
+  author: string;
+  body: string;
+  status: "pending" | "approved" | "rejected";
+};
+
+/** A signed-in reader's comment. It shows on the guide once the admin approves it. */
+export const sendGuideComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ slug: z.string().min(1).max(160), body: z.string().trim().min(2).max(2000) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { guideBySlug } = await import("@/content/guides");
+    if (!guideBySlug.has(data.slug)) throw new Error("That guide doesn't exist.");
+    const claims = context.claims as Record<string, unknown>;
+    const userId = String(claims["sub"] ?? "");
+    if (!userId) throw new Error("Sign in to comment.");
+    if (tooMany(`c:${userId}`)) throw new Error("That's a lot of comments for one hour. Try again later.");
+    const meta = (claims["user_metadata"] ?? {}) as Record<string, unknown>;
+    const email = typeof claims["email"] === "string" ? (claims["email"] as string) : "";
+    const author = String(meta["full_name"] ?? meta["name"] ?? email.split("@")[0] ?? "A reader").slice(0, 80);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabaseAdmin as any)
+      .from("guide_comments")
+      .insert({ slug: data.slug, user_id: userId, author, body: data.body });
+    if (error) throw new Error("Couldn't save that just now. Please try again shortly.");
+    return { ok: true };
+  });
+
+export const listGuideComments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ status: z.enum(["pending", "approved", "rejected"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { requireAdmin } = await import("@/lib/admin.server");
+    requireAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("guide_comments")
+      .select("*")
+      .eq("status", data.status)
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) return { rows: [] as CommentRow[] };
+    return { rows: (rows ?? []) as CommentRow[] };
+  });
+
+export const setGuideCommentStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), status: z.enum(["pending", "approved", "rejected"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { requireAdmin } = await import("@/lib/admin.server");
+    requireAdmin(context.claims as Record<string, unknown>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabaseAdmin as any)
+      .from("guide_comments")
       .update({ status: data.status })
       .eq("id", data.id);
     if (error) throw new Error(error.message);

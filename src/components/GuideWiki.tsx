@@ -4,13 +4,27 @@ import { useEffect, useState } from "react";
 
 import { StepChatBody } from "@/components/StepChat";
 import { guideBySlug, type Guide } from "@/content/guides";
-import {
-  setGuideNote,
-  toggleSavedGuide,
-  useGuideNote,
-  useNotedGuides,
-  useSavedGuides,
-} from "@/lib/library/my-library";
+import { useAuth } from "@/lib/auth";
+import { SignInButton } from "@/components/SignInButton";
+import type { CommentRow } from "@/lib/library/feedback.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { setGuideNote, useGuideNote, useNotedGuides, useShelf } from "@/lib/library/my-library";
+
+/** Which wiki tools have their database tables yet; a form that would only error stays hidden. */
+export function useWikiReady(): { feedback: boolean; comments: boolean } {
+  const [ready, setReady] = useState({ feedback: false, comments: false });
+  useEffect(() => {
+    let live = true;
+    import("@/lib/library/feedback.functions")
+      .then((m) => m.guideWikiReady())
+      .then((r) => live && setReady(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return ready;
+}
 
 /**
  * Wiki-style tools for a guide page: save it, copy its link, ask the library
@@ -21,7 +35,9 @@ const btn =
   "inline-flex min-h-10 items-center gap-2 rounded border border-border px-3.5 py-2 font-display text-sm font-semibold transition hover:border-primary";
 
 export function GuideActions({ guide }: { guide: Guide }) {
-  const saved = useSavedGuides().includes(guide.slug);
+  const shelf = useShelf();
+  const saved = shelf.saved.includes(guide.slug);
+  const { feedback } = useWikiReady();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -36,7 +52,7 @@ export function GuideActions({ guide }: { guide: Guide }) {
     <>
       <button
         type="button"
-        onClick={() => toggleSavedGuide(guide.slug)}
+        onClick={() => shelf.toggle(guide.slug)}
         aria-pressed={saved}
         className={`${btn} ${saved ? "border-primary bg-primary/5" : ""}`}
       >
@@ -51,10 +67,12 @@ export function GuideActions({ guide }: { guide: Guide }) {
         <MessageSquare className="size-4" />
         Ask
       </a>
-      <a href="#suggest-edit" className={btn}>
-        <Pencil className="size-4" />
-        Suggest an edit
-      </a>
+      {feedback && (
+        <a href="#suggest-edit" className={btn}>
+          <Pencil className="size-4" />
+          Suggest an edit
+        </a>
+      )}
     </>
   );
 }
@@ -138,6 +156,7 @@ export function GuideFeedback({
   guide: Guide;
   sections: { id: string; label: string }[];
 }) {
+  const ready = useWikiReady();
   const [vote, setVote] = useState<"helpful" | "not_helpful" | null>(null);
   const [mode, setMode] = useState<"suggestion" | "comment">("suggestion");
   const [section, setSection] = useState("");
@@ -178,6 +197,8 @@ export function GuideFeedback({
       setState("error");
     }
   };
+
+  if (!ready.feedback) return null;
 
   const chip = (on: boolean) =>
     `inline-flex min-h-10 items-center gap-2 rounded border px-3.5 py-2 text-sm font-semibold transition ${
@@ -329,7 +350,7 @@ export function GuideFeedback({
 
 /** Saved and noted guides, for the top of the library index. */
 export function MyLibrary() {
-  const saved = useSavedGuides();
+  const { saved } = useShelf();
   const noted = useNotedGuides();
   const slugs = [...saved, ...noted.filter((s) => !saved.includes(s))].filter((s) =>
     guideBySlug.has(s),
@@ -353,6 +374,117 @@ export function MyLibrary() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Approved comments, and a box for signed-in readers. New comments wait for approval. */
+export function GuideComments({ guide }: { guide: Guide }) {
+  const ready = useWikiReady();
+  const auth = useAuth();
+  const [rows, setRows] = useState<Pick<CommentRow, "id" | "author" | "body" | "created_at">[]>([]);
+  const [body, setBody] = useState("");
+  const [state, setState] = useState<Sent>("idle");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!ready.comments) return;
+    let live = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    void (supabase as any)
+      .from("guide_comments")
+      .select("id, author, body, created_at")
+      .eq("slug", guide.slug)
+      .eq("status", "approved")
+      .order("created_at", { ascending: true })
+      .then(({ data }: { data: typeof rows | null }) => live && setRows(data ?? []));
+    setState("idle");
+    return () => {
+      live = false;
+    };
+  }, [guide.slug, ready.comments]);
+
+  if (!ready.comments) return null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setState("sending");
+    setError("");
+    try {
+      const { sendGuideComment } = await import("@/lib/library/feedback.functions");
+      await sendGuideComment({ data: { slug: guide.slug, body } });
+      setBody("");
+      setState("sent");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't send that.");
+      setState("error");
+    }
+  };
+
+  return (
+    <section id="comments" className="mt-12 scroll-mt-24 rounded-lg border border-border p-5 print:hidden">
+      <h2 className="text-base font-semibold">
+        Comments{rows.length ? ` (${rows.length})` : ""}
+      </h2>
+      {rows.length > 0 ? (
+        <ul className="mt-3 space-y-4">
+          {rows.map((c) => (
+            <li key={c.id} className="text-sm">
+              <p className="font-semibold">
+                {c.author || "A reader"}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {new Date(c.created_at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}
+                </span>
+              </p>
+              <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">No comments yet.</p>
+      )}
+      {auth.status === "signed-in" ? (
+        state === "sent" ? (
+          <p className="mt-4 text-sm">
+            Thanks. Your comment shows here once it's approved.{" "}
+            <button type="button" onClick={() => setState("idle")} className="font-semibold text-primary hover:underline">
+              Add another
+            </button>
+          </p>
+        ) : (
+          <form onSubmit={submit} className="mt-4 space-y-2">
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              required
+              aria-label="Add a comment"
+              placeholder="Add a comment. It appears once it's approved."
+              className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm"
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={state === "sending" || body.trim().length < 2}
+                className="min-h-10 rounded bg-primary px-4 py-2 font-display text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
+              >
+                {state === "sending" ? "Sending…" : "Post comment"}
+              </button>
+              {state === "error" && (
+                <span role="alert" className="text-sm text-[oklch(0.45_0.17_27)]">
+                  {error}
+                </span>
+              )}
+            </div>
+          </form>
+        )
+      ) : auth.status === "signed-out" ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted-foreground">Sign in to comment.</span>
+          <SignInButton />
+        </div>
+      ) : null}
     </section>
   );
 }

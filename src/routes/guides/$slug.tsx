@@ -12,7 +12,7 @@ import {
   ReadNext,
 } from "@/components/GuideConnections";
 import { GuideVisual } from "@/components/GuideVisual";
-import { GuideActions, GuideAsk, GuideFeedback, GuideNotes } from "@/components/GuideWiki";
+import { GuideActions, GuideAsk, GuideComments, GuideFeedback, GuideNotes, useWikiReady } from "@/components/GuideWiki";
 import { SiteShell } from "@/components/SiteShell";
 import { loadArticle } from "@/content/article-loader";
 import { sourcesOf, type Article } from "@/content/article";
@@ -81,6 +81,7 @@ function GuidePage() {
     guide: Guide;
     article: Article | null;
   };
+  const wiki = useWikiReady();
   const trail = ancestorsOf(guide.slug);
   const pillar = pillarOf(guide.slug);
   const flow = flowBySlug.get(guide.slug);
@@ -109,11 +110,12 @@ function GuidePage() {
     ...(sourceCount ? [{ id: "sources", label: "Sources" }] : []),
     { id: "ask", label: "Ask about this guide" },
     { id: "my-notes", label: "My notes" },
-    { id: "suggest-edit", label: "Suggest an edit" },
+    ...(wiki.comments ? [{ id: "comments", label: "Comments" }] : []),
+    ...(wiki.feedback ? [{ id: "suggest-edit", label: "Suggest an edit" }] : []),
   ];
   // Sections a reader can point a suggestion at.
   const editable = contents.filter(
-    (c) => !["ask", "my-notes", "suggest-edit", "at-a-glance"].includes(c.id),
+    (c) => !["ask", "my-notes", "comments", "suggest-edit", "at-a-glance"].includes(c.id),
   );
   const toc = (
     <ul className="space-y-2 border-l border-border text-[0.8125rem] leading-snug">
@@ -221,6 +223,7 @@ function GuidePage() {
           {split?.sources && <ArticleBody article={split.sources} />}
           <GuideAsk guide={guide} />
           <GuideNotes guide={guide} />
+          <GuideComments guide={guide} />
           <GuideFeedback guide={guide} sections={editable} />
           <ReadNext guide={guide} />
 
